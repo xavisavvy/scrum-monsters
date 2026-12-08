@@ -4,10 +4,38 @@ import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { useState, useEffect } from 'react';
 import { Player } from '@shared/gameEvents';
+import { countVotes, sortByVote } from '@/lib/utils/voteSummary';
 
 const FIBONACCI_NUMBERS = [1, 2, 3, 5, 8, 13, 21, '?'] as const;
 
 type PlayerWithScore = Player & { score: number | '?' };
+
+/** How many players picked each size, e.g. "5 ×3 · 8 ×1" (#15). */
+function VoteTally({ players, teamLabel }: { players: PlayerWithScore[]; teamLabel: string }) {
+  const tally = countVotes(players.map((p) => p.score));
+  if (tally.length === 0) return null;
+
+  return (
+    <div
+      className="mt-3 pt-3 border-t border-gray-700"
+      data-testid={`vote-tally-${teamLabel.toLowerCase()}`}
+    >
+      <div className="text-xs text-gray-400 mb-2">Votes by size</div>
+      <ul className="flex flex-wrap gap-2" aria-label={`${teamLabel} votes by size`}>
+        {tally.map(({ value, count }) => (
+          <li
+            key={value}
+            className="flex items-center gap-1 px-2 py-1 rounded bg-gray-800 border border-gray-600 text-sm"
+            aria-label={`${count} ${count === 1 ? 'vote' : 'votes'} for ${value}`}
+          >
+            <span className="font-bold text-white">{value}</span>
+            <span className="text-gray-400">×{count}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function Discussion() {
   const { currentLobby, currentPlayer, discussionTimer } = useGameState();
@@ -56,14 +84,18 @@ export function Discussion() {
   const currentTicket = currentLobby.currentTicket;
   if (!currentTicket) return null;
 
-  // Get all players with votes, organized by team
-  const developersWithVotes = currentLobby.teams.developers
-    .filter((p: Player) => p.currentScore !== undefined)
-    .map((p: Player) => ({ ...p, score: p.currentScore! }));
-    
-  const qaWithVotes = currentLobby.teams.qa
-    .filter((p: Player) => p.currentScore !== undefined)
-    .map((p: Player) => ({ ...p, score: p.currentScore! }));
+  // Players with votes, per team, sorted by vote (lowest first, '?' last) so
+  // the people at either end who need to negotiate stand out (#14).
+  const withVotes = (players: Player[]): PlayerWithScore[] =>
+    sortByVote(
+      players
+        .filter((p: Player) => p.currentScore !== undefined)
+        .map((p: Player) => ({ ...p, score: p.currentScore! })),
+      (p) => p.score,
+    );
+
+  const developersWithVotes = withVotes(currentLobby.teams.developers);
+  const qaWithVotes = withVotes(currentLobby.teams.qa);
 
   // Check if there's consensus
   const devScores = developersWithVotes.map((p: PlayerWithScore) => p.score).filter((score): score is number => typeof score === 'number');
@@ -210,6 +242,7 @@ export function Discussion() {
                 </div>
               )}
             </div>
+            <VoteTally players={developersWithVotes} teamLabel="Developers" />
           </RetroCard>
         )}
 
@@ -248,6 +281,7 @@ export function Discussion() {
                 </div>
               )}
             </div>
+            <VoteTally players={qaWithVotes} teamLabel="QA" />
           </RetroCard>
         )}
       </div>
