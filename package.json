@@ -56,7 +56,7 @@
     "version:check": "echo \"Current version: $(node -p \"require('./package.json').version\")\""
   },
   "dependencies": {
-    "@fontsource/inter": "^5.2.8",
+    "@fontsource/inter": "^5.3.1",
     "@jridgewell/trace-mapping": "^0.3.25",
     "@radix-ui/react-accordion": "^1.3.2",
     "@radix-ui/react-alert-dialog": "^1.2.2",
@@ -87,7 +87,7 @@
     "@radix-ui/react-tooltip": "^1.4.2",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
-    "@tanstack/react-query": "^5.108.5",
+    "@tanstack/react-query": "^5.108.6",
     "@upstash/redis": "^1.41.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -125,7 +125,7 @@
     "react-dom": "~19.3.1",
     "react-haiku": "^2.4.1",
     "react-helmet-async": "^3.2.0",
-    "react-hook-form": "^7.92.0",
+    "react-hook-form": "^7.93.0",
     "react-icons": "^5.6.0",
     "react-qr-code": "^2.0.21",
     "react-router": "^8.5.3",
