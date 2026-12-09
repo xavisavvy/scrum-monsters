@@ -448,3 +448,25 @@ describe('MAINT-11 perf guardrail: render-count not increased by unsubscribed (b
     expect(renderCount).toBeGreaterThan(renderCountAfterMount);
   });
 });
+
+describe('UAT bug #2: Tab opens the controls', () => {
+  beforeEach(() => {
+    setupBattleState();
+  });
+
+  it('toggles the controls modal on Tab', () => {
+    const { queryByText, unmount } = render(<PlayerController />);
+    const pressTab = () =>
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', bubbles: true }));
+      });
+
+    expect(queryByText(/Debug Info & Controls/)).toBeNull();
+    pressTab();
+    expect(queryByText(/Debug Info & Controls/)).not.toBeNull();
+    pressTab();
+    expect(queryByText(/Debug Info & Controls/)).toBeNull();
+
+    unmount();
+  });
+});

@@ -157,33 +157,12 @@ export function BattleScreen() {
     };
   }, [currentLobby?.gamePhase]);
 
-  // Handle Tab key for Team Competition Modal.
-  // Gate on team-competition presence (not the object) so the listener only
-  // re-registers when presence flips — not on every live score update.
-  const hasTeamCompetition = Boolean(currentLobby?.teamCompetition);
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // Only open Team Stats on Tab when team-competition data actually exists
-      // (matches the TAB hint, which is gated on teamCompetition). Previously this
-      // fired in ANY battle, opening an empty scoreboard and double-handling Tab
-      // alongside PlayerController's debug/controls modal — pressing Tab in a solo
-      // battle opened two overlays at once.
-      if (
-        event.key === 'Tab' &&
-        currentLobby?.gamePhase === 'battle' &&
-        hasTeamCompetition &&
-        !showEmoteModal
-      ) {
-        event.preventDefault();
-        setShowTeamCompetitionModal(prev => !prev);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [currentLobby?.gamePhase, hasTeamCompetition, showEmoteModal]);
+  // Tab belongs to PlayerController's controls modal ("Hit Tab for controls").
+  // Team Stats opens from its button below. Two window Tab listeners raced:
+  // React flushes the first listener's state update before the next listener
+  // runs on a real key press, PlayerController re-registered its listener
+  // mid-dispatch, and its Tab handler was skipped — controls never opened in
+  // a team battle (UAT bug #2).
 
   // Handle battle emotes from other players
   useEffect(() => {
@@ -815,15 +794,17 @@ export function BattleScreen() {
         </div>
       )}
 
-      {/* Tab Key Hint - only show during battle and if team competition exists */}
+      {/* Team Stats button - only during battle and if team competition exists */}
       {currentLobby?.gamePhase === 'battle' && currentLobby?.teamCompetition && (
         <div className="absolute top-36 left-6 z-40" data-no-shoot>
-          <div className="bg-cyan-900 bg-opacity-70 rounded-lg px-3 py-2 border border-cyan-400">
-            <div className="text-cyan-200 font-bold text-sm flex items-center gap-2">
-              <span className="bg-cyan-600 px-2 py-1 rounded text-xs font-mono">TAB</span>
-              Team Stats
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowTeamCompetitionModal(true)}
+            className="bg-cyan-900 bg-opacity-70 hover:bg-opacity-90 rounded-lg px-3 py-2 border border-cyan-400 text-cyan-200 font-bold text-sm flex items-center gap-2 pointer-events-auto"
+          >
+            <span aria-hidden="true">🏆</span>
+            Team Stats
+          </button>
         </div>
       )}
 
