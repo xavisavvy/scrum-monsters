@@ -1138,7 +1138,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
                 <div>⌨️ <span className="text-yellow-400">Ctrl (L/R):</span> Shoot at boss</div>
                 <div>🌟 <span className="text-yellow-400">Q:</span> Special attack (5s cooldown)</div>
                 <div>💬 <span className="text-yellow-400">E:</span> Emote</div>
-                <div>🔧 <span className="text-yellow-400">~:</span> Toggle this modal</div>
+                <div>🔧 <span className="text-yellow-400">Tab:</span> Toggle this modal</div>
               </div>
             </div>
           </div>

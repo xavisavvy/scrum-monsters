@@ -2,7 +2,7 @@
 title: "Hit Tab for controls" throws an exception (long-standing)
 discovered: long-standing; re-flagged 2026-06-24 during Phase 47–52 UAT
 severity: medium (functional — the debug/controls overlay is the intended Tab action)
-status: PARTIAL fix applied (branch fix/uat-v6-bugs) — gated BattleScreen Tab handler on teamCompetition existing, stopping the double-modal/empty-scoreboard path. The exact throw was NOT reproduced (BattleScreen's ErrorBoundary swallows render throws — explains the "Battle System Recovered" fallback). NEEDS user's manual repro (phase + teamCompetition state + error text) to confirm the throw is eliminated.
+status: FIXED 2026-12-08 (branch fix/tab-opens-controls) — Tab now has one owner (PlayerController's controls modal); see Resolution. The reported exception was never reproduced.
 area: client / battle-phase Tab key handling
 reporter: Preston (observed manually); confirmed code paths during UAT
 ---
@@ -81,3 +81,29 @@ picker correctly showed 1,2,4,8,16,32,64,128,256). But the **TEAM DISCUSSION "up
 estimate" picker showed Fibonacci** (1,2,3,5,8,13,21). The discussion-phase re-vote picker
 may be hardcoded to Fibonacci / not reading the configured scale. Worth confirming
 separately; not related to the Tab exception.
+
+## Resolution (2026-12-08)
+
+Reproduced live in a team battle (dev server, real key presses): no exception,
+but **Tab never opened the controls**. It only toggled Team Stats.
+
+Cause: both handlers listen on `window`. For a trusted key event the browser
+runs a microtask checkpoint after each listener, so React flushed
+BattleScreen's `setShowTeamCompetitionModal` before PlayerController's
+listener ran. That re-render made PlayerController's keyboard effect remove
+and re-add its listener mid-dispatch, and a listener removed during dispatch
+is skipped. Synthetic `dispatchEvent` from a script flushes only after all
+listeners, which is why automation saw both modals open and never the bug.
+
+Decision (user, 2026-12-08): **Tab = controls**, matching the boss hint.
+- BattleScreen no longer handles Tab. The "TAB Team Stats" chip is now a
+  "Team Stats" button.
+- TeamCompetitionModal closes on Escape through a `window` listener; the old
+  overlay `onKeyDown` never fired because focus stays on the game area. Its
+  hint now reads "Press ESC or click outside to close".
+- The controls modal's "~: Toggle this modal" line now says Tab (backtick
+  opens the developer menu).
+- Guard: `client/src/components/game/tabKeyOwnership.test.ts` fails if any
+  other client file starts handling Tab.
+
+The scale-inconsistency observation above is unrelated and still unconfirmed.
