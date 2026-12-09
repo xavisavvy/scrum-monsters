@@ -50,6 +50,12 @@ updates:
       - dependency-name: "typescript"
         update-types:
           - "version-update:semver-major"
+      # ESLint 10 removed context.getFilename(), which eslint-plugin-react
+      # 7.37.x still calls (peer range stops at ^9.7), so lint crashes (#276).
+      # Remove once eslint-plugin-react lists ^10 in its eslint peer range.
+      - dependency-name: "eslint"
+        update-types:
+          - "version-update:semver-major"
     # Limit to reduce noise
     open-pull-requests-limit: 10
     # Add labels for easier filtering
