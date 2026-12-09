@@ -384,6 +384,11 @@ export class SessionManager {
     return this.lobbies.size;
   }
 
+  /** All live lobbies, read-only use (the 5s metrics tick in websocket.ts). */
+  getLobbies(): IterableIterator<Lobby> {
+    return this.lobbies.values();
+  }
+
   /**
    * Records that a lobby received client activity (called from the socket
    * gateway on every validated event). Keeps the idle-lobby reaper from

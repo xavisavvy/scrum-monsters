@@ -56,7 +56,13 @@ const WS_RATE_LIMITS: Readonly<Record<string, RateLimitConfig>> = {
   update_estimation_settings: { capacity: 20, refillPerSec: 2 },
   youtube_play: { capacity: 20, refillPerSec: 2 },
 };
-import { updateWebsocketMetrics } from "./metrics.js";
+import {
+  recordWebsocketMessageReceived,
+  recordWebsocketMessageSent,
+  updateLobbyGauges,
+  updateWebsocketMetrics,
+} from "./metrics.js";
+import { registerGameplayMetrics } from "./gameplayMetrics.js";
 import { ITEM_DEFINITIONS, type ItemType } from '../shared/itemTypes.js';
 
 type InterServerEvents = {};
@@ -279,13 +285,19 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
   // mutation, recompute the buckets on a 5s tick — well within
   // Prometheus's 15s scrape window. The recompute is O(open sockets)
   // and only touches metric state, so it's cheap.
+  // The lobby and player gauges are recomputed on the same tick, for the same
+  // reason: lobbies and players change on too many paths to instrument each.
   const websocketMetricsInterval = setInterval(() => {
     try {
       updateWebsocketMetrics(io);
+      updateLobbyGauges(sessionManager.getLobbies());
     } catch (err) {
       socketLogger.error({ err }, 'websocketMetrics recompute failed');
     }
   }, 5000);
+
+  // Damage, boss defeats and game completions, from the domain event bus.
+  registerGameplayMetrics(eventBus);
 
   io.on('connection', (socket: Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>) => {
     totalConnections++;
@@ -326,6 +338,12 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     const rateLimiter = new SocketRateLimiter(WS_RATE_LIMITS);
     const notifyCombatRejection = createCombatRejectionNotifier();
 
+    // Count every event sent to this socket, including room broadcasts: the
+    // adapter notifies each recipient's outgoing listeners.
+    socket.onAnyOutgoing((event: string) => {
+      recordWebsocketMessageSent(event);
+    });
+
     // Central validation gateway (Security: M-2). Every client event is
     // rate-checked (H-6), then validated against its schema in
     // ClientEventSchemas before the handler runs; malformed/out-of-shape
@@ -337,6 +355,9 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       handler: (data: z.infer<(typeof ClientEventSchemas)[E]>) => void,
     ): void => {
       socket.on(event as keyof ClientToServerEvents, ((raw: unknown) => {
+        // Counted before rate limiting and validation: this is traffic received.
+        // The label set is bounded: only registered event names reach here.
+        recordWebsocketMessageReceived(event as string);
         if (!isTest && !rateLimiter.allow(event as string)) {
           socketLogger.warn({ event, socketId: socket.id }, 'Rate limit exceeded for socket event');
           socket.emit('game_error', { message: 'Rate limit exceeded. Please slow down.' });
