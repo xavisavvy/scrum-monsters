@@ -91,7 +91,10 @@ jobs:
         continue-on-error: true
         uses: anchore/sbom-action@v0
         with:
-          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          # By digest, not :latest. On a self-hosted runner a bare tag can
+          # resolve to an older image left in the host's local Docker store,
+          # since buildx pushes without loading into it.
+          image: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
           format: spdx-json
           output-file: sbom.spdx.json
 
@@ -113,6 +116,7 @@ jobs:
 
     permissions:
       contents: read
+      packages: read
       security-events: write
 
     steps:
@@ -121,8 +125,16 @@ jobs:
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master
+        env:
+          # Scan the image this run pushed, straight from the registry. Scanning
+          # `:latest` let Trivy pick up a stale copy from the self-hosted
+          # runner's local Docker store (buildx never loads the new build
+          # there), so alerts reported package versions main no longer ships.
+          TRIVY_IMAGE_SRC: remote
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+          image-ref: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.build-and-push.outputs.image_digest }}
           format: "sarif"
           output: "trivy-results.sarif"
           severity: "CRITICAL,HIGH"

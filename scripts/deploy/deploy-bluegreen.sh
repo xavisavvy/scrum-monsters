@@ -120,12 +120,14 @@ deploy_bluegreen_main() {
   # state it printed an error yet exited 0, so the schema silently never applied
   # and the deploy swapped anyway. `migrate` just runs reviewed SQL and exits
   # non-zero on failure. drizzle-kit is a runtime dependency baked into the image
-  # (npm ci --omit=dev keeps it) so this resolves.
+  # (npm ci --omit=dev keeps it). Call its .bin shim directly: the runtime
+  # image ships without npm/npx. The shim exists in older images too, so a
+  # rollback to a pre-change image still migrates.
   #
   # GATE: a failed migration MUST abort the deploy BEFORE the NPM swap — never
   # promote an image whose schema did not apply. Check the exit code explicitly
   # (a bare command under `set -e` proved insufficient once — see above).
-  if ! docker compose -f "$COMPOSE_FILE" --profile "$INACTIVE" run --rm --no-deps "app-$INACTIVE" npx drizzle-kit migrate; then
+  if ! docker compose -f "$COMPOSE_FILE" --profile "$INACTIVE" run --rm --no-deps "app-$INACTIVE" node_modules/.bin/drizzle-kit migrate; then
     echo "ERROR: drizzle-kit migrate failed. Aborting WITHOUT NPM swap (old color still serving)." >&2
     stop_color "$INACTIVE" "$COMPOSE_FILE"
     return 1
