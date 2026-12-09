@@ -1,5 +1,5 @@
-import React, { useState, Suspense } from 'react';
-import { Canvas } from '@react-three/fiber';
+import React, { useCallback, useState, Suspense } from 'react';
+import { Canvas, type RootState } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import { attachWebglResilience } from '@/lib/utils/webglResilience';
 import * as THREE from 'three';
@@ -22,6 +22,7 @@ function TavernLighting() {
   }, []);
 
   React.useEffect(() => {
+    let frame = 0;
     const animateParticles = () => {
       if (particlesRef.current) {
         // Optional chain: geometry is a THREE.Points property (not present in DOM mock env)
@@ -34,10 +35,13 @@ function TavernLighting() {
           posAttr.needsUpdate = true;
         }
       }
-      requestAnimationFrame(animateParticles);
+      frame = requestAnimationFrame(animateParticles);
     };
 
     animateParticles();
+    // Without this every unmount (including a context-loss remount) leaves a
+    // loop running for the life of the page.
+    return () => cancelAnimationFrame(frame);
   }, []);
 
   return (
@@ -58,19 +62,37 @@ function TavernLighting() {
   );
 }
 
+/**
+ * How many times a dead WebGL context is replaced by remounting the Canvas
+ * before the (purely decorative) scene is dropped for the rest of the visit.
+ */
+export const MAX_CONTEXT_REMOUNTS = 2;
+
 // dpr is owned inside this component — never a controlled prop-receiver.
 // PerformanceMonitor adjusting dpr re-renders only TavernScene, not Lobby.
 // The WebGL context is NOT re-created because dpr is internal state, not a prop.
 export const TavernScene = React.memo(function TavernScene({ isMobile }: { isMobile: boolean }) {
   const [dpr, setDpr] = useState<number>(Math.min(window.devicePixelRatio, 2));
+  // Bumped when a lost context is never restored: a new key mounts a new
+  // <canvas>, which gets a new WebGL context.
+  const [canvasGeneration, setCanvasGeneration] = useState(0);
+
+  const handleCreated = useCallback((state: RootState) => {
+    attachWebglResilience(state, {
+      onRestoreTimeout: () => setCanvasGeneration((g) => g + 1),
+    });
+  }, []);
+
+  if (canvasGeneration > MAX_CONTEXT_REMOUNTS) return null;
 
   return (
     <Canvas
+      key={canvasGeneration}
       camera={{ position: [0, 2, 8], fov: 120 }}
       style={{ width: '100%', height: '100%', touchAction: 'none' }}
       dpr={dpr}
       gl={{ antialias: !isMobile, alpha: true }}
-      onCreated={attachWebglResilience}
+      onCreated={handleCreated}
     >
       <PerformanceMonitor
         onDecline={() => setDpr((d) => Math.max(d - 0.5, 1))}

@@ -1,0 +1,101 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import type { RootState } from '@react-three/fiber';
+import { attachWebglResilience, DEFAULT_RESTORE_TIMEOUT_MS } from './webglResilience';
+
+function canvasState(): { canvas: HTMLCanvasElement; state: RootState } {
+  const canvas = document.createElement('canvas');
+  return { canvas, state: { gl: { domElement: canvas } } as unknown as RootState };
+}
+
+function loseContext(canvas: HTMLCanvasElement): Event {
+  const event = new Event('webglcontextlost', { cancelable: true });
+  canvas.dispatchEvent(event);
+  return event;
+}
+
+const restoreContext = (canvas: HTMLCanvasElement) => canvas.dispatchEvent(new Event('webglcontextrestored'));
+
+describe('attachWebglResilience', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response())));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'info').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('asks the browser to restore a lost context', () => {
+    const { canvas, state } = canvasState();
+    attachWebglResilience(state);
+
+    expect(loseContext(canvas).defaultPrevented).toBe(true);
+  });
+
+  it('gives up on a context the browser never restores', () => {
+    const { canvas, state } = canvasState();
+    const onRestoreTimeout = vi.fn();
+    attachWebglResilience(state, { onRestoreTimeout });
+
+    loseContext(canvas);
+    vi.advanceTimersByTime(DEFAULT_RESTORE_TIMEOUT_MS - 1);
+    expect(onRestoreTimeout).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(onRestoreTimeout).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not give up when the context comes back in time', () => {
+    const { canvas, state } = canvasState();
+    const onRestoreTimeout = vi.fn();
+    const onRestored = vi.fn();
+    attachWebglResilience(state, { onRestoreTimeout, onRestored, restoreTimeoutMs: 1000 });
+
+    loseContext(canvas);
+    vi.advanceTimersByTime(500);
+    restoreContext(canvas);
+    vi.advanceTimersByTime(5000);
+
+    expect(onRestored).toHaveBeenCalledTimes(1);
+    expect(onRestoreTimeout).not.toHaveBeenCalled();
+  });
+
+  it('times each loss on its own', () => {
+    const { canvas, state } = canvasState();
+    const onRestoreTimeout = vi.fn();
+    attachWebglResilience(state, { onRestoreTimeout, restoreTimeoutMs: 1000 });
+
+    loseContext(canvas);
+    restoreContext(canvas);
+    loseContext(canvas);
+    vi.advanceTimersByTime(1000);
+
+    expect(onRestoreTimeout).toHaveBeenCalledTimes(1);
+  });
+
+  it('attaches its listeners once per canvas', () => {
+    const { canvas, state } = canvasState();
+    const onLost = vi.fn();
+    attachWebglResilience(state, { onLost });
+    attachWebglResilience(state, { onLost });
+
+    loseContext(canvas);
+
+    expect(onLost).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports the loss and the recovery', () => {
+    const { canvas, state } = canvasState();
+    attachWebglResilience(state);
+
+    loseContext(canvas);
+    restoreContext(canvas);
+
+    const bodies = vi.mocked(fetch).mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(bodies).toEqual([{ recovered: false }, { recovered: true }]);
+  });
+});
