@@ -7,22 +7,33 @@
  * controls modal. This guard fails if another client file starts handling it.
  */
 import { describe, it, expect } from 'vitest';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 
-const sources = import.meta.glob(['../../**/*.{ts,tsx}', '!../../**/*.test.{ts,tsx}'], {
-  query: '?raw',
-  import: 'default',
-  eager: true,
-}) as Record<string, string>;
+// Read from disk, not through import.meta.glob('?raw'): an import marks each
+// file as loaded with no code, which the coverage report counts as 0/0 lines
+// (100%) and so drops every untested file from the totals.
+const clientSrc = join(__dirname, '..', '..');
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const path = join(dir, name);
+    if (statSync(path).isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+  });
+}
+
+const sources = sourceFiles(clientSrc);
 
 describe('Tab key ownership', () => {
   it('reads the client sources', () => {
-    expect(Object.keys(sources).length).toBeGreaterThan(50);
+    expect(sources.length).toBeGreaterThan(50);
   });
 
   it('is handled only by PlayerController', () => {
-    const handlers = Object.entries(sources)
-      .filter(([, code]) => /(?:\.key|\.code)\s*===\s*['"]Tab['"]/.test(code))
-      .map(([path]) => path.split('/').pop());
+    const handlers = sources
+      .filter((path) => /(?:\.key|\.code)\s*===\s*['"]Tab['"]/.test(readFileSync(path, 'utf8')))
+      .map((path) => path.split(/[\\/]/).pop());
 
     expect(handlers).toEqual(['PlayerController.tsx']);
   });
