@@ -37,6 +37,7 @@ import { redactLobbyForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
 import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, type HandlerDeps } from './websocket.handlers.js';
 import { CombatError } from './errors/CombatErrors.js';
+import { createCombatRejectionNotifier } from './combatRejection.js';
 
 // Per-event WebSocket rate limits (Security: H-6). ONLY expensive / abusable
 // events are listed — high-frequency gameplay events (movement, charge, jump,
@@ -323,6 +324,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     // Disabled under test to keep unit/integration tests deterministic.
     const isTest = process.env.NODE_ENV === 'test';
     const rateLimiter = new SocketRateLimiter(WS_RATE_LIMITS);
+    const notifyCombatRejection = createCombatRejectionNotifier();
 
     // Central validation gateway (Security: M-2). Every client event is
     // rate-checked (H-6), then validated against its schema in
@@ -358,8 +360,10 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // exception that takes down the whole server. CombatError (and subclasses)
         // are expected domain rejections — e.g. attack_boss arriving during the
         // voting window before combat is active (CombatNotActiveError) — so log
-        // them at debug and move on. Anything else is a real bug: log it and tell
-        // the client, but keep the process alive.
+        // them at debug. The player still hears about the ones they can act on
+        // (downed, wrong class), throttled per code; see combatRejection.ts.
+        // Anything else is a real bug: log it and tell the client, but keep the
+        // process alive.
         try {
           handler(result.data as z.infer<(typeof ClientEventSchemas)[E]>);
         } catch (err) {
@@ -368,6 +372,8 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
               { event, socketId: socket.id, code: err.code, message: err.message },
               'Combat action rejected (expected domain error)',
             );
+            const notice = notifyCombatRejection(err, socket.data.playerId);
+            if (notice) socket.emit('game_error', notice);
           } else {
             socketLogger.error(
               { event, socketId: socket.id, err },

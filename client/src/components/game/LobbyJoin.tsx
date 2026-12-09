@@ -4,6 +4,7 @@ import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { PlayerNameStorage } from '@/lib/utils/playerNameStorage';
+import { usePendingRequestRecovery } from '@/lib/hooks/usePendingRequestRecovery';
 
 interface LobbyJoinProps {
   lobbyId?: string;
@@ -16,6 +17,9 @@ export function LobbyJoin({ lobbyId: initialLobbyId, onLobbyJoined }: Readonly<L
   const [isJoining, setIsJoining] = useState(false);
   const { socket, emit } = useWebSocket();
   const navigate = useNavigate();
+
+  // Unlock the button and say why if the join is rejected or never answered.
+  usePendingRequestRecovery(isJoining, () => setIsJoining(false));
 
   // Load saved player name on mount
   useEffect(() => {
