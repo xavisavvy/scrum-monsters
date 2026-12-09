@@ -210,7 +210,9 @@ describe('every declared metric is recorded somewhere', () => {
   // registered in metrics.ts must be updated by server code, either directly
   // or through a metrics.ts helper that server code calls.
   const serverDir = __dirname;
-  const metricsSource = readFileSync(join(serverDir, 'metrics.ts'), 'utf8');
+  // Normalize CRLF: Windows checkouts (core.autocrlf) would otherwise defeat
+  // the `\n}\n` helper-body match below and fail every recording-site check.
+  const metricsSource = readFileSync(join(serverDir, 'metrics.ts'), 'utf8').replace(/\r\n/g, '\n');
 
   function serverSources(dir: string): string[] {
     return readdirSync(dir).flatMap((name) => {
