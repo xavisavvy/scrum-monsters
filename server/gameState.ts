@@ -3,6 +3,7 @@ import { TeamStatsManager } from './teamStatsManager.js';
 import { createHmac, randomBytes, randomInt } from 'crypto';
 import { cacheLobby, deleteCachedLobby, deletePlayerSession, isRedisConnected } from './redis.js';
 import { gameLogger } from './logger.js';
+import { recordRoundConsensus, recordVote, recordVotingComplete } from './metrics.js';
 import type { Server as SocketIOServer } from 'socket.io';
 
 // Phase 42-02b: emit fine-grained session:phase_changed via the shared eventBus
@@ -1085,12 +1086,19 @@ export class GameStateManager {
       return null;
     }
 
+    // A resubmission in the same round changes the vote; only the first counts.
+    if (!player.hasSubmittedScore) {
+      recordVote(player.team, score);
+    }
     player.currentScore = score;
     player.hasSubmittedScore = true;
 
     // Enhanced voting logic with deadlock prevention
     const shouldAdvanceToReveal = this.checkVotingCompletion(lobby);
     if (shouldAdvanceToReveal) {
+      if (lobby.votingStartedAt) {
+        recordVotingComplete(Date.now() - lobby.votingStartedAt);
+      }
       lobby.gamePhase = 'reveal';
       // Clear any existing voting timeout
       const existingTimeout = this.votingTimeouts.get(lobby.id);
@@ -1307,6 +1315,14 @@ export class GameStateManager {
         score: qaConsensus ? (qaScoreValues[0] as number) : undefined 
       }
     };
+
+    // Consensus for the round: at least one team voted, and every team that
+    // voted agreed. A team with no number votes (absent or all "?") is skipped.
+    const devVoted = devScoreValues.length > 0;
+    const qaVoted = qaScoreValues.length > 0;
+    recordRoundConsensus(
+      (devVoted || qaVoted) && (!devVoted || devConsensus) && (!qaVoted || qaConsensus),
+    );
 
     // Transition to discussion phase to allow players to see individual votes and update them
     lobby.gamePhase = 'discussion';

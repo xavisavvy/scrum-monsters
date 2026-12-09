@@ -18,7 +18,7 @@ import {
 } from './domains/index.js';
 import { GameStateManager } from './gameState.js';
 import { redactLobbyForWire } from './events/ClientEventEmitter.js';
-import { updateWebsocketMetrics } from './metrics.js';
+import { recordLobbyCreated, updateWebsocketMetrics } from './metrics.js';
 import type { SessionManager } from './domains/SessionManager.js';
 import type { ProgressionManager } from './domains/ProgressionManager.js';
 import type { ClassMasteryManager } from './domains/ClassMasteryManager.js';
@@ -57,6 +57,8 @@ export async function handleCreateLobby(
       lobbyName,
       initialSettings as Parameters<SessionManager['createLobby']>[2],
     );
+
+    recordLobbyCreated();
 
     // Sync player-lobby mapping to gameState for battle functions
     deps.gameState.syncPlayerToLobby(lobby.hostId, lobby);

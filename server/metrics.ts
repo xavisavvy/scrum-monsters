@@ -62,7 +62,7 @@ export const activeLobbies = new Gauge({
  */
 export const activePlayers = new Gauge({
   name: "scrummonsters_active_players",
-  help: "Current number of active players",
+  help: "Current number of players in a lobby, including those within their reconnect grace period",
   registers: [metricsRegistry],
 });
 
@@ -71,7 +71,7 @@ export const activePlayers = new Gauge({
  */
 export const playersByPhase = new Gauge({
   name: "scrummonsters_players_by_phase",
-  help: "Number of players by current game phase",
+  help: "Number of players in a lobby, by the lobby's current game phase",
   labelNames: ["phase"],
   registers: [metricsRegistry],
 });
@@ -163,7 +163,7 @@ export const votesSubmitted = new Counter({
  */
 export const bossDefeated = new Counter({
   name: "scrummonsters_boss_defeated_total",
-  help: "Total number of bosses defeated",
+  help: "Total number of bosses brought to 0 HP in combat",
   registers: [metricsRegistry],
 });
 
@@ -219,7 +219,7 @@ export const damageDealt = new Histogram({
  */
 export const consensusBonusRate = new Gauge({
   name: "scrummonsters_consensus_bonus_rate",
-  help: "Rate of votes achieving consensus bonus (0-1)",
+  help: "Share of revealed voting rounds (0-1) in which every team that voted agreed, since process start",
   registers: [metricsRegistry],
 });
 
@@ -242,7 +242,7 @@ export const voteValueDistribution = new Histogram({
  */
 export const timeToConsensus = new Histogram({
   name: "scrummonsters_time_to_consensus_seconds",
-  help: "Time taken for all players to submit votes",
+  help: "Seconds from the start of voting until every player had voted",
   buckets: [5, 10, 20, 30, 60, 120, 300],
   registers: [metricsRegistry],
 });
@@ -251,18 +251,51 @@ export const timeToConsensus = new Histogram({
 // Helper Functions
 // ============================================
 
-/**
- * Update lobby metrics
- */
-export function updateLobbyMetrics(count: number): void {
-  activeLobbies.set(count);
+/** Every GamePhase value (shared/gameEvents.ts), so each phase series exists from process start. */
+const GAME_PHASES = [
+  "lobby",
+  "avatar_selection",
+  "battle",
+  "scoring",
+  "reveal",
+  "discussion",
+  "victory",
+  "next_level",
+  "game_over",
+] as const;
+
+for (const phase of GAME_PHASES) {
+  playersByPhase.labels({ phase }).set(0);
+}
+
+/** The slice of a lobby the gauges need. */
+export interface LobbyGaugeSource {
+  gamePhase: string;
+  players: readonly unknown[];
 }
 
 /**
- * Update player metrics
+ * Recompute the lobby and player gauges (active_lobbies, active_players,
+ * players_by_phase) from the live lobby list. Called on the 5s metrics tick
+ * in websocket.ts, like updateWebsocketMetrics: lobbies and players change on
+ * many code paths, and a periodic recompute can't miss one.
  */
-export function updatePlayerMetrics(count: number): void {
-  activePlayers.set(count);
+export function updateLobbyGauges(lobbies: Iterable<LobbyGaugeSource>): void {
+  let lobbyCount = 0;
+  let playerCount = 0;
+  const byPhase = new Map<string, number>(GAME_PHASES.map((phase) => [phase, 0]));
+
+  for (const lobby of lobbies) {
+    lobbyCount += 1;
+    playerCount += lobby.players.length;
+    byPhase.set(lobby.gamePhase, (byPhase.get(lobby.gamePhase) ?? 0) + lobby.players.length);
+  }
+
+  activeLobbies.set(lobbyCount);
+  activePlayers.set(playerCount);
+  for (const [phase, count] of byPhase) {
+    playersByPhase.labels({ phase }).set(count);
+  }
 }
 
 /**
@@ -320,11 +353,32 @@ export function updateWebsocketMetrics(io: WebsocketMetricsSocketIO): void {
 }
 
 /**
- * Record a vote submission
+ * Record a player's first vote in a round. An abstain ("?") counts as a vote
+ * but has no value to add to the value distribution.
  */
-export function recordVote(team: string, value: number): void {
+export function recordVote(team: string, value: number | "?"): void {
   votesSubmitted.inc({ team });
-  voteValueDistribution.observe(value);
+  if (typeof value === "number") {
+    voteValueDistribution.observe(value);
+  }
+}
+
+/** Record how long a round's voting took, from voting start until every player had voted. */
+export function recordVotingComplete(durationMs: number): void {
+  if (durationMs >= 0) {
+    timeToConsensus.observe(durationMs / 1000);
+  }
+}
+
+// Running totals behind consensusBonusRate, since process start.
+let roundsRevealed = 0;
+let roundsWithConsensus = 0;
+
+/** Record whether a revealed voting round reached consensus, and update the rate gauge. */
+export function recordRoundConsensus(reached: boolean): void {
+  roundsRevealed += 1;
+  if (reached) roundsWithConsensus += 1;
+  consensusBonusRate.set(roundsWithConsensus / roundsRevealed);
 }
 
 /**
@@ -334,14 +388,32 @@ export function recordDamage(damage: number): void {
   damageDealt.observe(damage);
 }
 
+/** Record a boss brought to 0 HP. Callers must count each boss once (see gameplayMetrics.ts). */
+export function recordBossDefeated(): void {
+  bossDefeated.inc();
+}
+
 /**
- * Record game completion
+ * Record a game reaching its end: victory (every ticket estimated) or defeat
+ * (every developer and QA player downed).
  */
 export function recordGameCompletion(victory: boolean): void {
   gamesCompleted.inc({ outcome: victory ? "victory" : "defeat" });
-  if (victory) {
-    bossDefeated.inc();
-  }
+}
+
+/** Count a client-to-server socket event. Called only for registered event names. */
+export function recordWebsocketMessageReceived(eventType: string): void {
+  websocketMessagesReceived.inc({ event_type: eventType });
+}
+
+/** Count a server-to-client socket event, once per receiving socket. */
+export function recordWebsocketMessageSent(eventType: string): void {
+  websocketMessagesSent.inc({ event_type: eventType });
+}
+
+/** Count a lobby created. */
+export function recordLobbyCreated(): void {
+  lobbiesCreated.inc();
 }
 
 /**
