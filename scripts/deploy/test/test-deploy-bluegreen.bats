@@ -199,6 +199,6 @@ STUB
   run deploy_bluegreen_main
   [ "$status" -eq 0 ]
   grep -q -- 'up -d --no-deps app-green' "$TMPBIN/docker.log"
-  grep -q -- 'run --rm --no-deps app-green npx drizzle-kit migrate' "$TMPBIN/docker.log"
+  grep -q -- 'run --rm --no-deps app-green node_modules/.bin/drizzle-kit migrate' "$TMPBIN/docker.log"
   ! grep -E -- ' up -d app-' "$TMPBIN/docker.log"
 }
