@@ -18,6 +18,12 @@
  * created) when the context is restored, so for the common case no extra
  * work is required after preventDefault(). App-managed GPU resources held
  * outside R3F's reconciler would still need manual re-upload.
+ *
+ * preventDefault() only *requests* restoration. Under real GPU pressure the
+ * browser may never send `webglcontextrestored` (seen live: a loss counted
+ * as recovered="false" with no recovered="true", and a canvas that stayed
+ * dead until reload). Pass `onRestoreTimeout` to find out when that
+ * happens, and remount the Canvas there: a new canvas gets a new context.
  */
 import type { RootState } from '@react-three/fiber';
 
@@ -32,7 +38,17 @@ export interface WebglResilienceOptions {
   onLost?: (event: WebGLContextEvent) => void;
   /** Optional callback fired when the GL context is restored. */
   onRestored?: () => void;
+  /**
+   * Optional callback fired when a lost context has not been restored within
+   * `restoreTimeoutMs`. The context is then assumed dead for good; remounting
+   * the Canvas (e.g. by changing its `key`) is the usual recovery.
+   */
+  onRestoreTimeout?: () => void;
+  /** How long to wait for `webglcontextrestored`. Default 5000 ms. */
+  restoreTimeoutMs?: number;
 }
+
+export const DEFAULT_RESTORE_TIMEOUT_MS = 5000;
 
 /**
  * Attach `webglcontextlost`/`webglcontextrestored` handlers to the Canvas's
@@ -58,12 +74,22 @@ export function attachWebglResilience(
   // Track loss/restore pairs so the telemetry counter can report whether
   // the context actually came back vs. stayed dead. Bound to this canvas.
   let outstandingLoss = false;
+  let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+  const { onRestoreTimeout, restoreTimeoutMs = DEFAULT_RESTORE_TIMEOUT_MS } = options;
 
   canvas.addEventListener('webglcontextlost', (event) => {
     // Critical: tells the browser we want to recover. Without this the
     // context will NEVER be restored by the UA.
     event.preventDefault();
     outstandingLoss = true;
+    if (onRestoreTimeout) {
+      clearTimeout(restoreTimer);
+      restoreTimer = setTimeout(() => {
+        if (!outstandingLoss) return;
+        console.warn(`[webgl] context not restored after ${restoreTimeoutMs} ms — giving up on it`);
+        onRestoreTimeout();
+      }, restoreTimeoutMs);
+    }
     console.warn('[webgl] context lost — recovery requested');
     options.onLost?.(event as WebGLContextEvent);
     // Fire-and-forget telemetry: increments
@@ -73,6 +99,7 @@ export function attachWebglResilience(
   });
 
   canvas.addEventListener('webglcontextrestored', () => {
+    clearTimeout(restoreTimer);
     // eslint-disable-next-line no-console
     console.info('[webgl] context restored');
     // R3F re-uploads its managed resources automatically. App-managed
