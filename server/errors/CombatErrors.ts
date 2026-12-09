@@ -38,10 +38,13 @@ export class CombatNotActiveError extends CombatError {
  */
 export class PlayerNotInCombatError extends CombatError {
   public readonly playerId: string;
+  /** The player's combat state when rejected; undefined when they have no combat entry at all. */
+  public readonly combatState?: string;
 
-  constructor(playerId: string) {
+  constructor(playerId: string, combatState?: string) {
     super('PLAYER_NOT_IN_COMBAT', `Player '${playerId}' is not in combat (may be downed or ghost)`);
     this.playerId = playerId;
+    this.combatState = combatState;
     this.name = 'PlayerNotInCombatError';
     Object.setPrototypeOf(this, PlayerNotInCombatError.prototype);
   }

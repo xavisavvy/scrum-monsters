@@ -217,14 +217,19 @@ export default function GamePage() {
       setLobby(lobby);
     });
 
-    socket.on('game_error', ({ message }) => {
+    socket.on('game_error', ({ message, code }) => {
       setError(message);
-      toast.error(message);
+      // Coded errors (e.g. a downed player's rejected attacks) reuse one toast
+      // per code, so repeats replace it instead of stacking.
+      toast.error(message, code ? { id: `game-error-${code}` } : undefined);
       setTimeout(() => setError(null), 100);
 
       if (message.toLowerCase().includes('lobby not found')) {
         LastLobbyStorage.clearLastLobby();
-        setIsAttemptingJoin(false);
+        // Leave isAttemptingJoin set: clearing it re-ran the auto-join effect
+        // before the navigation landed, re-emitting join_lobby for the missing
+        // lobby in a loop (a toast per attempt, until the rate limiter
+        // tripped). The page is leaving, and its state goes with it.
         navigate('/play');
       }
     });

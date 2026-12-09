@@ -543,7 +543,7 @@ export class CombatManager {
     // Check player is in combat and fighting
     const playerState = combatState.players.get(playerId);
     if (!playerState || playerState.combatState !== 'fighting') {
-      throw new PlayerNotInCombatError(playerId);
+      throw new PlayerNotInCombatError(playerId, playerState?.combatState);
     }
 
     // Get player class and mastery multiplier
@@ -872,7 +872,7 @@ export class CombatManager {
     // Check player is fighting
     const playerState = combatState.players.get(playerId);
     if (!playerState || playerState.combatState !== 'fighting') {
-      throw new PlayerNotInCombatError(playerId);
+      throw new PlayerNotInCombatError(playerId, playerState?.combatState);
     }
 
     // Check minion exists and is alive
@@ -1410,7 +1410,7 @@ export class CombatManager {
 
     // Check healer is fighting
     if (healerState.combatState !== 'fighting') {
-      throw new PlayerNotInCombatError(healerId);
+      throw new PlayerNotInCombatError(healerId, healerState.combatState);
     }
 
     // Validate healer class
@@ -1429,7 +1429,7 @@ export class CombatManager {
 
     // Check target is fighting
     if (targetState.combatState !== 'fighting') {
-      throw new PlayerNotInCombatError(targetId);
+      throw new PlayerNotInCombatError(targetId, targetState.combatState);
     }
 
     // Heal target, capped at maxHp
@@ -1472,7 +1472,7 @@ export class CombatManager {
 
     const healerState = combatState.players.get(healerId);
     if (!healerState || healerState.combatState !== 'fighting') {
-      throw new PlayerNotInCombatError(healerId);
+      throw new PlayerNotInCombatError(healerId, healerState?.combatState);
     }
 
     // heal_party is the cleric's ability — validate the caller is a cleric.

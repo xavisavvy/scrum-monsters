@@ -6,6 +6,7 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { LobbySettingsStorage } from '@/lib/utils/lobbySettingsStorage';
 import { FavoriteRoomsStorage } from '@/lib/utils/favoriteRoomsStorage';
 import { PlayerNameStorage } from '@/lib/utils/playerNameStorage';
+import { usePendingRequestRecovery } from '@/lib/hooks/usePendingRequestRecovery';
 
 interface RoomJoinProps {
   roomId: string;
@@ -19,6 +20,9 @@ export function RoomJoin({ roomId, onLobbyCreatedOrJoined }: Readonly<RoomJoinPr
   const [isProcessing, setIsProcessing] = useState(false);
   const { emit, socket } = useWebSocket();
   const navigate = useNavigate();
+
+  // Unlock the form and say why if the create or join is rejected or never answered.
+  usePendingRequestRecovery(isProcessing, () => setIsProcessing(false));
 
   // Normalize room ID for display
   const displayRoomId = roomId.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
