@@ -9,9 +9,20 @@ type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 /** A wire payload from any server event — narrowed by the receiving handler. */
 type WirePayload = Record<string, unknown> & { seq: number };
 
+/**
+ * A buffered event. `delivered` marks one whose listeners already ran live but
+ * that none of them sequenced (plain socket.on, or no listener at all): the
+ * drain steps over it without re-applying it.
+ */
+interface PendingEvent {
+  event: string;
+  data: Record<string, unknown>;
+  delivered?: boolean;
+}
+
 interface EventSyncState {
   lastSeq: number;
-  pendingEvents: Map<number, { event: string; data: Record<string, unknown> }>;
+  pendingEvents: Map<number, PendingEvent>;
   isRecovering: boolean;
   pendingOptimistic: Map<string, unknown>;
   /**
@@ -25,6 +36,12 @@ interface EventSyncState {
 
   // Event processing and recovery
   handleEvent: (event: string, data: WirePayload, socket: TypedSocket) => boolean;
+  /**
+   * Call after every listener of a sequenced event has run. If none of them
+   * sequenced it (handleEvent), consume its seq here so it can't leave a gap
+   * that stalls every later event.
+   */
+  noteDelivered: (event: string, data: unknown, socket: TypedSocket) => void;
   processEventQueue: () => void;
   requestMissedEvents: (socket: TypedSocket, lastSeq: number) => void;
   handleMissedEventsReplay: (events: Array<{ event: string; data: { seq?: number } & Record<string, unknown> }>) => void;
@@ -80,6 +97,30 @@ export const useEventSync = create<EventSyncState>()(
       return true; // Event processed successfully
     },
 
+    noteDelivered: (event: string, data: unknown, socket: TypedSocket) => {
+      const seq = (data as { seq?: unknown } | null | undefined)?.seq;
+      if (typeof seq !== 'number') return;
+      const { lastSeq, pendingEvents } = get();
+
+      // A sequence-aware listener applied it, or buffered it behind a gap.
+      if (seq <= lastSeq || pendingEvents.has(seq)) return;
+
+      if (seq === lastSeq + 1) {
+        set({ lastSeq: seq });
+        get().processEventQueue();
+        return;
+      }
+
+      // Arrived behind a gap and no listener buffered it: hold its place so
+      // the drain can step over it once the gap fills, without re-applying.
+      const payload: Record<string, unknown> = { ...(data as Record<string, unknown>) };
+      delete payload.seq;
+      const newPendingEvents = new Map(pendingEvents);
+      newPendingEvents.set(seq, { event, data: payload, delivered: true });
+      set({ pendingEvents: newPendingEvents });
+      get().requestMissedEvents(socket, lastSeq);
+    },
+
     processEventQueue: () => {
       const { replayDispatch, isDraining } = get();
 
@@ -109,14 +150,20 @@ export const useEventSync = create<EventSyncState>()(
           const entry = pendingEvents.get(lastSeq + 1);
           if (!entry) break;
 
+          const seq = lastSeq + 1;
           // Remove BEFORE re-dispatch so the handler's handleEvent sees this as
           // the next in-order event (seq === lastSeq + 1), advances, and applies.
           const newPendingEvents = new Map(pendingEvents);
-          newPendingEvents.delete(lastSeq + 1);
+          newPendingEvents.delete(seq);
           set({ pendingEvents: newPendingEvents });
 
-          // Re-attach the seq stripped at buffer time (storage contract).
-          replayDispatch(entry.event, { ...entry.data, seq: lastSeq + 1 });
+          // Already applied live by listeners that don't sequence it: just step over.
+          if (!entry.delivered) {
+            // Re-attach the seq stripped at buffer time (storage contract).
+            replayDispatch(entry.event, { ...entry.data, seq });
+          }
+          // No listener sequenced it: consume its seq, or the drain stops here.
+          if (get().lastSeq < seq) set({ lastSeq: seq });
         }
       } finally {
         set({ isDraining: false });
@@ -153,8 +200,22 @@ export const useEventSync = create<EventSyncState>()(
         if (seq <= lastSeq) continue; // already applied
 
         if (seq === lastSeq + 1 && replayDispatch) {
-          // In order: re-apply (the wire payload already carries its seq).
-          replayDispatch(evt.event, evt.data);
+          const held = get().pendingEvents.get(seq);
+          if (held) {
+            const newPendingEvents = new Map(get().pendingEvents);
+            newPendingEvents.delete(seq);
+            set({ pendingEvents: newPendingEvents });
+          }
+          // In order: re-apply (the wire payload already carries its seq),
+          // unless its listeners already ran live.
+          if (!held?.delivered) {
+            replayDispatch(evt.event, evt.data);
+          }
+          // No listener sequenced it: consume its seq so later events can apply.
+          if (get().lastSeq < seq) set({ lastSeq: seq });
+        } else if (get().pendingEvents.get(seq)?.delivered) {
+          // Keep the delivered placeholder: its listeners already ran live.
+          continue;
         } else {
           // Still gapped (or no dispatcher): buffer for the drain below. Strip
           // seq to match the storage contract used by handleEvent.

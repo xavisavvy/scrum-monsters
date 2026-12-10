@@ -14,6 +14,9 @@ export type TypedClientSocket = Socket<ServerToClientEvents, ClientToServerEvent
  * All events go through sequence tracking and gap detection.
  * State updates only occur when events are successfully processed.
  */
+/** The onAny listener that consumes seqs no event listener sequenced. */
+let seqBookkeeper: ((event: string, data: unknown) => void) | null = null;
+
 export function setupEventHandlers(socket: TypedClientSocket): void {
   // ============================================================================
   // SESSION DOMAIN EVENTS
@@ -801,6 +804,20 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     const emitter = socket as unknown as { listeners(ev: string): Array<(payload: unknown) => void> };
     emitter.listeners(event).forEach((fn) => fn(data));
   });
+
+  // Sequenced events whose listeners don't call handleEvent (progression,
+  // class mastery, items, abilities, combos) or that have no listener at all
+  // (combat:player_entered_battle) still take a lobby seq. Unconsumed, the
+  // next sequenced event looks like a gap, and recovery can't step past it, so
+  // every later event stays buffered and the lobby stops updating (UAT bug #8
+  // follow-on). onAny runs before the event's own listeners; the microtask
+  // runs after them and consumes the seq only if none of them did.
+  if (seqBookkeeper) socket.offAny(seqBookkeeper);
+  seqBookkeeper = (event: string, data: unknown) => {
+    if (event.startsWith('system:')) return;
+    queueMicrotask(() => useEventSync.getState().noteDelivered(event, data, socket));
+  };
+  socket.onAny(seqBookkeeper);
 }
 
 /**
@@ -833,6 +850,11 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('youtube_stop_synced');
   socket.off('system:full_state');
   socket.off('system:missed_events');
+
+  if (seqBookkeeper) {
+    socket.offAny(seqBookkeeper);
+    seqBookkeeper = null;
+  }
 
   // Council H1: drop the recovery re-dispatch bridge — its closure captures
   // this socket, so clear it to avoid re-applying through a torn-down socket.

@@ -16,19 +16,38 @@ import { useGameState } from '../stores/useGameState';
 
 type Handler = (data: unknown) => void;
 
-function makeMockSocket(): { socket: any; handlers: Map<string, Handler> } {
+type AnyHandler = (event: string, data: unknown) => void;
+
+function makeMockSocket(): {
+  socket: any;
+  handlers: Map<string, Handler>;
+  /** Deliver an incoming event as socket.io-client does: onAny listeners first, then the event's own. */
+  deliver: (event: string, data: unknown) => void;
+} {
   const handlers = new Map<string, Handler>();
+  const anyHandlers: AnyHandler[] = [];
   const socket = {
     on: vi.fn((event: string, handler: Handler) => {
       handlers.set(event, handler);
     }),
     off: vi.fn(),
+    onAny: vi.fn((handler: AnyHandler) => {
+      anyHandlers.push(handler);
+    }),
+    offAny: vi.fn((handler: AnyHandler) => {
+      const i = anyHandlers.indexOf(handler);
+      if (i >= 0) anyHandlers.splice(i, 1);
+    }),
     emit: vi.fn(),
     // Mirrors socket.io-client Emitter.listeners — used by the H1 recovery
     // re-dispatch bridge to re-apply buffered/missed events.
     listeners: vi.fn((event: string) => (handlers.has(event) ? [handlers.get(event)!] : [])),
   };
-  return { socket, handlers };
+  const deliver = (event: string, data: unknown) => {
+    anyHandlers.slice().forEach((fn) => fn(event, data));
+    handlers.get(event)?.(data);
+  };
+  return { socket, handlers, deliver };
 }
 
 function seedBoss(): Boss {
@@ -638,6 +657,7 @@ describe('MAINT-09: teardownEventHandlers parity — every on() has a matching o
     const offCalls = new Set<string>();
     const teardownSocket = {
       off: vi.fn((event: string) => { offCalls.add(event); }),
+      offAny: vi.fn(),
     } as any;
 
     teardownEventHandlers(teardownSocket);
@@ -646,6 +666,10 @@ describe('MAINT-09: teardownEventHandlers parity — every on() has a matching o
     for (const event of registeredEvents) {
       expect(offCalls.has(event), `event '${event}' registered by setupEventHandlers but NOT torn down`).toBe(true);
     }
+    // ...and so must the onAny seq bookkeeper
+    const anyListener = socket.onAny.mock.calls[0]?.[0];
+    expect(anyListener).toBeTypeOf('function');
+    expect(teardownSocket.offAny).toHaveBeenCalledWith(anyListener);
   });
 });
 
@@ -751,5 +775,90 @@ describe('session:player_joined dedup (duplicate-player regression)', () => {
     const players = useGameState.getState().currentLobby!.players;
     expect(players.filter(p => p.id === 'p-1')).toHaveLength(1);
     expect(useGameState.getState().currentLobby!.teams.developers.filter(p => p.id === 'p-1')).toHaveLength(1);
+  });
+});
+
+describe('sequenced events no listener sequences can\'t stall the lobby (UAT bug #8 follow-on)', () => {
+  const flush = () => new Promise<void>((r) => queueMicrotask(r));
+
+  function lobbyWithVoters(): Lobby {
+    return {
+      ...seedLobby(seedBoss()),
+      players: [
+        { id: 'p1', name: 'Mira', team: 'developers', hasSubmittedScore: false },
+        { id: 'p2', name: 'Preston', team: 'qa', hasSubmittedScore: false },
+      ],
+    } as unknown as Lobby;
+  }
+
+  const voted = (id: string) =>
+    useGameState.getState().currentLobby!.players.find((p) => p.id === id)!.hasSubmittedScore;
+
+  beforeEach(() => {
+    useEventSync.getState().reset();
+    useGameState.setState({ currentLobby: null, currentBoss: null });
+  });
+
+  it('consumes the seq of an event with no listener, so the next event applies live', async () => {
+    const { socket, deliver } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: lobbyWithVoters() });
+
+    deliver('combat:player_entered_battle', { playerId: 'p2', seq: 1, timestamp: 1 });
+    await flush();
+    deliver('estimation:vote_cast', { playerId: 'p2', team: 'qa', hasVoted: true, seq: 2, timestamp: 2 });
+    await flush();
+
+    expect(useEventSync.getState().lastSeq).toBe(2);
+    expect(voted('p2')).toBe(true);
+    expect(socket.emit).not.toHaveBeenCalledWith('request_missed_events', expect.anything());
+  });
+
+  it('recovery steps over a missed event no listener sequences (the live stall)', async () => {
+    const { socket, deliver } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: lobbyWithVoters() });
+
+    // seq 1 is lost; seq 2 (a vote) arrives behind the gap and is buffered.
+    deliver('estimation:vote_cast', { playerId: 'p2', team: 'qa', hasVoted: true, seq: 2, timestamp: 2 });
+    await flush();
+    expect(voted('p2')).toBe(false);
+
+    // The server replays 1 (no client listener sequences it) and 2.
+    deliver('system:missed_events', {
+      events: [
+        { event: 'class_mastery:xp_awarded', data: { playerId: 'p2', seq: 1 } },
+        { event: 'estimation:vote_cast', data: { playerId: 'p2', team: 'qa', hasVoted: true, seq: 2 } },
+      ],
+    });
+    await flush();
+
+    expect(useEventSync.getState().lastSeq).toBe(2);
+    expect(voted('p2')).toBe(true);
+  });
+
+  it('does not re-apply an event whose plain listener already ran live behind a gap', async () => {
+    const { socket, handlers, deliver } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: lobbyWithVoters() });
+    const plain = vi.fn();
+    handlers.set('progression:xp_awarded', plain); // a listener that doesn't sequence
+
+    // seq 1 is lost; seq 2 reaches its plain listener live.
+    deliver('progression:xp_awarded', { playerId: 'p1', amount: 10, seq: 2 });
+    await flush();
+    expect(plain).toHaveBeenCalledTimes(1);
+
+    deliver('system:missed_events', {
+      events: [
+        { event: 'estimation:vote_cast', data: { playerId: 'p1', team: 'developers', hasVoted: true, seq: 1 } },
+        { event: 'progression:xp_awarded', data: { playerId: 'p1', amount: 10, seq: 2 } },
+      ],
+    });
+    await flush();
+
+    expect(useEventSync.getState().lastSeq).toBe(2);
+    expect(voted('p1')).toBe(true);
+    expect(plain).toHaveBeenCalledTimes(1);
   });
 });
