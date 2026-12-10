@@ -3,7 +3,7 @@ status: testing
 phase: 47-52 (v6.0 Maintainability sweep)
 source: [47-*-SUMMARY.md, 48-*-SUMMARY.md, 49-*-SUMMARY.md, 50-*-SUMMARY.md, 51-*-SUMMARY.md, 52-*-SUMMARY.md]
 started: 2026-06-24T11:00:00Z
-updated: 2026-12-09T00:00:00Z
+updated: 2026-12-10T00:00:00Z
 ---
 
 ## Current Test
@@ -72,18 +72,20 @@ reported: "2026-12-09 visual walkthrough stop 2 (52-WALKTHROUGH.md). Phase trans
 
 ### 12. Healer-only revival enforcement
 expected: Only healer classes can revive a downed teammate; a non-healer attempting revival is rejected (no revive happens). (Phase 50 RevivalNotAllowedError hardening.)
-result: NOT VERIFIED via automation — requires a downed teammate + a healer-class reviver + a non-healer rejection attempt. P2 auto-assigned Warrior (couldn't pick Cleric — see Test 6 secondary note), and no player was downed in the single-ticket battle. Server-side RevivalNotAllowedError unit tests pass per 52-VERIFICATION; live enforcement needs manual spot-check with a Cleric.
+result: blocked
+blocked_by: bug #8
+notes: Walkthrough stop 3 (2026-12-10) had a Cleric (Preston) and a Warrior (Mira) in battle, but no one can be downed: a vote never starts the boss's attacks (bug #8). Revive and the healer-only rejection can't be reached in live play until that is fixed. Server-side RevivalNotAllowedError unit tests pass per 52-VERIFICATION.
 
 ## Summary
 
 total: 12
 passed: 9            # Tests 1, 2, 3, 4, 5, 6, 9, 10, 11 — fully verified (11 after fix c64b0d3)
 partial: 0
-not_verified: 1     # Test 12 — combat/class/healer setup not drivable headlessly
-blocked: 2          # Tests 7, 8 — mastery-tier abilities need class XP a guest cannot reach
-issues: 6           # bugs/leads found (see Bugs Found)
+not_verified: 0
+blocked: 3          # Tests 7, 8 — mastery-tier abilities need class XP a guest cannot reach; Test 12 — bug #8 (boss never attacks)
+issues: 7           # bugs/leads found (see Bugs Found)
 skipped: 0
-updated: 2026-12-09
+updated: 2026-12-10
 
 # Verification re-run after fixes (branch fix/uat-v6-bugs):
 #   - Bug #1 (remote avatar) FIXED + verified live: remote renders on join w/o moving.
@@ -214,7 +216,32 @@ updated: 2026-12-09
    gets Choose Your Avatar and a full battle screen (`wt-joiner-fixed-avatar-select.png`,
    `wt-mira-battle-fixed.png`).
 
+8. **Votes never reach the server's domain managers, so the boss never attacks** (major, found
+   2026-12-10 at walkthrough stop 3). The live `submit_score` handler (`server/websocket.ts`, added
+   in #130 / `50c7f5b`) sends `estimation:vote_cast` straight to clients with `emitFineGrained`.
+   Nothing puts it on the server `eventBus`: `EstimationManager.castVote`, the only emitter, has no
+   callers outside tests. Four managers subscribe to it and so never run:
+     - `CombatManager.handleVoteCast`: the only caller of `startBossAttackLoop`. The boss never
+       attacks, so no player can be downed, so revive and heal-on-downed are unreachable in live play.
+     - `ClassMasteryManager.handleVoteCast`: no class XP for votes (bears on blocked Tests 7 and 8).
+     - `ProgressionManager.handleVoteCast`: no vote XP.
+     - `StatsTracker.handleVoteCast`: `totalVotes` and the voter set stay empty.
+   Live evidence: Mira voted 3 on UAT-1 at 14:18Z; over 60s later both players were at 100/100 HP
+   and neither client had received a single `combat:*` event (base attack interval is 5s).
+   Screenshot: `wt-stop3-mira-voted-no-boss-attacks.png`.
+   Fix shape: emit `estimation:vote_cast` on the `eventBus` in `submit_score` (the
+   `ClientEventEmitter` bridge already forwards it to clients, so the direct `emitFineGrained`
+   would go), plus a test that a live vote starts the boss attack loop.
+
 ## Gaps / Outstanding
+
+- truth: "A vote starts the boss's attacks, so players can be downed and revived"
+  status: failed
+  reason: "submit_score emits estimation:vote_cast to clients only; the server eventBus never sees it, so CombatManager never starts the boss attack loop (and class XP, vote XP and vote stats are skipped too)"
+  severity: major
+  test: 12
+  artifacts: [server/websocket.ts, server/domains/CombatManager.ts, server/domains/EstimationManager.ts]
+  missing: ["eventBus.emit('estimation:vote_cast') on the live submit_score path", "test that a live vote starts the boss attack loop"]
 
 - truth: "Projectiles render at correct on-screen positions on every client"
   status: resolved

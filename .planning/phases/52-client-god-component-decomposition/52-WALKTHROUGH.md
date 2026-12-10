@@ -21,7 +21,7 @@
 |---|--------|----------------------|----------|---------|
 | 1 | Joiner's battle view (bug found) | Mira joins via /play > Join Battle > code, host starts the battle | "Fix it" | `c3c5de3` (joiner's player set from the global lobby_sync handler; regression test). Verified: joiner gets Choose Your Avatar, then a full battle screen |
 | 2 | Projectiles, both views (Test 11) | Each player fires (Ctrl) in battle; DOM track of every projectile on both clients | "Fix it" | `c64b0d3`: relayed shots start at the shooter's drawn avatar; one Ctrl path whatever the focus; held-key guards as refs. Re-verified in both views (UAT test 11) |
-| 3 | Cleric revives a downed Warrior (Test 12) | Mira downed by the boss, Preston revives | | |
+| 3 | Cleric revives a downed Warrior (Test 12), blocked | Mira votes on UAT-1 to start the boss's attacks; event loggers on both clients | | Blocked by UAT bug #8: a vote never reaches the server `eventBus`, so the boss never attacks and no one can be downed. 60s+ after Mira's vote: 100/100 HP, zero `combat:*` events. `wt-stop3-mira-voted-no-boss-attacks.png` |
 | 4 | Non-healer revive is rejected (Test 12) | Preston downed, Mira tries to revive | | |
 
 ## Notes
@@ -38,3 +38,8 @@
 - **Ctrl in the Browser pane** arrives with an empty `key`/`code`, so a real Ctrl press there fires nothing. Test-browser
   artifact, not a game bug: fire Preston's shots with a dispatched `ControlLeft` keydown.
 - **Host moved on reload.** After Preston reloaded, Mira's bar showed ABANDON QUEST / HOST. Not investigated.
+- **A player who rejoins mid-battle isn't in combat (stop 3).** Preston's reload gave him a new player id
+  (`b312…`), but combat for the ticket was set up with his old one (`095c…`), and nothing adds a rejoining
+  player to `CombatManager`. Mira's client still lists the old id in `playerCombatStates`. Until the next
+  ticket re-creates combat, his attacks, heals and revives would be rejected as "not in combat". Same reload
+  that moved host to Mira. Not investigated further.
