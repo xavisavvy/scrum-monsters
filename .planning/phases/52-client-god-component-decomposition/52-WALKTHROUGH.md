@@ -20,7 +20,7 @@
 | # | Screen | Route / how to reach | Feedback | Outcome |
 |---|--------|----------------------|----------|---------|
 | 1 | Joiner's battle view (bug found) | Mira joins via /play > Join Battle > code, host starts the battle | "Fix it" | `c3c5de3` (joiner's player set from the global lobby_sync handler; regression test). Verified: joiner gets Choose Your Avatar, then a full battle screen |
-| 2 | Projectiles, both views (Test 11) | Preston fires (Ctrl) in battle; Mira's view checked | | |
+| 2 | Projectiles, both views (Test 11) | Each player fires (Ctrl) in battle; DOM track of every projectile on both clients | "Fix it" | `c64b0d3`: relayed shots start at the shooter's drawn avatar; one Ctrl path whatever the focus; held-key guards as refs. Re-verified in both views (UAT test 11) |
 | 3 | Cleric revives a downed Warrior (Test 12) | Mira downed by the boss, Preston revives | | |
 | 4 | Non-healer revive is rejected (Test 12) | Preston downed, Mira tries to revive | | |
 
@@ -35,3 +35,6 @@
 - **Hidden browser pane throttles rAF** to about 1 fps, so projectile animations crawl while the pane is hidden.
   Positions are still correct.
 - Dev server now starts muted (`5a61967`, user request mid-walkthrough).
+- **Ctrl in the Browser pane** arrives with an empty `key`/`code`, so a real Ctrl press there fires nothing. Test-browser
+  artifact, not a game bug: fire Preston's shots with a dispatched `ControlLeft` keydown.
+- **Host moved on reload.** After Preston reloaded, Mira's bar showed ABANDON QUEST / HOST. Not investigated.

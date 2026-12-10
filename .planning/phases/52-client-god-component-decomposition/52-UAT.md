@@ -66,7 +66,9 @@ result: PASS — 2 players, 3 team transitions exercised (Mira→QA, Preston→S
 
 ### 11. Boss combat — attacks land, projectiles render, HP decrements
 expected: Player basic attacks and abilities hit the boss; projectiles render at correct on-screen positions; boss HP decreases and phase transitions fire at the right thresholds. (Phase 49 dropped-boss-attack fix + Phase 51 coordinate helpers.)
-result: PARTIAL — Battle started cleanly (Sprint Demon 141/141 HP, Phase 1 of 1), estimation→discussion→VICTORY transitions all fired correctly and the boss was defeated on estimation completion (8 story points). KEY LEARNING: boss HP/defeat is estimation-driven, not the shooting mechanic — Ctrl/click/Q shooting + projectiles are a cosmetic overlay and did NOT decrement boss HP (expected, per the model). Projectile on-screen positioning (Phase 51 coord helpers) was not visually captured this run. Phase transitions = PASS; projectile-render spot-check recommended manually.
+result: pass
+fixed: c64b0d3
+reported: "2026-12-09 visual walkthrough stop 2 (52-WALKTHROUGH.md). Phase transitions passed earlier. Own shots render right on both clients (Preston 💫 and Mira ⚔️ leave their own avatar and fly to the boss; boss HP drops, +15 XP; wt-stop2-mira-own-shot.png). Cross-client is wrong in two ways: (a) a relayed shot starts mid-air when the two windows differ in shape — Preston (1665x1692) fired from 89% down his screen, Mira (1045x1087) drew it starting 54% down, about 240px above Preston on her screen. Avatars are placed in screen space (from the window bottom) but relayed projectiles go through the 1920x1080 letterboxed world (useViewport worldToScreen), and Phase 51 worldToPercent now clamps out-of-world starts to the edge. (b) Which path a shot takes depends on focus: with the game area focused, Ctrl goes through the battle-phase onKeyDown (mode direct) and sends only attack_boss, so the other player sees just a 💥 at the boss, no flight; with focus elsewhere the window keydown (mode projectile) sends player_projectile. Also seen: a real Ctrl press in the Browser pane fired nothing for Preston — confirmed a test-browser artifact (the pane sends Ctrl with empty key/code). FIXED in c64b0d3: receivers start a relayed shot at the shooter's avatar as drawn on their own screen (shared avatarScreenBox), the focused-div Ctrl handler is gone, and the held-key guards are refs. Re-verified 2026-12-10: Mira's Ctrl with the battlefield focused now relays player_projectile, and her ⚔️ starts on her avatar on Preston's screen (825,1524 vs avatar 812,1522); Preston's 💫 starts on his avatar on Mira's screen (546,919 vs 532,917; was 588, ~330px above)."
 
 ### 12. Healer-only revival enforcement
 expected: Only healer classes can revive a downed teammate; a non-healer attempting revival is rejected (no revive happens). (Phase 50 RevivalNotAllowedError hardening.)
@@ -75,8 +77,8 @@ result: NOT VERIFIED via automation — requires a downed teammate + a healer-cl
 ## Summary
 
 total: 12
-passed: 8            # Tests 1, 2, 3, 4, 5, 6, 9, 10 — fully verified
-partial: 1          # Test 11 (transitions ok, projectiles pending)
+passed: 9            # Tests 1, 2, 3, 4, 5, 6, 9, 10, 11 — fully verified (11 after fix c64b0d3)
+partial: 0
 not_verified: 1     # Test 12 — combat/class/healer setup not drivable headlessly
 blocked: 2          # Tests 7, 8 — mastery-tier abilities need class XP a guest cannot reach
 issues: 6           # bugs/leads found (see Bugs Found)
@@ -213,6 +215,15 @@ updated: 2026-12-09
    `wt-mira-battle-fixed.png`).
 
 ## Gaps / Outstanding
+
+- truth: "Projectiles render at correct on-screen positions on every client"
+  status: resolved
+  resolved_by: c64b0d3
+  reason: "Relayed shots start mid-air on windows that aren't 16:9 (screen-space avatars vs letterboxed world coords), and focus decides whether a shot is relayed as a flight or only as a boss hit"
+  severity: major
+  test: 11
+  artifacts: [client/src/components/game/PlayerController.tsx, client/src/lib/hooks/useViewport.ts]
+  missing: []
 
 - ~~**60fps React DevTools Profiler** (Test 3)~~ — CLOSED 2026-08-04. Manual profiler pass
   completed against dev server :5002; all four render-scope sub-gates + FPS held. This was
