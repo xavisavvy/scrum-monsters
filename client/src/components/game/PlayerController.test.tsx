@@ -15,8 +15,13 @@ vi.mock('./PlayerCharacter', () => ({
   PlayerCharacter: () => <div data-testid="player-character" />,
 }));
 
+// Records every projectiles prop so tests can see what each ProjectileSystem draws.
+const projectileRenders: any[][] = [];
 vi.mock('./ProjectileSystem', () => ({
-  ProjectileSystem: () => <div data-testid="projectile-system" />,
+  ProjectileSystem: (props: { projectiles: any[] }) => {
+    projectileRenders.push(props.projectiles);
+    return <div data-testid="projectile-system" />;
+  },
 }));
 
 vi.mock('./MobileControls', () => ({
@@ -24,11 +29,14 @@ vi.mock('./MobileControls', () => ({
 }));
 
 const mockEmit = vi.fn();
+// null by default; relay tests swap in a fake socket that records its handlers.
+let mockSocket: any = null;
+const socketHandlers = new Map<string, (...args: any[]) => void>();
 
 vi.mock('@/lib/stores/useWebSocket', () => ({
   useWebSocket: () => ({
     emit: mockEmit,
-    socket: null,
+    socket: mockSocket,
   }),
 }));
 
@@ -241,66 +249,162 @@ describe('MAINT-14: handleShootAtTarget — keyboard Ctrl (Site 1, projectile mo
   });
 });
 
-describe('MAINT-14: handleShootAtTarget — Site 3 inline onKeyDown (direct mode)', () => {
+// UAT phase 52 test 11: Ctrl with the game area focused used to run a second handler on
+// the div that sent boss damage only (attack_boss), so other players never saw the shot fly.
+describe('Ctrl with the game area focused', () => {
   beforeEach(() => {
     mockEmit.mockClear();
-    setupBattleState(); // developer team → attack_boss direct mode
+    setupBattleState();
   });
 
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('Site 3 ControlLeft on the container div emits attack_boss for developer team', () => {
+  it('relays one projectile (player_projectile) and sends no immediate attack_boss', () => {
     const { container, unmount } = render(<PlayerController />);
-
-    // Site 3 is the onKeyDown on the root div (tabIndex element) — it runs in battle phase
     const gameDiv = container.querySelector('[tabindex="0"]') as HTMLElement;
     expect(gameDiv).toBeTruthy();
 
     act(() => {
-      // fireEvent properly triggers React's synthetic event system (unlike raw dispatchEvent)
+      // fireEvent bubbles, so the window listener sees it as it would in the browser
       fireEvent.keyDown(gameDiv, { code: 'ControlLeft' });
     });
 
-    // Developer team + no targetPlayerId → attack_boss (direct mode)
-    expect(mockEmit).toHaveBeenCalledWith(
-      'attack_boss',
-      expect.objectContaining({ damage: expect.any(Number) })
-    );
+    const names = mockEmit.mock.calls.map((c: any) => c[0]);
+    expect(names.filter((n: string) => n === 'player_projectile')).toHaveLength(1);
+    expect(names).not.toContain('attack_boss');
+
+    unmount();
+  });
+
+  it('works the same for a spectator', () => {
+    setupSpectatorBattleState();
+    const { container, unmount } = render(<PlayerController />);
+    const gameDiv = container.querySelector('[tabindex="0"]') as HTMLElement;
+
+    act(() => {
+      fireEvent.keyDown(gameDiv, { code: 'ControlLeft' });
+    });
+
+    const names = mockEmit.mock.calls.map((c: any) => c[0]);
+    expect(names.filter((n: string) => n === 'player_projectile')).toHaveLength(1);
+    expect(names).not.toContain('attack_player');
 
     unmount();
   });
 });
 
-describe('MAINT-14: handleShootAtTarget — Site 3 spectator direct mode', () => {
+// The held-Ctrl guard was state read from a listener that never re-registered for it, so
+// it went stale: held keys fired repeatedly, or a stale "held" swallowed later presses.
+describe('Ctrl fires once per press', () => {
   beforeEach(() => {
     mockEmit.mockClear();
-    setupSpectatorBattleState();
+    setupBattleState();
+  });
+
+  it('a held key (auto-repeat keydowns) fires once; the next press fires again', () => {
+    const { unmount } = render(<PlayerController />);
+    const press = (type: 'keydown' | 'keyup') =>
+      act(() => { window.dispatchEvent(new KeyboardEvent(type, { code: 'ControlLeft', bubbles: true })); });
+    const shots = () => mockEmit.mock.calls.filter((c: any) => c[0] === 'player_projectile').length;
+
+    press('keydown');
+    press('keydown');
+    press('keydown');
+    expect(shots()).toBe(1);
+
+    press('keyup');
+    press('keydown');
+    expect(shots()).toBe(2);
+
+    unmount();
+  });
+});
+
+// UAT phase 52 test 11: a relayed shot started mid-air when the shooter's window had a
+// different shape, because the relayed start went through the shooter's world mapping
+// while avatars are drawn in screen space. It now starts at the shooter's drawn avatar.
+describe('Other players\' shots', () => {
+  beforeEach(() => {
+    mockEmit.mockClear();
+    socketHandlers.clear();
+    projectileRenders.length = 0;
+    mockSocket = {
+      on: (ev: string, fn: (...args: any[]) => void) => { socketHandlers.set(ev, fn); },
+      off: vi.fn(),
+    };
+    useGameState.setState({
+      currentPlayer: { id: 'p1', team: 'developers', avatar: 'warrior', name: 'Mira' } as any,
+      currentLobby: {
+        id: 'lobby1',
+        gamePhase: 'battle',
+        players: [
+          { id: 'p1', team: 'developers', avatar: 'warrior', name: 'Mira' },
+          { id: 'p2', team: 'qa', avatar: 'cleric', name: 'Preston' },
+        ],
+        playerPositions: { p1: { x: 50, y: 50 } },
+        playerCombatStates: {},
+      } as any,
+      addAttackAnimation: vi.fn(),
+    } as any);
   });
 
   afterEach(() => {
-    vi.useRealTimers();
+    mockSocket = null;
   });
 
-  it('Site 3 ControlLeft for spectator team calls handleShootAtTarget direct mode', () => {
-    const { container, unmount } = render(<PlayerController />);
+  const relayed = (id: string) => {
+    for (let i = projectileRenders.length - 1; i >= 0; i--) {
+      const hit = projectileRenders[i].find((p: any) => p.id === id);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
 
-    const gameDiv = container.querySelector('[tabindex="0"]') as HTMLElement;
-    expect(gameDiv).toBeTruthy();
+  it('start at the shooter\'s avatar as drawn here, not at the relayed start', () => {
+    const { unmount } = render(<PlayerController />);
 
+    // Preston at 25%/50% → world (480, 540) → screen (480, 540) with the identity mock
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: { x: 25, y: 50 } } }); });
     act(() => {
-      // fireEvent properly triggers React synthetic event handlers
-      fireEvent.keyDown(gameDiv, { code: 'ControlLeft' });
+      socketHandlers.get('player_projectile_fired')!({
+        playerId: 'p2', playerName: 'Preston', projectileId: 'relay-1', emoji: '💫',
+        startX: 50, startY: 100, // clamped, off-world start: what a tall window relays
+        targetX: 50, targetY: 40,
+      });
     });
 
-    // Spectator + target found → attack_player; or no screen-coord match → attack_boss
-    // Either emit is valid; key assertion is that handleShootAtTarget was called (no throw)
-    const callNames = mockEmit.mock.calls.map((c: any) => c[0]);
-    const hasValidEmit = callNames.some(
-      (name: string) => name === 'attack_player' || name === 'attack_boss'
-    );
-    expect(hasValidEmit).toBe(true);
+    // Drawn box for (480, 540) in a 1280x720 container: left 480, top 116 → centre (512, 148)
+    expect(relayed('relay-1')).toMatchObject({ startX: 512, startY: 148, targetX: 960, targetY: 432 });
+
+    unmount();
+  });
+
+  it('fall back to the relayed start when the shooter\'s position is unknown', () => {
+    const { unmount } = render(<PlayerController />);
+
+    act(() => {
+      socketHandlers.get('player_projectile_fired')!({
+        playerId: 'p2', playerName: 'Preston', projectileId: 'relay-2', emoji: '💫',
+        startX: 50, startY: 100, targetX: 50, targetY: 40,
+      });
+    });
+
+    expect(relayed('relay-2')).toMatchObject({ startX: 960, startY: 1080, targetX: 960, targetY: 432 });
+
+    unmount();
+  });
+
+  it('aimed at me land on my avatar as drawn here', () => {
+    const { unmount } = render(<PlayerController />);
+
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: { x: 25, y: 50 } } }); });
+    act(() => {
+      socketHandlers.get('player_projectile_fired')!({
+        playerId: 'p2', playerName: 'Preston', projectileId: 'relay-3', emoji: '💫',
+        startX: 25, startY: 50, targetX: 10, targetY: 10, targetPlayerId: 'p1',
+      });
+    });
+
+    // Battle start puts me at x = 1280/2 - 32 = 608, 150px up: drawn centre (640, 538)
+    expect(relayed('relay-3')).toMatchObject({ targetX: 640, targetY: 538 });
 
     unmount();
   });

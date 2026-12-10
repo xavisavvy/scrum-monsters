@@ -3,6 +3,7 @@ import { AvatarClass, AVATAR_CLASSES } from '@/lib/gameTypes';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
 import { SpriteRenderer } from './SpriteRenderer';
+import { avatarScreenBox } from './avatarPlacement';
 import { SpriteAnimation, SpriteDirection } from '@/hooks/useSpriteAnimation';
 
 export interface PlayerPosition {
@@ -142,21 +143,16 @@ export const PlayerCharacter = memo(function PlayerCharacter({
     // This allows clicking anywhere else on the screen to shoot projectiles
   };
 
-  // Clamp position to stay within viewport bounds 
-  const clampedPosition = {
-    x: Math.max(10, Math.min(position.x, containerWidth - characterSize - 10)),
-    y: Math.max(50, Math.min(position.y, containerHeight - characterSize - 100)) // Keep well within bounds
-  };
-
-  // Removed debug logging for performance
+  // Clamp position to stay within viewport bounds (shared with projectile anchoring)
+  const box = avatarScreenBox(position, containerWidth, containerHeight, characterSize, jumpHeight);
 
   return (
     <div
       className="absolute pointer-events-auto cursor-crosshair"
       data-damaged={isDamaged ? 'true' : 'false'}
       style={{
-        left: Math.max(100, Math.min(clampedPosition.x, containerWidth - 200)),
-        top: Math.max(100, Math.min(containerHeight - clampedPosition.y - characterSize - jumpHeight, containerHeight - 200)),
+        left: box.left,
+        top: box.top,
         width: characterSize,
         height: characterSize,
         zIndex: 75

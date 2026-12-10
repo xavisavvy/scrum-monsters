@@ -11,6 +11,7 @@ import type { RingAttack, RingAttackProjectile } from '@shared/gameEvents';
 import { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import { useViewport, worldToPercent, percentToWorld } from '@/lib/hooks/useViewport';
 import { useIsMobile } from '@/hooks/use-is-mobile';
+import { avatarScreenCenter } from './avatarPlacement';
 
 interface PlayerControllerProps {
   // Remove containerWidth/Height - viewport system handles this
@@ -49,11 +50,21 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   const [bossProjectiles, setBossProjectiles] = useState<Projectile[]>([]);
   const [otherPlayersPositions, setOtherPlayersPositions] = useState<Record<string, { x: number; y: number }>>({});
   const [otherPlayersProjectiles, setOtherPlayersProjectiles] = useState<Projectile[]>([]);
+  // Ref mirrors for the socket listeners, which don't re-register when these change.
+  const otherPlayersPositionsRef = useRef(otherPlayersPositions);
+  useEffect(() => { otherPlayersPositionsRef.current = otherPlayersPositions; }, [otherPlayersPositions]);
+  const playerPositionRef = useRef(playerPosition);
+  useEffect(() => { playerPositionRef.current = playerPosition; }, [playerPosition]);
   const [keys, setKeys] = useState<Set<string>>(new Set());
   const [showDebugModal, setShowDebugModal] = useState(false);
-  const [ctrlPressed, setCtrlPressed] = useState(false);
-  const [qPressed, setQPressed] = useState(false);
+  // One shot / one special per key press. Refs, not state: the window key listener comes
+  // from an effect that doesn't re-run when these change, so state read there went stale
+  // and could swallow every later Ctrl press (UAT phase 52, test 11).
+  const ctrlHeldRef = useRef(false);
+  const qHeldRef = useRef(false);
   const [specialAttackCooldown, setSpecialAttackCooldown] = useState(0);
+  const cooldownRef = useRef(0);
+  useEffect(() => { cooldownRef.current = specialAttackCooldown; }, [specialAttackCooldown]);
   const [currentDirection, setCurrentDirection] = useState<SpriteDirection>('down');
   // MAINT-11: ref-mirror so movePlayer closure reads the latest direction
   // without adding currentDirection to the movement dep array (which caused
@@ -132,8 +143,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       
       // Handle shooting with Ctrl keys (single shot per keydown, not continuous)
       // MAINT-14 Site 1: target resolution preserved; shoot body replaced by handleShootAtTarget
-      if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && currentPlayer && !ctrlPressed) {
-        setCtrlPressed(true); // Prevent multiple shots while held
+      if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && currentPlayer && !ctrlHeldRef.current) {
+        ctrlHeldRef.current = true; // Prevent multiple shots while held
         event.preventDefault();
 
         let targetX: number, targetY: number, targetPlayerId: string | null = null;
@@ -158,12 +169,12 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
           targetY = bossWorld.y;
         }
 
-        handleShootAtTarget(targetX!, targetY!, targetPlayerId, 'projectile');
+        handleShootAtTarget(targetX!, targetY!, targetPlayerId);
       }
 
       // Handle special attack with Q key (single attack per keydown, with cooldown)
-      if (event.code === 'KeyQ' && currentPlayer && !qPressed && specialAttackCooldown <= 0) {
-        setQPressed(true); // Prevent multiple attacks while held
+      if (event.code === 'KeyQ' && currentPlayer && !qHeldRef.current && cooldownRef.current <= 0) {
+        qHeldRef.current = true; // Prevent multiple attacks while held
         event.preventDefault();
 
         // Trigger special attack based on character class
@@ -188,12 +199,12 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       
       // Reset Ctrl key state when released to allow next shot
       if (event.code === 'ControlLeft' || event.code === 'ControlRight') {
-        setCtrlPressed(false);
+        ctrlHeldRef.current = false;
       }
       
       // Reset Q key state when released
       if (event.code === 'KeyQ') {
-        setQPressed(false);
+        qHeldRef.current = false;
       }
     };
 
@@ -313,13 +324,27 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
     const handlePlayerProjectileFired = ({ playerId, playerName: _playerName, startX, startY, targetX, targetY, emoji, targetPlayerId, projectileId }: any) => {
       if (playerId === currentPlayer?.id) return; // Skip own projectiles
-      
-      // Convert percentage coordinates to world coordinates, then to screen coordinates
-      const startWorld = { x: (startX / 100) * viewport.worldWidth, y: (startY / 100) * viewport.worldHeight };
-      const targetWorld = { x: (targetX / 100) * viewport.worldWidth, y: (targetY / 100) * viewport.worldHeight };
-      const startScreen = viewport.worldToScreen(startWorld.x, startWorld.y);
-      const targetScreen = viewport.worldToScreen(targetWorld.x, targetWorld.y);
-      
+
+      // Avatars are drawn in screen space, but the relayed coordinates went through the
+      // shooter's world mapping, which only agrees with ours on windows of the same shape.
+      // So start the shot at the shooter's avatar as drawn here, and aim a player-targeted
+      // shot at that avatar as drawn here. The relayed points are the fallback, and the
+      // boss target, which lives in world space.
+      const fromRelay = (px: number, py: number) =>
+        viewport.worldToScreen((px / 100) * viewport.worldWidth, (py / 100) * viewport.worldHeight);
+      const drawnCenter = (pos: { x: number; y: number }) =>
+        avatarScreenCenter(pos, viewport.viewportWidth, viewport.viewportHeight, characterSize);
+
+      const shooterPos = otherPlayersPositionsRef.current[playerId];
+      const startScreen = shooterPos ? drawnCenter(shooterPos) : fromRelay(startX, startY);
+
+      let targetScreen = fromRelay(targetX, targetY);
+      if (targetPlayerId && targetPlayerId === currentPlayer?.id) {
+        targetScreen = drawnCenter(playerPositionRef.current);
+      } else if (targetPlayerId && otherPlayersPositionsRef.current[targetPlayerId]) {
+        targetScreen = drawnCenter(otherPlayersPositionsRef.current[targetPlayerId]);
+      }
+
       const newProjectile = {
         id: projectileId,
         startX: startScreen.x,
@@ -492,9 +517,9 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     const targetX = event.clientX - rect.left;
     const targetY = event.clientY - rect.top;
     
-    // Calculate character center position (corrected for top-based positioning)
-    const characterCenterX = playerPosition.x + characterSize / 2;
-    const characterCenterY = viewport.viewportHeight - playerPosition.y - characterSize / 2;
+    // Start from the avatar as drawn (PlayerCharacter clamps the raw position)
+    const { x: characterCenterX, y: characterCenterY } =
+      avatarScreenCenter(playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize);
     
     // Create projectile from character to click position
     const projectileData = {
@@ -524,7 +549,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     });
     // emit and other viewport fields read via closure — including them would re-create the callback on every viewport tick.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerPosition, viewport.viewportHeight, characterSize, handleShoot, currentPlayer]);
+  }, [playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize, handleShoot, currentPlayer]);
 
   const getProjectileEmoji = (avatarClass: AvatarClass): string => {
     const projectileEmojis: Record<AvatarClass, string> = {
@@ -654,25 +679,24 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     return nearestPlayer;
   }, [currentLobby, currentPlayer, playerPosition]);
 
-  // MAINT-14: unified Ctrl-shoot helper — replaces three verbatim blocks (Sites 1/2/3).
-  // mode='projectile': creates a client projectile + emits player_projectile (Sites 1 & 2)
-  // mode='direct':     creates a client projectile + emits attack_player/attack_boss (Site 3)
+  // MAINT-14: unified Ctrl-shoot helper for the keyboard and mobile Ctrl paths.
+  // Creates the local projectile (its landing deals the boss damage, in
+  // handleProjectileComplete) and relays it to the other players as player_projectile.
   // worldToPercent is already imported at L12 — do NOT re-implement the math (Pitfall 6).
   const handleShootAtTarget = useCallback((
     targetX: number,
     targetY: number,
-    targetPlayerId: string | null,
-    mode: 'projectile' | 'direct'
+    targetPlayerId: string | null
   ) => {
     if (!currentPlayer) return;
 
-    const characterCenterX = playerPosition.x + characterSize / 2;
-    const characterCenterY = viewport.viewportHeight - playerPosition.y - characterSize / 2;
+    // Start from the avatar as drawn (PlayerCharacter clamps the raw position).
+    const start = avatarScreenCenter(playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize);
 
     const newProjectile: Projectile = {
       id: Math.random().toString(36).substring(2, 15),
-      startX: characterCenterX,
-      startY: characterCenterY,
+      startX: start.x,
+      startY: start.y,
       targetX,
       targetY,
       emoji: getProjectileEmoji(currentPlayer.avatar),
@@ -681,28 +705,20 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
     setProjectiles(prev => [...prev, newProjectile]);
 
-    if (mode === 'projectile') {
-      // Sites 1 & 2: emit player_projectile with worldToPercent-converted coordinates
-      const startWorld = viewport.screenToWorld(characterCenterX, characterCenterY);
-      const targetWorld = viewport.screenToWorld(targetX, targetY);
-      const { x: psx, y: psy } = worldToPercent(startWorld.x, startWorld.y, viewport.worldWidth, viewport.worldHeight);
-      const { x: ptx, y: pty } = worldToPercent(targetWorld.x, targetWorld.y, viewport.worldWidth, viewport.worldHeight);
-      emit('player_projectile', {
-        startX: psx,
-        startY: psy,
-        targetX: ptx,
-        targetY: pty,
-        emoji: getProjectileEmoji(currentPlayer.avatar),
-        targetPlayerId: targetPlayerId || undefined
-      });
-    } else {
-      // Site 3: battle-phase keyboard shortcut — different event path, NOT player_projectile
-      if (currentPlayer.team === 'spectators' && targetPlayerId) {
-        emit('attack_player', { targetId: targetPlayerId, damage: 0 });
-      } else {
-        emit('attack_boss', { damage: Math.floor(Math.random() * 3) + 1 });
-      }
-    }
+    // Receivers draw the shot from this player's avatar on their own screen; the start
+    // coordinates are a fallback for when they don't know where this player is yet.
+    const startWorld = viewport.screenToWorld(start.x, start.y);
+    const targetWorld = viewport.screenToWorld(targetX, targetY);
+    const { x: psx, y: psy } = worldToPercent(startWorld.x, startWorld.y, viewport.worldWidth, viewport.worldHeight);
+    const { x: ptx, y: pty } = worldToPercent(targetWorld.x, targetWorld.y, viewport.worldWidth, viewport.worldHeight);
+    emit('player_projectile', {
+      startX: psx,
+      startY: psy,
+      targetX: ptx,
+      targetY: pty,
+      emoji: getProjectileEmoji(currentPlayer.avatar),
+      targetPlayerId: targetPlayerId || undefined
+    });
   }, [playerPosition, characterSize, viewport, currentPlayer, emit]);
 
   // MAINT-14: unified cooldown ticker — replaces two identical inline blocks (Sites 1 & 2).
@@ -738,8 +754,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
     // Handle special attack (same logic as keyboard Q handler)
     // MAINT-14: startCooldown replaces inline 5000ms ticker (Site 2 of 2)
-    if (code === 'KeyQ' && !qPressed && specialAttackCooldown <= 0) {
-      setQPressed(true);
+    if (code === 'KeyQ' && !qHeldRef.current && cooldownRef.current <= 0) {
+      qHeldRef.current = true;
       if (currentPlayer) {
         handleSpecialAttack(currentPlayer.avatar);
         startCooldown();
@@ -748,8 +764,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
     // Handle shoot (same logic as keyboard Ctrl handler)
     // MAINT-14 Site 2: target resolution preserved; shoot body replaced by handleShootAtTarget
-    if (code === 'ControlLeft' && currentPlayer && !ctrlPressed) {
-      setCtrlPressed(true);
+    if (code === 'ControlLeft' && currentPlayer && !ctrlHeldRef.current) {
+      ctrlHeldRef.current = true;
 
       let targetX: number, targetY: number, targetPlayerId: string | null = null;
 
@@ -770,9 +786,9 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
         targetY = bossWorld.y;
       }
 
-      handleShootAtTarget(targetX!, targetY!, targetPlayerId, 'projectile');
+      handleShootAtTarget(targetX!, targetY!, targetPlayerId);
     }
-  }, [isJumping, jumpDuration, emit, qPressed, specialAttackCooldown, currentPlayer, ctrlPressed,
+  }, [isJumping, jumpDuration, emit, currentPlayer,
       viewport, findNearestTargetPlayer, handleSpecialAttack,
       handleShootAtTarget, startCooldown]);
 
@@ -784,10 +800,10 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     });
 
     if (code === 'KeyQ') {
-      setQPressed(false);
+      qHeldRef.current = false;
     }
     if (code === 'ControlLeft') {
-      setCtrlPressed(false);
+      ctrlHeldRef.current = false;
     }
   }, []);
 
@@ -931,34 +947,9 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
           window.dispatchEvent(new CustomEvent('openEmoteModal'));
         }
         
-        // Handle shooting with Ctrl keys
-        // MAINT-14 Site 3: target resolution preserved; shoot body replaced by handleShootAtTarget
-        // mode='direct' — battle-phase shortcut emits attack_player / attack_boss (NOT player_projectile)
-        if ((event.code === 'ControlLeft' || event.code === 'ControlRight') && currentPlayer && !ctrlPressed) {
-          setCtrlPressed(true);
-          e.preventDefault();
-
-          let targetX: number, targetY: number, targetPlayerId: string | null = null;
-
-          if (currentPlayer.team === 'spectators') {
-            const nearestPlayer = findNearestTargetPlayer();
-            if (nearestPlayer) {
-              targetX = nearestPlayer.x;
-              targetY = nearestPlayer.y;
-              targetPlayerId = nearestPlayer.id;
-            } else {
-              const centerWorld = viewport.worldToScreen(viewport.worldWidth * 0.5, viewport.worldHeight * 0.4);
-              targetX = centerWorld.x;
-              targetY = centerWorld.y;
-            }
-          } else {
-            const bossWorld = viewport.worldToScreen(viewport.worldWidth * 0.5, viewport.worldHeight * 0.4);
-            targetX = bossWorld.x;
-            targetY = bossWorld.y;
-          }
-
-          handleShootAtTarget(targetX!, targetY!, targetPlayerId, 'direct');
-        }
+        // Ctrl is not handled here: this keydown bubbles to the window listener, which
+        // fires the shot. A second handler here used to fire a different kind of shot
+        // (boss damage only, never relayed), so what others saw depended on focus.
       } : undefined}
       onKeyUp={isActive ? (e) => {
         const event = e.nativeEvent;
@@ -968,11 +959,6 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
           newKeys.delete(event.code);
           return newKeys;
         });
-        
-        // Reset Ctrl key state when released
-        if (event.code === 'ControlLeft' || event.code === 'ControlRight') {
-          setCtrlPressed(false);
-        }
       } : undefined}
       ref={isActive ? (el) => {
         // Only auto-focus during battle phase to prevent stealing focus from other UI elements
