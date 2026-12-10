@@ -3,22 +3,16 @@ status: testing
 phase: 47-52 (v6.0 Maintainability sweep)
 source: [47-*-SUMMARY.md, 48-*-SUMMARY.md, 49-*-SUMMARY.md, 50-*-SUMMARY.md, 51-*-SUMMARY.md, 52-*-SUMMARY.md]
 started: 2026-06-24T11:00:00Z
-updated: 2026-06-24T11:00:00Z
+updated: 2026-12-09T00:00:00Z
 ---
 
 ## Current Test
 
-number: 7
-name: Class ability buffs actually apply (dropped-buff bug fix)
+number: 8
+name: Boss debuff — Oathbreaker Aura of Dread
 expected: |
-  In an active boss fight, class damage/defense buffs must visibly take effect for
-  their duration — these previously did nothing (Phase 47, the "dropped ability
-  buffs" live bug):
-    • Warrior "Berserker Rage" — outgoing damage boosted for the duration
-    • Bard "Inspire" — party outgoing damage boosted for the duration
-    • Paladin "Holy Shield" / "Divine Intervention" — absorbs incoming boss damage
-  Needs a Bard and/or Paladin actually in the fight; the prior automated run only had
-  Warriors and could not exercise these.
+  An Oathbreaker using "Aura of Dread" in an active boss fight applies an attack-slow
+  debuff to the boss for about 8 seconds (Phase 47 activeDebuffs map).
 awaiting: user response
 
 ## Tests
@@ -49,15 +43,22 @@ result: PASS (with bug found) — Local (Preston) renders immediately; remote (M
 
 ### 7. Class ability buffs actually apply (dropped-buff bug fix)
 expected: Using Warrior Berserker Rage or Bard Inspire visibly boosts damage for the duration; Paladin Holy Shield / Divine Intervention absorbs incoming damage. These previously did nothing. (Phase 47 — the "dropped ability buffs" live bug.)
-result: NOT VERIFIED via automation — needs follow-up. Learned the combat model: boss HP/defeat is driven by estimation consensus (story points), and the Ctrl/click/Q shooting is a cosmetic overlay. Measuring a "damage boost duration" headlessly is unreliable, and Bard/Paladin classes weren't in play (P1 Warrior, P2 auto-Warrior). Recommend manual spot-check or a targeted automated combat session. Automated unit tests for this fix already pass per 52-VERIFICATION.
+result: blocked
+blocked_by: other
+reason: "blocked"
+note: 2026-12-09 — all four buffs are mastery abilities. AbilityManager.useAbility rejects them with "Ability not unlocked" until the player's class XP reaches 1,000 (Expert: Inspire, Holy Shield) or 5,000 (Master: Berserker Rage, Divine Intervention). Local dev has no Auth0, so every player is a guest starting each lobby at 0 class XP (about 60-350 XP per ticket). Untestable by play; needs a dev-only class-XP grant. Earlier automated runs failed on this, not on the missing Bard/Paladin. Unit tests for the fix pass per 52-VERIFICATION.
 
 ### 8. Boss debuff — Oathbreaker Aura of Dread
 expected: Using the Oathbreaker aura ability applies an attack-slow debuff to the boss for its duration (~8s). (Phase 47 activeDebuffs map.)
-result: NOT VERIFIED via automation — needs an Oathbreaker player in an active boss fight (neither P1 nor P2 was Oathbreaker; the Join flow auto-assigned Warrior — see Test 6 secondary note). Recommend manual spot-check.
+result: blocked
+blocked_by: other
+reason: "blocked"
+note: 2026-12-09 — Aura of Dread is the Oathbreaker's ability_2 (Master tier, 5,000 class XP). Same gate as Test 7: guests start each lobby at 0 class XP, so it cannot be unlocked by play in local dev. Needs a dev-only class-XP grant.
 
 ### 9. Boss sprite + class icon correctness
 expected: The Technical Debt Golem boss shows its correct sprite (not a mismatched one); the Oathbreaker class icon shows 💀 (not the old wrong ⚡). (Phase 47 registry-derived sprite/icon maps — golem-AI mismatch fix.)
-result: PARTIAL/PASS — Oathbreaker class icon: PASS. Created a lobby with Preston as Oathbreaker; the roster renders **💀** (not the old wrong ⚡) — Phase 47 registry-derived icon fix confirmed (uat-test9-oathbreaker-skull-icon.png). Boss sprite: PASS for **Sprint Demon** (correct winged-demon sprite, uat-p2-after-toggle.png). The **Technical Debt Golem** specifically was NOT spawned (boss assignment is per-level; Golem is a later boss) — its sprite-mismatch fix not directly confirmed end-to-end here; recommend a multi-level run or manual check that reaches the Golem.
+result: pass
+note: 2026-12-09 — Golem half confirmed by the user in a live battle (Golem sprite + its own attack telegraphs). Oathbreaker 💀 icon and Sprint Demon sprite passed earlier (uat-test9-oathbreaker-skull-icon.png, uat-p2-after-toggle.png).
 
 ### 10. Team display correctness (no stale teams)
 expected: After players join, switch teams, or move, the team rosters always show the correct members — no stale/missing team membership. (Phase 49 MAINT-04 — three team-staleness bugs closed.)
@@ -74,12 +75,13 @@ result: NOT VERIFIED via automation — requires a downed teammate + a healer-cl
 ## Summary
 
 total: 12
-passed: 7            # Tests 1, 2, 3, 4, 5, 6, 10 — fully verified
-partial: 2          # Tests 9 (icon PASS, Golem sprite pending), 11 (transitions ok, projectiles pending)
-not_verified: 3     # Tests 7, 8, 12 — combat/class/healer setup not drivable headlessly
-issues: 5           # bugs/leads found (see Bugs Found)
+passed: 8            # Tests 1, 2, 3, 4, 5, 6, 9, 10 — fully verified
+partial: 1          # Test 11 (transitions ok, projectiles pending)
+not_verified: 1     # Test 12 — combat/class/healer setup not drivable headlessly
+blocked: 2          # Tests 7, 8 — mastery-tier abilities need class XP a guest cannot reach
+issues: 6           # bugs/leads found (see Bugs Found)
 skipped: 0
-updated: 2026-08-04
+updated: 2026-12-09
 
 # Verification re-run after fixes (branch fix/uat-v6-bugs):
 #   - Bug #1 (remote avatar) FIXED + verified live: remote renders on join w/o moving.
@@ -193,6 +195,22 @@ updated: 2026-08-04
    modal) both fire in battle phase. Couldn't capture an uncaught error in automation
    (likely React error-boundary-swallowed). Notes + fix plan:
    `.planning/bugs/tab-controls-modal-throws-exception.md`
+
+7. **Joiner's client never sets `currentPlayer` — empty battle screen, can't vote** (blocker,
+   found 2026-12-09 in the visual walkthrough, see 52-WALKTHROUGH.md stop 1). After /play > Join
+   Battle, the joiner's `useGameState.currentPlayer` stays null although `currentLobby.players`
+   lists them. In battle they get an empty ScoreSubmission sidebar (`ScoreSubmission.tsx:94`
+   returns null), no avatars and no bottom HUD, so a two-team battle can't reach reveal. Also
+   the cause of the "Join skips avatar selection" lead (bug #1 notes): the `hasSelectedAvatar`
+   gate needs `currentPlayer`, and the server's default Warrior shows instead. Reproduced in a
+   separate browser profile, so not a shared-localStorage artifact. A reload (reconnect →
+   `lobby_sync`) sets it and shows Choose Your Avatar. Pre-existing: `uat-p2-battle.png`
+   (2026-06-24) shows the same empty view; Test 11 was recorded on it. Evidence:
+   `wt-mira-battle-view.png`, `wt-mira-after-reload.png`, `wt-preston-battle-view.jpg`.
+   **FIXED 2026-12-09** (`c3c5de3`): the global `lobby_sync` handler in `useWebSocket` now sets the
+   game-state player; regression test `useWebSocket.lobbySync.test.ts`. Verified live: a fresh joiner
+   gets Choose Your Avatar and a full battle screen (`wt-joiner-fixed-avatar-select.png`,
+   `wt-mira-battle-fixed.png`).
 
 ## Gaps / Outstanding
 
