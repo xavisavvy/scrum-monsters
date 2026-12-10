@@ -102,7 +102,7 @@
     "express-openid-connect": "^2.20.2",
     "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
-    "framer-motion": "^14.10.0",
+    "framer-motion": "^15.0.1",
     "gl-matrix": "^3.4.4",
     "gsap": "^3.15.1",
     "howler": "^2.2.4",
