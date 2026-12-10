@@ -115,8 +115,15 @@ const saveMuteSettings = (isMuted: boolean, isBossMusicMuted: boolean) => {
   }
 };
 
+// On the dev server every page load starts muted, so music never starts
+// playing in a background tab. Unmuting still works for the rest of that load.
+// Vitest also runs with DEV=true, so its 'test' mode is excluded.
+const isDevServer = import.meta.env.DEV && import.meta.env.MODE !== 'test';
+
 // Load initial mute settings from localStorage
-const initialMuteSettings = loadMuteSettings();
+const initialMuteSettings = isDevServer
+  ? { isMuted: true, isBossMusicMuted: true }
+  : loadMuteSettings();
 
 export const useAudio = create<AudioState>((set, get) => ({
   backgroundMusic: null,
