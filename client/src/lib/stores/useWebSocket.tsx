@@ -225,6 +225,14 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
       });
       set({ lastLobbySnapshot: snapshot });
 
+      // lobby_sync names this socket's own player, so set it here, not only in
+      // GamePage. A joiner gets lobby_sync while LobbyJoin is navigating to
+      // /game/:id, before GamePage has registered its listener; system:full_state
+      // then loads the lobby, so GamePage's auto-join sees "already in this
+      // lobby" and never sets the player. Without this the joiner has no
+      // currentPlayer: no avatar selection, an empty battle screen, no vote.
+      useGameState.getState().setPlayer(lobbySync.yourPlayer);
+
       // Clear reconnection state since we're successfully synced
       set(state => ({
         reconnection: { ...state.reconnection, status: 'connected', attempt: 0 }
