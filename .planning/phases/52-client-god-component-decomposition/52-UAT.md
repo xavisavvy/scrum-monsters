@@ -82,7 +82,7 @@ passed: 10           # Tests 1, 2, 3, 4, 5, 6, 9, 10, 11, 12 — fully verified 
 partial: 0
 not_verified: 0
 blocked: 2          # Tests 7, 8 — mastery-tier abilities need class XP a guest cannot reach (votes now award class XP, so worth a retry)
-issues: 8           # bugs/leads found (see Bugs Found)
+issues: 9           # bugs/leads found (see Bugs Found)
 skipped: 0
 updated: 2026-12-10
 
@@ -263,6 +263,32 @@ updated: 2026-12-10
    (newHp 50) 2.5s after the key press. `wt-bug9-paladin-q-revived.png`. The question of whether a
    non-healer's Q should try a revive is still open: it now reaches the server and gets the
    rejection toast.
+
+10. **Reloading in a lobby more than 10 minutes old loses the player's identity** (major, found
+   2026-12-10 from walkthrough stops 2-3; the user asked for a fix before shipping). The page rejoins with the
+   reconnect token it got at join, and `SessionManager` rejected tokens 10 minutes after issue. Nothing
+   renews a connected player's token, and the one minted at disconnect can't reach the closed socket.
+   So the reload falls back to `join_lobby`, with these effects:
+     - The player gets a new id (back to avatar selection) and isn't in the battle's combat.
+     - Their old self stays in the lobby until the 10-minute grace period ends.
+     - If they were host, host then moves to someone else.
+   A fresh lobby reloads fine, which is why short tests never showed it. A second path gives the same
+   result: after a network blip the server can notice the dead socket only after the client is back on a
+   new one, then mark the connected player disconnected and evict them at grace expiry.
+   **FIXED 2026-12-10** (`25b7687`):
+     - A token stays valid while its player is in the lobby; the grace period still limits it after a disconnect.
+     - A new token revokes the player's older ones, and leaving the lobby revokes them all.
+     - Disconnect no longer mints a token the client never receives.
+     - A nonce keeps two tokens minted in the same millisecond distinct. Without it, reconnect could
+       delete the token it had just issued.
+     - A close from a superseded socket is ignored while the player has a live one.
+   8 new tests (SessionManager + disconnect handler); 6 fail on the old code.
+   Verified live, lobby WUHMMK, 11 minutes after both players joined, with both tokens past their
+   10-minute mark:
+     - Mira (Warrior) reloaded and kept `53658549c9248`; her attack still damaged the boss.
+     - Preston (host, Cleric) reloaded and kept `46ba2670408be`, host and the host controls, with a
+       "Reconnected!" toast; his attack still damaged the boss.
+     - The server logged "Player reconnected successfully" for both. `wt-bug10-reload-after-11min.png`.
 
 ## Gaps / Outstanding
 

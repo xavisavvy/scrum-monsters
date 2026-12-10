@@ -37,12 +37,12 @@
 - Dev server now starts muted (`5a61967`, user request mid-walkthrough).
 - **Ctrl in the Browser pane** arrives with an empty `key`/`code`, so a real Ctrl press there fires nothing. Test-browser
   artifact, not a game bug: fire Preston's shots with a dispatched `ControlLeft` keydown.
-- **Host moved on reload.** After Preston reloaded, Mira's bar showed ABANDON QUEST / HOST. Not investigated.
+- **Host moved on reload.** After Preston reloaded, Mira's bar showed ABANDON QUEST / HOST. Cause: UAT bug #10, fixed in `25b7687`.
 - **A player who rejoins mid-battle isn't in combat (stop 3).** Preston's reload gave him a new player id
   (`b312…`), but combat for the ticket was set up with his old one (`095c…`), and nothing adds a rejoining
   player to `CombatManager`. Mira's client still lists the old id in `playerCombatStates`. Until the next
   ticket re-creates combat, his attacks, heals and revives would be rejected as "not in combat". Same reload
-  that moved host to Mira. Not investigated further.
+  that moved host to Mira. Cause: the lobby was over 10 minutes old, so his reconnect token had expired (UAT bug #10, fixed in `25b7687`).
 - **No downed state on screen (stop 3).** Nothing renders `isDowned`: a downed player keeps the same avatar and
   view (only the sidebar glow changes), with no countdown and no "revive me" cue. They learn they're down only when
   an action gets the "You've been knocked out of this fight." toast. That toast is bug #4's fix, seen live here
