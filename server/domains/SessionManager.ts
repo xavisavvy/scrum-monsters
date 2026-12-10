@@ -92,7 +92,11 @@ export class SessionManager {
   // heartbeat every ~25s, so active lobbies never hit this. (Security: H-5)
   private readonly LOBBY_IDLE_TTL = 30 * 60 * 1000; // 30 minutes
   private readonly DISCONNECT_GRACE_PERIOD = 10 * 60 * 1000; // 10 minutes
-  // Aligned with DISCONNECT_GRACE_PERIOD so a player in the grace window cannot hold a structurally expired token. Trade-off: wider replay window — acceptable given HMAC signature + per-player binding. (Phase 41)
+  // Written into each token's `expiresAt` for clients that read it. The server
+  // does NOT reject a token on it: a token is good while its player is still in
+  // the lobby, and DISCONNECT_GRACE_PERIOD bounds it once they disconnect.
+  // Rejecting by issue time locked out anyone who reloaded in a lobby more than
+  // 10 minutes old (UAT bug #10): their token came at join and was never renewed.
   private readonly TOKEN_EXPIRY_TIME = 10 * 60 * 1000; // 10 minutes
   private readonly TOKEN_SECRET: string;
 
@@ -476,6 +480,7 @@ export class SessionManager {
     delete lobby.playerPositions[playerId];
     this.playerToLobby.delete(playerId);
     this.playerActivity.delete(playerId);
+    this.revokeReconnectTokens(playerId);
 
     // Emit player_left event
     this.eventBus.emit('session:player_left', {
@@ -758,6 +763,10 @@ export class SessionManager {
       playerName,
       issuedAt: now,
       expiresAt: now + this.TOKEN_EXPIRY_TIME,
+      // Two tokens minted for one player in the same millisecond would
+      // otherwise be the same string, and revoking or deleting one would
+      // take the other with it.
+      nonce: randomBytes(8).toString('hex'),
     };
 
     // Create signature
@@ -771,6 +780,10 @@ export class SessionManager {
       JSON.stringify({ ...tokenData, signature })
     ).toString('base64');
 
+    // One live token per player: a new token revokes the player's older ones,
+    // so a superseded token can't be replayed and the Map stays bounded.
+    this.revokeReconnectTokens(playerId);
+
     // Store in reconnectTokens Map
     this.reconnectTokens.set(tokenString, {
       ...tokenData,
@@ -780,40 +793,55 @@ export class SessionManager {
     return tokenString;
   }
 
+  /** Removes every reconnect token issued to a player. */
+  private revokeReconnectTokens(playerId: string): void {
+    for (const [tokenString, token] of this.reconnectTokens.entries()) {
+      if (token.playerId === playerId) {
+        this.reconnectTokens.delete(tokenString);
+      }
+    }
+  }
+
+  /** The player's live reconnect token, if they have one. */
+  private currentReconnectToken(playerId: string): string | null {
+    for (const [tokenString, token] of this.reconnectTokens.entries()) {
+      if (token.playerId === playerId) return tokenString;
+    }
+    return null;
+  }
+
   /**
-   * Validates a reconnect token and returns the token data if valid
+   * Validates a reconnect token and returns the token data if valid.
+   *
+   * Valid means issued by this server (signature) and still live (in the Map).
+   * Tokens leave the Map when superseded, used, or when their player leaves the
+   * lobby or outlasts the disconnect grace period. There is no issue-time
+   * expiry: see TOKEN_EXPIRY_TIME.
    */
   validateReconnectToken(tokenString: string): ReconnectToken | null {
+    // Check if token exists in Map
+    const storedToken = this.reconnectTokens.get(tokenString);
+    if (!storedToken) {
+      return null;
+    }
+
+    if (!this.decodeSignedToken(tokenString)) {
+      this.reconnectTokens.delete(tokenString);
+      return null;
+    }
+
+    return storedToken;
+  }
+
+  /** The token's payload if this server signed it, live or not; null otherwise. */
+  private decodeSignedToken(tokenString: string): ReconnectToken | null {
     try {
-      // Decode token
-      const decoded = JSON.parse(
-        Buffer.from(tokenString, 'base64').toString()
-      );
-
-      // Check if token exists in Map
-      const storedToken = this.reconnectTokens.get(tokenString);
-      if (!storedToken) {
-        return null;
-      }
-
-      // Check expiry
-      if (decoded.expiresAt < Date.now()) {
-        this.reconnectTokens.delete(tokenString);
-        return null;
-      }
-
-      // Verify signature
+      const decoded = JSON.parse(Buffer.from(tokenString, 'base64').toString());
       const { signature, ...tokenData } = decoded;
       const expectedSignature = createHmac('sha256', this.TOKEN_SECRET)
         .update(JSON.stringify(tokenData))
         .digest('hex');
-
-      if (signature !== expectedSignature) {
-        this.reconnectTokens.delete(tokenString);
-        return null;
-      }
-
-      return storedToken;
+      return signature === expectedSignature ? decoded : null;
     } catch (_error) {
       return null;
     }
@@ -858,12 +886,12 @@ export class SessionManager {
     // Store in disconnectedPlayers Map
     this.disconnectedPlayers.set(playerId, disconnectedPlayer);
 
-    // Generate reconnect token
-    const reconnectToken = this.generateReconnectToken(
-      playerId,
-      lobbyId,
-      player.name
-    );
+    // The client already holds this player's token (from join or its last
+    // reconnect) and its socket is gone, so a new token could never reach it.
+    // Minting one here would revoke the token the client is about to use.
+    const reconnectToken =
+      this.currentReconnectToken(playerId) ??
+      this.generateReconnectToken(playerId, lobbyId, player.name);
 
     // Phase 41-02: Defer host transfer until grace expiry. Mark wasHost on the
     // DisconnectedPlayer record; if the host reconnects within the grace
@@ -898,6 +926,16 @@ export class SessionManager {
     // Validate token
     const token = this.validateReconnectToken(tokenString);
     if (!token) {
+      // Leaving revokes a player's tokens, and the last player leaving destroys
+      // the lobby. Keep telling that client the lobby is gone, not that its
+      // session expired.
+      const signed = this.decodeSignedToken(tokenString);
+      if (signed && !this.lobbies.has(signed.lobbyId)) {
+        return {
+          result: 'lobby_closed',
+          message: 'Lobby no longer exists',
+        };
+      }
       return {
         result: 'invalid_token',
         message: 'Invalid or expired reconnection token',

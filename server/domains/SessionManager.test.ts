@@ -455,27 +455,39 @@ describe('SessionManager - Reconnection System', () => {
       expect(validated).toBeNull();
     });
 
-    it('should reject expired token', () => {
+    // UAT bug #10: tokens used to expire 10 minutes after issue, and a player
+    // only gets one at join, so anyone reloading in an older lobby lost their id.
+    it('keeps a connected player\'s token valid long after it was issued', () => {
       vi.useFakeTimers();
 
       const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
       const playerId = lobby.players[0].id;
+      const token = (sessionManager as any).generateReconnectToken(playerId, lobby.id, 'Host Player');
 
-      const token = (sessionManager as any).generateReconnectToken(
-        playerId,
-        lobby.id,
-        'Host Player'
-      );
+      vi.advanceTimersByTime(60 * 60 * 1000);
 
-      // Fast forward 11 minutes (Phase 41-02: TOKEN_EXPIRY_TIME widened to
-      // 10 minutes to match DISCONNECT_GRACE_PERIOD).
-      vi.advanceTimersByTime(11 * 60 * 1000);
-
-      const validated = (sessionManager as any).validateReconnectToken(token);
-
-      expect(validated).toBeNull();
-
+      expect((sessionManager as any).validateReconnectToken(token)?.playerId).toBe(playerId);
       vi.useRealTimers();
+    });
+
+    it('rejects a token superseded by a newer one for the same player', () => {
+      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
+      const playerId = lobby.players[0].id;
+      const older = (sessionManager as any).generateReconnectToken(playerId, lobby.id, 'Host Player');
+      const newer = (sessionManager as any).generateReconnectToken(playerId, lobby.id, 'Host Player');
+
+      expect((sessionManager as any).validateReconnectToken(older)).toBeNull();
+      expect((sessionManager as any).validateReconnectToken(newer)).not.toBeNull();
+    });
+
+    it('rejects a token once its player has left the lobby', () => {
+      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
+      const { player } = sessionManager.joinLobby(lobby.id, 'Player 2');
+      const token = (sessionManager as any).generateReconnectToken(player.id, lobby.id, 'Player 2');
+
+      sessionManager.removePlayer(player.id);
+
+      expect((sessionManager as any).validateReconnectToken(token)).toBeNull();
     });
 
     it('should reject tampered signature', () => {
@@ -521,6 +533,17 @@ describe('SessionManager - Reconnection System', () => {
       expect(result.disconnectedPlayer.graceExpiresAt).toBeDefined();
       expect(result.disconnectedPlayer.lastKnownPosition).toEqual(lobby.playerPositions[hostId]);
       expect(result.disconnectedPlayer.lastKnownCombatState).toEqual(lobby.playerCombatStates[hostId]);
+    });
+
+    it('returns the token the client already holds, still valid', () => {
+      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
+      const hostId = lobby.players[0].id;
+      const held = (sessionManager as any).generateReconnectToken(hostId, lobby.id, 'Host Player');
+
+      const result = (sessionManager as any).handlePlayerDisconnect(hostId);
+
+      expect(result.reconnectToken).toBe(held);
+      expect((sessionManager as any).validateReconnectToken(held)).not.toBeNull();
     });
 
     it('should generate reconnect token', () => {
@@ -707,32 +730,48 @@ describe('SessionManager - Reconnection System', () => {
       vi.useRealTimers();
     });
 
-    it('Phase 41-02: token expiry equals grace period', () => {
-      // Constant equality (private fields — read via any cast)
-      const sm = sessionManager as any;
-      expect(sm.TOKEN_EXPIRY_TIME).toBe(sm.DISCONNECT_GRACE_PERIOD);
-      expect(sm.TOKEN_EXPIRY_TIME).toBe(10 * 60 * 1000);
-
+    // UAT bug #10: the reload case end to end. Mira joins, plays for an hour,
+    // reloads: she must come back as the same player, still in combat.
+    it('a player who reloads in an hour-old lobby keeps their id, host and combat state', () => {
       vi.useFakeTimers();
 
-      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
-      const playerId = lobby.players[0].id;
+      const lobby = sessionManager.createLobby('Host A', 'Test Lobby');
+      const hostId = lobby.players[0].id;
+      const hostToken = (sessionManager as any).generateReconnectToken(hostId, lobby.id, 'Host A');
+      const { player: mira } = sessionManager.joinLobby(lobby.id, 'Mira');
+      const miraToken = (sessionManager as any).generateReconnectToken(mira.id, lobby.id, 'Mira');
+      lobby.playerCombatStates[mira.id] = { hp: 40, maxHp: 100, isDowned: false } as any;
 
-      const token = (sessionManager as any).generateReconnectToken(
-        playerId,
-        lobby.id,
-        'Host Player'
-      );
+      vi.advanceTimersByTime(60 * 60 * 1000);
 
-      // At 9min: still valid (was previously invalid at >5min)
-      vi.advanceTimersByTime(9 * 60 * 1000);
-      expect((sessionManager as any).validateReconnectToken(token)).not.toBeNull();
+      (sessionManager as any).handlePlayerDisconnect(mira.id);
+      const miraBack = (sessionManager as any).attemptPlayerReconnect(miraToken);
+      expect(miraBack.result).toBe('success');
+      expect(miraBack.lobbySync.yourPlayer.id).toBe(mira.id);
+      expect(sessionManager.getLobby(lobby.id)!.playerCombatStates[mira.id].hp).toBe(40);
 
-      // At 11min: invalid (expired)
-      vi.advanceTimersByTime(2 * 60 * 1000);
-      expect((sessionManager as any).validateReconnectToken(token)).toBeNull();
+      (sessionManager as any).handlePlayerDisconnect(hostId);
+      const hostBack = (sessionManager as any).attemptPlayerReconnect(hostToken);
+      expect(hostBack.result).toBe('success');
+      expect(hostBack.lobbySync.yourPlayer.id).toBe(hostId);
+      expect(sessionManager.getLobby(lobby.id)!.hostId).toBe(hostId);
 
       vi.useRealTimers();
+    });
+
+    it('the token from a reconnect works for the next reload, and the used one does not', () => {
+      const lobby = sessionManager.createLobby('Host A', 'Test Lobby');
+      const { player } = sessionManager.joinLobby(lobby.id, 'Mira');
+      const first = (sessionManager as any).generateReconnectToken(player.id, lobby.id, 'Mira');
+
+      (sessionManager as any).handlePlayerDisconnect(player.id);
+      const second = (sessionManager as any).attemptPlayerReconnect(first).lobbySync.reconnectToken;
+
+      (sessionManager as any).handlePlayerDisconnect(player.id);
+      expect((sessionManager as any).attemptPlayerReconnect(first).result).toBe('invalid_token');
+      const again = (sessionManager as any).attemptPlayerReconnect(second);
+      expect(again.result).toBe('success');
+      expect(again.lobbySync.yourPlayer.id).toBe(player.id);
     });
 
     it('Phase 41-02: interim host roll-back on reconnect (defense in depth)', () => {

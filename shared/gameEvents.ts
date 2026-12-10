@@ -200,7 +200,8 @@ export interface ReconnectToken {
   lobbyId: string;
   playerName: string;
   issuedAt: number;
-  expiresAt: number;
+  expiresAt: number; // Informational only: the server does not reject on it (see SessionManager.TOKEN_EXPIRY_TIME)
+  nonce?: string; // Makes every token unique, even two minted in the same millisecond
   signature: string; // Signed token to prevent tampering
 }
 

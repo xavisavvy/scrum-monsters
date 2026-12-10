@@ -41,9 +41,11 @@ function makeMockDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
     } as unknown as HandlerDeps['gameState'],
     io: {
       to: vi.fn().mockReturnValue({ emit: vi.fn() }),
-      // updateWebsocketMetrics iterates io.sockets.sockets — provide an empty map
+      // updateWebsocketMetrics iterates io.sockets.sockets — provide an empty map;
+      // handleDisconnect reads lobby rooms from io.sockets.adapter.rooms
       sockets: {
         sockets: new Map(),
+        adapter: { rooms: new Map() },
       },
     } as unknown as HandlerDeps['io'],
     sessionManager: {
@@ -212,7 +214,7 @@ describe('handleDisconnect', () => {
     const deps = makeMockDeps({
       io: {
         to: vi.fn().mockReturnValue({ emit: emitMock }),
-        sockets: { sockets: new Map() },
+        sockets: { sockets: new Map(), adapter: { rooms: new Map() } },
       } as unknown as HandlerDeps['io'],
       sessionManager: {
         getLobby: vi.fn().mockReturnValue({ id: lobbyId, hostId: playerId }),
@@ -248,6 +250,50 @@ describe('handleDisconnect', () => {
     handleDisconnect(socket as unknown as Parameters<typeof handleDisconnect>[0], 'io server disconnect', deps);
 
     expect(deps.sessionManager.removePlayer).toHaveBeenCalledWith(playerId);
+  });
+
+  // UAT bug #10 follow-on: the server can notice a dead socket only after its
+  // client is back on a new one. That late close must not start the grace
+  // period, or the player is evicted (and loses host) while playing.
+  describe('when the player is back on another socket', () => {
+    function depsWithRoom(lobbyId: string, others: Array<{ id: string; playerId: string }>) {
+      const sockets = new Map(others.map((o) => [o.id, { data: { playerId: o.playerId } }]));
+      const rooms = new Map([[lobbyId, new Set(['mock-socket-id', ...others.map((o) => o.id)])]]);
+      return makeMockDeps({
+        io: {
+          to: vi.fn().mockReturnValue({ emit: vi.fn() }),
+          sockets: { sockets, adapter: { rooms } },
+        } as unknown as HandlerDeps['io'],
+        sessionManager: {
+          getLobby: vi.fn().mockReturnValue({ id: lobbyId, hostId: 'mira' }),
+          handlePlayerDisconnect: vi.fn().mockReturnValue(null),
+          removePlayer: vi.fn(),
+        } as unknown as HandlerDeps['sessionManager'],
+      });
+    }
+
+    it('ignores the old socket closing', () => {
+      const { socket } = makeMockSocket();
+      socket.data.playerId = 'mira';
+      socket.data.lobbyId = 'LOBBY';
+      const deps = depsWithRoom('LOBBY', [{ id: 'new-socket', playerId: 'mira' }]);
+
+      handleDisconnect(socket as unknown as Parameters<typeof handleDisconnect>[0], 'ping timeout', deps);
+
+      expect(deps.sessionManager.handlePlayerDisconnect).not.toHaveBeenCalled();
+      expect(deps.sessionManager.removePlayer).not.toHaveBeenCalled();
+    });
+
+    it('still starts the grace period when other players, not this one, are connected', () => {
+      const { socket } = makeMockSocket();
+      socket.data.playerId = 'mira';
+      socket.data.lobbyId = 'LOBBY';
+      const deps = depsWithRoom('LOBBY', [{ id: 'preston-socket', playerId: 'preston' }]);
+
+      handleDisconnect(socket as unknown as Parameters<typeof handleDisconnect>[0], 'transport close', deps);
+
+      expect(deps.sessionManager.handlePlayerDisconnect).toHaveBeenCalledWith('mira');
+    });
   });
 });
 

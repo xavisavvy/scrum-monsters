@@ -277,6 +277,23 @@ export function handleDisconnect(
     activeConnections: deps.activeConnections.value,
   }, 'Player disconnected');
 
+  // A player who already reconnected on another socket is still here. This
+  // happens when the server notices a dead socket only after its client came
+  // back on a new one (network blip: up to pingInterval + pingTimeout). Marking
+  // them disconnected would evict them, and move host, at grace expiry while
+  // they are playing.
+  const liveElsewhere = Boolean(
+    playerId &&
+    lobbyId &&
+    [...(deps.io.sockets.adapter.rooms.get(lobbyId) ?? [])].some(
+      (id) => id !== socket.id && deps.io.sockets.sockets.get(id)?.data.playerId === playerId,
+    ),
+  );
+  if (liveElsewhere) {
+    socketLogger.info({ playerId, lobbyId, socketId: socket.id }, 'Superseded socket closed; player is still connected');
+    return;
+  }
+
   if (playerId) {
     // Use SessionManager reconnection system
     const disconnectResult = deps.sessionManager.handlePlayerDisconnect(playerId);
