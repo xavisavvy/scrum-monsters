@@ -1087,11 +1087,31 @@ export class GameStateManager {
     }
 
     // A resubmission in the same round changes the vote; only the first counts.
-    if (!player.hasSubmittedScore) {
+    const isFirstVote = !player.hasSubmittedScore;
+    if (isFirstVote) {
       recordVote(player.team, score);
     }
     player.currentScore = score;
     player.hasSubmittedScore = true;
+
+    // UAT bug #8: announce the vote on the server eventBus, not only to clients.
+    // CombatManager (starts the boss's attacks), ClassMasteryManager and
+    // ProgressionManager (vote XP) and StatsTracker (vote counts) all listen
+    // for it; the ClientEventEmitter bridge forwards a value-masked copy to the
+    // lobby. First votes only, so a changed vote isn't counted twice. Listeners
+    // run synchronously: one that throws must not stop the round advancing.
+    if (isFirstVote) {
+      try {
+        eventBus.emit('estimation:vote_cast', {
+          lobbyId: lobby.id,
+          playerId,
+          vote: score,
+          team: player.team,
+        });
+      } catch (err) {
+        gameLogger.error({ err, playerId, lobbyId: lobby.id }, 'estimation:vote_cast listener failed');
+      }
+    }
 
     // Enhanced voting logic with deadlock prevention
     const shouldAdvanceToReveal = this.checkVotingCompletion(lobby);

@@ -974,26 +974,11 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       // Track activity for host transfer selection
       sessionManager.recordPlayerActivity(playerId);
 
+      // submitScore announces a first vote as estimation:vote_cast on the
+      // eventBus; the ClientEventEmitter bridge sends the value-masked copy to
+      // the lobby (vote indicators) and the domain managers react to it.
       const lobby = gameState.submitScore(playerId, score);
       if (lobby) {
-        const player = lobby.players.find(p => p.id === playerId);
-        if (player) {
-          // Phase 45-03: legacy `score_submitted` emit removed (no client listener).
-          // estimation:vote_cast below is the canonical signal.
-
-          // Emit fine-grained estimation:vote_cast so all clients (including
-          // the voter) update their hasSubmittedScore flag and render the vote
-          // indicator. The legacy `submit_score` path doesn't go through
-          // EstimationManager.castVote (which is what emits this event for the
-          // newer ranked-vote path), so we emit it here directly.
-          emitFineGrained(lobby.id, 'estimation:vote_cast', {
-            playerId,
-            team: player.team,
-            hasVoted: true,
-          });
-        }
-
-        
         // Check if all scores submitted and reveal
         if (lobby.gamePhase === 'reveal') {
           const result = gameState.revealScores(lobby.id);
