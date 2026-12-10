@@ -22,7 +22,7 @@
 | 1 | Joiner's battle view (bug found) | Mira joins via /play > Join Battle > code, host starts the battle | "Fix it" | `c3c5de3` (joiner's player set from the global lobby_sync handler; regression test). Verified: joiner gets Choose Your Avatar, then a full battle screen |
 | 2 | Projectiles, both views (Test 11) | Each player fires (Ctrl) in battle; DOM track of every projectile on both clients | "Fix it" | `c64b0d3`: relayed shots start at the shooter's drawn avatar; one Ctrl path whatever the focus; held-key guards as refs. Re-verified in both views (UAT test 11) |
 | 3 | Cleric revives a downed Warrior (Test 12) | Lobby UDLTJX: Mira votes and attacks to draw threat; Preston presses Q 5.5s after she's downed | "Fix it" | First run blocked by UAT bug #8 (`wt-stop3-mira-voted-no-boss-attacks.png`). Fixed in `59e3a77` + `eca3ff4`. Re-run: Mira downed at 41.34s, `combat:player_revived` (newHp 50) at 46.85s. `wt-stop3-mira-downed.png` |
-| 4 | Non-healer revive is rejected (Test 12) | Lobby 95B4KG: Preston downed while Mira fights; Mira sends `revive_start` | | Rejected: `game_error` "Revival not allowed: … warrior cannot revive (must be healer)" as a toast, no revival. Sent from her socket, because her Q can't send it (UAT bug #9) |
+| 4 | Non-healer revive is rejected (Test 12) | Lobby 95B4KG: Preston downed while Mira fights; Mira sends `revive_start` | | Rejected: `game_error` "Revival not allowed: … warrior cannot revive (must be healer)" as a toast, no revival. Sent from her socket, because her Q can't send it (UAT bug #9). Fixed in `2392753`: a Paladin's own Q then revived a downed Cleric in lobby VEXV8H (`wt-bug9-paladin-q-revived.png`) |
 
 ## Notes
 

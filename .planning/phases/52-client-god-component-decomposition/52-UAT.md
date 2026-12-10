@@ -252,12 +252,23 @@ updated: 2026-12-10
        so the healer-only rejection is never shown in normal play.
    Fix shape: convert the server percentages with `percentToWorld` + `viewport.worldToScreen`, as
    the position sync at ~line 85 does. Decide separately whether a non-healer's Q should try a
-   revive at all, since the server always refuses it. Not fixed.
+   revive at all, since the server always refuses it.
+   **FIXED 2026-12-10** (`2392753`): both nearest-player checks (Q's downed teammate and the
+   spectator's shot target) now compare drawn avatar centres on this screen. They use the live
+   `players_pos` positions and fall back to the lobby position converted to screen space. The
+   spectator's shot now flies at the target's drawn avatar, not at the raw percentage. 4 tests in
+   `PlayerController.test.tsx`; 3 fail on the old code. Verified live in lobby VEXV8H: Preston
+   (Cleric) downed, Mira (Paladin) beside him pressed Q, and her client sent `revive_start` itself.
+   The server ran the 2.5s channel (`revival_started`, progress 4-80%) and sent `player_revived`
+   (newHp 50) 2.5s after the key press. `wt-bug9-paladin-q-revived.png`. The question of whether a
+   non-healer's Q should try a revive is still open: it now reaches the server and gets the
+   rejection toast.
 
 ## Gaps / Outstanding
 
 - truth: "Bard and Paladin can revive a nearby downed teammate with Q"
-  status: failed
+  status: resolved
+  resolved_by: 2392753
   reason: "findNearestDownedPlayer compares screen pixels with world-percent positions, so no downed teammate is ever in range (bug #9)"
   severity: major
   test: 12
