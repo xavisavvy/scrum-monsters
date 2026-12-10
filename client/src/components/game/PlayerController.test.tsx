@@ -574,3 +574,98 @@ describe('UAT bug #2: Tab opens the controls', () => {
     unmount();
   });
 });
+
+// UAT bug #9: the nearest-player checks measured lobby.playerPositions (world percentages)
+// against playerPosition (screen pixels), so a downed teammate was never "near" and a
+// spectator's shot flew at the raw percentage. They now compare drawn avatars on this screen.
+describe('Q and spectator targeting find players where they are drawn', () => {
+  // Battle start puts me at (608, 150): drawn centre (640, 538) in the 1280x720 mock viewport.
+  // A teammate at 33.33% / 13.89% sits at screen (640, 150): drawn centre (672, 538), 32px away.
+  const BESIDE_ME = { x: (640 / 1920) * 100, y: (150 / 1080) * 100 };
+  const FAR_AWAY = { x: 90, y: 80 };
+
+  function setup(me: { team: string; avatar: string }, p2: { downed?: boolean; lobbyPos?: { x: number; y: number } } = {}) {
+    useGameState.setState({
+      currentPlayer: { id: 'p1', team: me.team, avatar: me.avatar, name: 'Mira' } as any,
+      currentLobby: {
+        id: 'lobby1',
+        gamePhase: 'battle',
+        players: [
+          { id: 'p1', team: me.team, avatar: me.avatar, name: 'Mira' },
+          { id: 'p2', team: 'qa', avatar: 'cleric', name: 'Preston' },
+        ],
+        playerPositions: p2.lobbyPos ? { p2: p2.lobbyPos } : {},
+        playerCombatStates: p2.downed ? { p2: { hp: 0, maxHp: 100, isDowned: true } } : {},
+      } as any,
+      addAttackAnimation: vi.fn(),
+    } as any);
+  }
+
+  const emitted = (name: string) => mockEmit.mock.calls.filter((c: any) => c[0] === name);
+  const pressQ = () => act(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ', bubbles: true }));
+  });
+
+  beforeEach(() => {
+    mockEmit.mockClear();
+    socketHandlers.clear();
+    projectileRenders.length = 0;
+    mockSocket = {
+      on: (ev: string, fn: (...args: any[]) => void) => { socketHandlers.set(ev, fn); },
+      off: vi.fn(),
+    };
+  });
+
+  afterEach(() => {
+    mockSocket = null;
+  });
+
+  it('Q tries to revive a downed teammate standing beside me', () => {
+    setup({ team: 'developers', avatar: 'paladin' }, { downed: true });
+    const { unmount } = render(<PlayerController />);
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: BESIDE_ME } }); });
+
+    pressQ();
+
+    expect(emitted('revive_start')).toEqual([['revive_start', { targetId: 'p2' }]]);
+    expect(emitted('attack_boss')).toHaveLength(0);
+    unmount();
+  });
+
+  it('Q attacks the boss when the downed teammate is far away', () => {
+    setup({ team: 'developers', avatar: 'paladin' }, { downed: true });
+    const { unmount } = render(<PlayerController />);
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: FAR_AWAY } }); });
+
+    pressQ();
+
+    expect(emitted('revive_start')).toHaveLength(0);
+    expect(emitted('attack_boss')).toHaveLength(1);
+    unmount();
+  });
+
+  it('falls back to the lobby position, converted to the screen, before any movement update', () => {
+    setup({ team: 'developers', avatar: 'paladin' }, { downed: true, lobbyPos: BESIDE_ME });
+    const { unmount } = render(<PlayerController />);
+
+    pressQ();
+
+    expect(emitted('revive_start')).toEqual([['revive_start', { targetId: 'p2' }]]);
+    unmount();
+  });
+
+  it('a spectator\'s shot flies at the nearest player\'s drawn avatar', () => {
+    setup({ team: 'spectators', avatar: 'warrior' });
+    const { unmount } = render(<PlayerController />);
+    // Preston at 25% / 50% → screen (480, 540) → drawn centre (512, 148)
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: { x: 25, y: 50 } } }); });
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ControlLeft', bubbles: true }));
+    });
+
+    const drawn = projectileRenders.flat();
+    expect(drawn.some((p: any) => p.targetX === 512 && p.targetY === 148)).toBe(true);
+    unmount();
+  });
+});

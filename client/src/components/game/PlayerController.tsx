@@ -568,42 +568,49 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     return projectileEmojis[avatarClass];
   };
 
+  // Where another player's avatar is drawn on this screen (top-left-origin pixels, the
+  // frame projectiles use). UAT bug #9: lobby.playerPositions are world percentages and
+  // were measured against playerPosition (screen pixels), so nothing was ever in range.
+  // players_pos keeps otherPlayersPositions live in playerPosition's frame; the lobby
+  // value (set at join, never updated) is only a fallback, converted the same way.
+  const drawnCenterOf = useCallback((playerId: string): { x: number; y: number } | null => {
+    let screenPos: { x: number; y: number } | undefined = otherPlayersPositionsRef.current[playerId];
+    if (!screenPos) {
+      const serverPos = currentLobby?.playerPositions?.[playerId];
+      if (!serverPos) return null;
+      const { x: worldX, y: worldY } = percentToWorld(
+        Math.max(0, Math.min(100, serverPos.x)),
+        Math.max(0, Math.min(100, serverPos.y)),
+        viewport.worldWidth,
+        viewport.worldHeight,
+      );
+      screenPos = viewport.worldToScreen(worldX, worldY);
+    }
+    return avatarScreenCenter(screenPos, viewport.viewportWidth, viewport.viewportHeight, characterSize);
+  }, [currentLobby, viewport]);
+
   // Find nearest downed player for revive
   const findNearestDownedPlayer = useCallback(() => {
     if (!currentLobby || !currentPlayer) return null;
-    
-    // Get all downed players with positions
-    const downedPlayers = currentLobby.players.filter(p => {
-      const combatState = currentLobby.playerCombatStates?.[p.id];
-      return combatState?.isDowned && currentLobby.playerPositions?.[p.id];
-    });
-    
-    if (downedPlayers.length === 0) return null;
-    
-    // Calculate distances using real positions from server
-    const currentX = playerPosition.x;
-    const currentY = playerPosition.y;
-    
-    let nearestPlayer = null;
-    let minDistance = Infinity;
-    const REVIVE_DISTANCE = 150; // Proximity threshold for revive
-    
-    for (const player of downedPlayers) {
-      const serverPos = currentLobby.playerPositions[player.id];
-      if (!serverPos) continue;
-      
-      const distance = Math.sqrt(
-        Math.pow(serverPos.x - currentX, 2) + Math.pow(serverPos.y - currentY, 2)
-      );
-      
-      if (distance < minDistance && distance <= REVIVE_DISTANCE) {
-        minDistance = distance;
+
+    const REVIVE_DISTANCE = 150; // On-screen pixels between the two drawn avatars
+    const me = avatarScreenCenter(playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize);
+
+    let nearestPlayer: { id: string; distance: number } | null = null;
+    for (const player of currentLobby.players) {
+      if (player.id === currentPlayer.id) continue;
+      if (!currentLobby.playerCombatStates?.[player.id]?.isDowned) continue;
+      const them = drawnCenterOf(player.id);
+      if (!them) continue;
+
+      const distance = Math.hypot(them.x - me.x, them.y - me.y);
+      if (distance <= REVIVE_DISTANCE && (!nearestPlayer || distance < nearestPlayer.distance)) {
         nearestPlayer = { id: player.id, distance };
       }
     }
-    
+
     return nearestPlayer;
-  }, [currentLobby, currentPlayer, playerPosition]);
+  }, [currentLobby, currentPlayer, playerPosition, viewport, drawnCenterOf]);
 
   // Special attack system with class-specific effects
   const handleSpecialAttack = useCallback((avatarClass: AvatarClass) => {
@@ -645,39 +652,30 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
   // Removed createParticleExplosion function to prevent DOM manipulation errors
 
+  // Nearest dev/qa player, as drawn on this screen. x/y are the target's drawn centre,
+  // ready to use as a projectile target (was the raw world percentage, bug #9).
   const findNearestTargetPlayer = useCallback(() => {
     if (!currentLobby || !currentPlayer) return null;
-    
-    // Get all dev/qa players with positions
-    const targetPlayers = currentLobby.players.filter(p => 
-      (p.team === 'developers' || p.team === 'qa') && currentLobby.playerPositions?.[p.id]
-    );
-    
-    if (targetPlayers.length === 0) return null;
-    
-    // Calculate distances using real positions from server
-    const currentX = playerPosition.x;
-    const currentY = playerPosition.y;
-    
-    let nearestPlayer = null;
+
+    const me = avatarScreenCenter(playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize);
+
+    let nearestPlayer: { id: string; x: number; y: number } | null = null;
     let minDistance = Infinity;
-    
-    for (const player of targetPlayers) {
-      const serverPos = currentLobby.playerPositions[player.id];
-      if (!serverPos) continue;
-      
-      const distance = Math.sqrt(
-        Math.pow(serverPos.x - currentX, 2) + Math.pow(serverPos.y - currentY, 2)
-      );
-      
+    for (const player of currentLobby.players) {
+      if (player.id === currentPlayer.id) continue;
+      if (player.team !== 'developers' && player.team !== 'qa') continue;
+      const them = drawnCenterOf(player.id);
+      if (!them) continue;
+
+      const distance = Math.hypot(them.x - me.x, them.y - me.y);
       if (distance < minDistance) {
         minDistance = distance;
-        nearestPlayer = { id: player.id, x: serverPos.x, y: serverPos.y };
+        nearestPlayer = { id: player.id, x: them.x, y: them.y };
       }
     }
-    
+
     return nearestPlayer;
-  }, [currentLobby, currentPlayer, playerPosition]);
+  }, [currentLobby, currentPlayer, playerPosition, viewport, drawnCenterOf]);
 
   // MAINT-14: unified Ctrl-shoot helper for the keyboard and mobile Ctrl paths.
   // Creates the local projectile (its landing deals the boss damage, in
