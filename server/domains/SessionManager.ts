@@ -98,6 +98,10 @@ export class SessionManager {
   // Rejecting by issue time locked out anyone who reloaded in a lobby more than
   // 10 minutes old (UAT bug #10): their token came at join and was never renewed.
   private readonly TOKEN_EXPIRY_TIME = 10 * 60 * 1000; // 10 minutes
+  // Hard ceiling on a token's age, so a leaked token can't outlive any real
+  // session. Every reconnect issues a fresh token, so only a player who hasn't
+  // reloaded for this long is affected.
+  private readonly TOKEN_MAX_AGE = 12 * 60 * 60 * 1000; // 12 hours
   private readonly TOKEN_SECRET: string;
 
   // Dependencies
@@ -815,8 +819,8 @@ export class SessionManager {
    *
    * Valid means issued by this server (signature) and still live (in the Map).
    * Tokens leave the Map when superseded, used, or when their player leaves the
-   * lobby or outlasts the disconnect grace period. There is no issue-time
-   * expiry: see TOKEN_EXPIRY_TIME.
+   * lobby or outlasts the disconnect grace period, and none is accepted past
+   * TOKEN_MAX_AGE. There is no 10-minute issue-time expiry: see TOKEN_EXPIRY_TIME.
    */
   validateReconnectToken(tokenString: string): ReconnectToken | null {
     // Check if token exists in Map
@@ -826,6 +830,11 @@ export class SessionManager {
     }
 
     if (!this.decodeSignedToken(tokenString)) {
+      this.reconnectTokens.delete(tokenString);
+      return null;
+    }
+
+    if (Date.now() - storedToken.issuedAt > this.TOKEN_MAX_AGE) {
       this.reconnectTokens.delete(tokenString);
       return null;
     }

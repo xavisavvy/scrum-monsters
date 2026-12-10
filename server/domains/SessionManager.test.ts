@@ -470,6 +470,22 @@ describe('SessionManager - Reconnection System', () => {
       vi.useRealTimers();
     });
 
+    it('rejects a token more than 12 hours old', () => {
+      vi.useFakeTimers();
+
+      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
+      const playerId = lobby.players[0].id;
+      const token = (sessionManager as any).generateReconnectToken(playerId, lobby.id, 'Host Player');
+
+      vi.advanceTimersByTime(12 * 60 * 60 * 1000 - 60 * 1000);
+      expect((sessionManager as any).validateReconnectToken(token)).not.toBeNull();
+
+      vi.advanceTimersByTime(2 * 60 * 1000);
+      expect((sessionManager as any).validateReconnectToken(token)).toBeNull();
+
+      vi.useRealTimers();
+    });
+
     it('rejects a token superseded by a newer one for the same player', () => {
       const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
       const playerId = lobby.players[0].id;
