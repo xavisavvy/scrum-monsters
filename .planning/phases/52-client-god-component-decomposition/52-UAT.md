@@ -1,5 +1,5 @@
 ---
-status: testing
+status: diagnosed
 phase: 47-52 (v6.0 Maintainability sweep)
 source: [47-*-SUMMARY.md, 48-*-SUMMARY.md, 49-*-SUMMARY.md, 50-*-SUMMARY.md, 51-*-SUMMARY.md, 52-*-SUMMARY.md]
 started: 2026-06-24T11:00:00Z
@@ -8,12 +8,7 @@ updated: 2026-12-10T00:00:00Z
 
 ## Current Test
 
-number: 8
-name: Boss debuff — Oathbreaker Aura of Dread
-expected: |
-  An Oathbreaker using "Aura of Dread" in an active boss fight applies an attack-slow
-  debuff to the boss for about 8 seconds (Phase 47 activeDebuffs map).
-awaiting: user response
+[testing complete]
 
 ## Tests
 
@@ -72,18 +67,22 @@ reported: "2026-12-09 visual walkthrough stop 2 (52-WALKTHROUGH.md). Phase trans
 
 ### 12. Healer-only revival enforcement
 expected: Only healer classes can revive a downed teammate; a non-healer attempting revival is rejected (no revive happens). (Phase 50 RevivalNotAllowedError hardening.)
-result: blocked
-blocked_by: bug #8
-notes: Walkthrough stop 3 (2026-12-10) had a Cleric (Preston) and a Warrior (Mira) in battle, but no one can be downed: a vote never starts the boss's attacks (bug #8). Revive and the healer-only rejection can't be reached in live play until that is fixed. Server-side RevivalNotAllowedError unit tests pass per 52-VERIFICATION.
+result: pass
+fixed: 59e3a77, eca3ff4 (bug #8 and its follow-on unblocked it)
+notes: Re-run 2026-12-10 after the fixes (walkthrough stops 3 and 4).
+  - Stop 3, lobby UDLTJX: the boss downed Mira (Warrior) at 41.34s. Preston (Cleric) pressed Q 5.5s later, and the server sent `combat:player_revived` (reviver Preston, newHp 50) inside the 10s window. Mira fought on.
+  - Stop 4, lobby 95B4KG: the boss downed Preston while Mira was fighting at 56 HP. Her `revive_start` got `game_error` "Revival not allowed: Player … with class warrior cannot revive (must be healer)", shown as a toast. No revival event followed.
+  - Stop 4 sent `revive_start` from Mira's socket directly, because the client's own path can't send it: see bug #9.
+  - Screenshot: `wt-stop3-mira-downed.png` (no downed indicator on screen; see the walkthrough notes).
 
 ## Summary
 
 total: 12
-passed: 9            # Tests 1, 2, 3, 4, 5, 6, 9, 10, 11 — fully verified (11 after fix c64b0d3)
+passed: 10           # Tests 1, 2, 3, 4, 5, 6, 9, 10, 11, 12 — fully verified (11 after c64b0d3; 12 after 59e3a77 + eca3ff4)
 partial: 0
 not_verified: 0
-blocked: 3          # Tests 7, 8 — mastery-tier abilities need class XP a guest cannot reach; Test 12 — bug #8 (boss never attacks)
-issues: 7           # bugs/leads found (see Bugs Found)
+blocked: 2          # Tests 7, 8 — mastery-tier abilities need class XP a guest cannot reach (votes now award class XP, so worth a retry)
+issues: 8           # bugs/leads found (see Bugs Found)
 skipped: 0
 updated: 2026-12-10
 
@@ -232,11 +231,42 @@ updated: 2026-12-10
    Fix shape: emit `estimation:vote_cast` on the `eventBus` in `submit_score` (the
    `ClientEventEmitter` bridge already forwards it to clients, so the direct `emitFineGrained`
    would go), plus a test that a live vote starts the boss attack loop.
+   **FIXED 2026-12-10** (`59e3a77`): `gameState.submitScore` emits it on the eventBus for a first vote;
+   test `server/gameState.voteCast.test.ts`. Verified live: a vote starts the boss's attacks, and
+   votes award XP and class XP.
+   **Follow-on, FIXED** (`eca3ff4`): the first XP award froze lobby sync. Progression, class-mastery,
+   item, ability and combo events carry a lobby seq, but their client listeners never call
+   `handleEvent`, and `combat:player_entered_battle` has no listener. The next event looked like a
+   gap, and recovery couldn't step past an event no listener sequences, so every later event stayed
+   buffered (Mira's client stuck at seq 28 with 30-38 queued; the round never revealed). An `onAny`
+   bookkeeper now consumes such seqs, and recovery steps over them without re-applying.
+   Verified live: lastSeq 52 with nothing queued, and reveal and discussion work.
+
+9. **The client's nearest-downed check mixes pixels and percentages, so Q never finds a downed
+   teammate** (major, found 2026-12-10 at stop 4). `findNearestDownedPlayer`
+   (`PlayerController.tsx` ~line 572) measures from `playerPosition` (screen pixels) to
+   `currentLobby.playerPositions` (world percentages, e.g. x 36, y 80) against a 150 limit. It only
+   finds someone when the player stands near the screen's top-left corner. Effects:
+     - Bard and Paladin (healers whose Q revives through `revive_start`) effectively can't revive.
+     - A non-healer's Q near a downed teammate fires a special attack instead of trying a revive,
+       so the healer-only rejection is never shown in normal play.
+   Fix shape: convert the server percentages with `percentToWorld` + `viewport.worldToScreen`, as
+   the position sync at ~line 85 does. Decide separately whether a non-healer's Q should try a
+   revive at all, since the server always refuses it. Not fixed.
 
 ## Gaps / Outstanding
 
-- truth: "A vote starts the boss's attacks, so players can be downed and revived"
+- truth: "Bard and Paladin can revive a nearby downed teammate with Q"
   status: failed
+  reason: "findNearestDownedPlayer compares screen pixels with world-percent positions, so no downed teammate is ever in range (bug #9)"
+  severity: major
+  test: 12
+  artifacts: [client/src/components/game/PlayerController.tsx]
+  missing: ["convert playerPositions to screen space before the distance check", "test that a downed teammate beside the player is found"]
+
+- truth: "A vote starts the boss's attacks, so players can be downed and revived"
+  status: resolved
+  resolved_by: 59e3a77, eca3ff4
   reason: "submit_score emits estimation:vote_cast to clients only; the server eventBus never sees it, so CombatManager never starts the boss attack loop (and class XP, vote XP and vote stats are skipped too)"
   severity: major
   test: 12

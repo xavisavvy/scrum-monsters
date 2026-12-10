@@ -21,8 +21,8 @@
 |---|--------|----------------------|----------|---------|
 | 1 | Joiner's battle view (bug found) | Mira joins via /play > Join Battle > code, host starts the battle | "Fix it" | `c3c5de3` (joiner's player set from the global lobby_sync handler; regression test). Verified: joiner gets Choose Your Avatar, then a full battle screen |
 | 2 | Projectiles, both views (Test 11) | Each player fires (Ctrl) in battle; DOM track of every projectile on both clients | "Fix it" | `c64b0d3`: relayed shots start at the shooter's drawn avatar; one Ctrl path whatever the focus; held-key guards as refs. Re-verified in both views (UAT test 11) |
-| 3 | Cleric revives a downed Warrior (Test 12), blocked | Mira votes on UAT-1 to start the boss's attacks; event loggers on both clients | | Blocked by UAT bug #8: a vote never reaches the server `eventBus`, so the boss never attacks and no one can be downed. 60s+ after Mira's vote: 100/100 HP, zero `combat:*` events. `wt-stop3-mira-voted-no-boss-attacks.png` |
-| 4 | Non-healer revive is rejected (Test 12) | Preston downed, Mira tries to revive | | |
+| 3 | Cleric revives a downed Warrior (Test 12) | Lobby UDLTJX: Mira votes and attacks to draw threat; Preston presses Q 5.5s after she's downed | "Fix it" | First run blocked by UAT bug #8 (`wt-stop3-mira-voted-no-boss-attacks.png`). Fixed in `59e3a77` + `eca3ff4`. Re-run: Mira downed at 41.34s, `combat:player_revived` (newHp 50) at 46.85s. `wt-stop3-mira-downed.png` |
+| 4 | Non-healer revive is rejected (Test 12) | Lobby 95B4KG: Preston downed while Mira fights; Mira sends `revive_start` | | Rejected: `game_error` "Revival not allowed: … warrior cannot revive (must be healer)" as a toast, no revival. Sent from her socket, because her Q can't send it (UAT bug #9) |
 
 ## Notes
 
@@ -43,3 +43,14 @@
   player to `CombatManager`. Mira's client still lists the old id in `playerCombatStates`. Until the next
   ticket re-creates combat, his attacks, heals and revives would be rejected as "not in combat". Same reload
   that moved host to Mira. Not investigated further.
+- **No downed state on screen (stop 3).** Nothing renders `isDowned`: a downed player keeps the same avatar and
+  view (only the sidebar glow changes), with no countdown and no "revive me" cue. They learn they're down only when
+  an action gets the "You've been knocked out of this fight." toast. That toast is bug #4's fix, seen live here
+  for the first time.
+- **Rejection toast shows the raw server message**, internal player id included: "Revival not allowed: Player
+  7323bf947f83d with class warrior cannot revive (must be healer)". `RevivalNotAllowedError` goes out through
+  `revive_start`'s own catch, not the friendly `combatRejection` mapping.
+- **Cleric heals draw the boss's threat.** In both re-runs where Preston healed, the boss downed him first. Worth a
+  balance look: the healer is the one who must survive to revive.
+- **Advance Now then Next Level skipped a ticket.** Lobby UDLTJX went from UAT-1 straight to UAT-3 (1 / 3
+  objectives). Not investigated.
