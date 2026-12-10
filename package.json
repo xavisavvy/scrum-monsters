@@ -99,7 +99,7 @@
     "drizzle-zod": "^0.8.3",
     "embla-carousel-react": "^8.6.0",
     "express": "^5.3.0",
-    "express-openid-connect": "^2.20.2",
+    "express-openid-connect": "^3.4.0",
     "express-rate-limit": "^8.7.5",
     "express-session": "^1.19.0",
     "framer-motion": "^15.0.2",
