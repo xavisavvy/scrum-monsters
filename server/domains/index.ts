@@ -264,6 +264,12 @@ function getBuffKey(lobbyId: string, playerId: string) {
 function addBuff(lobbyId: string, playerId: string, buff: Omit<ActiveBuff, 'timeoutHandle'>) {
   const key = getBuffKey(lobbyId, playerId);
   const buffs = activeBuffs.get(key) ?? [];
+  // Shields keep whichever is bigger: a weaker shield (Divine Intervention's 30 on top of a
+  // fresh Holy Shield's 40) must not shrink the one already up. Equal or bigger replaces it.
+  if (buff.buffType === 'shield') {
+    const current = buffs.find(b => b.buffType === 'shield' && b.expiresAt > Date.now());
+    if (current && current.value > buff.value) return;
+  }
   // Remove existing buff of same type (refresh, don't stack). Clear its expiry timer too,
   // or it would remove the refreshed buff when the old one was due to end.
   const filtered = buffs.filter(b => {
