@@ -3,12 +3,9 @@ import type { JiraTicket, Lobby } from '../shared/gameEvents.js';
 /**
  * The ticket the next level should start: the first ticket not yet completed.
  *
- * Index arithmetic on lobby.currentTicket is wrong here because the two
- * discussion-end paths disagree about it: gameState.completeConsensus (Advance
- * Now / auto-advance) already moves currentTicket to the next ticket, while the
- * host-finalize path (estimation:discussion_ended) leaves it on the ticket just
- * completed. Completed ids are the same on both paths, and duplicates in
- * completedTickets are harmless.
+ * Index arithmetic on lobby.currentTicket is wrong here:
+ * gameState.completeConsensus, which closes every ticket, already moves
+ * currentTicket to the next one.
  */
 export function findNextLevelTicket(
   lobby: Pick<Lobby, 'tickets' | 'completedTickets'>,

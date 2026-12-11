@@ -307,8 +307,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   // NON-STANDARD: seq-guard only, NO state update (defensive/forward-compat)
   socket.on('estimation:estimate_forced', (data) => {
     // Defensive/forward-looking: estimation:estimate_forced has no production
-    // emitter today (only EstimationManager.forceEstimate, which has no live
-    // socket caller). Still routed through handleEvent so the sequence counter
+    // emitter. Still routed through handleEvent so the sequence counter
     // stays consistent and it isn't treated as a gap; there is no client state
     // field for a forced estimate, so there is nothing else to apply.
     useEventSync.getState().handleEvent('estimation:estimate_forced', data, socket);

@@ -20,6 +20,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { gameState } from './gameState';
 import { handleFinalizeEstimate } from './websocket.handlers';
 import { makeMockSocket } from './test/makeMockSocket';
+import { eventBus, sessionManager, progressionManager } from './domains/index.js';
 import type { Lobby } from '@shared/gameEvents';
 
 // emitRevealCascade needs the client emitter; the wire side is not under test.
@@ -95,6 +96,7 @@ function finalize(playerId: string, estimate: number) {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   const interval = gs.consensusCountdownIntervals.get(lobbyId);
   if (interval) clearInterval(interval);
   gs.consensusCountdownIntervals.delete(lobbyId);
@@ -292,5 +294,65 @@ describe('host finalize when nobody gave a number', () => {
 
     expect(finalize(HOST, 5)).toEqual([{ event: 'game_error', data: { message: 'Pick one of the values your team voted for.' } }]);
     expect(lobby.gamePhase).toBe('discussion');
+  });
+});
+
+/**
+ * Consensus XP, consensus class-mastery XP, consensus stats and the item each
+ * player gets when a ticket closes all hang off estimation:full_consensus_reached
+ * and estimation:discussion_ended. Only the old EstimationManager emitted those,
+ * and the live flow never fed it, so none of these rewards ever reached a
+ * player. Closing a ticket in gameState now announces both.
+ */
+describe('closing a ticket announces consensus and the ticket end', () => {
+  function capture() {
+    const seen: { event: string; payload: Record<string, unknown> }[] = [];
+    const events = ['estimation:full_consensus_reached', 'estimation:discussion_ended', 'item:awarded'] as const;
+    const handlers = events.map((event) => {
+      const h = (payload: unknown) => { if ((payload as { lobbyId: string }).lobbyId === lobbyId) seen.push({ event, payload: payload as Record<string, unknown> }); };
+      eventBus.on(event, h as never);
+      return () => eventBus.off(event, h as never);
+    });
+    return { seen, stop: () => handlers.forEach((off) => off()) };
+  }
+
+  it('an agreed ticket gives every voter consensus XP and an item', () => {
+    const lobby = timeOutIntoDiscussion({ devVote: 3 });
+    vi.spyOn(sessionManager, 'getLobby').mockImplementation((id: string) => gs.lobbies.get(id) ?? null as never);
+    const xpBefore = { host: progressionManager.getPlayerXP(lobby.id, HOST), dev: progressionManager.getPlayerXP(lobby.id, DEV) };
+    const { seen, stop } = capture();
+
+    gameState.manualAdvancePhase(lobby.id);
+    stop();
+
+    expect(seen.filter(e => e.event === 'estimation:full_consensus_reached')).toEqual([
+      { event: 'estimation:full_consensus_reached', payload: { lobbyId: lobby.id, ticketId: 't1' } },
+    ]);
+    expect(seen.filter(e => e.event === 'estimation:discussion_ended').map(e => e.payload)).toEqual([
+      { lobbyId: lobby.id, reason: 'consensus', finalEstimate: 3 },
+    ]);
+    expect(progressionManager.getPlayerXP(lobby.id, HOST) - xpBefore.host).toBe(50);
+    expect(progressionManager.getPlayerXP(lobby.id, DEV) - xpBefore.dev).toBe(50);
+    expect(seen.filter(e => e.event === 'item:awarded').map(e => e.payload.playerId).sort()).toEqual([DEV, HOST].sort());
+    // The ticket is recorded once, by completeConsensus.
+    expect(lobby.completedTickets).toHaveLength(1);
+  });
+
+  it('a host-finalized split vote ends the ticket without consensus XP', () => {
+    const lobby = timeOutIntoDiscussion({ devVote: 8 });
+    vi.spyOn(sessionManager, 'getLobby').mockImplementation((id: string) => gs.lobbies.get(id) ?? null as never);
+    const xpBefore = progressionManager.getPlayerXP(lobby.id, HOST);
+    const { seen, stop } = capture();
+
+    finalize(HOST, 8);
+    stop();
+
+    expect(seen.filter(e => e.event === 'estimation:full_consensus_reached')).toEqual([]);
+    expect(seen.filter(e => e.event === 'estimation:discussion_ended').map(e => e.payload)).toEqual([
+      { lobbyId: lobby.id, reason: 'host_finalized', finalEstimate: 8 },
+    ]);
+    expect(progressionManager.getPlayerXP(lobby.id, HOST)).toBe(xpBefore);
+    expect(seen.filter(e => e.event === 'item:awarded')).toHaveLength(2);
+    expect(lobby.completedTickets).toHaveLength(1);
   });
 });

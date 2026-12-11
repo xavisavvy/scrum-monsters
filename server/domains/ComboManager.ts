@@ -1,14 +1,12 @@
 /**
  * ComboManager Domain
  *
- * Manages team combo detection, cooldown tracking, and consensus ultimates.
- * Subscribes to ability:used and estimation:full_consensus_reached events.
+ * Manages team combo detection and cooldown tracking.
+ * Subscribes to ability:used events.
  *
  * Responsibilities:
  * - Detect class-pair combos when abilities used within timing window
  * - Track per-combo cooldowns to prevent spam
- * - Trigger consensus ultimates on full team agreement
- * - Calculate damage multipliers based on voting speed
  * - Emit combo events for downstream consumers
  */
 
@@ -18,13 +16,8 @@ import {
   CLASS_COMBOS,
   ComboDefinition,
   ComboTrigger,
-  CONSENSUS_ULTIMATE_BASE_DAMAGE,
-  CONSENSUS_MIN_MULTIPLIER,
-  CONSENSUS_MAX_MULTIPLIER,
-  CONSENSUS_FAST_VOTE_MS,
-  CONSENSUS_SLOW_VOTE_MS,
 } from '../../shared/comboTypes';
-import { AbilityUsedPayload, EstimationFullConsensusReachedPayload } from '../events/eventTypes';
+import { AbilityUsedPayload } from '../events/eventTypes';
 
 /**
  * Dependencies required by ComboManager
@@ -35,7 +28,6 @@ export interface ComboManagerDeps {
     applyComboMultiplier: (lobbyId: string, comboId: string, damage: number) => void;
   };
   getPlayerClass: (lobbyId: string, playerId: string) => AvatarClass | null;
-  getVotingStartTime: (lobbyId: string) => number | null;
 }
 
 /**
@@ -64,9 +56,6 @@ export class ComboManager {
   // State: Map<lobbyId, Map<comboId, ComboCooldown>>
   private comboCooldowns = new Map<string, Map<string, ComboCooldown>>();
 
-  // Consensus ultimate guard: Set<lobbyId:ticketId>
-  private consensusUsed = new Set<string>();
-
   private readonly ABILITY_WINDOW_MS = 3000; // 3 second window for combos
 
   private readonly eventBus: ScopedEventBus;
@@ -78,7 +67,6 @@ export class ComboManager {
 
     // Subscribe to events
     this.eventBus.on('ability:used', this.handleAbilityUsed.bind(this));
-    this.eventBus.on('estimation:full_consensus_reached', this.handleFullConsensus.bind(this));
   }
 
   /**
@@ -226,69 +214,6 @@ export class ComboManager {
   }
 
   /**
-   * Handle full consensus - trigger ultimate attack
-   */
-  private handleFullConsensus(payload: EstimationFullConsensusReachedPayload): void {
-    const { lobbyId, ticketId } = payload;
-
-    // Build guard key
-    const guardKey = `${lobbyId}:${ticketId}`;
-
-    // Skip if already used for this ticket
-    if (this.consensusUsed.has(guardKey)) {
-      return;
-    }
-
-    // Add to guard set
-    this.consensusUsed.add(guardKey);
-
-    // Get voting start time
-    const votingStartTime = this.deps.getVotingStartTime(lobbyId);
-    const votingDurationMs = votingStartTime
-      ? Date.now() - votingStartTime
-      : 30000; // Default 30s if unknown
-
-    // Calculate multiplier based on voting speed
-    const multiplier = this.calculateConsensusMultiplier(votingDurationMs);
-
-    // Calculate damage: base * multiplier
-    const damage = Math.floor(CONSENSUS_ULTIMATE_BASE_DAMAGE * multiplier);
-
-    // Apply damage via CombatManager
-    this.deps.combatManager.applyComboMultiplier(lobbyId, 'consensus_ultimate', damage);
-
-    // Emit consensus ultimate event
-    this.eventBus.emit('combo:consensus_ultimate', {
-      lobbyId,
-      damage,
-      damageMultiplier: multiplier,
-      votingDurationMs,
-    });
-  }
-
-  /**
-   * Calculate consensus multiplier based on voting speed
-   * Faster voting = higher multiplier (max 3.0x, min 1.5x)
-   */
-  private calculateConsensusMultiplier(votingDurationMs: number): number {
-    // Clamp duration to range
-    const clampedDuration = Math.max(
-      CONSENSUS_FAST_VOTE_MS,
-      Math.min(CONSENSUS_SLOW_VOTE_MS, votingDurationMs)
-    );
-
-    // Linear interpolation: faster = higher multiplier
-    const ratio =
-      (CONSENSUS_SLOW_VOTE_MS - clampedDuration) /
-      (CONSENSUS_SLOW_VOTE_MS - CONSENSUS_FAST_VOTE_MS);
-    const multiplier =
-      CONSENSUS_MIN_MULTIPLIER +
-      ratio * (CONSENSUS_MAX_MULTIPLIER - CONSENSUS_MIN_MULTIPLIER);
-
-    return Math.round(multiplier * 100) / 100; // Round to 2 decimals
-  }
-
-  /**
    * Check if combo is on cooldown
    */
   private isComboOnCooldown(lobbyId: string, comboId: string): boolean {
@@ -341,7 +266,6 @@ export class ComboManager {
   public resetCombos(lobbyId: string): void {
     this.recentAbilities.delete(lobbyId);
     this.comboCooldowns.delete(lobbyId);
-    // Note: consensusUsed is per-ticket, not per-lobby, so don't clear it here
   }
 
   /**
@@ -349,14 +273,5 @@ export class ComboManager {
    */
   public cleanupLobby(lobbyId: string): void {
     this.resetCombos(lobbyId);
-
-    // Remove consensus guard entries for this lobby
-    const toDelete: string[] = [];
-    for (const key of Array.from(this.consensusUsed)) {
-      if (key.startsWith(`${lobbyId}:`)) {
-        toDelete.push(key);
-      }
-    }
-    toDelete.forEach((key) => this.consensusUsed.delete(key));
   }
 }

@@ -6,7 +6,7 @@
  *
  * Domain events enable cross-domain coordination without tight coupling:
  * - SessionManager emits session:* events when players join/leave/phase changes
- * - EstimationManager emits estimation:* events during voting
+ * - gameState emits estimation:* events as votes are cast and tickets close
  * - CombatManager emits combat:* events during battles
  *
  * Event naming convention: domain:action (e.g., estimation:vote_cast)

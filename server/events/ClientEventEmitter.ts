@@ -203,10 +203,7 @@ export class ClientEventEmitter {
     });
 
     // Phase 45-03: estimation:discussion_started bridge removed (no client
-    // listener and no schema declaration). The internal eventBus event is
-    // still emitted from EstimationManager for cross-domain coordination
-    // (CombatManager handler at CombatManager.ts:200 area) — bridge removal
-    // does not affect that.
+    // listener and no schema declaration).
 
     this.eventBus.on('estimation:discussion_timer_started', (payload) => {
       this.emitToLobby(payload.lobbyId, 'estimation:discussion_timer_started', {

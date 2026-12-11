@@ -1594,7 +1594,24 @@ export class GameStateManager {
       }
     };
     lobby.completedTickets.push(completedTicket);
-    
+
+    // Rewards hang off these two events: consensus XP, consensus class-mastery
+    // XP and consensus stats (full_consensus_reached, agreed tickets only) and
+    // one item per player (discussion_ended, every closed ticket). Listeners
+    // run synchronously: one that throws must not stop the ticket closing.
+    try {
+      if (agreedScore !== undefined) {
+        eventBus.emit('estimation:full_consensus_reached', { lobbyId, ticketId: completedTicket.id });
+      }
+      eventBus.emit('estimation:discussion_ended', {
+        lobbyId,
+        reason: finalEstimate !== undefined ? 'host_finalized' : 'consensus',
+        finalEstimate: storyPoints,
+      });
+    } catch (err) {
+      gameLogger.error({ err, lobbyId }, 'ticket-close reward listener failed');
+    }
+
     if (lobby.completedTickets.length >= lobby.tickets.length) {
       lobby.gamePhase = 'victory';
       lobby.boss.defeated = true;

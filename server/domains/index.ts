@@ -10,7 +10,6 @@ import type { DomainEventMap } from '../events';
 import { LobbyEventSequencer, createClientEventEmitter, ClientEventEmitter } from '../events';
 import { BuffType } from '../../shared/abilityTypes';
 import { SessionManager } from './SessionManager';
-import { EstimationManager } from './EstimationManager';
 import { CombatManager } from './CombatManager';
 import { ProgressionManager } from './ProgressionManager';
 import { ClassMasteryManager } from './ClassMasteryManager';
@@ -58,16 +57,17 @@ export function getClientEventEmitter(): ClientEventEmitter {
 
 // Create domain manager instances with shared eventBus
 const sessionManager = new SessionManager({ eventBus });
-const estimationManager = new EstimationManager({
-  eventBus,
-  // Provide team lookup callback
-  getPlayerTeam: (lobbyId: string, playerId: string) => {
-    const lobby = sessionManager.getLobby(lobbyId);
-    if (!lobby) return null;
-    const player = lobby.players.find(p => p.id === playerId);
-    return player?.team ?? null;
-  }
-});
+/**
+ * Players on a voting team with a vote on the current ticket ('?' included).
+ * Read when a ticket closes, before the next level clears the votes.
+ */
+const getVoters = (lobbyId: string): string[] => {
+  const lobby = sessionManager.getLobby(lobbyId);
+  if (!lobby) return [];
+  return lobby.players
+    .filter(p => (p.team === 'developers' || p.team === 'qa') && p.currentScore !== undefined)
+    .map(p => p.id);
+};
 const classMasteryManager = new ClassMasteryManager({
   eventBus,
   getPlayerClass: (lobbyId: string, playerId: string) => {
@@ -76,20 +76,7 @@ const classMasteryManager = new ClassMasteryManager({
     const player = lobby.players.find(p => p.id === playerId);
     return player?.avatar ?? null;
   },
-  getVoters: (lobbyId: string) => {
-    const estimation = estimationManager.getEstimation(lobbyId);
-    if (!estimation) return [];
-    const voters: string[] = [];
-    for (const team of ['developers', 'qa'] as const) {
-      const teamState = estimation.teams[team];
-      if (teamState) {
-        for (const [playerId] of teamState.votes) {
-          voters.push(playerId);
-        }
-      }
-    }
-    return voters;
-  },
+  getVoters,
   storage,
   getUserId: (lobbyId: string, playerId: string) => {
     return playerUserIdMap.get(playerId);
@@ -161,20 +148,7 @@ const progressionManager = new ProgressionManager({
     if (!lobby) return null;
     return lobby.players.map(p => p.id);
   },
-  getVoters: (lobbyId: string) => {
-    const estimation = estimationManager.getEstimation(lobbyId);
-    if (!estimation) return [];
-    const voters: string[] = [];
-    for (const team of ['developers', 'qa'] as const) {
-      const teamState = estimation.teams[team];
-      if (teamState) {
-        for (const [playerId] of teamState.votes) {
-          voters.push(playerId);
-        }
-      }
-    }
-    return voters;
-  },
+  getVoters,
   storage,
   getUserId: (lobbyId: string, playerId: string) => {
     return playerUserIdMap.get(playerId);
@@ -207,15 +181,6 @@ const comboManager = new ComboManager({
     if (!lobby) return null;
     const player = lobby.players.find(p => p.id === playerId);
     return player?.avatar ?? null;
-  },
-  getVotingStartTime: (lobbyId: string) => {
-    const estimation = estimationManager.getEstimation(lobbyId);
-    if (!estimation) return null;
-    // Get earliest team timer start as voting start time
-    const devStart = estimation.teams.developers?.timerStartedAt;
-    const qaStart = estimation.teams.qa?.timerStartedAt;
-    if (devStart && qaStart) return Math.min(devStart, qaStart);
-    return devStart ?? qaStart ?? null;
   },
 });
 
@@ -636,7 +601,7 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
 wireDomains({ eventBus, abilityManager, comboManager, itemManager, combatManager, statsTracker, sessionManager });
 
 // Export instances
-export { eventBus, sessionManager, estimationManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker };
+export { eventBus, sessionManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker };
 
 // Export player-user ID mapping helpers
 export function registerPlayerUserId(playerId: string, userId: number): void {
@@ -652,7 +617,6 @@ export { lobbyEventSequencer };
 
 // Re-export types
 export type { SessionManager, SessionManagerDeps, CreateLobbyOptions } from './SessionManager';
-export type { EstimationManager, EstimationManagerDeps } from './EstimationManager';
 export type { CombatManager, CombatManagerDeps } from './CombatManager';
 export type { ProgressionManager, ProgressionManagerDeps } from './ProgressionManager';
 export type { ClassMasteryManager, ClassMasteryManagerDeps } from './ClassMasteryManager';
@@ -663,7 +627,6 @@ export type { StatsTracker, StatsTrackerDeps } from './StatsTracker';
 
 // Re-export errors
 export * from '../errors/SessionErrors';
-export * from '../errors/EstimationErrors';
 export * from '../errors/CombatErrors';
 
 // Re-export boss-ai module
