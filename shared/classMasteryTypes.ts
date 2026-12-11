@@ -314,12 +314,15 @@ export class ClassMasteryXPCurve {
 /**
  * Emitted when class XP is awarded to a player
  */
+/** XP sources for class mastery: gameplay sources plus the dev-only tier grant */
+export type ClassXPSource = XPSource | 'dev_grant';
+
 export interface ClassMasteryXPAwardedPayload {
   lobbyId: string;
   playerId: string;
   avatarClass: AvatarClass;
   amount: number;
-  source: XPSource;
+  source: ClassXPSource;
   newTotal: number;
 }
 

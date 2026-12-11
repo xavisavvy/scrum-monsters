@@ -13,11 +13,12 @@
 
 import { ScopedEventBus } from '../events';
 import type { AvatarClass } from '../../shared/gameEvents';
-import type { XPSource } from '../../shared/progressionTypes';
 import {
   ClassMasteryXPCurve,
   CLASS_XP_RATES,
+  MASTERY_TIERS,
   type MasteryTier,
+  type ClassXPSource,
 } from '../../shared/classMasteryTypes';
 import type {
   EstimationVoteCastPayload,
@@ -154,7 +155,7 @@ export class ClassMasteryManager {
     playerId: string,
     avatarClass: AvatarClass,
     amount: number,
-    source: XPSource
+    source: ClassXPSource
   ): void {
     // Get current class XP and tier
     const currentXP = this.getClassXP(lobbyId, playerId, avatarClass);
@@ -192,6 +193,30 @@ export class ClassMasteryManager {
         // Error already logged in persistClassXP
       });
     }
+  }
+
+  /**
+   * Raise a player's CURRENT class to at least the given mastery tier.
+   *
+   * Dev tooling only: callers MUST gate on environment (see server/devClassXPGrant.ts).
+   * Goes through awardClassXP so xp_awarded / tier_up events and persistence behave normally.
+   *
+   * @returns null when the player has no class yet; otherwise the XP granted (0 if already there)
+   */
+  grantClassXPToTier(
+    lobbyId: string,
+    playerId: string,
+    tier: 'Expert' | 'Master'
+  ): { avatarClass: AvatarClass; granted: number; newTotal: number } | null {
+    const avatarClass = this.getPlayerClass(lobbyId, playerId);
+    if (!avatarClass) return null;
+
+    const current = this.getClassXP(lobbyId, playerId, avatarClass);
+    const granted = Math.max(0, MASTERY_TIERS[tier].xpRequired - current);
+    if (granted > 0) {
+      this.awardClassXP(lobbyId, playerId, avatarClass, granted, 'dev_grant');
+    }
+    return { avatarClass, granted, newTotal: current + granted };
   }
 
   /**
