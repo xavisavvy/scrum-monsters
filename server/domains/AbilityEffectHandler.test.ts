@@ -374,19 +374,19 @@ describe('AbilityEffectHandler — shield branch', () => {
       eventBus.emit('ability:effect_applied', {
         lobbyId: LOBBY,
         playerId: 'paladin-player',
-        abilityId: 'paladin_holy_shield',
+        abilityId: 'paladin_divine_intervention',
         effectType: 'shield',
         targetIds: ['paladin-player'],
-        value: 40,
+        value: 30,
       });
       vi.advanceTimersByTime(10000);
       eventBus.emit('ability:effect_applied', {
         lobbyId: LOBBY,
         playerId: 'paladin-player',
-        abilityId: 'paladin_divine_intervention',
+        abilityId: 'paladin_holy_shield',
         effectType: 'shield',
         targetIds: ['paladin-player'],
-        value: 30,
+        value: 40,
       });
       // 6s later the first shield's 15s timer has fired; the refresh has 9s left
       vi.advanceTimersByTime(6000);
@@ -401,6 +401,53 @@ describe('AbilityEffectHandler — shield branch', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  // Shields keep whichever is bigger: a weaker shield must not shrink a stronger one.
+  function castShield(abilityId: string, value: number) {
+    eventBus.emit('ability:effect_applied', {
+      lobbyId: LOBBY,
+      playerId: 'paladin-player',
+      abilityId,
+      effectType: 'shield',
+      targetIds: ['paladin-player'],
+      value,
+    });
+  }
+
+  function absorbedBy(hit: number): Record<string, unknown>[] {
+    const emitSpy = vi.spyOn(eventBus, 'emit');
+    combatManager.applyDamageToPlayer(LOBBY, 'paladin-player', hit);
+    const absorbed = (emitSpy.mock.calls as unknown[])
+      .filter((c) => (c as [string, unknown])[0] === 'combat:shield_absorbed')
+      .map((c) => (c as [string, Record<string, unknown>])[1]);
+    emitSpy.mockRestore();
+    return absorbed;
+  }
+
+  it('a weaker shield does not replace a bigger one', () => {
+    castShield('paladin_holy_shield', 40);
+    castShield('paladin_divine_intervention', 30);
+    expect(absorbedBy(38)).toEqual([
+      expect.objectContaining({ absorbed: 38, shieldRemaining: 2 }),
+    ]);
+  });
+
+  it('a bigger shield replaces a weaker one', () => {
+    castShield('paladin_divine_intervention', 30);
+    castShield('paladin_holy_shield', 40);
+    expect(absorbedBy(38)).toEqual([
+      expect.objectContaining({ absorbed: 38, shieldRemaining: 2 }),
+    ]);
+  });
+
+  it('a fresh shield replaces a worn-down one that is now smaller', () => {
+    castShield('paladin_holy_shield', 40);
+    absorbedBy(25); // 15 left
+    castShield('paladin_divine_intervention', 30);
+    expect(absorbedBy(28)).toEqual([
+      expect.objectContaining({ absorbed: 28, shieldRemaining: 2 }),
+    ]);
   });
 
   it('paladin_divine_intervention raises shield absorption above 0', () => {
