@@ -54,3 +54,42 @@
   balance look: the healer is the one who must survive to revive.
 - **Advance Now then Next Level skipped a ticket.** Lobby UDLTJX went from UAT-1 straight to UAT-3 (1 / 3
   objectives). Not investigated.
+
+# Gap re-run: UAT Tests 7 and 8 (plan 52-11, 2026-12-10)
+
+- **Reviewed:** mastery abilities with the dev class-XP grant (52-09), after gap plans 52-06..52-10.
+- **Players:** Preston (host) in the built-in browser pane; Mira (joiner) in a separate Playwright browser.
+- **Server:** `dev-inmemory` on :5002. Lobby A `EL4W7P` (Preston Bard on QA, Mira Warrior on Developers).
+- **Stops:** 4.
+- **Measuring:** `combat:boss_damaged` events read from each page's own socket. While the app window was closed the pane
+  was hidden, rAF stopped and Ctrl projectiles never landed, so hits were sent as `attack_boss` over the page's socket.
+  The server applies buffs the same way for both paths.
+
+## Fixes made before Stop 1 could run
+
+| Commit | What was wrong |
+|--------|----------------|
+| `519fd3a` | The ability bar (and the DEV grant buttons) was only mounted by `phases/BattlePhase`, which the live app never renders. `BattleScreen` now mounts it and `useAbilitySync`. |
+| `d6516ee` | Tiers unlock slots (`class_ability_1/2`) but the server compared them to real ids (`bard_inspire`), so every class ability was "Ability not unlocked" at any XP. |
+| `0fb6daf` | Ability buff power (30 = +30%) was stored as a x30 multiplier; the bonus hit re-ran the boost on itself until "Maximum call stack size exceeded" in `attack_boss`; party buffs only reached the caster. |
+
+## Stops
+
+| # | Screen | Route / how to reach | Feedback | Outcome |
+|---|--------|----------------------|----------|---------|
+| 1 | Bard Inspire (Test 7) | Lobby A, host: DEV: Expert, then Inspire | Pass | Passed. Bard hits 13 before, 13 + 3 under Inspire, 13 after 10s; Mira's hits 15, then 15 + 4 under Preston's Inspire. Cooldown 20s shown. `uat-gap-stop1-inspire.jpg` |
+| 2 | Warrior Berserker Rage (Test 8) | Lobby A, joiner: DEV: Master (Novice straight to Master; both abilities unlock), then Berserker Rage | Pass | Passed. Mira hits 15 as Novice, 18 as Master, 18 + 9 under Berserker Rage (+50%, self only: Preston's hit stayed 13). Cooldown 30s shown. `uat-gap-stop2-berserker-rage.jpg` |
+| 3 | Paladin Holy Shield and Divine Intervention (Test 7) | Lobby B `G7J5W0` (Preston Paladin on QA, Mira Oathbreaker on Developers), host: DEV: Master, vote (starts boss attacks), then Holy Shield / Divine Intervention | Pass | Passed. Measured with a temporary server log (not committed), since clients get no absorb event. Holy Shield absorbed exactly 40 (a 20 hit became 0, then a 32 hit became 12). Divine Intervention first shielded only the caster; fixed in `700073b`, after which Mira's 18 and Preston's 15 both became 0. Cooldowns 20s / 45s shown. `uat-gap-stop3-paladin-shields.jpg` |
+| 4 | Oathbreaker Aura of Dread (Test 8) | Fresh lobby B2 `HP8N4K` (lobby B got stuck, see notes), joiner Mira: DEV: Master, then Aura of Dread | Pass (fires, stored) | Passed. Novice to Master in one grant (Dark Smite and Aura of Dread unlock). Cast: `ability:effect_applied` debuff `attack_slow` on the boss for 8s, "Aura of Dread Activated!" toast, 25s cooldown, no error. The slow is stored but nothing reads it yet (deferred), so the boss's attack speed does not change. `uat-gap-stop4-aura-of-dread.jpg` |
+
+## Notes
+
+- **Lobby B (`G7J5W0`) got stuck in discussion.** Between stops both players were downed, and the voting timer ran out with one team's vote. The lobby went to Team Discussion, but `finalize_estimate` answered "No active estimation for lobby", no discussion timer showed, and the host had no button to move on (Advance Now only shows on consensus). Not reproduced on purpose yet; needs a look at the voting-timeout path. Lead, not confirmed.
+
+- **Shield absorption is invisible.** `combat:shield_absorbed` is never sent to clients, so a fully absorbed hit shows nothing at all and a partial one just looks like a small hit. Follow-up: forward the event and show it (e.g. "Blocked 20").
+- **Divine Intervention replaces a stronger Holy Shield** (shields refresh, don't stack: 40 becomes 30). Design question; left as is.
+- **Fixed during Stop 3 (`700073b`):** party shields reached only the caster, and refreshing a buff left the old expiry timer, which then removed the new buff early.
+
+- **Boss HP on screen runs a few points high during a damage boost.** The bonus hit's `combat:boss_damaged` reaches the
+  client before the main hit's (the bonus is applied inside the main event's listener), so the later event carries an
+  older `newHp`: the screen showed 1903 when the server had 1900. Display only; follow-up.

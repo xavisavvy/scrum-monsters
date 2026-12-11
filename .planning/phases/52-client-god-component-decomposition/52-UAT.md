@@ -1,9 +1,9 @@
 ---
-status: diagnosed
+status: complete
 phase: 47-52 (v6.0 Maintainability sweep)
 source: [47-*-SUMMARY.md, 48-*-SUMMARY.md, 49-*-SUMMARY.md, 50-*-SUMMARY.md, 51-*-SUMMARY.md, 52-*-SUMMARY.md]
 started: 2026-06-24T11:00:00Z
-updated: 2026-12-10T00:00:00Z
+updated: 2026-12-11T00:00:00Z
 ---
 
 ## Current Test
@@ -38,16 +38,12 @@ result: PASS (with bug found) — Local (Preston) renders immediately; remote (M
 
 ### 7. Class ability buffs actually apply (dropped-buff bug fix)
 expected: Using Warrior Berserker Rage or Bard Inspire visibly boosts damage for the duration; Paladin Holy Shield / Divine Intervention absorbs incoming damage. These previously did nothing. (Phase 47 — the "dropped ability buffs" live bug.)
-result: blocked
-blocked_by: other
-reason: "blocked"
+result: PASS — 2026-12-10, plan 52-11 live re-run with the dev class-XP grant (52-09). Lobby A `EL4W7P`: Bard Inspire +30% to the whole party (Bard 13 → 13 + 3, Warrior 15 → 15 + 4, back to 13 after 10s; uat-gap-stop1-inspire.jpg); Warrior Berserker Rage +50% to self only (18 → 18 + 9; uat-gap-stop2-berserker-rage.jpg). Lobby B `G7J5W0`: Holy Shield absorbed exactly 40 (a 20 hit to 0, a 32 hit to 12) and Divine Intervention shielded both players (18 → 0, 15 → 0), read from a temporary server log since clients get no absorb event (uat-gap-stop3-paladin-shields.jpg). The re-run first needed four fixes: 519fd3a (ability bar mounted on the live battle screen), d6516ee (tier unlocks matched to real ability ids), 0fb6daf (ability boost power as a percentage, applied once, to the party), 700073b (party shields to every target; refreshed buffs keep their timer). Follow-up: shield absorption is invisible to players. Walkthrough: 52-WALKTHROUGH.md "Gap re-run".
 note: 2026-12-09 — all four buffs are mastery abilities. AbilityManager.useAbility rejects them with "Ability not unlocked" until the player's class XP reaches 1,000 (Expert: Inspire, Holy Shield) or 5,000 (Master: Berserker Rage, Divine Intervention). Local dev has no Auth0, so every player is a guest starting each lobby at 0 class XP (about 60-350 XP per ticket). Untestable by play; needs a dev-only class-XP grant. Earlier automated runs failed on this, not on the missing Bard/Paladin. Unit tests for the fix pass per 52-VERIFICATION.
 
 ### 8. Boss debuff — Oathbreaker Aura of Dread
 expected: Using the Oathbreaker aura ability applies an attack-slow debuff to the boss for its duration (~8s). (Phase 47 activeDebuffs map.)
-result: blocked
-blocked_by: other
-reason: "blocked"
+result: PASS (fires, stored) — 2026-12-10, plan 52-11, lobby B2 `HP8N4K`. One DEV: Master grant unlocked Dark Smite and Aura of Dread; the cast put an 8s `attack_slow` debuff on the boss, showed "Aura of Dread Activated!" and started the 25s cooldown, with no error (uat-gap-stop4-aura-of-dread.jpg). Judged by the user on "fires and is stored": nothing reads attack_slow yet (server/domains/index.ts, debuff branch, deferred), so the boss's attack speed does not change.
 note: 2026-12-09 — Aura of Dread is the Oathbreaker's ability_2 (Master tier, 5,000 class XP). Same gate as Test 7: guests start each lobby at 0 class XP, so it cannot be unlocked by play in local dev. Needs a dev-only class-XP grant.
 
 ### 9. Boss sprite + class icon correctness
@@ -78,13 +74,13 @@ notes: Re-run 2026-12-10 after the fixes (walkthrough stops 3 and 4).
 ## Summary
 
 total: 12
-passed: 10           # Tests 1, 2, 3, 4, 5, 6, 9, 10, 11, 12 — fully verified (11 after c64b0d3; 12 after 59e3a77 + eca3ff4)
+passed: 12           # Tests 1-12 — fully verified (11 after c64b0d3; 12 after 59e3a77 + eca3ff4; 7 and 8 after the 52-11 re-run)
 partial: 0
 not_verified: 0
-blocked: 2          # Tests 7, 8 — mastery-tier abilities need class XP a guest cannot reach (votes now award class XP, so worth a retry)
-issues: 9           # bugs/leads found (see Bugs Found)
+blocked: 0          # Tests 7, 8 unblocked by the dev class-XP grant (52-09) and passed 2026-12-10
+issues: 9           # bugs/leads found (see Bugs Found); 52-11 re-run findings are in 52-WALKTHROUGH.md
 skipped: 0
-updated: 2026-12-10
+updated: 2026-12-11
 
 # Verification re-run after fixes (branch fix/uat-v6-bugs):
 #   - Bug #1 (remote avatar) FIXED + verified live: remote renders on join w/o moving.
@@ -325,7 +321,9 @@ updated: 2026-12-10
 # Opened 2026-12-10 by /gsd-plan-phase 52 --gaps (user chose all four leftover leads)
 
 - truth: "Mastery-tier abilities (Inspire, Holy Shield, Berserker Rage, Divine Intervention, Aura of Dread) can be unlocked and tested live in local dev"
-  status: failed
+  status: resolved
+  resolved_by: ac32562, b6af593, 876690a, 10f33a2 (52-09); live re-run also needed 519fd3a, d6516ee
+  resolution: "DEV: Expert / DEV: Master buttons on the ability bar grant class XP to the current player's class. The server allows the grant only when NODE_ENV is development or test and refuses it everywhere else (tested). Tests 7 and 8 re-run and passed 2026-12-10"
   reason: "Guests start each lobby at 0 class XP. Expert needs 1,000 and Master 5,000; a vote gives 10, consensus 50 and boss damage 2 per point, so Tests 7 and 8 can't be reached by play"
   severity: major
   test: 7, 8
@@ -333,7 +331,9 @@ updated: 2026-12-10
   missing: ["a dev-only way to grant class XP to the current player's class, refused when NODE_ENV is production", "test that the grant unlocks the tier and that production refuses it", "re-run of UAT Tests 7 and 8 with the grant"]
 
 - truth: "A downed player sees that they are down, how long they have, and that a healer can revive them; a refused revive reads as a friendly message"
-  status: failed
+  status: resolved
+  resolved_by: 789e284, f167bfb, 88c9080, 31d3c96 (52-07); 3049342 (52-10)
+  resolution: "Downed overlay with countdown and 'a healer can revive you' cue, and a downed marker on teammates' avatars. No new socket event was needed: the client uses the downed event's countdownSeconds (now DOWN_TIMER_MS/1000) and stores reviveEndsAt. revive_start rejections go through server/combatRejection.ts (no player ids). Only healers send revive_start on Q"
   reason: "Nothing renders isDowned: a downed player keeps the same avatar and view, with no countdown or revive cue, and learns only from an action's 'knocked out' toast. revive_start's own catch sends RevivalNotAllowedError's raw message, internal player id included, bypassing server/combatRejection.ts. A non-healer's Q near a downed teammate now sends revive_start, which the server always refuses"
   severity: major
   test: 12
@@ -341,7 +341,9 @@ updated: 2026-12-10
   missing: ["on-screen downed state for the downed player (marker on the avatar, down-timer countdown, 'a healer can revive you' cue) and a downed marker on teammates' views", "revive_start rejections go through the combatRejection mapping (no player ids in the toast)", "default decision: a non-healer's Q never sends revive_start and keeps its normal special attack", "tests for each"]
 
 - truth: "Advance Now then Next Level moves to the next ticket, and the discussion re-vote picker uses the lobby's estimation scale"
-  status: failed
+  status: resolved
+  resolved_by: 8ffb285, 112774e (52-10, ticket skip); af4a406, e1e528d (52-08, picker scale)
+  resolution: "Both reproduced and fixed. Ticket skip: with UAT-1..3 in discussion on UAT-1, manualAdvancePhase's consensus step had already moved currentTicket to UAT-2, so proceed_next_level's tickets[index + 1] picked UAT-3; it now starts the first uncompleted ticket (server/ticketProgression.ts). Picker: Discussion.tsx had a hardcoded Fibonacci list; a doubling lobby showed 1, 2, 3, 5, 8, 13, 21, ? instead of 1, 2, 4 .. 256, ?. It now uses the lobby scale via client/src/lib/estimationScale.ts"
   reason: "Seen once each, not investigated: lobby UDLTJX went from UAT-1 straight to UAT-3 after Advance Now then Next Level; a discussion-phase re-vote picker showed Fibonacci while the lobby scale was doubling"
   severity: minor
   test: 11
@@ -349,12 +351,21 @@ updated: 2026-12-10
   missing: ["reproduce each with a test; fix the ones that reproduce, record the ones that don't with the evidence"]
 
 - truth: "The healer is not the boss's first target just for healing"
-  status: failed
+  status: resolved
+  resolved_by: d06f93c, 53c548b (52-06)
+  resolution: "Healing and revival threat are capped 1 point below the highest other player's threat, so a damage dealer outranks a healer who only heals. Investigation: healParty (Cleric Q) records only 0.8 threat per press, but revival recorded a fixed 150, which beat a fighter with 30 damage. 32 of 45 boss patterns (random, multi, all, lowest_hp) ignore threat entirely, so a healer can still be hit by those"
   reason: "In both walkthrough re-runs where the Cleric healed, the boss downed the Cleric first. ThreatEvaluator weighs 1 healing as 0.8 threat, so heal-heavy play outranks a damage dealer, and the one player who must survive to revive dies first"
   severity: minor
   test: 12
   artifacts: [server/domains/boss-ai/ThreatEvaluator.ts, server/domains/boss-ai/BossAI.ts]
   missing: ["lower healing/revival threat (or cap it below the top damage dealer's) so a fighter who is dealing damage outranks a healer who is only healing", "ThreatEvaluator test for that ordering"]
+
+# Found 2026-12-10 in the 52-11 re-run (details in 52-WALKTHROUGH.md "Gap re-run")
+
+- **Shield absorption is invisible** — combat:shield_absorbed never reaches clients, so a fully blocked hit shows nothing. Follow-up.
+- **Lobby stuck in discussion (lead)** — lobby `G7J5W0` reached Team Discussion after a voting timeout with both players downed; finalize_estimate said "No active estimation" and the host had no way on. Not reproduced on purpose.
+- **Boss HP shows a few points high during a damage boost** — the bonus hit's event arrives first with a newer HP. Display only.
+- **Divine Intervention replaces a stronger Holy Shield** (shields refresh, don't stack). Design question.
 
 - ~~**60fps React DevTools Profiler** (Test 3)~~ — CLOSED 2026-08-04. Manual profiler pass
   completed against dev server :5002; all four render-scope sub-gates + FPS held. This was
