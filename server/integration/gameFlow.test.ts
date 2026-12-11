@@ -58,10 +58,13 @@ describe('Game Flow Integration', () => {
 
       expect(events).toContain('countdown_complete');
       expect(events).toContain('battle_complete');
-      expect(events).toContain('discussion_started');
+      // Live discussion is driven by gameState; EstimationManager no longer
+      // starts one on battle_complete (hotfix 2026-12-11, see
+      // server/domains/battleCompleteNoDiscussion.test.ts).
+      expect(events).not.toContain('discussion_started');
     });
 
-    it('battle_complete event triggers discussion phase', () => {
+    it('battle_complete no longer starts an EstimationManager discussion', () => {
       const lobbyId = 'test-lobby';
 
       // Start estimation (needed for discussion phase)
@@ -76,10 +79,8 @@ describe('Game Flow Integration', () => {
       // Emit battle_complete directly
       eventBus.emit('combat:battle_complete', { lobbyId });
 
-      // Discussion should start
-      expect(events).toHaveLength(1);
-      expect(events[0].lobbyId).toBe(lobbyId);
-      expect(events[0].durationMs).toBe(2 * 60 * 1000); // 2 minutes default
+      // No discussion timer: a stray one used to push the lobby to next_level
+      expect(events).toHaveLength(0);
     });
   });
 

@@ -17,7 +17,6 @@ import type {
   SessionPlayerJoinedPayload,
   SessionPlayerLeftPayload,
   SessionLobbyDestroyedPayload,
-  CombatBattleCompletePayload,
 } from "../events";
 import { TeamType } from "../../shared/gameEvents";
 import {
@@ -110,8 +109,10 @@ export class EstimationManager {
     this.eventBus.on('session:player_left', this.handlePlayerLeft.bind(this));
     this.eventBus.on('session:lobby_destroyed', this.handleLobbyDestroyed.bind(this));
 
-    // Subscribe to combat events for phase transitions
-    this.eventBus.on('combat:battle_complete', this.handleBattleComplete.bind(this));
+    // No combat:battle_complete subscription: live discussion is driven by
+    // gameState. Starting a discussion here crashed the server on ticket 1
+    // (no estimation) and, on later tickets, a 2-minute timer pushed the lobby
+    // to next_level behind the host's back. See battleCompleteNoDiscussion.test.ts.
   }
 
   /**
@@ -1052,14 +1053,6 @@ export class EstimationManager {
     if (this.isVotingTeam(newTeam)) {
       estimation.teams[newTeam].eligibleVoters.add(playerId);
     }
-  }
-
-  /**
-   * Handles battle completion event from CombatManager
-   * Starts the discussion phase after team attack lands
-   */
-  private handleBattleComplete(payload: CombatBattleCompletePayload): void {
-    this.startDiscussionPhase(payload.lobbyId);
   }
 }
 
