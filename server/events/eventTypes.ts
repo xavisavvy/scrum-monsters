@@ -6,7 +6,7 @@
  *
  * Domain events enable cross-domain coordination without tight coupling:
  * - SessionManager emits session:* events when players join/leave/phase changes
- * - EstimationManager emits estimation:* events during voting
+ * - gameState emits estimation:* events as votes are cast and tickets close
  * - CombatManager emits combat:* events during battles
  *
  * Event naming convention: domain:action (e.g., estimation:vote_cast)
@@ -171,63 +171,11 @@ export interface EstimationFullConsensusReachedPayload {
   votingStartedAt?: number;
 }
 
-/** Emitted when voting begins for a ticket */
-export interface EstimationVotingStartedPayload {
-  lobbyId: string;
-  ticketId: string;
-}
-
 /** Emitted when voting timer expires before all votes are in */
 export interface EstimationVotingTimeoutPayload {
   lobbyId: string;
   submittedCount: number;
   totalCount: number;
-}
-
-/** Emitted when voting timer starts for a team */
-export interface EstimationTimerStartedPayload {
-  lobbyId: string;
-  team: TeamType;
-  durationMs: number;
-  startedAt: number;
-}
-
-/** Emitted when host pauses the voting timer */
-export interface EstimationTimerPausedPayload {
-  lobbyId: string;
-  team: TeamType;
-  remainingMs: number;
-  pausedBy: string;
-}
-
-/** Emitted when host resumes the voting timer */
-export interface EstimationTimerResumedPayload {
-  lobbyId: string;
-  team: TeamType;
-  remainingMs: number;
-  resumedBy: string;
-}
-
-/** Emitted when host extends the voting timer */
-export interface EstimationTimerExtendedPayload {
-  lobbyId: string;
-  team: TeamType;
-  additionalMs: number;
-  extendedBy: string;
-}
-
-/** Emitted when voting timer expires */
-export interface EstimationTimerExpiredPayload {
-  lobbyId: string;
-  team: TeamType;
-  votedCount: number;
-  eligibleCount: number;
-}
-
-/** Emitted when discussion phase starts for a team */
-export interface EstimationDiscussionStartedPayload {
-  lobbyId: string;
-  team: TeamType;
 }
 
 /** Emitted when host forces an estimate */
@@ -239,17 +187,10 @@ export interface EstimationEstimateForcedPayload {
   wasTied: boolean;
 }
 
-/** Emitted when discussion phase timer starts */
-export interface EstimationDiscussionTimerStartedPayload {
-  lobbyId: string;
-  durationMs: number;
-  endsAt: number;
-}
-
 /** Emitted when discussion phase ends */
 export interface EstimationDiscussionEndedPayload {
   lobbyId: string;
-  reason: 'consensus' | 'host_finalized' | 'timer_expired';
+  reason: 'consensus' | 'host_finalized';
   finalEstimate: number;
 }
 
@@ -539,16 +480,8 @@ export interface DomainEventMap {
   'estimation:consensus_reached': EstimationConsensusReachedPayload;
   'estimation:team_consensus_reached': EstimationTeamConsensusReachedPayload;
   'estimation:full_consensus_reached': EstimationFullConsensusReachedPayload;
-  'estimation:voting_started': EstimationVotingStartedPayload;
   'estimation:voting_timeout': EstimationVotingTimeoutPayload;
-  'estimation:timer_started': EstimationTimerStartedPayload;
-  'estimation:timer_paused': EstimationTimerPausedPayload;
-  'estimation:timer_resumed': EstimationTimerResumedPayload;
-  'estimation:timer_extended': EstimationTimerExtendedPayload;
-  'estimation:timer_expired': EstimationTimerExpiredPayload;
-  'estimation:discussion_started': EstimationDiscussionStartedPayload;
   'estimation:estimate_forced': EstimationEstimateForcedPayload;
-  'estimation:discussion_timer_started': EstimationDiscussionTimerStartedPayload;
   'estimation:discussion_ended': EstimationDiscussionEndedPayload;
 
   // Combat events

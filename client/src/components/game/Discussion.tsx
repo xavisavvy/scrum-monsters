@@ -3,7 +3,7 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { useState, useEffect } from 'react';
-import { Player } from '@shared/gameEvents';
+import { Player, isValidEstimationScore } from '@shared/gameEvents';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { countVotes, sortByVote } from '@/lib/utils/voteSummary';
 
@@ -37,10 +37,9 @@ function VoteTally({ players, teamLabel }: { players: PlayerWithScore[]; teamLab
 }
 
 export function Discussion() {
-  const { currentLobby, currentPlayer, discussionTimer } = useGameState();
+  const { currentLobby, currentPlayer } = useGameState();
   const { emit, socket } = useWebSocket();
   const [selectedScore, setSelectedScore] = useState<number | '?' | null>(null);
-  const [remainingSeconds, setRemainingSeconds] = useState(0);
 
   // Auto-select current player's score when component mounts
   useEffect(() => {
@@ -48,23 +47,6 @@ export function Discussion() {
       setSelectedScore(currentPlayer.currentScore);
     }
   }, [currentPlayer?.currentScore]);
-
-  // Timer countdown effect
-  useEffect(() => {
-    if (!discussionTimer?.active) {
-      setRemainingSeconds(0);
-      return;
-    }
-
-    const updateRemaining = () => {
-      const remaining = Math.max(0, Math.floor((discussionTimer.endsAt - Date.now()) / 1000));
-      setRemainingSeconds(remaining);
-    };
-
-    updateRemaining();
-    const interval = setInterval(updateRemaining, 1000);
-    return () => clearInterval(interval);
-  }, [discussionTimer]);
 
   const handleUpdateVote = () => {
     if (selectedScore === null || !currentPlayer || currentPlayer.team === 'spectators') return;
@@ -112,10 +94,17 @@ export function Discussion() {
   // Collect unique voted values for finalize buttons
   const uniqueVotedValues = Array.from(new Set([...devScores, ...qaScores])).sort((a, b) => a - b);
 
-  // Format timer display
-  const timerDisplay = remainingSeconds > 0
-    ? `${Math.floor(remainingSeconds / 60)}:${(remainingSeconds % 60).toString().padStart(2, '0')}`
-    : null;
+  // The host's finalize choices: the voted numbers, or, when nobody gave a
+  // number (all '?', or no votes), the whole deck. Without the deck a
+  // spectator host, who has no vote to change, would be stuck here.
+  const finalizeOptions: { label: string; estimate: number }[] = uniqueVotedValues.length > 0
+    ? uniqueVotedValues.map((value) => ({ label: String(value), estimate: value }))
+    : getScoringOptions(currentLobby.estimationSettings).map((option) => ({
+        label: getScoreDisplayText(option, currentLobby.estimationSettings),
+        estimate: toSubmittedScore(option, currentLobby.estimationSettings) as number,
+      }))
+      // Only values the server accepts, should a deck and the server drift apart.
+      .filter(({ estimate }) => isValidEstimationScore(estimate, currentLobby.estimationSettings));
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -143,16 +132,6 @@ export function Discussion() {
       {/* Discussion Status */}
       <RetroCard title="Team Discussion">
         <div className="space-y-4">
-          {/* Timer Display */}
-          {timerDisplay && discussionTimer?.active && (
-            <div className="text-center">
-              <div className="text-3xl font-mono font-bold text-yellow-400">
-                {timerDisplay}
-              </div>
-              <p className="text-xs text-gray-400">Time Remaining</p>
-            </div>
-          )}
-
           <div className="text-center">
             {hasConsensus ? (
               <div className="space-y-3">
@@ -185,19 +164,20 @@ export function Discussion() {
           </div>
 
           {/* Host Finalize Estimate Buttons: the host's way out of a discussion
-              the teams can't settle. Not tied to the discussion timer, which
-              the live flow does not start (UAT lead G7J5W0). */}
-          {isHost && uniqueVotedValues.length > 0 && !hasConsensus && (
+              the teams can't settle (UAT lead G7J5W0). */}
+          {isHost && !hasConsensus && (
             <div className="mt-4 border-t border-gray-700 pt-4">
-              <div className="text-sm text-gray-400 mb-2 text-center">Finalize with a voted value:</div>
+              <div className="text-sm text-gray-400 mb-2 text-center">
+                {uniqueVotedValues.length > 0 ? 'Finalize with a voted value:' : 'Nobody gave a number. Finalize with:'}
+              </div>
               <div className="flex gap-2 flex-wrap justify-center">
-                {uniqueVotedValues.map((value) => (
+                {finalizeOptions.map(({ label, estimate }) => (
                   <button
-                    key={value}
-                    onClick={() => handleFinalize(value)}
+                    key={label}
+                    onClick={() => handleFinalize(estimate)}
                     className="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded font-bold transition-colors"
                   >
-                    {value}
+                    {label}
                   </button>
                 ))}
               </div>

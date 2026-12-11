@@ -16,12 +16,6 @@ interface MinionClientState {
   isAlive: boolean;
 }
 
-interface DiscussionTimerState {
-  active: boolean;
-  endsAt: number;
-  durationMs: number;
-}
-
 interface TelegraphState {
   message: string;
   delayMs: number;
@@ -67,7 +61,6 @@ interface GameState {
   error: string | null;
   countdown: CountdownState | null;
   minions: Map<string, MinionClientState>;
-  discussionTimer: DiscussionTimerState | null;
   telegraph: TelegraphState | null;
   bossPhase: number;
   bossPhaseMessage: string | null;
@@ -95,7 +88,6 @@ interface GameState {
   setCountdown: (countdown: CountdownState | null) => void;
   addMinion: (minion: MinionClientState) => void;
   removeMinion: (playerId: string) => void;
-  setDiscussionTimer: (timer: DiscussionTimerState | null) => void;
   setTelegraph: (telegraph: TelegraphState) => void;
   clearTelegraph: () => void;
   setBossPhase: (phase: number, message: string, bossType: string) => void;
@@ -124,7 +116,6 @@ export const useGameState = create<GameState>()(
     error: null,
     countdown: null,
     minions: new Map(),
-    discussionTimer: null,
     telegraph: null,
     bossPhase: 1,
     bossPhaseMessage: null,
@@ -176,8 +167,6 @@ export const useGameState = create<GameState>()(
       newMinions.delete(playerId);
       set({ minions: newMinions });
     },
-
-    setDiscussionTimer: (timer) => set({ discussionTimer: timer }),
 
     setTelegraph: (telegraph) => set({ telegraph }),
 
@@ -251,7 +240,6 @@ export const useGameState = create<GameState>()(
       error: null,
       countdown: null,
       minions: new Map(),
-      discussionTimer: null,
       telegraph: null,
       bossPhase: 1,
       bossPhaseMessage: null,

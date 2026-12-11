@@ -1,10 +1,14 @@
-import { FIBONACCI_NUMBERS, ESTIMATION_SCALES } from '@/lib/gameTypes';
+import { ESTIMATION_SCALES } from '@/lib/gameTypes';
 import type { EstimationSettings } from '@/lib/gameTypes';
 
-/** The deck a lobby votes with. No settings means the Fibonacci default. */
+/**
+ * The deck a lobby votes with. No settings means the Fibonacci deck, the
+ * same one the server validates against. (It used to be a 0..89 list whose
+ * 0 and 89 the server refused, so those votes were dropped.)
+ */
 export function getScoringOptions(settings?: EstimationSettings | null): (number | string)[] {
   if (!settings) {
-    return FIBONACCI_NUMBERS;
+    return ESTIMATION_SCALES.fibonacci.options;
   }
 
   const scale = ESTIMATION_SCALES[settings.scaleType];

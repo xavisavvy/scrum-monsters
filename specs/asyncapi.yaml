@@ -229,18 +229,8 @@ channels:
         $ref: '#/components/messages/estimationVotesRevealed'
       estimationConsensusReached:
         $ref: '#/components/messages/estimationConsensusReached'
-      estimationTimerStarted:
-        $ref: '#/components/messages/estimationTimerStarted'
-      estimationTimerPaused:
-        $ref: '#/components/messages/estimationTimerPaused'
-      estimationTimerResumed:
-        $ref: '#/components/messages/estimationTimerResumed'
-      estimationTimerExpired:
-        $ref: '#/components/messages/estimationTimerExpired'
       estimationEstimateForced:
         $ref: '#/components/messages/estimationEstimateForced'
-      estimationDiscussionTimerStarted:
-        $ref: '#/components/messages/estimationDiscussionTimerStarted'
       estimationDiscussionEnded:
         $ref: '#/components/messages/estimationDiscussionEnded'
       # Combat Fine-grained Events
@@ -1067,38 +1057,6 @@ components:
       payload:
         $ref: '#/components/schemas/EstimationConsensusReachedPayload'
 
-    estimationTimerStarted:
-      name: estimation:timer_started
-      title: Estimation Timer Started
-      summary: Estimation timer started
-      contentType: application/json
-      payload:
-        $ref: '#/components/schemas/EstimationTimerStartedPayload'
-
-    estimationTimerPaused:
-      name: estimation:timer_paused
-      title: Estimation Timer Paused
-      summary: Estimation timer paused
-      contentType: application/json
-      payload:
-        $ref: '#/components/schemas/EstimationTimerPausedPayload'
-
-    estimationTimerResumed:
-      name: estimation:timer_resumed
-      title: Estimation Timer Resumed
-      summary: Estimation timer resumed
-      contentType: application/json
-      payload:
-        $ref: '#/components/schemas/EstimationTimerResumedPayload'
-
-    estimationTimerExpired:
-      name: estimation:timer_expired
-      title: Estimation Timer Expired
-      summary: Estimation timer expired
-      contentType: application/json
-      payload:
-        $ref: '#/components/schemas/EstimationTimerExpiredPayload'
-
     estimationEstimateForced:
       name: estimation:estimate_forced
       title: Estimation Estimate Forced
@@ -1106,14 +1064,6 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/EstimationEstimateForcedPayload'
-
-    estimationDiscussionTimerStarted:
-      name: estimation:discussion_timer_started
-      title: Estimation Discussion Timer Started
-      summary: Discussion timer started
-      contentType: application/json
-      payload:
-        $ref: '#/components/schemas/EstimationDiscussionTimerStartedPayload'
 
     estimationDiscussionEnded:
       name: estimation:discussion_ended
@@ -2777,80 +2727,6 @@ components:
         timestamp:
           type: number
 
-    EstimationTimerStartedPayload:
-      type: object
-      required:
-        - team
-        - endsAt
-        - durationMs
-        - seq
-        - timestamp
-      properties:
-        team:
-          $ref: '#/components/schemas/TeamType'
-        endsAt:
-          type: number
-        durationMs:
-          type: number
-        seq:
-          type: number
-        timestamp:
-          type: number
-
-    EstimationTimerPausedPayload:
-      type: object
-      required:
-        - team
-        - remainingMs
-        - seq
-        - timestamp
-      properties:
-        team:
-          $ref: '#/components/schemas/TeamType'
-        remainingMs:
-          type: number
-        seq:
-          type: number
-        timestamp:
-          type: number
-
-    EstimationTimerResumedPayload:
-      type: object
-      required:
-        - team
-        - endsAt
-        - seq
-        - timestamp
-      properties:
-        team:
-          $ref: '#/components/schemas/TeamType'
-        endsAt:
-          type: number
-        seq:
-          type: number
-        timestamp:
-          type: number
-
-    EstimationTimerExpiredPayload:
-      type: object
-      required:
-        - team
-        - votedCount
-        - eligibleCount
-        - seq
-        - timestamp
-      properties:
-        team:
-          $ref: '#/components/schemas/TeamType'
-        votedCount:
-          type: number
-        eligibleCount:
-          type: number
-        seq:
-          type: number
-        timestamp:
-          type: number
-
     EstimationEstimateForcedPayload:
       type: object
       required:
@@ -2862,23 +2738,6 @@ components:
         team:
           $ref: '#/components/schemas/TeamType'
         consensusValue:
-          type: number
-        seq:
-          type: number
-        timestamp:
-          type: number
-
-    EstimationDiscussionTimerStartedPayload:
-      type: object
-      required:
-        - durationMs
-        - endsAt
-        - seq
-        - timestamp
-      properties:
-        durationMs:
-          type: number
-        endsAt:
           type: number
         seq:
           type: number

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FIBONACCI_NUMBERS } from '@/lib/gameTypes';
+import { isValidEstimationScore } from '@shared/gameEvents';
 import type { EstimationSettings } from '@/lib/gameTypes';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from './estimationScale';
 
@@ -12,7 +12,8 @@ const doubling = { scaleType: 'doubling' } as EstimationSettings;
 
 describe('estimationScale', () => {
   it('getScoringOptions defaults to Fibonacci, follows the scale otherwise', () => {
-    expect(getScoringOptions(undefined)).toEqual(FIBONACCI_NUMBERS);
+    expect(getScoringOptions(undefined)).toEqual([1, 2, 3, 5, 8, 13, 21, 34, 55]);
+    expect(getScoringOptions({ scaleType: 'fibonacci' } as EstimationSettings)).toEqual([1, 2, 3, 5, 8, 13, 21, 34, 55]);
     expect(getScoringOptions(doubling)).toEqual([1, 2, 4, 8, 16, 32, 64, 128, 256]);
     expect(getScoringOptions(tshirt)).toEqual(['XS', 'S', 'M', 'L', 'XL']);
     expect(getScoringOptions(customTshirt)).toEqual(['XS', 'S', 'M', 'L', 'XL']);
@@ -29,5 +30,20 @@ describe('estimationScale', () => {
     expect(toSubmittedScore('M', customTshirt)).toBe(8);
     expect(toSubmittedScore(16, doubling)).toBe(16);
     expect(toSubmittedScore('?', tshirt)).toBe('?');
+  });
+
+  // A lobby with no estimation settings used to get a 0..89 deck; the server
+  // refused 0 and 89, so those votes and re-votes were silently dropped.
+  it.each([
+    ['no settings', undefined],
+    ['fibonacci', { scaleType: 'fibonacci' } as EstimationSettings],
+    ['doubling', doubling],
+    ['tshirt', tshirt],
+    ['custom tshirt', customTshirt],
+  ])('every %s option is a score the server accepts', (_name, settings) => {
+    const refused = getScoringOptions(settings)
+      .map((option) => toSubmittedScore(option, settings))
+      .filter((score) => !isValidEstimationScore(score, settings));
+    expect(refused).toEqual([]);
   });
 });

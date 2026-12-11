@@ -13,7 +13,7 @@
  *
  * Security:
  * - Vote values are MASKED (hasVoted only) until discussion phase
- * - Full vote reveals only on estimation:discussion_started
+ * - Full vote reveals only on estimation:votes_revealed (emitted by gameState)
  */
 
 import { Server } from 'socket.io';
@@ -68,7 +68,7 @@ export interface ClientEventEmitterDeps {
  *
  * Vote masking:
  * - estimation:vote_cast emits { playerId, team, hasVoted: true } (NO value)
- * - estimation:discussion_started emits revealed votes for that team
+ * - estimation:votes_revealed (gameState) carries the revealed votes
  */
 export class ClientEventEmitter {
   private io: Server;
@@ -165,53 +165,10 @@ export class ClientEventEmitter {
       });
     });
 
-    this.eventBus.on('estimation:timer_started', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:timer_started', {
-        team: payload.team,
-        endsAt: payload.startedAt + payload.durationMs,
-        durationMs: payload.durationMs,
-      });
-    });
-
-    this.eventBus.on('estimation:timer_paused', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:timer_paused', {
-        team: payload.team,
-        remainingMs: payload.remainingMs,
-      });
-    });
-
-    this.eventBus.on('estimation:timer_resumed', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:timer_resumed', {
-        team: payload.team,
-        endsAt: Date.now() + payload.remainingMs,
-      });
-    });
-
-    this.eventBus.on('estimation:timer_expired', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:timer_expired', {
-        team: payload.team,
-        votedCount: payload.votedCount,
-        eligibleCount: payload.eligibleCount,
-      });
-    });
-
     this.eventBus.on('estimation:estimate_forced', (payload) => {
       this.emitToLobby(payload.lobbyId, 'estimation:estimate_forced', {
         team: payload.team,
         consensusValue: payload.consensusValue,
-      });
-    });
-
-    // Phase 45-03: estimation:discussion_started bridge removed (no client
-    // listener and no schema declaration). The internal eventBus event is
-    // still emitted from EstimationManager for cross-domain coordination
-    // (CombatManager handler at CombatManager.ts:200 area) — bridge removal
-    // does not affect that.
-
-    this.eventBus.on('estimation:discussion_timer_started', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:discussion_timer_started', {
-        durationMs: payload.durationMs,
-        endsAt: payload.endsAt,
       });
     });
 
@@ -684,12 +641,7 @@ const _BRIDGE_COVERAGE = {
   'session:team_changed': true,
   'estimation:vote_cast': true,
   'estimation:consensus_reached': true,
-  'estimation:timer_started': true,
-  'estimation:timer_paused': true,
-  'estimation:timer_resumed': true,
-  'estimation:timer_expired': true,
   'estimation:estimate_forced': true,
-  'estimation:discussion_timer_started': true,
   'estimation:discussion_ended': true,
   'combat:boss_damaged': true,
   'combat:boss_healed': true,

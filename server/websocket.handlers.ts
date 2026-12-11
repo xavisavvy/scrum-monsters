@@ -365,13 +365,15 @@ const FINALIZE_REJECTIONS = {
   not_in_discussion: 'The estimate can only be finalized during team discussion.',
   not_host: 'Only the host can finalize the estimate.',
   invalid_estimate: 'Pick one of the values your team voted for.',
+  not_on_deck: 'Pick a value from the estimation deck.',
 } as const;
 
 /**
- * finalize_estimate: the host closes a discussion with one of the voted values.
- * Goes through gameState, which owns the live discussion; EstimationManager's
- * estimation is never filled in live play, so finalizing there always failed
- * with "No active estimation" and a no-consensus discussion had no way out.
+ * finalize_estimate: the host closes a discussion with one of the voted values
+ * (or, when nobody gave a number, any value on the deck).
+ * Goes through gameState, which owns the live discussion. (It used to go
+ * through the old EstimationManager, which live play never fed, so finalizing
+ * always failed with "No active estimation".)
  */
 export function handleFinalizeEstimate(
   socket: AppSocket,

@@ -22,7 +22,6 @@ function setup(estimationSettings?: Record<string, unknown>) {
   };
   useGameState.setState({
     currentPlayer: me as any,
-    discussionTimer: null,
     currentLobby: {
       id: 'lobby-1',
       gamePhase: 'discussion',
@@ -86,7 +85,6 @@ describe('Discussion host finalize (UAT lead G7J5W0: stuck in discussion)', () =
     const dev = { id: 'dev', name: 'Dev', team: 'developers', avatar: 'warrior', isHost: false, hasSubmittedScore: false };
     useGameState.setState({
       currentPlayer: (meIsHost ? host : dev) as any,
-      discussionTimer: null,
       currentLobby: {
         id: 'lobby-1',
         gamePhase: 'discussion',
@@ -99,7 +97,7 @@ describe('Discussion host finalize (UAT lead G7J5W0: stuck in discussion)', () =
     return render(<Discussion />);
   }
 
-  it('shows the host the voted values without a running timer and sends the pick', () => {
+  it('shows the host the voted values and sends the pick', () => {
     renderTimedOutDiscussion(true);
     expect(screen.getByText('Finalize with a voted value:')).toBeTruthy();
     expect(screen.queryByText('Advance Now (Host)')).toBeNull();
@@ -112,5 +110,58 @@ describe('Discussion host finalize (UAT lead G7J5W0: stuck in discussion)', () =
   it('does not show finalize buttons to other players', () => {
     renderTimedOutDiscussion(false);
     expect(screen.queryByText('Finalize with a voted value:')).toBeNull();
+  });
+});
+
+describe('Discussion host finalize when nobody gave a number', () => {
+  beforeEach(() => {
+    mockSocketEmit.mockClear();
+  });
+
+  // Spectator host; the only player voted '?'. The host has no vote to change
+  // and there is no voted number to finalize with.
+  function renderAllUnsure(estimationSettings?: unknown) {
+    const host = { id: 'host', name: 'Host', team: 'spectators', avatar: 'paladin', isHost: true };
+    const dev = { id: 'dev', name: 'Dev', team: 'developers', avatar: 'warrior', isHost: false, currentScore: '?', hasSubmittedScore: true };
+    useGameState.setState({
+      currentPlayer: host as any,
+      currentLobby: {
+        id: 'lobby-1',
+        gamePhase: 'discussion',
+        hostId: 'host',
+        players: [host, dev],
+        teams: { developers: [dev], qa: [], spectators: [host] },
+        currentTicket: { id: 't1', title: 'TICKET-1', description: 'desc' },
+        estimationSettings,
+      } as any,
+    });
+    return render(<Discussion />);
+  }
+
+  it('offers the spectator host the deck and sends the pick', () => {
+    renderAllUnsure({ scaleType: 'fibonacci' });
+    const label = screen.getByText('Nobody gave a number. Finalize with:');
+    const row = label.parentElement as HTMLElement;
+
+    fireEvent.click(within(row).getByRole('button', { name: '5' }));
+    expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { estimate: 5 });
+  });
+
+  it('sends T-shirt sizes as their story points', () => {
+    renderAllUnsure({ scaleType: 'tshirt' });
+    const row = screen.getByText('Nobody gave a number. Finalize with:').parentElement as HTMLElement;
+
+    fireEvent.click(within(row).getByRole('button', { name: 'M (5pt)' }));
+    expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { estimate: 5 });
+  });
+
+  it('offers only values the server accepts when the lobby has no settings', () => {
+    renderAllUnsure(undefined);
+    const row = screen.getByText('Nobody gave a number. Finalize with:').parentElement as HTMLElement;
+    const labels = within(row).getAllByRole('button').map((b) => b.textContent);
+
+    expect(labels).toContain('55');
+    expect(labels).not.toContain('0');
+    expect(labels).not.toContain('89');
   });
 });

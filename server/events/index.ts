@@ -39,7 +39,6 @@ export type {
   EstimationVoteChangedPayload,
   EstimationConsensusReachedPayload,
   EstimationFullConsensusReachedPayload,
-  EstimationVotingStartedPayload,
   EstimationVotingTimeoutPayload,
   // Combat events
   CombatBossDamagedPayload,

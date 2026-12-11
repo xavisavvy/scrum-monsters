@@ -12,7 +12,6 @@ import { gameState, setGameStateIO } from './gameState.js';
 import { socketLogger, gameLogger, authLogger } from './logger.js';
 import {
   sessionManager,
-  estimationManager,
   combatManager,
   progressionManager,
   classMasteryManager,
@@ -140,61 +139,8 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     getClientEventEmitter()?.emitFineGrained(lobbyId, event, data);
   };
 
-  // ==========================================================================
-  // EVENT BUS SUBSCRIPTIONS - Phase transition handlers
-  // ==========================================================================
-
-  // Handle discussion_ended to transition to next_level or victory
-  eventBus.on('estimation:discussion_ended', (payload) => {
-    const { lobbyId, finalEstimate } = payload;
-    const lobby = sessionManager.getLobby(lobbyId);
-    if (!lobby) return;
-
-    // Apply estimate to current ticket
-    if (lobby.currentTicket) {
-      lobby.currentTicket.storyPoints = finalEstimate;
-
-      // Add to completed tickets
-      if (!lobby.completedTickets) lobby.completedTickets = [];
-      lobby.completedTickets.push({
-        id: lobby.currentTicket.id,
-        title: lobby.currentTicket.title,
-        description: lobby.currentTicket.description,
-        storyPoints: finalEstimate,
-        completedAt: new Date().toISOString(),
-        teamBreakdown: {
-          developers: { participated: true, consensusScore: finalEstimate },
-          qa: { participated: true, consensusScore: finalEstimate },
-        },
-      });
-    }
-
-    // Determine next phase
-    const currentIndex = lobby.tickets?.findIndex(t => t.id === lobby.currentTicket?.id) ?? -1;
-    const remainingTickets = lobby.tickets?.slice(currentIndex + 1) ?? [];
-
-    if (remainingTickets.length > 0) {
-      // More tickets - go to next_level phase
-      lobby.gamePhase = 'next_level';
-      eventBus.emit('session:phase_changed', {
-        lobbyId,
-        oldPhase: 'discussion',
-        newPhase: 'next_level',
-      });
-    } else {
-      // No more tickets - victory
-      lobby.gamePhase = 'victory';
-      eventBus.emit('session:phase_changed', {
-        lobbyId,
-        oldPhase: 'discussion',
-        newPhase: 'victory',
-      });
-    }
-
-    // Phase 42-02b row #1: lobby_updated removed; session:phase_changed
-    // already emitted above (lines 144 / 152) via eventBus.
-    gameLogger.info({ lobbyId, newPhase: lobby.gamePhase }, 'Discussion ended, phase transition');
-  });
+  // Ticket close (next_level / victory) is gameState.completeConsensus, which
+  // also announces estimation:discussion_ended for the end-of-ticket item award.
 
   // Connection monitoring for Replit
   let totalConnections = 0;
@@ -579,17 +525,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       sessionManager.recordPlayerActivity(playerId);
 
       try {
-        // Get old team before change
-        const oldLobby = sessionManager.getPlayerLobby(targetPlayerId);
-        const oldPlayer = oldLobby?.players.find(p => p.id === targetPlayerId);
-        const oldTeam = oldPlayer?.team;
-
-        const lobby = sessionManager.assignTeam(playerId, targetPlayerId, team);
-
-        // Notify EstimationManager of team change
-        if (oldTeam && oldTeam !== team) {
-          estimationManager.handleTeamChange(lobby.id, targetPlayerId, oldTeam, team);
-        }
+        sessionManager.assignTeam(playerId, targetPlayerId, team);
 
         // Removed lobby_updated: session:team_changed event emitted by sessionManager.assignTeam
       } catch (error) {
@@ -619,29 +555,17 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
         const lobby = sessionManager.changeOwnTeam(playerId, team);
 
-        // Notify EstimationManager of team change
         if (oldTeam && oldTeam !== team) {
-          estimationManager.handleTeamChange(lobby.id, playerId, oldTeam, team);
-
           // If switching FROM spectator to voter during active battle
           if (oldTeam === 'spectators' && team !== 'spectators') {
             const combatState = combatManager.getCombatState(lobby.id);
             if (combatState && combatState.boss && combatState.boss.hp > 0) {
               // Kill their minion (no respawn)
               combatManager.handleSpectatorSwitchToVoter(lobby.id, playerId);
-
-              // Add to estimation eligible voters
-              estimationManager.addEligibleVoter(lobby.id, playerId, team);
               gameLogger.info({ playerId, team }, 'Spectator switched to voter, minion killed');
             }
           }
 
-          // If switching TO spectator from voter during active battle
-          if (oldTeam !== 'spectators' && team === 'spectators') {
-            // Remove from estimation (they can't vote as spectator)
-            estimationManager.removeEligibleVoter(lobby.id, playerId);
-            gameLogger.info({ playerId }, 'Voter switched to spectator, removed from estimation');
-          }
         }
 
         // Removed lobby_updated: session:team_changed event emitted by sessionManager.changeOwnTeam
@@ -1192,8 +1116,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         }
 
         // Get next ticket
-        // First uncompleted ticket: Advance Now already moved currentTicket
-        // forward, the host-finalize path did not (see ticketProgression.ts).
+        // First uncompleted ticket (see ticketProgression.ts).
         const nextTicket = findNextLevelTicket(lobby);
         if (!nextTicket) {
           socket.emit('game_error', { message: 'No more tickets' });
@@ -1206,17 +1129,6 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Restart the round clock: the consensus ultimate scales with how fast
         // this ticket was voted on (gameState.revealScores sends it along).
         lobby.votingStartedAt = Date.now();
-
-        // Reset estimation state
-        estimationManager.cleanupLobby(lobbyId);
-        estimationManager.startEstimation(lobbyId, nextTicket.id);
-
-        // Initialize players as eligible voters
-        for (const player of lobby.players) {
-          if (player.team !== 'spectators') {
-            estimationManager.addEligibleVoter(lobbyId, player.id, player.team);
-          }
-        }
 
         // Reset combat state. lobby.boss was already recreated for this ticket in
         // gameState.ts (full-consensus handler); this re-sizes its HP to the combat
@@ -1657,7 +1569,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     });
 
     // ============================================================================
-    // ESTIMATION DOMAIN HANDLERS (using EstimationManager)
+    // ESTIMATION DOMAIN HANDLERS
     // ============================================================================
     //
     // Phase 45-05B: removed 8 dead handlers (start_estimation, cast_vote,
@@ -1667,7 +1579,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     // client ever emitted them. They date back to Phase 03 design; the live
     // estimation flow runs through submit_score / update_discussion_vote /
     // finalize_estimate plus host-side phase transitions driven by the
-    // EstimationManager event bus.
+    // gameState's discussion flow.
 
     // Finalize estimate (host only during discussion). Runs through gameState,
     // which owns the live discussion; see handleFinalizeEstimate.
