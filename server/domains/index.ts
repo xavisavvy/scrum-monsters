@@ -264,8 +264,13 @@ function getBuffKey(lobbyId: string, playerId: string) {
 function addBuff(lobbyId: string, playerId: string, buff: Omit<ActiveBuff, 'timeoutHandle'>) {
   const key = getBuffKey(lobbyId, playerId);
   const buffs = activeBuffs.get(key) ?? [];
-  // Remove existing buff of same type (refresh, don't stack)
-  const filtered = buffs.filter(b => b.buffType !== buff.buffType);
+  // Remove existing buff of same type (refresh, don't stack). Clear its expiry timer too,
+  // or it would remove the refreshed buff when the old one was due to end.
+  const filtered = buffs.filter(b => {
+    if (b.buffType !== buff.buffType) return true;
+    clearTimeout(b.timeoutHandle);
+    return false;
+  });
   const handle = setTimeout(() => removeBuff(lobbyId, playerId, buff.buffType), buff.expiresAt - Date.now());
   filtered.push({ ...buff, timeoutHandle: handle });
   activeBuffs.set(key, filtered);
@@ -572,13 +577,17 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
     if (payload.effectType === 'shield') {
       // Apply a timed shield (mirroring item:effect_applied shield branch).
       // consumer exists: reduceShield → combatManager.damageInterceptor (MAINT-02)
-      addBuff(payload.lobbyId, payload.playerId, {
-        playerId: payload.playerId,
-        lobbyId: payload.lobbyId,
-        buffType: 'shield',
-        value: payload.value,
-        expiresAt: Date.now() + (payload.durationMs ?? 15000),
-      });
+      // Party shields (Divine Intervention) go to every target, not just the caster.
+      const shieldTargets = payload.targetIds?.length ? payload.targetIds : [payload.playerId];
+      for (const targetId of shieldTargets) {
+        addBuff(payload.lobbyId, targetId, {
+          playerId: targetId,
+          lobbyId: payload.lobbyId,
+          buffType: 'shield',
+          value: payload.value,
+          expiresAt: Date.now() + (payload.durationMs ?? 15000),
+        });
+      }
     }
 
     if (payload.effectType === 'debuff') {

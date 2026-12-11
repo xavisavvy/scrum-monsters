@@ -336,6 +336,73 @@ describe('AbilityEffectHandler — shield branch', () => {
     emitSpy.mockRestore();
   });
 
+  // UAT Phase 52, Test 7 re-run: the party shield only reached the caster.
+  it('paladin_divine_intervention shields every party member it targets', () => {
+    combatManager.initializeCombat(
+      LOBBY,
+      [
+        { id: 'paladin-player', team: 'developers' as TeamType },
+        { id: 'ally-player', team: 'qa' as TeamType },
+      ],
+      0,
+    );
+    const emitSpy = vi.spyOn(eventBus, 'emit');
+
+    eventBus.emit('ability:effect_applied', {
+      lobbyId: LOBBY,
+      playerId: 'paladin-player',
+      abilityId: 'paladin_divine_intervention',
+      effectType: 'shield',
+      targetIds: ['paladin-player', 'ally-player'],
+      value: 30,
+    });
+
+    combatManager.applyDamageToPlayer(LOBBY, 'ally-player', 15);
+
+    const absorbed = (emitSpy.mock.calls as unknown[]).filter(
+      (c) => (c as [string, unknown])[0] === 'combat:shield_absorbed',
+    ) as [string, Record<string, unknown>][];
+    expect(absorbed[0]?.[1]).toMatchObject({ playerId: 'ally-player', absorbed: 15 });
+
+    emitSpy.mockRestore();
+  });
+
+  // A refreshed shield must not be removed by the replaced shield's expiry timer.
+  it('a refreshed shield outlives the expiry of the one it replaced', () => {
+    vi.useFakeTimers();
+    try {
+      eventBus.emit('ability:effect_applied', {
+        lobbyId: LOBBY,
+        playerId: 'paladin-player',
+        abilityId: 'paladin_holy_shield',
+        effectType: 'shield',
+        targetIds: ['paladin-player'],
+        value: 40,
+      });
+      vi.advanceTimersByTime(10000);
+      eventBus.emit('ability:effect_applied', {
+        lobbyId: LOBBY,
+        playerId: 'paladin-player',
+        abilityId: 'paladin_divine_intervention',
+        effectType: 'shield',
+        targetIds: ['paladin-player'],
+        value: 30,
+      });
+      // 6s later the first shield's 15s timer has fired; the refresh has 9s left
+      vi.advanceTimersByTime(6000);
+
+      const emitSpy = vi.spyOn(eventBus, 'emit');
+      combatManager.applyDamageToPlayer(LOBBY, 'paladin-player', 10);
+      const absorbed = (emitSpy.mock.calls as unknown[]).some(
+        (c) => (c as [string, unknown])[0] === 'combat:shield_absorbed',
+      );
+      expect(absorbed).toBe(true);
+      emitSpy.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('paladin_divine_intervention raises shield absorption above 0', () => {
     const emitSpy = vi.spyOn(eventBus, 'emit');
 
