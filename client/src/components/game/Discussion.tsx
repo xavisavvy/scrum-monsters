@@ -3,7 +3,7 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { useState, useEffect } from 'react';
-import { Player } from '@shared/gameEvents';
+import { Player, isValidEstimationScore } from '@shared/gameEvents';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { countVotes, sortByVote } from '@/lib/utils/voteSummary';
 
@@ -112,6 +112,18 @@ export function Discussion() {
   // Collect unique voted values for finalize buttons
   const uniqueVotedValues = Array.from(new Set([...devScores, ...qaScores])).sort((a, b) => a - b);
 
+  // The host's finalize choices: the voted numbers, or, when nobody gave a
+  // number (all '?', or no votes), the whole deck. Without the deck a
+  // spectator host, who has no vote to change, would be stuck here.
+  const finalizeOptions: { label: string; estimate: number }[] = uniqueVotedValues.length > 0
+    ? uniqueVotedValues.map((value) => ({ label: String(value), estimate: value }))
+    : getScoringOptions(currentLobby.estimationSettings).map((option) => ({
+        label: getScoreDisplayText(option, currentLobby.estimationSettings),
+        estimate: toSubmittedScore(option, currentLobby.estimationSettings) as number,
+      }))
+      // Only values the server accepts (the no-settings deck has 0 and 89).
+      .filter(({ estimate }) => isValidEstimationScore(estimate, currentLobby.estimationSettings));
+
   // Format timer display
   const timerDisplay = remainingSeconds > 0
     ? `${Math.floor(remainingSeconds / 60)}:${(remainingSeconds % 60).toString().padStart(2, '0')}`
@@ -187,17 +199,19 @@ export function Discussion() {
           {/* Host Finalize Estimate Buttons: the host's way out of a discussion
               the teams can't settle. Not tied to the discussion timer, which
               the live flow does not start (UAT lead G7J5W0). */}
-          {isHost && uniqueVotedValues.length > 0 && !hasConsensus && (
+          {isHost && !hasConsensus && (
             <div className="mt-4 border-t border-gray-700 pt-4">
-              <div className="text-sm text-gray-400 mb-2 text-center">Finalize with a voted value:</div>
+              <div className="text-sm text-gray-400 mb-2 text-center">
+                {uniqueVotedValues.length > 0 ? 'Finalize with a voted value:' : 'Nobody gave a number. Finalize with:'}
+              </div>
               <div className="flex gap-2 flex-wrap justify-center">
-                {uniqueVotedValues.map((value) => (
+                {finalizeOptions.map(({ label, estimate }) => (
                   <button
-                    key={value}
-                    onClick={() => handleFinalize(value)}
+                    key={label}
+                    onClick={() => handleFinalize(estimate)}
                     className="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded font-bold transition-colors"
                   >
-                    {value}
+                    {label}
                   </button>
                 ))}
               </div>

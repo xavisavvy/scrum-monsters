@@ -1507,20 +1507,29 @@ export class GameStateManager {
    * that was voted, with or without consensus. Without it a discussion the
    * teams can't settle (a split vote, or a team with no vote after the voting
    * timeout) has no way forward: Advance Now only shows on consensus.
+   * When nobody gave a number (all '?', or no votes), any value on the deck
+   * goes: a spectator host has no vote to change and would be stuck.
    */
   hostFinalizeEstimate(
     lobbyId: string,
     playerId: string,
     estimate: number,
-  ): { ok: true } | { ok: false; reason: 'not_in_discussion' | 'not_host' | 'invalid_estimate' } {
+  ): { ok: true } | { ok: false; reason: 'not_in_discussion' | 'not_host' | 'invalid_estimate' | 'not_on_deck' } {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby || lobby.gamePhase !== 'discussion') return { ok: false, reason: 'not_in_discussion' };
     if (lobby.hostId !== playerId) return { ok: false, reason: 'not_host' };
 
-    const voted = lobby.players.some(
-      p => (p.team === 'developers' || p.team === 'qa') && p.currentScore === estimate,
-    );
-    if (typeof estimate !== 'number' || !voted) return { ok: false, reason: 'invalid_estimate' };
+    const votedNumbers = lobby.players
+      .filter(p => p.team === 'developers' || p.team === 'qa')
+      .map(p => p.currentScore)
+      .filter((score): score is number => typeof score === 'number');
+    if (votedNumbers.length > 0) {
+      if (typeof estimate !== 'number' || !votedNumbers.includes(estimate)) {
+        return { ok: false, reason: 'invalid_estimate' };
+      }
+    } else if (typeof estimate !== 'number' || !isValidEstimationScore(estimate, lobby.estimationSettings)) {
+      return { ok: false, reason: 'not_on_deck' };
+    }
 
     this.clearConsensusCountdown(lobbyId);
     this.completeConsensus(lobbyId, estimate);

@@ -249,3 +249,48 @@ describe('Advance Now needs an agreed estimate', () => {
     expect(lobby.completedTickets[0]).toMatchObject({ storyPoints: 3 });
   });
 });
+
+/**
+ * Nobody gave a number (every vote '?', or no votes at all): there is no voted
+ * value to finalize with and no agreement for Advance Now. A host on a team
+ * could re-vote a number first; a spectator host could not, and the lobby sat
+ * in discussion for good. The host may now pick any value on the deck.
+ */
+describe('host finalize when nobody gave a number', () => {
+  function spectatorHostAllUnsure(): Lobby {
+    const lobby = timeOutIntoDiscussion({ devVote: '?' });
+    const host = lobby.players.find(p => p.id === HOST)!;
+    host.team = 'spectators';
+    delete host.currentScore;
+    lobby.teams.qa = [];
+    lobby.teams.spectators = [host];
+    return lobby;
+  }
+
+  it('lets a spectator host close the ticket with a deck value', () => {
+    const lobby = spectatorHostAllUnsure();
+
+    const emitted = finalize(HOST, 5);
+
+    expect(emitted.filter(e => e.event === 'game_error')).toEqual([]);
+    expect(lobby.gamePhase).toBe('next_level');
+    expect(lobby.completedTickets[0]).toMatchObject({ id: 't1', storyPoints: 5 });
+    expect(lobby.completedTickets[0].teamBreakdown.developers).toMatchObject({ participated: false });
+  });
+
+  it('refuses a value on no deck', () => {
+    const lobby = spectatorHostAllUnsure();
+
+    const emitted = finalize(HOST, 7);
+
+    expect(emitted).toEqual([{ event: 'game_error', data: { message: 'Pick a value from the estimation deck.' } }]);
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+
+  it('still limits the host to voted values once anyone gave a number', () => {
+    const lobby = timeOutIntoDiscussion({ devVote: '?' }); // host voted 3
+
+    expect(finalize(HOST, 5)).toEqual([{ event: 'game_error', data: { message: 'Pick one of the values your team voted for.' } }]);
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+});
