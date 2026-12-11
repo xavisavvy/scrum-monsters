@@ -272,7 +272,8 @@ Plans:
 - [x] **Phase 50: Finish the GameState → Domain-Manager Migration** — Ordered, reversible decommission of dead/duplicate GameState code; revival migration + `session:host_transferred` (Theme 2; ranks 9, 10) (completed 2026-06-23)
 - [x] **Phase 51: Event-Contract Hardening & Handler Boilerplate** — Typed emit, `satisfies` parity guards, `Sequenced<T>`, `registerSyncedLobbyHandler` helpers (Themes 4 & 5; ranks 12, 13)
  (completed 2026-06-24)
-- [x] **Phase 52: Client God-Component Decomposition** — Movement refs, magic-effect reducer, verified Lobby.tsx seams, PlayerController dedup + coordinate helpers (Theme 3; ranks 6, 7, 11, 15) (completed 2026-06-24)
+- [x] **Phase 52: Client God-Component Decomposition** — Movement refs, magic-effect reducer, verified Lobby.tsx seams, PlayerController dedup + coordinate helpers (Theme 3; ranks 6, 7, 11, 15)
+ (completed 2026-06-24)
 
 ### Phase 47: Ability Effects & Data-Driven Registries
 **Goal**: Every ability `effectType` is honored (no silently-dropped buff/shield/debuff), and per-class/per-boss data lives in one `Record<Union,...>`-typed registry so adding a class/boss/effect is a compile-checked single-file change.
@@ -364,7 +365,7 @@ Plans (wave 1 = 51-01/02/03 all parallel-safe; zero files_modified overlap — r
   3. Verified seams extracted: `applySpellEffects`+`resolveTargets` dedup, `TavernLighting`, `LobbySettingsDialog` (host+phase guard preserved exactly), `LobbyAvatar` (explicit props, not an `isLocal` flag), and `useLobbyMovement` *last*. The debunked seams (unified emote spell hook, descriptor settings form, afterimage "dup") are deliberately left alone
   4. `PlayerController` Ctrl-shoot logic (3× verbatim) → `handleShootAtTarget`; the two cooldown tickers → `startCooldown`
   5. **Perf guardrail (acceptance criterion):** `dpr`+`PerformanceMonitor` live *inside* the extracted scene (Canvas never a controlled prop-receiver); extracted scene is `React.memo`'d; React DevTools profiler confirms render counts did not increase
-**Plans**: 5 plans
+**Plans**: 11 plans (5 + 6 gap closure)
 
 Plans (wave 1 = 52-01/52-02 parallel-safe — PlayerController.tsx vs Lobby.tsx, no file overlap; Lobby.tsx forms a strict chain 02 → 03 → 04 → 05 with useLobbyMovement extracted LAST):
 - [x] 52-01-PLAN.md — MAINT-11 (PlayerController currentDirection ref + dep-array collapse) + MAINT-14 (handleShootAtTarget dedup of 3 Ctrl-shoot sites, startCooldown dedup of 2 tickers); file-independent of Lobby
@@ -372,6 +373,14 @@ Plans (wave 1 = 52-01/52-02 parallel-safe — PlayerController.tsx vs Lobby.tsx,
 - [x] 52-03-PLAN.md — MAINT-12: pure buffReducer.ts (10 slots, DISPEL_ALL) + pure applySpellEffects.ts/resolveTargets (isLocalCast threaded), wire useReducer into Lobby, migrate both cascades; flyHeight/invisibleFlicker/screenShake stay separate
 - [x] 52-04-PLAN.md — MAINT-13 seams 1-3: TavernScene (dpr inside, render-count guardrail), LobbySettingsDialog (host+phase guard exact), LobbyAvatar (explicit props, computeSizeScale)
 - [x] 52-05-PLAN.md — MAINT-13 seams 4-5: applySpellEffects/resolveTargets dedup confirmed, useLobbyMovement extracted LAST; phase-final suite + perf + debunked-seams audit
+
+Gap closure (UAT 2026-12-10; wave 1 = 52-06/07/08/09 file-independent; 52-10 follows 52-09 on server/websocket.ts; 52-11 last):
+- [ ] 52-06-PLAN.md — Healer threat: support threat (healing/revival) capped below the top other player in ThreatEvaluator; ordering tests
+- [ ] 52-07-PLAN.md — Downed UX (client): non-healer Q never sends revive_start; DownedOverlay countdown + healer cue; downed marker on avatars
+- [ ] 52-08-PLAN.md — Re-vote picker uses the lobby's estimation scale (reproduce first; shared estimationScale helper)
+- [ ] 52-09-PLAN.md — Dev-only class-XP grant (dev_grant_class_xp, NODE_ENV allowlist, DEV-only buttons) to unlock mastery abilities
+- [ ] 52-10-PLAN.md — revive_start rejections through combatRejection (no ids); Advance Now + Next Level ticket skip (reproduce first, findNextLevelTicket)
+- [ ] 52-11-PLAN.md — Re-run UAT Tests 7 and 8 live (checkpoint) and record all four gaps in 52-UAT.md
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|

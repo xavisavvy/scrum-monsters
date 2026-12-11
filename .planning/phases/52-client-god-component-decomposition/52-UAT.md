@@ -109,6 +109,7 @@ updated: 2026-12-10
    `preventDefault()` REQUESTS restoration; the UA may decline under real GPU pressure.
    Gap: no fallback when restore never arrives — no toast, no forced Canvas remount.
    The deferred "UX toast" follow-up in that debug file is the relevant mitigation.
+   **FIXED 2026-12-08** (`4254dac`): the tavern canvas is replaced when WebGL never restores its context.
    Likely trigger here: profiling-heavy session (DevTools + highlight-updates repaints
    + FPS meter + 3D scene) = the documented GPU-memory-pressure trigger.
 
@@ -192,12 +193,14 @@ updated: 2026-12-10
    Fix shape: wire the 5 existing helpers at their natural call sites (EstimationManager
    vote path, CombatManager damage/defeat path, SessionManager lobby create/join/leave).
    Add a test asserting each declared metric has ≥1 recording call site to prevent regrowth.
+   **FIXED 2026-12-08** (`f20d7a3`, guard test made CRLF-safe in `060cd16`): the gameplay metrics are recorded.
 
 2. **"Hit Tab for controls" throws an exception** (medium, long-standing) — two competing
    Tab handlers (PlayerController.tsx:127 debug modal + BattleScreen.tsx:164 TeamCompetition
    modal) both fire in battle phase. Couldn't capture an uncaught error in automation
    (likely React error-boundary-swallowed). Notes + fix plan:
    `.planning/bugs/tab-controls-modal-throws-exception.md`
+   **FIXED 2026-12-08** (`f2763ba`, `3ea7f43`): Tab has one owner, the controls modal; the exception was never reproduced.
 
 7. **Joiner's client never sets `currentPlayer` — empty battle screen, can't vote** (blocker,
    found 2026-12-09 in the visual walkthrough, see 52-WALKTHROUGH.md stop 1). After /play > Join
@@ -318,6 +321,40 @@ updated: 2026-12-10
   test: 11
   artifacts: [client/src/components/game/PlayerController.tsx, client/src/lib/hooks/useViewport.ts]
   missing: []
+
+# Opened 2026-12-10 by /gsd-plan-phase 52 --gaps (user chose all four leftover leads)
+
+- truth: "Mastery-tier abilities (Inspire, Holy Shield, Berserker Rage, Divine Intervention, Aura of Dread) can be unlocked and tested live in local dev"
+  status: failed
+  reason: "Guests start each lobby at 0 class XP. Expert needs 1,000 and Master 5,000; a vote gives 10, consensus 50 and boss damage 2 per point, so Tests 7 and 8 can't be reached by play"
+  severity: major
+  test: 7, 8
+  artifacts: [server/domains/ClassMasteryManager.ts, shared/classMasteryTypes.ts, server/websocket.ts]
+  missing: ["a dev-only way to grant class XP to the current player's class, refused when NODE_ENV is production", "test that the grant unlocks the tier and that production refuses it", "re-run of UAT Tests 7 and 8 with the grant"]
+
+- truth: "A downed player sees that they are down, how long they have, and that a healer can revive them; a refused revive reads as a friendly message"
+  status: failed
+  reason: "Nothing renders isDowned: a downed player keeps the same avatar and view, with no countdown or revive cue, and learns only from an action's 'knocked out' toast. revive_start's own catch sends RevivalNotAllowedError's raw message, internal player id included, bypassing server/combatRejection.ts. A non-healer's Q near a downed teammate now sends revive_start, which the server always refuses"
+  severity: major
+  test: 12
+  artifacts: [client/src/components/game/PlayerController.tsx, client/src/lib/socket/eventHandlers.ts, server/websocket.ts, server/combatRejection.ts]
+  missing: ["on-screen downed state for the downed player (marker on the avatar, down-timer countdown, 'a healer can revive you' cue) and a downed marker on teammates' views", "revive_start rejections go through the combatRejection mapping (no player ids in the toast)", "default decision: a non-healer's Q never sends revive_start and keeps its normal special attack", "tests for each"]
+
+- truth: "Advance Now then Next Level moves to the next ticket, and the discussion re-vote picker uses the lobby's estimation scale"
+  status: failed
+  reason: "Seen once each, not investigated: lobby UDLTJX went from UAT-1 straight to UAT-3 after Advance Now then Next Level; a discussion-phase re-vote picker showed Fibonacci while the lobby scale was doubling"
+  severity: minor
+  test: 11
+  artifacts: [server/websocket.ts, server/gameState.ts, client/src/components/game/phases/]
+  missing: ["reproduce each with a test; fix the ones that reproduce, record the ones that don't with the evidence"]
+
+- truth: "The healer is not the boss's first target just for healing"
+  status: failed
+  reason: "In both walkthrough re-runs where the Cleric healed, the boss downed the Cleric first. ThreatEvaluator weighs 1 healing as 0.8 threat, so heal-heavy play outranks a damage dealer, and the one player who must survive to revive dies first"
+  severity: minor
+  test: 12
+  artifacts: [server/domains/boss-ai/ThreatEvaluator.ts, server/domains/boss-ai/BossAI.ts]
+  missing: ["lower healing/revival threat (or cap it below the top damage dealer's) so a fighter who is dealing damage outranks a healer who is only healing", "ThreatEvaluator test for that ordering"]
 
 - ~~**60fps React DevTools Profiler** (Test 3)~~ — CLOSED 2026-08-04. Manual profiler pass
   completed against dev server :5002; all four render-scope sub-gates + FPS held. This was
