@@ -9,7 +9,7 @@ affects: [client/src/components/game/BattleScreen.tsx, server/domains/CombatMana
 key-files:
   created: [client/src/components/game/abilityBarMounted.test.ts]
   modified: [client/src/components/game/BattleScreen.tsx, server/domains/CombatManager.ts, server/domains/CombatManager.test.ts, server/domains/index.ts, server/domains/AbilityEffectHandler.test.ts, .planning/phases/52-client-god-component-decomposition/52-UAT.md, .planning/phases/52-client-god-component-decomposition/52-WALKTHROUGH.md]
-requirements: [UAT-52-GAP-class-xp, UAT-52-GAP-downed, UAT-52-GAP-flow, UAT-52-GAP-healer-threat]
+requirements: [UAT-52-GAP-classxp, UAT-52-GAP-downed, UAT-52-GAP-flow, UAT-52-GAP-threat]
 metrics:
   tasks: 3
   completed: 2026-12-10

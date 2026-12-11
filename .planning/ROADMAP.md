@@ -380,7 +380,7 @@ Gap closure (UAT 2026-12-10; wave 1 = 52-06/07/08/09 file-independent; 52-10 fol
 - [x] 52-08-PLAN.md — Re-vote picker uses the lobby's estimation scale (reproduce first; shared estimationScale helper)
 - [x] 52-09-PLAN.md — Dev-only class-XP grant (dev_grant_class_xp, NODE_ENV allowlist, DEV-only buttons) to unlock mastery abilities
 - [x] 52-10-PLAN.md — revive_start rejections through combatRejection (no ids); Advance Now + Next Level ticket skip (reproduce first, findNextLevelTicket)
-- [ ] 52-11-PLAN.md — Re-run UAT Tests 7 and 8 live (checkpoint) and record all four gaps in 52-UAT.md
+- [x] 52-11-PLAN.md — Re-run UAT Tests 7 and 8 live (checkpoint) and record all four gaps in 52-UAT.md
 
 | Phase | Milestone | Plans Complete | Status | Completed |
 |-------|-----------|----------------|--------|-----------|
@@ -406,7 +406,7 @@ Gap closure (UAT 2026-12-10; wave 1 = 52-06/07/08/09 file-independent; 52-10 fol
 | 49. State Source-of-Truth Consolidation | v6.0 | 3/3 | Complete   | 2026-06-23 |
 | 50. Finish GameState → Domain-Manager Migration | v6.0 | 2/2 | Complete   | 2026-06-23 |
 | 51. Event-Contract Hardening & Handler Boilerplate | v6.0 | 3/3 | Complete   | 2026-06-24 |
-| 52. Client God-Component Decomposition | v6.0 | 10/11 | In Progress|  |
+| 52. Client God-Component Decomposition | v6.0 | 11/11 | Complete   | 2026-12-11 |
 
 **Total: 9 milestones shipped, 46 phases complete, 155 plans (1 deferred) | v5.0 shipped 2026-06-17; v6.0 (Phases 47-52) in planning**
 
