@@ -2,6 +2,7 @@ import React from 'react';
 import { CLASS_ABILITY_CONFIGS } from '@shared/abilityTypes';
 import { MasteryTier } from '@shared/classMasteryTypes';
 import { AbilityButton } from './AbilityButton';
+import { DevClassXPGrant } from './DevClassXPGrant';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useAbilities } from '@/lib/stores/useAbilities';
@@ -58,6 +59,7 @@ export function AbilityBar() {
         onActivate={handleActivate}
         disabled={pendingAbility !== null}
       />
+      <DevClassXPGrant />
     </div>
   );
 }
