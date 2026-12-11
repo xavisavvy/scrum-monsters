@@ -1354,7 +1354,8 @@ export class GameStateManager {
   }
 
   // New method to check consensus and advance from discussion phase
-  checkDiscussionConsensus(lobbyId: string): { lobby: Lobby; teamScores: TeamScores; teamConsensus: TeamConsensus } | null {
+  /** `agreedScore` is set only when the teams agree (the case Advance Now is shown for). */
+  checkDiscussionConsensus(lobbyId: string): { lobby: Lobby; teamScores: TeamScores; teamConsensus: TeamConsensus; agreedScore?: number } | null {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby || lobby.gamePhase !== 'discussion') return null;
 
@@ -1418,6 +1419,9 @@ export class GameStateManager {
       // No teams exist - no consensus possible
       teamsAgree = false;
     }
+    const agreedScore = teamsAgree
+      ? (devTeamExists ? devScoreValues[0] : qaScoreValues[0]) as number
+      : undefined;
 
     // Phase 42-02a / FIX-05: gate consensus auto-advance on the host-only Lobby toggle.
     // 3-min voting timeout (handleVotingTimeout) is intentionally NOT gated — safety net stays.
@@ -1437,11 +1441,11 @@ export class GameStateManager {
 
         // Phase 45-03: emitConsensusCountdownUpdate call removed (no client listener).
 
-        return { lobby, teamScores, teamConsensus };
+        return { lobby, teamScores, teamConsensus, agreedScore };
       }
       
       // If countdown is active, don't process again until countdown finishes
-      return { lobby, teamScores, teamConsensus };
+      return { lobby, teamScores, teamConsensus, agreedScore };
     }
     
     // Clear countdown if consensus is lost
@@ -1451,7 +1455,7 @@ export class GameStateManager {
       // Phase 45-03: emitConsensusCountdownUpdate call removed (no client listener).
     }
 
-    return { lobby, teamScores, teamConsensus };
+    return { lobby, teamScores, teamConsensus, agreedScore };
   }
 
   private startConsensusCountdown(lobbyId: string): void {
@@ -1484,9 +1488,10 @@ export class GameStateManager {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby || lobby.gamePhase !== 'discussion') return null;
 
-    // Check if consensus is actually reached
+    // Only an agreed estimate: without one the host settles the ticket with
+    // finalize_estimate (hostFinalizeEstimate) and picks the number.
     const result = this.checkDiscussionConsensus(lobbyId);
-    if (!result) return null;
+    if (result?.agreedScore === undefined) return null;
 
     // Clear any existing countdown
     this.clearConsensusCountdown(lobbyId);
@@ -1539,7 +1544,16 @@ export class GameStateManager {
     const result = this.checkDiscussionConsensus(lobbyId);
     if (!result) return;
     
-    const { teamScores } = result;
+    const { teamScores, agreedScore } = result;
+
+    // Never close a ticket without points: CompletedTicket.storyPoints feeds
+    // the victory totals. Votes can change between the check and this call.
+    const storyPoints = finalEstimate ?? agreedScore;
+    if (storyPoints === undefined) {
+      gameLogger.warn({ lobbyId }, 'completeConsensus skipped: no agreed or host-picked estimate');
+      return;
+    }
+
     const devScoreValues = Object.values(teamScores.developers).filter(score => typeof score === 'number');
     const qaScoreValues = Object.values(teamScores.qa).filter(score => typeof score === 'number');
     const devTeamExists = lobby.teams.developers.length > 0;
@@ -1553,7 +1567,6 @@ export class GameStateManager {
     lobby.boss.currentHealth = 0;
     
     // Store completed ticket with agreed story points
-    const storyPoints = finalEstimate ?? (devTeamExists ? devScoreValues[0] : qaScoreValues[0]);
     const completedTicket: CompletedTicket = {
       id: lobby.currentTicket.id,
       title: lobby.currentTicket.title,

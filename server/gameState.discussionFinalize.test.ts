@@ -198,3 +198,54 @@ describe('discussion re-vote follows the lobby estimation scale', () => {
     expect(lobby.players.find(p => p.id === DEV)?.currentScore).toBe(8);
   });
 });
+
+/**
+ * Advance Now (manualAdvancePhase) used to close the ticket whether or not
+ * the teams agreed, with the first developer vote as its story points. In
+ * G7J5W0 (no developer vote) that stored storyPoints: undefined, and the
+ * victory totals summed to NaN. On a split vote it silently took the
+ * developers' number. It now needs the agreement the button is shown for;
+ * the host settles anything else with finalize_estimate.
+ */
+describe('Advance Now needs an agreed estimate', () => {
+  it('refuses when one team has no vote, instead of storing undefined points', () => {
+    const lobby = timeOutIntoDiscussion();
+
+    expect(gameState.manualAdvancePhase(lobby.id)).toBeNull();
+    expect(lobby.gamePhase).toBe('discussion');
+    expect(lobby.completedTickets).toEqual([]);
+  });
+
+  it('refuses a split vote instead of taking the developers’ number', () => {
+    const lobby = timeOutIntoDiscussion({ devVote: 8 });
+
+    expect(gameState.manualAdvancePhase(lobby.id)).toBeNull();
+    expect(lobby.gamePhase).toBe('discussion');
+    expect(lobby.completedTickets).toEqual([]);
+  });
+
+  it('refuses when every vote is ?', () => {
+    const lobby = timeOutIntoDiscussion({ devVote: '?' });
+    lobby.players.find(p => p.id === HOST)!.currentScore = '?';
+
+    expect(gameState.manualAdvancePhase(lobby.id)).toBeNull();
+    expect(lobby.completedTickets).toEqual([]);
+  });
+
+  it('closes the ticket with the agreed value', () => {
+    const lobby = timeOutIntoDiscussion({ devVote: 3 });
+
+    expect(gameState.manualAdvancePhase(lobby.id)).not.toBeNull();
+    expect(lobby.gamePhase).toBe('next_level');
+    expect(lobby.completedTickets[0]).toMatchObject({ id: 't1', storyPoints: 3 });
+  });
+
+  it('uses the QA value when the lobby has no developers', () => {
+    const lobby = timeOutIntoDiscussion();
+    lobby.players = lobby.players.filter(p => p.id !== DEV);
+    lobby.teams.developers = [];
+
+    expect(gameState.manualAdvancePhase(lobby.id)).not.toBeNull();
+    expect(lobby.completedTickets[0]).toMatchObject({ storyPoints: 3 });
+  });
+});
