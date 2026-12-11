@@ -5,7 +5,7 @@
  * RED phase: These tests should FAIL initially.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ThreatEvaluator } from './ThreatEvaluator';
 import type { ThreatEntry } from './types';
 
@@ -42,6 +42,7 @@ describe('ThreatEvaluator', () => {
 
     it('addThreat applies correct weight for healing (0.8x)', () => {
       const threatTable = new Map<string, ThreatEntry>();
+      ThreatEvaluator.addThreat(threatTable, 'fighter', 'damage', 1000);
 
       ThreatEvaluator.addThreat(threatTable, 'healer', 'healing', 100);
 
@@ -50,10 +51,61 @@ describe('ThreatEvaluator', () => {
 
     it('addThreat applies fixed threat for revival (150)', () => {
       const threatTable = new Map<string, ThreatEntry>();
+      ThreatEvaluator.addThreat(threatTable, 'fighter', 'damage', 1000);
 
       ThreatEvaluator.addThreat(threatTable, 'healer', 'revival', 0); // Amount ignored for revival
 
       expect(threatTable.get('healer')!.threat).toBe(150);
+    });
+  });
+
+  describe('support threat never outranks a damage dealer (UAT gap: healer targeted first)', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const threatOf = (table: Map<string, ThreatEntry>, id: string) => table.get(id)?.threat ?? 0;
+
+    it('fighter outranks a pure healer even after heavy healing and a revival', () => {
+      const table = new Map<string, ThreatEntry>();
+      ThreatEvaluator.addThreat(table, 'f', 'damage', 30);
+      ThreatEvaluator.addThreat(table, 'h', 'healing', 500);
+      ThreatEvaluator.addThreat(table, 'h', 'revival', 0);
+
+      expect(threatOf(table, 'f')).toBeGreaterThan(threatOf(table, 'h'));
+
+      vi.spyOn(Math, 'random').mockReturnValue(0.1);
+      expect(ThreatEvaluator.selectTarget(table, ['f', 'h'])).toBe('f');
+    });
+
+    it('healing alone with no other threat creates no positive entry', () => {
+      const table = new Map<string, ThreatEntry>();
+      ThreatEvaluator.addThreat(table, 'h', 'healing', 200);
+
+      expect(threatOf(table, 'h')).toBe(0);
+    });
+
+    it('a healer who also deals damage still gains uncapped threat and can lead', () => {
+      const table = new Map<string, ThreatEntry>();
+      ThreatEvaluator.addThreat(table, 'f', 'damage', 30);
+      ThreatEvaluator.addThreat(table, 'h', 'damage', 50);
+      ThreatEvaluator.addThreat(table, 'h', 'healing', 100);
+
+      expect(threatOf(table, 'h')).toBeGreaterThan(threatOf(table, 'f'));
+      expect(threatOf(table, 'h')).toBeGreaterThanOrEqual(50);
+    });
+
+    it('healing cannot overtake the fighter as the fighter keeps dealing damage', () => {
+      const table = new Map<string, ThreatEntry>();
+      ThreatEvaluator.addThreat(table, 'f', 'damage', 20);
+      ThreatEvaluator.addThreat(table, 'h', 'healing', 1000);
+      expect(threatOf(table, 'f')).toBeGreaterThan(threatOf(table, 'h'));
+
+      ThreatEvaluator.addThreat(table, 'f', 'damage', 10);
+      expect(threatOf(table, 'f')).toBeGreaterThan(threatOf(table, 'h'));
+
+      ThreatEvaluator.addThreat(table, 'h', 'revival', 0);
+      expect(threatOf(table, 'f')).toBeGreaterThan(threatOf(table, 'h'));
     });
   });
 
