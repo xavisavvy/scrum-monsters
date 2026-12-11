@@ -26,6 +26,17 @@ export class ThreatEvaluator {
   };
 
   /**
+   * UAT gap (healer targeted first): healing and revival may never lift a player
+   * within this margin of the top other player's threat, so damage dealers always
+   * outrank pure support. Weights stay as-is; the cap alone gives the ordering.
+   */
+  private static readonly SUPPORT_THREAT_MARGIN = 1;
+
+  private static isSupportAction(actionType: ThreatAction): boolean {
+    return actionType === 'healing' || actionType === 'revival';
+  }
+
+  /**
    * Add threat to the threat table
    * @param threatTable Threat table map
    * @param playerId Player generating threat
@@ -41,6 +52,27 @@ export class ThreatEvaluator {
     const threatGain = ThreatEvaluator.calculateThreat(actionType, amount);
 
     const existing = threatTable.get(playerId);
+
+    if (ThreatEvaluator.isSupportAction(actionType)) {
+      let topOther = 0;
+      for (const [id, entry] of Array.from(threatTable.entries())) {
+        if (id !== playerId && entry.threat > topOther) {
+          topOther = entry.threat;
+        }
+      }
+      const ceiling = topOther - ThreatEvaluator.SUPPORT_THREAT_MARGIN;
+      const current = existing ? existing.threat : 0;
+      const next = Math.max(current, Math.min(current + threatGain, ceiling));
+
+      if (existing) {
+        existing.threat = next;
+        existing.lastActionAt = Date.now();
+      } else if (next > 0) {
+        threatTable.set(playerId, { playerId, threat: next, lastActionAt: Date.now() });
+      }
+      return;
+    }
+
     if (existing) {
       existing.threat += threatGain;
       existing.lastActionAt = Date.now();
