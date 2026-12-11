@@ -35,7 +35,7 @@ import {
 } from '../shared/socket-schemas.js';
 import { redactLobbyForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
-import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, type HandlerDeps } from './websocket.handlers.js';
+import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, type HandlerDeps } from './websocket.handlers.js';
 import { handleDevGrantClassXP } from './devClassXPGrant.js';
 import { CombatError } from './errors/CombatErrors.js';
 import { createCombatRejectionNotifier } from './combatRejection.js';
@@ -1544,22 +1544,10 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     // Phase 45-04: legacy revive_progress/revive_cancelled socket emits
     // replaced by eventBus.emit('combat:revival_started' / '...:cancelled')
     // so the bridge surfaces them to the new client handlers.
-    on('revive_start', ({ targetId }: { targetId: string }) => {
-      const playerId = socket.data.playerId;
-      if (!playerId) return;
-      // Phase 50-02: route through CombatManager (self-manages 100ms interval +
-      // combat:revival_started emit internally — do NOT duplicate eventBus.emit here).
-      const lobby = sessionManager.getPlayerLobby(playerId);
-      if (!lobby) return;
-      try {
-        const success = combatManager.startRevival(lobby.id, playerId, targetId);
-        if (!success) {
-          socket.emit('game_error', { message: 'Cannot start revival' });
-        }
-      } catch (err) {
-        // RevivalNotAllowedError for non-healer classes
-        socket.emit('game_error', { message: (err as Error).message });
-      }
+    on('revive_start', (data: { targetId: string }) => {
+      // CombatError (RevivalNotAllowedError) propagates to the on() gateway,
+      // which maps it through notifyCombatRejection.
+      handleReviveStart(socket, data, { sessionManager, combatManager });
     });
 
     on('revive_cancel', ({ targetId: _targetId }: { targetId: string }) => {

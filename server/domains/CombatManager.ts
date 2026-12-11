@@ -1343,7 +1343,7 @@ export class CombatManager {
     this.eventBus.emit('combat:player_downed', {
       lobbyId,
       playerId,
-      countdownSeconds: 10,
+      countdownSeconds: this.DOWN_TIMER_MS / 1000,
     });
 
     // Start 10-second timer
