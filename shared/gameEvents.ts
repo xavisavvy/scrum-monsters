@@ -476,6 +476,8 @@ export interface ServerToClientEvents {
   'combat:revival_progress': (data: Sequenced<{ reviverId: string; targetId: string; percent: number; remainingMs: number }>) => void;
   'combat:revival_cancelled': (data: Sequenced<{ reviverId: string; targetId: string; reason: string }>) => void;
   'combat:player_healed': (data: Sequenced<{ playerId: string; healerId: string; healAmount: number; newHp: number }>) => void;
+  // A shield (Holy Shield, Divine Intervention, item shield) soaked `absorbed` HP of a hit on playerId.
+  'combat:shield_absorbed': (data: Sequenced<{ playerId: string; absorbed: number; shieldRemaining: number }>) => void;
   'combat:player_entered_battle': (data: Sequenced<{ playerId: string }>) => void;
   'combat:modifier_updated': (data: Sequenced<{ modifier: number }>) => void;
   'combat:countdown_started': (data: Sequenced<{ durationSeconds: number; startedAt: number }>) => void;
