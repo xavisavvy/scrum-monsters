@@ -1343,9 +1343,23 @@ export class GameStateManager {
     // voted agreed. A team with no number votes (absent or all "?") is skipped.
     const devVoted = devScoreValues.length > 0;
     const qaVoted = qaScoreValues.length > 0;
-    recordRoundConsensus(
-      (devVoted || qaVoted) && (!devVoted || devConsensus) && (!qaVoted || qaConsensus),
-    );
+    const roundConsensus =
+      (devVoted || qaVoted) && (!devVoted || devConsensus) && (!qaVoted || qaConsensus);
+    recordRoundConsensus(roundConsensus);
+
+    // Consensus rewards (XP bonus, class XP, consensus ultimate, stats, combat
+    // countdown) all hang off this domain event. EstimationManager used to be
+    // its only emitter, and live play never feeds it, so emit it here: every
+    // live reveal path (submit_score, force reveal, voting timeout) runs
+    // through revealScores exactly once per ticket.
+    if (roundConsensus && lobby.currentTicket) {
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: lobby.currentTicket.id,
+        voterIds: [...developerPlayers, ...qaPlayers].map(p => p.id),
+        ...(lobby.votingStartedAt ? { votingStartedAt: lobby.votingStartedAt } : {}),
+      });
+    }
 
     // Transition to discussion phase to allow players to see individual votes and update them
     lobby.gamePhase = 'discussion';

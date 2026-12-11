@@ -1203,6 +1203,9 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Reset game state for next round
         lobby.currentTicket = nextTicket;
         lobby.gamePhase = 'battle';
+        // Restart the round clock: the consensus ultimate scales with how fast
+        // this ticket was voted on (gameState.revealScores sends it along).
+        lobby.votingStartedAt = Date.now();
 
         // Reset estimation state
         estimationManager.cleanupLobby(lobbyId);

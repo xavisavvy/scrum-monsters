@@ -542,6 +542,18 @@ describe('ComboManager', () => {
       expect(ultimateEvents[0].lobbyId).toBe(lobbyId);
     });
 
+    it('uses the payload votingStartedAt over getVotingStartTime (live reveal path)', () => {
+      // The default getVotingStartTime says 30s ago; the payload says 1s ago.
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId: 'speed-lobby',
+        ticketId: 'ticket-1',
+        votingStartedAt: Date.now() - 1_000,
+      });
+
+      const ultimate = (emittedEvents.get('combo:consensus_ultimate') || [])[0];
+      expect(ultimate.votingDurationMs).toBeLessThan(5_000);
+    });
+
     it('does NOT trigger twice for same ticket (one-per-ticket guard)', () => {
       const lobbyId = 'test-lobby';
 

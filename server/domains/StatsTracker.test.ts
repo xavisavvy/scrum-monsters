@@ -165,6 +165,20 @@ describe('StatsTracker', () => {
       expect(summary2!.consensusCount).toBe(1);
     });
 
+    it('credits only the payload voterIds, not voters from earlier tickets', () => {
+      eventBus.emit('estimation:vote_cast', { lobbyId: 'lobby1', playerId: 'player1', vote: 5, team: 'developers' });
+      eventBus.emit('estimation:vote_cast', { lobbyId: 'lobby1', playerId: 'player2', vote: 5, team: 'developers' });
+
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId: 'lobby1',
+        ticketId: 'ticket2',
+        voterIds: ['player2'],
+      });
+
+      expect(tracker.getSessionSummary('lobby1', 'player1')!.consensusCount).toBe(0);
+      expect(tracker.getSessionSummary('lobby1', 'player2')!.consensusCount).toBe(1);
+    });
+
     it('consensusRate computed correctly at session end', () => {
       // Cast 3 votes for player1, 2 in consensus
       eventBus.emit('estimation:vote_cast', {
@@ -226,6 +240,17 @@ describe('StatsTracker', () => {
   // =============================================================================
 
   describe('Combat Tracking', () => {
+    it('ignores combo damage credited to a combo: source', () => {
+      eventBus.emit('combat:boss_damaged', {
+        lobbyId: 'lobby1',
+        playerId: 'combo:consensus_ultimate',
+        damage: 750,
+        bossHealth: 250,
+      });
+
+      expect(tracker.getSessionSummary('lobby1', 'combo:consensus_ultimate')).toBeFalsy();
+    });
+
     it('handleBossDamage increments totalDamageDealt by damage amount', () => {
       eventBus.emit('combat:boss_damaged', {
         lobbyId: 'lobby1',

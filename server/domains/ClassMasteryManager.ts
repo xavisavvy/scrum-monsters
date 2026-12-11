@@ -109,7 +109,7 @@ export class ClassMasteryManager {
    * Handle consensus reached event - award class XP to all voters' current classes
    */
   private handleConsensus(payload: EstimationFullConsensusReachedPayload): void {
-    const voters = this.getVoters(payload.lobbyId);
+    const voters = payload.voterIds ?? this.getVoters(payload.lobbyId);
     for (const playerId of voters) {
       const avatarClass = this.getPlayerClass(payload.lobbyId, playerId);
       if (!avatarClass) continue;

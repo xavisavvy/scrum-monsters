@@ -373,6 +373,20 @@ describe('ClassMasteryManager', () => {
         expect(manager.getClassXP('lobby1', 'player1', 'ranger')).toBe(50);
         expect(manager.getClassXP('lobby1', 'player2', 'rogue')).toBe(50);
       });
+
+      it('prefers the payload voterIds over getVoters (live reveal path)', () => {
+        getVotersMock.mockReturnValue(['stale-player']);
+        getPlayerClassMock.mockReturnValue('warrior');
+
+        eventBus.emit('estimation:full_consensus_reached', {
+          lobbyId: 'lobby1',
+          ticketId: 'ticket1',
+          voterIds: ['player1'],
+        });
+
+        expect(manager.getClassXP('lobby1', 'player1', 'warrior')).toBe(50);
+        expect(manager.getClassXP('lobby1', 'stale-player', 'warrior')).toBe(0);
+      });
     });
 
     describe('handleRevival', () => {
