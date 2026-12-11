@@ -332,6 +332,7 @@ updated: 2026-12-11
 
 - truth: "A downed player sees that they are down, how long they have, and that a healer can revive them; a refused revive reads as a friendly message"
   status: resolved
+  verified_live: 2026-12-11, lobby EIALUT, 4 walkthrough stops passed (52-WALKTHROUGH.md "Downed overlay check"); the banner overlaps the boss title box (noted)
   resolved_by: 789e284, f167bfb, 88c9080, 31d3c96 (52-07); 3049342 (52-10)
   resolution: "Downed overlay with countdown and 'a healer can revive you' cue, and a downed marker on teammates' avatars. No new socket event was needed: the client uses the downed event's countdownSeconds (now DOWN_TIMER_MS/1000) and stores reviveEndsAt. revive_start rejections go through server/combatRejection.ts (no player ids). Only healers send revive_start on Q"
   reason: "Nothing renders isDowned: a downed player keeps the same avatar and view, with no countdown or revive cue, and learns only from an action's 'knocked out' toast. revive_start's own catch sends RevivalNotAllowedError's raw message, internal player id included, bypassing server/combatRejection.ts. A non-healer's Q near a downed teammate now sends revive_start, which the server always refuses"

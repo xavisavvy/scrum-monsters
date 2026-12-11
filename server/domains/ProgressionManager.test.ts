@@ -142,6 +142,32 @@ describe('ProgressionManager', () => {
     });
   });
 
+  describe('combo damage', () => {
+    it('awards no XP for combo damage credited to a combo: source', () => {
+      eventBus.emit('combat:boss_damaged', {
+        lobbyId: 'lobby1',
+        playerId: 'combo:consensus_ultimate',
+        damage: 750,
+        bossHealth: 250,
+      });
+
+      expect(emittedEvents['progression:xp_awarded'] ?? []).toHaveLength(0);
+    });
+  });
+
+  describe('consensus bonus', () => {
+    it('awards consensus XP to the payload voterIds over getVoters (live reveal path)', () => {
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId: 'lobby1',
+        ticketId: 'ticket1',
+        voterIds: ['player1', 'player2'],
+      });
+
+      const awarded = (emittedEvents['progression:xp_awarded'] || []) as Array<{ playerId: string; source: string }>;
+      expect(awarded.filter(e => e.source === 'consensus').map(e => e.playerId)).toEqual(['player1', 'player2']);
+    });
+  });
+
   describe('awardXP', () => {
     it('awards XP and emits xp_awarded event', () => {
       manager.awardXP('lobby1', 'player1', 10, 'vote');

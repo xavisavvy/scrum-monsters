@@ -111,9 +111,11 @@ export class StatsTracker {
   private handleConsensus(payload: EstimationFullConsensusReachedPayload): void {
     const { lobbyId } = payload;
 
-    // Get all voters for this lobby
-    const voters = this.lobbyVoters.get(lobbyId);
-    if (!voters || voters.size === 0) {
+    // This round's voters when the emitter sends them (the live reveal does);
+    // lobbyVoters spans the whole session, so it would also credit players who
+    // voted only on earlier tickets.
+    const voters = payload.voterIds ?? [...(this.lobbyVoters.get(lobbyId) ?? [])];
+    if (voters.length === 0) {
       return;
     }
 
@@ -129,6 +131,8 @@ export class StatsTracker {
    */
   private handleBossDamage(payload: CombatBossDamagedPayload): void {
     const { lobbyId, playerId, damage } = payload;
+    // Combo damage is credited to a 'combo:<id>' source, not a player.
+    if (playerId.startsWith('combo:')) return;
 
     const summary = this.getOrCreateSessionSummary(lobbyId, playerId);
     summary.totalDamageDealt += damage;

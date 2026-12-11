@@ -1,7 +1,7 @@
 ---
 phase: 52-client-god-component-decomposition
 verified: 2026-12-10T23:30:00-07:00
-status: human_needed
+status: passed
 score: 31/31 must-haves verified (5 roadmap truths + 22 gap-plan truths + 4 re-run deviation truths)
 overrides_applied: 0
 re_verification:
@@ -20,6 +20,7 @@ re_verification:
 human_verification:
   - test: "Downed overlay and downed marker, live. Two players in battle; let the boss down one of them (or vote and wait). Watch the downed player's screen for the full 10s, then revive once with a Bard/Paladin/Cleric and once let it expire. Then go to the next level."
     expected: "Downed player: 'You're down!' banner at top centre, 'Revive window: Ns' counting 10 to 1, 'A healer can revive you: Bard, Paladin or Cleric'; at 0 it switches to 'You've been knocked out of this fight.' The downed avatar turns grey with a red '💀 DOWN' pill that does not cover the name label, on the downed player's own screen and on the teammate's. A revive clears banner and marker at once. The next level starts with no banner or marker."
+    result: "PASSED live 2026-12-11 (lobby EIALUT, Paladin host + Warrior joiner, 4 walkthrough stops, user verdicts in 52-WALKTHROUGH.md \"Downed overlay check\"). Countdown 10 to 1 then knocked-out text; DOWN pill on both screens without covering names; Paladin revive cleared banner and pill; Next Level DOWN-1 to DOWN-2 with nothing left over. Noted, not fixed: the banner overlaps the boss title box."
     why_human: "52-07 shipped after the last live revive run (walkthrough stops 3/4 predate it; wt-stop3-mira-downed.png shows the old no-indicator state). Unit tests prove the DOM renders; placement, overlap with the name label and the clear-on-next-level path were never seen on screen."
 ---
 
@@ -27,7 +28,7 @@ human_verification:
 
 **Phase Goal:** `Lobby.tsx` (2862 lines) and `PlayerController.tsx` shrink along the verified seams, isolating re-render scope and making spells/movement testable — without touching the 60fps loops' performance.
 **Verified:** 2026-06-24T03:20:00Z (initial); re-verified 2026-12-10 (see "Re-verification 2026-12-10" at the end)
-**Status:** HUMAN_NEEDED (all automated checks pass; one live visual check of the 52-07 downed UI is outstanding)
+**Status:** PASSED (all automated checks pass; the 52-07 downed UI was checked live 2026-12-11)
 **Re-verification:** Yes — after gap closure plans 52-06..52-11. The initial findings below are kept as written on 2026-06-24.
 
 ---
@@ -368,3 +369,7 @@ Phase 52 is the last phase in the ROADMAP, so none of these is covered by a late
 
 _Verified: 2026-06-24T03:20:00Z (initial); re-verified 2026-12-10T23:30:00-07:00_
 _Verifier: Claude (gsd-verifier)_
+
+## Human verification closed 2026-12-11
+
+The downed overlay and marker were walked through live in 4 stops (lobby `EIALUT`), all passed by the user; evidence and screenshots in 52-WALKTHROUGH.md "Downed overlay check" (`uat-downed-stop*.jpg`). Status moves from human_needed to passed. Noted, not fixed: the downed banner sits over the boss title box, and a dimmed downed name label is hard to read over bright backgrounds.

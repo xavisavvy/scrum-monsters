@@ -292,6 +292,49 @@ describe('Phase 45-04 broken-feature restoration handler coverage', () => {
     });
   });
 
+  describe('combat:shield_absorbed (shield block feedback)', () => {
+    beforeEach(() => {
+      useGameState.setState({ shieldBlocks: {}, pendingDamageEvents: [] });
+    });
+
+    it('records the block on the shielded player without touching hp', () => {
+      const { socket, handlers } = makeMockSocket();
+      setupEventHandlers(socket);
+
+      const lobby = seedLobby(seedBoss());
+      useGameState.setState({
+        currentLobby: { ...lobby, playerCombatStates: { 'paladin-1': { hp: 80, maxHp: 100, isDowned: false } } } as unknown as Lobby,
+      });
+
+      handlers.get('combat:shield_absorbed')!({
+        playerId: 'paladin-1',
+        absorbed: 20,
+        shieldRemaining: 20,
+        seq: 1,
+        timestamp: 0,
+      });
+
+      const state = useGameState.getState();
+      expect(state.shieldBlocks['paladin-1']).toEqual({ id: 'shield-paladin-1-1', amount: 20 });
+      expect(state.currentLobby!.playerCombatStates['paladin-1'].hp).toBe(80);
+      expect(state.pendingDamageEvents).toHaveLength(0);
+    });
+
+    it('gives each absorbed hit a new id so repeat blocks re-trigger', () => {
+      const { socket, handlers } = makeMockSocket();
+      setupEventHandlers(socket);
+      useGameState.setState({ currentLobby: seedLobby(seedBoss()) });
+
+      handlers.get('combat:shield_absorbed')!({ playerId: 'paladin-1', absorbed: 20, shieldRemaining: 20, seq: 1, timestamp: 0 });
+      const first = useGameState.getState().shieldBlocks['paladin-1'];
+      handlers.get('combat:shield_absorbed')!({ playerId: 'paladin-1', absorbed: 20, shieldRemaining: 0, seq: 2, timestamp: 0 });
+      const second = useGameState.getState().shieldBlocks['paladin-1'];
+
+      expect(second.id).not.toBe(first.id);
+      expect(second.amount).toBe(20);
+    });
+  });
+
   describe('YouTube sync', () => {
     it('youtube_play_synced dispatches playYoutubeAudio with the wire videoId', async () => {
       // Mock useAudio via dynamic import; the handler reads useAudio.getState().

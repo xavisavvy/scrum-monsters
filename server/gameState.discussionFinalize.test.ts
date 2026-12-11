@@ -298,13 +298,13 @@ describe('host finalize when nobody gave a number', () => {
 });
 
 /**
- * Consensus XP, consensus class-mastery XP, consensus stats and the item each
- * player gets when a ticket closes all hang off estimation:full_consensus_reached
- * and estimation:discussion_ended. Only the old EstimationManager emitted those,
- * and the live flow never fed it, so none of these rewards ever reached a
- * player. Closing a ticket in gameState now announces both.
+ * The item each player gets when a ticket closes hangs off
+ * estimation:discussion_ended, which only the old EstimationManager emitted.
+ * Closing a ticket in gameState now announces it. Consensus XP comes earlier,
+ * from revealScores (gameState.consensusRewards.test.ts), so closing must not
+ * announce consensus a second time.
  */
-describe('closing a ticket announces consensus and the ticket end', () => {
+describe('closing a ticket announces the ticket end', () => {
   function capture() {
     const seen: { event: string; payload: Record<string, unknown> }[] = [];
     const events = ['estimation:full_consensus_reached', 'estimation:discussion_ended', 'item:awarded'] as const;
@@ -316,7 +316,7 @@ describe('closing a ticket announces consensus and the ticket end', () => {
     return { seen, stop: () => handlers.forEach((off) => off()) };
   }
 
-  it('an agreed ticket gives every voter consensus XP and an item', () => {
+  it('an agreed ticket gives every player an item, and no second consensus XP', () => {
     const lobby = timeOutIntoDiscussion({ devVote: 3 });
     vi.spyOn(sessionManager, 'getLobby').mockImplementation((id: string) => gs.lobbies.get(id) ?? null as never);
     const xpBefore = { host: progressionManager.getPlayerXP(lobby.id, HOST), dev: progressionManager.getPlayerXP(lobby.id, DEV) };
@@ -325,14 +325,12 @@ describe('closing a ticket announces consensus and the ticket end', () => {
     gameState.manualAdvancePhase(lobby.id);
     stop();
 
-    expect(seen.filter(e => e.event === 'estimation:full_consensus_reached')).toEqual([
-      { event: 'estimation:full_consensus_reached', payload: { lobbyId: lobby.id, ticketId: 't1' } },
-    ]);
+    expect(seen.filter(e => e.event === 'estimation:full_consensus_reached')).toEqual([]);
     expect(seen.filter(e => e.event === 'estimation:discussion_ended').map(e => e.payload)).toEqual([
       { lobbyId: lobby.id, reason: 'consensus', finalEstimate: 3 },
     ]);
-    expect(progressionManager.getPlayerXP(lobby.id, HOST) - xpBefore.host).toBe(50);
-    expect(progressionManager.getPlayerXP(lobby.id, DEV) - xpBefore.dev).toBe(50);
+    expect(progressionManager.getPlayerXP(lobby.id, HOST)).toBe(xpBefore.host);
+    expect(progressionManager.getPlayerXP(lobby.id, DEV)).toBe(xpBefore.dev);
     expect(seen.filter(e => e.event === 'item:awarded').map(e => e.payload.playerId).sort()).toEqual([DEV, HOST].sort());
     // The ticket is recorded once, by completeConsensus.
     expect(lobby.completedTickets).toHaveLength(1);

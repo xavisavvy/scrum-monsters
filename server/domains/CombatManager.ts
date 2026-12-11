@@ -700,7 +700,8 @@ export class CombatManager {
       combatState.minionAttackIntervalHandle = undefined;
     }
 
-    // Emit event for EstimationManager to start discussion
+    // Ends the countdown. Nothing in estimation acts on it: gameState drives
+    // discussion (see battleCompleteNoDiscussion.test.ts).
     this.eventBus.emit('combat:battle_complete', { lobbyId });
   }
 

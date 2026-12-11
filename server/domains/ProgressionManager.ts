@@ -207,6 +207,9 @@ export class ProgressionManager {
    * Handle boss damaged event - award 2 XP per damage point
    */
   private handleBossDamaged(payload: CombatBossDamagedPayload): void {
+    // Combo damage (CombatManager.applyComboMultiplier) is credited to a
+    // 'combo:<id>' source, not a player: no XP to a player that doesn't exist.
+    if (payload.playerId.startsWith('combo:')) return;
     // Pass raw damage — awardXP applies the boss_damage rate multiplier
     this.awardXP(payload.lobbyId, payload.playerId, payload.damage, 'boss_damage');
   }
@@ -215,7 +218,7 @@ export class ProgressionManager {
    * Handle consensus reached event - award 50 XP to all active players
    */
   private handleConsensus(payload: EstimationFullConsensusReachedPayload): void {
-    const voters = this.getVoters(payload.lobbyId);
+    const voters = payload.voterIds ?? this.getVoters(payload.lobbyId);
     for (const playerId of voters) {
       this.awardXP(payload.lobbyId, playerId, XP_RATE_VALUES.consensus, 'consensus');
     }

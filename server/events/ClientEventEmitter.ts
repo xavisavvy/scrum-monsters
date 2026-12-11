@@ -242,6 +242,16 @@ export class ClientEventEmitter {
       });
     });
 
+    // Without this bridge a fully absorbed hit showed nothing and a partly
+    // absorbed one just looked like a smaller hit.
+    this.eventBus.on('combat:shield_absorbed', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combat:shield_absorbed', {
+        playerId: payload.playerId,
+        absorbed: payload.absorbed,
+        shieldRemaining: payload.shieldRemaining,
+      });
+    });
+
     this.eventBus.on('combat:player_downed', (payload) => {
       this.emitToLobby(payload.lobbyId, 'combat:player_downed', {
         playerId: payload.playerId,
@@ -640,6 +650,7 @@ const _BRIDGE_COVERAGE = {
   'combat:boss_telegraph': true,
   'combat:boss_defeated': true,
   'combat:player_damaged': true,
+  'combat:shield_absorbed': true,
   'combat:player_downed': true,
   'combat:player_revived': true,
   'combat:revival_started': true,

@@ -241,17 +241,78 @@ export class GameStateManager {
     return Math.floor(elapsedSeconds / 10); // Increases every 10 seconds
   }
 
+  /**
+   * Game over when every fighter is downed (or a ghost). CombatManager owns
+   * player HP and down state, so its combat state decides; lobby.playerCombatStates
+   * is only a projection of it. The lobby copy is read only when no combat is
+   * running for the lobby.
+   */
   private checkGameOver(lobby: Lobby): boolean {
+    const combat = combatManager.getCombatState(lobby.id);
+    if (combat) {
+      if (combat.players.size === 0) return false;
+      return [...combat.players.values()].every(p => p.isDowned || p.combatState === 'ghost');
+    }
+
     // Game over if all developers and QA are downed
     const activePlayers = lobby.players.filter(p => p.team === 'developers' || p.team === 'qa');
     if (activePlayers.length === 0) return false;
-    
+
     const allDowned = activePlayers.every(p => {
       const combatState = lobby.playerCombatStates[p.id];
       return combatState && combatState.isDowned;
     });
-    
+
     return allDowned;
+  }
+
+  /** Move a battle into game_over once, announcing it on the eventBus. */
+  private endBattleIfPartyDown(lobby: Lobby): boolean {
+    if (lobby.gamePhase !== 'battle' || !this.checkGameOver(lobby)) return false;
+    const oldPhase = lobby.gamePhase;
+    lobby.gamePhase = 'game_over';
+    gameLogger.info({ lobbyId: lobby.id }, 'Game over - all developers/QA are downed');
+    // Phase 45-03: replaces the legacy `game_over` socket emit at websocket.ts.
+    // Client renders GameOverPhase off session:phase_changed.
+    eventBus.emit('session:phase_changed', {
+      lobbyId: lobby.id,
+      oldPhase,
+      newPhase: 'game_over',
+    });
+    return true;
+  }
+
+  /**
+   * Copy a player's HP and down state from CombatManager into
+   * lobby.playerCombatStates. The lobby copy feeds full-lobby snapshots,
+   * reconnect restores and server-side target picking, so it has to follow
+   * the combat state, which is the only place player HP changes.
+   */
+  syncPlayerCombatProjection(lobbyId: string, playerId: string, reviveEndsAt?: number): void {
+    const lobby = this.lobbies.get(lobbyId);
+    const combatPlayer = combatManager.getCombatState(lobbyId)?.players.get(playerId);
+    if (!lobby || !combatPlayer) return;
+
+    lobby.playerCombatStates ??= {};
+    const previous = lobby.playerCombatStates[playerId];
+    lobby.playerCombatStates[playerId] = {
+      ...previous,
+      hp: combatPlayer.hp,
+      maxHp: combatPlayer.maxHp,
+      isDowned: combatPlayer.isDowned,
+      reviveEndsAt: combatPlayer.isDowned ? (reviveEndsAt ?? previous?.reviveEndsAt) : undefined,
+    };
+  }
+
+  /**
+   * CombatManager downed a player (boss attack, projectile, spectator hit):
+   * refresh the projection and end the battle if nobody is left standing.
+   */
+  handleCombatPlayerDowned(lobbyId: string, playerId: string, countdownSeconds: number): void {
+    const lobby = this.lobbies.get(lobbyId);
+    if (!lobby) return;
+    this.syncPlayerCombatProjection(lobbyId, playerId, Date.now() + countdownSeconds * 1000);
+    this.endBattleIfPartyDown(lobby);
   }
 
   handlePlayerDisconnect(playerId: string): { disconnectedPlayer: DisconnectedPlayer; reconnectToken: string; hostTransfer?: { oldHostId: string; newHostId: string; newHostName: string } } | null {
@@ -764,38 +825,25 @@ export class GameStateManager {
     // Spectators can only attack developers/QA
     if (target.team === 'spectators') return null;
 
-    const targetState = lobby.playerCombatStates[targetId];
-    if (!targetState || targetState.isDowned) return null;
+    // CombatManager owns player HP: the hit goes through its damage path
+    // (shields, combat:player_damaged, down timer, revive).
+    const combatTarget = combatManager.getCombatState(lobby.id)?.players.get(targetId);
+    if (!combatTarget || combatTarget.isDowned) return null;
 
     // Get current modifier and calculate damage
     const modifier = this.getCurrentModifier(lobby);
     const actualDamage = 1 + modifier; // Spectator damage is 1 + modifier
 
-    targetState.hp = Math.max(0, targetState.hp - actualDamage);
-    targetState.lastDamagedBy = attackerId;
-
-    if (targetState.hp <= 0) {
-      targetState.isDowned = true;
-    }
+    combatManager.applyDamageToPlayer(lobby.id, targetId, actualDamage);
+    this.syncPlayerCombatProjection(lobby.id, targetId);
+    const projected = lobby.playerCombatStates[targetId];
+    if (projected) projected.lastDamagedBy = attackerId;
 
     gameLogger.debug({ attackerName: attacker.name, targetName: target.name, damage: actualDamage, modifier }, 'Spectator attacked player');
 
-    // Check for game over
-    const gameOver = this.checkGameOver(lobby);
-    if (gameOver) {
-      const oldPhase = lobby.gamePhase;
-      lobby.gamePhase = 'game_over';
-      gameLogger.info('Game over - all developers/QA are downed');
-      // Phase 45-03: replaces the legacy `game_over` socket emit at websocket.ts.
-      // Client renders GameOverPhase off session:phase_changed.
-      eventBus.emit('session:phase_changed', {
-        lobbyId: lobby.id,
-        oldPhase,
-        newPhase: 'game_over',
-      });
-    }
-
-    return { lobby, targetHealth: targetState.hp, gameOver, modifier };
+    // The combat:player_downed listener may already have ended the battle.
+    const gameOver = this.endBattleIfPartyDown(lobby) || (lobby.gamePhase as Lobby['gamePhase']) === 'game_over';
+    return { lobby, targetHealth: combatTarget.hp, gameOver, modifier };
   }
 
   healParty(healerId: string): { lobby: Lobby; healedPlayers: Array<{ playerId: string; newHealth: number }> } | null {
@@ -879,36 +927,27 @@ export class GameStateManager {
     return nearestTarget;
   }
 
+  /**
+   * A boss projectile hit, reported by the player it hit. Routed through
+   * CombatManager, the single player-HP truth, so the hit is shield-absorbed,
+   * broadcast as combat:player_damaged, and a player it downs gets the down
+   * timer and can be revived. lobby.playerCombatStates is refreshed from it.
+   */
   bossDamagePlayer(playerId: string, damage: number): { lobby: Lobby; targetHealth: number; gameOver?: boolean } | null {
     const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby) return null;
+    if (!lobby || lobby.gamePhase !== 'battle') return null;
 
-    const targetState = lobby.playerCombatStates[playerId];
-    if (!targetState || targetState.isDowned) return null;
+    const combatPlayer = combatManager.getCombatState(lobby.id)?.players.get(playerId);
+    if (!combatPlayer || combatPlayer.isDowned) return null;
 
-    targetState.hp = Math.max(0, targetState.hp - damage);
-    targetState.lastDamagedBy = 'boss';
+    combatManager.applyDamageToPlayer(lobby.id, playerId, damage);
+    this.syncPlayerCombatProjection(lobby.id, playerId);
+    const projected = lobby.playerCombatStates[playerId];
+    if (projected) projected.lastDamagedBy = 'boss';
 
-    if (targetState.hp <= 0) {
-      targetState.isDowned = true;
-    }
-
-    // Check for game over
-    const gameOver = this.checkGameOver(lobby);
-    if (gameOver) {
-      const oldPhase = lobby.gamePhase;
-      lobby.gamePhase = 'game_over';
-      gameLogger.info('Game over - all developers/QA are downed');
-      // Phase 45-03: replaces the legacy `game_over` socket emit at websocket.ts.
-      // Client renders GameOverPhase off session:phase_changed.
-      eventBus.emit('session:phase_changed', {
-        lobbyId: lobby.id,
-        oldPhase,
-        newPhase: 'game_over',
-      });
-    }
-
-    return { lobby, targetHealth: targetState.hp, gameOver };
+    // The combat:player_downed listener may already have ended the battle.
+    const gameOver = this.endBattleIfPartyDown(lobby) || (lobby.gamePhase as Lobby['gamePhase']) === 'game_over';
+    return { lobby, targetHealth: combatPlayer.hp, gameOver };
   }
 
   addTickets(playerId: string, tickets: JiraTicket[]): Lobby | null {
@@ -1343,9 +1382,23 @@ export class GameStateManager {
     // voted agreed. A team with no number votes (absent or all "?") is skipped.
     const devVoted = devScoreValues.length > 0;
     const qaVoted = qaScoreValues.length > 0;
-    recordRoundConsensus(
-      (devVoted || qaVoted) && (!devVoted || devConsensus) && (!qaVoted || qaConsensus),
-    );
+    const roundConsensus =
+      (devVoted || qaVoted) && (!devVoted || devConsensus) && (!qaVoted || qaConsensus);
+    recordRoundConsensus(roundConsensus);
+
+    // Consensus rewards (XP bonus, class XP, consensus ultimate, stats, combat
+    // countdown) all hang off this domain event. EstimationManager used to be
+    // its only emitter, and live play never feeds it, so emit it here: every
+    // live reveal path (submit_score, force reveal, voting timeout) runs
+    // through revealScores exactly once per ticket.
+    if (roundConsensus && lobby.currentTicket) {
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: lobby.currentTicket.id,
+        voterIds: [...developerPlayers, ...qaPlayers].map(p => p.id),
+        ...(lobby.votingStartedAt ? { votingStartedAt: lobby.votingStartedAt } : {}),
+      });
+    }
 
     // Transition to discussion phase to allow players to see individual votes and update them
     lobby.gamePhase = 'discussion';
@@ -1595,14 +1648,10 @@ export class GameStateManager {
     };
     lobby.completedTickets.push(completedTicket);
 
-    // Rewards hang off these two events: consensus XP, consensus class-mastery
-    // XP and consensus stats (full_consensus_reached, agreed tickets only) and
-    // one item per player (discussion_ended, every closed ticket). Listeners
-    // run synchronously: one that throws must not stop the ticket closing.
+    // One item per player hangs off discussion_ended (consensus rewards fire
+    // earlier, from revealScores). Listeners run synchronously: one that
+    // throws must not stop the ticket closing.
     try {
-      if (agreedScore !== undefined) {
-        eventBus.emit('estimation:full_consensus_reached', { lobbyId, ticketId: completedTicket.id });
-      }
       eventBus.emit('estimation:discussion_ended', {
         lobbyId,
         reason: finalEstimate !== undefined ? 'host_finalized' : 'consensus',
@@ -1872,26 +1921,24 @@ export class GameStateManager {
     lobby.gamePhase = 'reveal';
     return lobby;
   }
-
-  handlePlayerDamage(playerId: string, damage: number, attackerId?: string): Lobby | null {
-    const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby) return null;
-
-    const playerState = lobby.playerCombatStates[playerId];
-    if (!playerState || playerState.isDowned) return null;
-
-    playerState.hp = Math.max(0, playerState.hp - damage);
-    playerState.lastDamagedBy = attackerId;
-
-    if (playerState.hp <= 0) {
-      playerState.isDowned = true;
-    }
-
-    return lobby;
-  }
 }
 
 export const gameState = new GameStateManager();
+
+// Keep the live lobbies' player-HP projection in step with CombatManager, and
+// end a battle when CombatManager downs the last fighter (boss attacks included).
+eventBus.on('combat:player_damaged', ({ lobbyId, playerId }) => {
+  gameState.syncPlayerCombatProjection(lobbyId, playerId);
+});
+eventBus.on('combat:player_healed', ({ lobbyId, playerId }) => {
+  gameState.syncPlayerCombatProjection(lobbyId, playerId);
+});
+eventBus.on('combat:player_revived', ({ lobbyId, playerId }) => {
+  gameState.syncPlayerCombatProjection(lobbyId, playerId);
+});
+eventBus.on('combat:player_downed', ({ lobbyId, playerId, countdownSeconds }) => {
+  gameState.handleCombatPlayerDowned(lobbyId, playerId, countdownSeconds);
+});
 
 // Method to set the io instance after it's created
 export function setGameStateIO(io: SocketIOServer) {

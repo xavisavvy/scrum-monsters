@@ -243,7 +243,7 @@ export class ComboManager {
     this.consensusUsed.add(guardKey);
 
     // Get voting start time
-    const votingStartTime = this.deps.getVotingStartTime(lobbyId);
+    const votingStartTime = payload.votingStartedAt ?? this.deps.getVotingStartTime(lobbyId);
     const votingDurationMs = votingStartTime
       ? Date.now() - votingStartTime
       : 30000; // Default 30s if unknown

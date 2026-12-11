@@ -22,6 +22,56 @@ describe('Game Flow Integration', () => {
     eventBus.emit('estimation:vote_cast', { lobbyId, playerId, team, vote });
   };
 
+  /** A round that reached consensus, announced the way gameState.revealScores does. */
+  const reachConsensus = (lobbyId: string) => {
+    eventBus.emit('estimation:full_consensus_reached', {
+      lobbyId,
+      ticketId: 'ticket-1',
+      voterIds: ['player1', 'player2'],
+    });
+  };
+
+  describe('Consensus countdown', () => {
+    const lobbyId = 'test-lobby';
+    const players = [
+      { id: 'player1', team: 'developers' as const },
+      { id: 'player2', team: 'qa' as const },
+    ];
+
+    it('runs a 10s countdown that ends in battle_complete', () => {
+      combatManager.initializeCombat(lobbyId, players, 0);
+
+      const events: string[] = [];
+      const started: { durationSeconds: number }[] = [];
+      eventBus.on('combat:countdown_started', (data) => { events.push('countdown_started'); started.push(data); });
+      eventBus.on('combat:countdown_complete', () => { events.push('countdown_complete'); });
+      eventBus.on('combat:battle_complete', () => { events.push('battle_complete'); });
+
+      reachConsensus(lobbyId);
+      vi.advanceTimersByTime(3000);
+      expect(started).toHaveLength(1);
+      expect(started[0].durationSeconds).toBe(10);
+
+      // 10s countdown + team attack delay + buffer
+      vi.advanceTimersByTime(11000);
+      expect(events).toContain('countdown_complete');
+      expect(events).toContain('battle_complete');
+    });
+
+    it('ticks with a decreasing multiplier', () => {
+      combatManager.initializeCombat(lobbyId, players, 0);
+
+      const ticks: { multiplier: number }[] = [];
+      eventBus.on('combat:countdown_tick', (data) => { ticks.push(data); });
+
+      reachConsensus(lobbyId);
+      vi.advanceTimersByTime(6000);
+
+      expect(ticks.length).toBeGreaterThanOrEqual(2);
+      expect(ticks[0].multiplier).toBeGreaterThan(ticks[ticks.length - 1].multiplier);
+    });
+  });
+
   describe('Minion System', () => {
     it('spawns minions for spectators', () => {
       const lobbyId = 'test-lobby';

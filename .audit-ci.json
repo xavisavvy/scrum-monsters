@@ -4,7 +4,6 @@
   "moderate": false,
   "low": false,
   "report-type": "full",
-  "advisories": [],
   "allowlist": [
     {
       "GHSA-vfj7-8cjw-p6xm": {

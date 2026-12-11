@@ -170,6 +170,25 @@ describe('ClientEventEmitter', () => {
         data: { playerId: 'warrior-1', healerId: 'cleric-1', healAmount: 40, newHp: 50 },
       });
     });
+
+    it('bridges combat:shield_absorbed to the lobby with seq + timestamp, without lobbyId', () => {
+      eventBus.emit('combat:shield_absorbed', {
+        lobbyId: 'TEST-LOBBY',
+        playerId: 'paladin-1',
+        absorbed: 20,
+        shieldRemaining: 20,
+      });
+
+      expect(emittedEvents).toHaveLength(1);
+      expect(emittedEvents[0]).toMatchObject({
+        room: 'TEST-LOBBY',
+        event: 'combat:shield_absorbed',
+        data: { playerId: 'paladin-1', absorbed: 20, shieldRemaining: 20 },
+      });
+      expect(typeof emittedEvents[0].data.seq).toBe('number');
+      expect(typeof emittedEvents[0].data.timestamp).toBe('number');
+      expect(emittedEvents[0].data).not.toHaveProperty('lobbyId');
+    });
   });
 
   // =============================================================================

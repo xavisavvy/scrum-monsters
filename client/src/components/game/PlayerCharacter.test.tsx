@@ -78,6 +78,68 @@ describe('PlayerCharacter damage flash (Phase 42-01 / FIX-04)', () => {
   });
 });
 
+describe('PlayerCharacter shield block feedback', () => {
+  const baseProps = {
+    avatarClass: 'paladin' as const,
+    playerName: 'Shieldy',
+    position: { x: 100, y: 100 },
+    onPositionChange: vi.fn(),
+    onShoot: vi.fn(),
+    isJumping: false,
+    isDead: false,
+    containerWidth: 800,
+    containerHeight: 600,
+    playerId: 'p1',
+  };
+
+  beforeEach(() => {
+    useGameState.setState({
+      shieldBlocks: {},
+      currentLobby: {
+        gamePhase: 'battle',
+        playerCombatStates: { p1: { hp: 100, maxHp: 100 }, p2: { hp: 100, maxHp: 100 } },
+      } as any,
+    });
+  });
+
+  it('glows and floats "BLOCKED N" when this player\'s shield absorbs a hit, then clears', () => {
+    vi.useFakeTimers();
+    try {
+      const { container, queryByText } = render(<PlayerCharacter {...baseProps} />);
+      expect(container.querySelector('[data-shield-blocked="true"]')).toBeNull();
+
+      act(() => {
+        useGameState.getState().showShieldBlock('p1', { id: 's1', amount: 20 });
+      });
+      expect(container.querySelector('[data-shield-blocked="true"]')).toBeTruthy();
+      expect(queryByText('BLOCKED 20')).toBeTruthy();
+
+      act(() => {
+        vi.advanceTimersByTime(1050);
+      });
+      expect(container.querySelector('[data-shield-blocked="true"]')).toBeNull();
+      expect(queryByText('BLOCKED 20')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores blocks on other players', () => {
+    const { container, queryByText } = render(<PlayerCharacter {...baseProps} />);
+    act(() => {
+      useGameState.getState().showShieldBlock('p2', { id: 's2', amount: 30 });
+    });
+    expect(container.querySelector('[data-shield-blocked="true"]')).toBeNull();
+    expect(queryByText('BLOCKED 30')).toBeNull();
+  });
+
+  it('does not replay a block that was already in the store when it mounted', () => {
+    useGameState.getState().showShieldBlock('p1', { id: 'old', amount: 40 });
+    const { container } = render(<PlayerCharacter {...baseProps} />);
+    expect(container.querySelector('[data-shield-blocked="true"]')).toBeNull();
+  });
+});
+
 describe('MAINT-06 perf guardrail: scoped selectors prevent spurious re-renders', () => {
   const baseProps = {
     avatarClass: 'warrior' as const,

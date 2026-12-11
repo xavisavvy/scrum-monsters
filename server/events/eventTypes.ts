@@ -161,6 +161,14 @@ export interface EstimationTeamConsensusReachedPayload {
 export interface EstimationFullConsensusReachedPayload {
   lobbyId: string;
   ticketId: string;
+  /**
+   * Players who voted this round (numbers or '?'), spectators excluded. The live
+   * emitter (gameState.revealScores) always sets it; subscribers fall back to
+   * their getVoters callback when it is absent.
+   */
+  voterIds?: string[];
+  /** When voting opened (ms epoch), for the speed-based consensus ultimate. */
+  votingStartedAt?: number;
 }
 
 /** Emitted when voting timer expires before all votes are in */
