@@ -127,7 +127,7 @@ describe('AbilityEffectHandler — buff branch (warrior_berserker_rage)', () => 
       abilityId: 'warrior_berserker_rage',
       effectType: 'buff',
       targetIds: ['warrior-player'],
-      value: 1.5, // 1.5x multiplier
+      value: 50, // ability power: +50% damage (what AbilityManager really sends)
       buffType: 'damage_boost',
       durationMs: 10000,
     });
@@ -146,8 +146,9 @@ describe('AbilityEffectHandler — buff branch (warrior_berserker_rage)', () => 
       'warrior-player',
       expect.any(Number),
     );
-    const bonusDamage = bonusDamageSpy.mock.calls[0][2];
-    expect(bonusDamage).toBeGreaterThan(0); // bonus from 1.5x multiplier
+    // +50% of a 100-damage hit, applied once: the bonus hit is not boosted again
+    expect(bonusDamageSpy).toHaveBeenCalledTimes(1);
+    expect(bonusDamageSpy.mock.calls[0][2]).toBe(50);
 
     bonusDamageSpy.mockRestore();
   });
@@ -171,7 +172,7 @@ describe('AbilityEffectHandler — buff branch (bard_inspire)', () => {
       abilityId: 'bard_inspire',
       effectType: 'buff',
       targetIds: ['bard-player'],
-      value: 1.3,
+      value: 30, // ability power: +30% damage
       buffType: 'damage_boost',
       durationMs: 10000,
     });
@@ -183,11 +184,63 @@ describe('AbilityEffectHandler — buff branch (bard_inspire)', () => {
       bossHealth: 900,
     });
 
-    expect(bonusDamageSpy).toHaveBeenCalled();
-    const bonusDamage = bonusDamageSpy.mock.calls[0][2];
-    expect(bonusDamage).toBeGreaterThan(0);
+    expect(bonusDamageSpy).toHaveBeenCalledTimes(1);
+    expect(bonusDamageSpy.mock.calls[0][2]).toBe(30);
 
     bonusDamageSpy.mockRestore();
+  });
+
+  it('bard_inspire boosts every party member it targets', () => {
+    const bonusDamageSpy = vi.spyOn(combatManager, 'applyAbilityDamageToBoss');
+
+    eventBus.emit('ability:effect_applied', {
+      lobbyId: LOBBY,
+      playerId: 'bard-player',
+      abilityId: 'bard_inspire',
+      effectType: 'buff',
+      targetIds: ['bard-player', 'ally-player'],
+      value: 30,
+      buffType: 'damage_boost',
+      durationMs: 10000,
+    });
+
+    eventBus.emit('combat:boss_damaged', {
+      lobbyId: LOBBY,
+      playerId: 'ally-player',
+      damage: 20,
+      bossHealth: 900,
+    });
+
+    expect(bonusDamageSpy).toHaveBeenCalledWith(LOBBY, 'ally-player', 6);
+
+    bonusDamageSpy.mockRestore();
+  });
+
+  // UAT Phase 52, Test 7 re-run: a large boost recursed (each bonus hit re-triggered the
+  // boost) until "Maximum call stack size exceeded" in attack_boss.
+  it('does not recurse on its own bonus hit', () => {
+    eventBus.emit('ability:effect_applied', {
+      lobbyId: LOBBY,
+      playerId: 'bard-player',
+      abilityId: 'bard_inspire',
+      effectType: 'buff',
+      targetIds: ['bard-player'],
+      value: 3000,
+      buffType: 'damage_boost',
+      durationMs: 10000,
+    });
+
+    const before = combatManager.getCombatState(LOBBY)!.boss!.hp;
+    expect(() => {
+      eventBus.emit('combat:boss_damaged', {
+        lobbyId: LOBBY,
+        playerId: 'bard-player',
+        damage: 1,
+        bossHealth: 900,
+      });
+    }).not.toThrow();
+    // one bonus hit of floor(1 * 30) = 30, nothing more
+    expect(before - combatManager.getCombatState(LOBBY)!.boss!.hp).toBe(30);
   });
 });
 

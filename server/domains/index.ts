@@ -509,14 +509,24 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
   bus.on('item:effect_applied', onItemEffectApplied);
 
   // 8. Hook damage_boost into boss damage (apply bonus damage on hit)
+  // The bonus hit itself emits combat:boss_damaged (synchronously), so guard against
+  // boosting the bonus: without it a x1.5 buff compounded (12 -> 12+6+3+1) and a large
+  // multiplier recursed until the stack overflowed.
+  let applyingBuffBonus = false;
   const onBossDamagedBuff = (payload: DomainEventMap['combat:boss_damaged']) => {
+    if (applyingBuffBonus) return;
     // Skip combo damage (prefixed with 'combo:')
     if (payload.playerId.startsWith('combo:')) return;
     const multiplier = getDamageMultiplier(payload.lobbyId, payload.playerId);
     if (multiplier > 1.0) {
       const bonusDamage = Math.floor(payload.damage * (multiplier - 1.0));
       if (bonusDamage > 0) {
-        ctx.combatManager.applyAbilityDamageToBoss(payload.lobbyId, payload.playerId, bonusDamage);
+        applyingBuffBonus = true;
+        try {
+          ctx.combatManager.applyAbilityDamageToBoss(payload.lobbyId, payload.playerId, bonusDamage);
+        } finally {
+          applyingBuffBonus = false;
+        }
       }
     }
   };
@@ -542,13 +552,21 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
       // crit_boost   → TODO: consumer in future phase (stored only)
       // dodge        → TODO: consumer in future phase (stored only)
       // cooldown_reduction → TODO: consumer in future phase (stored only)
-      addBuff(payload.lobbyId, payload.playerId, {
-        playerId: payload.playerId,
-        lobbyId: payload.lobbyId,
-        buffType: payload.buffType ?? 'damage_boost',
-        value: payload.value,
-        expiresAt: Date.now() + (payload.durationMs ?? 10000),
-      });
+      //
+      // An ability's power is a percentage (Inspire: 30 = +30% damage), but a damage_boost
+      // buff stores a multiplier (items send 1.5), so convert. Party buffs go to every target.
+      const buffType = payload.buffType ?? 'damage_boost';
+      const value = buffType === 'damage_boost' ? 1 + payload.value / 100 : payload.value;
+      const buffTargets = payload.targetIds?.length ? payload.targetIds : [payload.playerId];
+      for (const targetId of buffTargets) {
+        addBuff(payload.lobbyId, targetId, {
+          playerId: targetId,
+          lobbyId: payload.lobbyId,
+          buffType,
+          value,
+          expiresAt: Date.now() + (payload.durationMs ?? 10000),
+        });
+      }
     }
 
     if (payload.effectType === 'shield') {
