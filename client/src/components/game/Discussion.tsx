@@ -4,9 +4,8 @@ import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { useState, useEffect } from 'react';
 import { Player } from '@shared/gameEvents';
+import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { countVotes, sortByVote } from '@/lib/utils/voteSummary';
-
-const FIBONACCI_NUMBERS = [1, 2, 3, 5, 8, 13, 21, '?'] as const;
 
 type PlayerWithScore = Player & { score: number | '?' };
 
@@ -300,16 +299,20 @@ export function Discussion() {
             </div>
             
             <div className="fibonacci-grid">
-              {FIBONACCI_NUMBERS.map(number => (
-                <RetroButton
-                  key={number}
-                  variant={selectedScore === number ? 'primary' : 'secondary'}
-                  onClick={() => setSelectedScore(number)}
-                  className="text-lg font-bold"
-                >
-                  {number}
-                </RetroButton>
-              ))}
+              {[...getScoringOptions(currentLobby.estimationSettings), '?'].map(option => {
+                // Selection is kept in story points, the unit of currentPlayer.currentScore.
+                const submitted = toSubmittedScore(option, currentLobby.estimationSettings);
+                return (
+                  <RetroButton
+                    key={option}
+                    variant={selectedScore === submitted ? 'primary' : 'secondary'}
+                    onClick={() => setSelectedScore(submitted)}
+                    className="text-lg font-bold"
+                  >
+                    {getScoreDisplayText(option, currentLobby.estimationSettings)}
+                  </RetroButton>
+                );
+              })}
             </div>
 
             <div className="text-center">

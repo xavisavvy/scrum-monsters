@@ -5,7 +5,7 @@ import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
-import { FIBONACCI_NUMBERS, ESTIMATION_SCALES } from '@/lib/gameTypes';
+import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 
 const voteCardSpring = { type: 'spring' as const, stiffness: 300, damping: 20 };
 const selectedGlow = { scale: 1.05, boxShadow: '0 0 20px rgba(234, 179, 8, 0.6)' };
@@ -18,34 +18,7 @@ export function ScoreSubmission() {
   const { currentLobby, currentPlayer } = useGameState();
   const prefersReducedMotion = useReducedMotion();
 
-  // Get the scoring options based on the lobby's estimation scale
-  const getScoringOptions = (): (number | string)[] => {
-    if (!currentLobby?.estimationSettings) {
-      return FIBONACCI_NUMBERS; // Default to Fibonacci if no settings
-    }
-
-    const scaleType = currentLobby.estimationSettings.scaleType;
-    const scale = ESTIMATION_SCALES[scaleType];
-    
-    if (scaleType === 'tshirt' && currentLobby.estimationSettings.customTshirtMapping) {
-      // Use custom T-shirt sizes in order
-      return ['XS', 'S', 'M', 'L', 'XL'];
-    }
-    
-    return scale.options;
-  };
-
-  // Get display text for a scoring option
-  const getScoreDisplayText = (option: number | string): string => {
-    if (typeof option === 'string') {
-      // For T-shirt sizes, show the size and points
-      const customMapping = currentLobby?.estimationSettings?.customTshirtMapping;
-      const defaultMapping = ESTIMATION_SCALES.tshirt.pointMapping;
-      const points = customMapping?.[option] ?? defaultMapping?.[option] ?? 0;
-      return `${option} (${points}pt)`;
-    }
-    return option.toString();
-  };
+  const estimationSettings = currentLobby?.estimationSettings;
 
   // Reset local hasSubmitted state when server state changes
   useEffect(() => {
@@ -60,15 +33,8 @@ export function ScoreSubmission() {
   const handleScoreSubmit = () => {
     if (selectedScore === null) return;
 
-    // Convert T-shirt sizes to numeric values
-    let scoreToSubmit: number | '?';
-    if (typeof selectedScore === 'string' && selectedScore !== '?') {
-      // T-shirt size - convert to points
-      const mapping = currentLobby?.estimationSettings?.customTshirtMapping || ESTIMATION_SCALES.tshirt.pointMapping!;
-      scoreToSubmit = mapping[selectedScore] || 0;
-    } else {
-      scoreToSubmit = selectedScore as number | '?';
-    }
+    // Convert T-shirt sizes to numeric points
+    const scoreToSubmit = toSubmittedScore(selectedScore, estimationSettings);
 
     emit('submit_score', { score: scoreToSubmit });
     setHasSubmitted(true);
@@ -144,7 +110,7 @@ export function ScoreSubmission() {
             </p>
             
             <div className="fibonacci-grid" key={currentTicket?.id} data-hint-target="vote-cards">
-              {getScoringOptions().map(option => (
+              {getScoringOptions(estimationSettings).map(option => (
                 <motion.div
                   key={option}
                   animate={prefersReducedMotion ? {} : (selectedScore === option ? selectedGlow : unselectedGlow)}
@@ -154,9 +120,9 @@ export function ScoreSubmission() {
                     className="fibonacci-button w-full"
                     onClick={() => setSelectedScore(option)}
                     variant={selectedScore === option ? 'accent' : 'primary'}
-                    title={typeof option === 'string' ? `T-shirt size: ${getScoreDisplayText(option)}` : undefined}
+                    title={typeof option === 'string' ? `T-shirt size: ${getScoreDisplayText(option, estimationSettings)}` : undefined}
                   >
-                    {getScoreDisplayText(option)}
+                    {getScoreDisplayText(option, estimationSettings)}
                   </RetroButton>
                 </motion.div>
               ))}
