@@ -22,6 +22,7 @@ import type {
   MinionState,
 } from '../events';
 import { TeamType, AvatarClass, AVATAR_CLASSES } from '../../shared/gameEvents';
+import { CLASS_ABILITY_CONFIGS } from '../../shared/abilityTypes';
 import {
   CombatNotActiveError,
   PlayerNotInCombatError,
@@ -1771,8 +1772,16 @@ export class CombatManager {
   public canUseClassAbility(lobbyId: string, playerId: string, abilityId: string): boolean {
     const playerClass = this.getPlayerClass?.(lobbyId, playerId);
     if (!playerClass || !this.classMasteryManager) return false;
+    // Mastery tiers unlock ability *slots* ('class_ability_1' / 'class_ability_2'),
+    // not ability ids like 'bard_inspire', so map the id to its slot first.
+    const config = CLASS_ABILITY_CONFIGS[playerClass];
+    const slot =
+      config?.ability_1.id === abilityId ? 'class_ability_1' :
+      config?.ability_2.id === abilityId ? 'class_ability_2' :
+      null;
+    if (!slot) return false;
     const unlockedAbilities = this.classMasteryManager.getUnlockedAbilities(lobbyId, playerId, playerClass);
-    return unlockedAbilities.includes(abilityId);
+    return unlockedAbilities.includes(slot);
   }
 
   /**

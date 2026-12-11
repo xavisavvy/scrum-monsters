@@ -2237,3 +2237,38 @@ describe('CombatManager — MAINT-08 revival routing (no external watchdogs)', (
     }).toThrow(RevivalNotAllowedError);
   });
 });
+
+// Phase 52 gap (UAT Tests 7 and 8): mastery tiers unlock ability slots
+// ('class_ability_1' / 'class_ability_2'), but use_ability sends real ability
+// ids, so no class ability could ever pass the unlock check.
+describe('CombatManager.canUseClassAbility', () => {
+  const makeManager = (unlocked: string[]) =>
+    new CombatManager({
+      eventBus: new ScopedEventBus(),
+      getPlayerTeam: () => 'developers' as TeamType,
+      getPlayerClass: () => 'bard' as AvatarClass,
+      classMasteryManager: {
+        getMasteryMultiplier: () => 1,
+        getUnlockedAbilities: () => unlocked,
+      },
+    });
+
+  it('lets an Expert use the first class ability by its id', () => {
+    const manager = makeManager(['class_ability_1']);
+    expect(manager.canUseClassAbility('lobby1', 'p1', 'bard_inspire')).toBe(true);
+    expect(manager.canUseClassAbility('lobby1', 'p1', 'bard_ballad_of_heroes')).toBe(false);
+  });
+
+  it('lets a Master use both class abilities', () => {
+    const manager = makeManager(['class_ability_1', 'class_ability_2']);
+    expect(manager.canUseClassAbility('lobby1', 'p1', 'bard_inspire')).toBe(true);
+    expect(manager.canUseClassAbility('lobby1', 'p1', 'bard_ballad_of_heroes')).toBe(true);
+  });
+
+  it('refuses a Novice, and ability ids from another class', () => {
+    expect(makeManager([]).canUseClassAbility('lobby1', 'p1', 'bard_inspire')).toBe(false);
+    expect(
+      makeManager(['class_ability_1', 'class_ability_2']).canUseClassAbility('lobby1', 'p1', 'warrior_berserker_rage'),
+    ).toBe(false);
+  });
+});
