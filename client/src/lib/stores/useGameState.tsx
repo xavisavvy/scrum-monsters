@@ -40,6 +40,12 @@ export interface PendingDamageEvent {
   type?: 'damage' | 'heal';
 }
 
+/** Latest shield absorption on one player; `id` changes per hit so repeats re-trigger. */
+export interface ShieldBlockEvent {
+  id: string;
+  amount: number;
+}
+
 /** Phase 45-04: peer-visible revival channel state, keyed by targetId. */
 export interface RevivalSessionState {
   reviverId: string;
@@ -68,6 +74,8 @@ interface GameState {
   bossEnraged: boolean;
   bossEnrageMessage: string | null;
   pendingDamageEvents: PendingDamageEvent[];
+  /** Latest shield block per playerId, shown on that player's avatar (combat:shield_absorbed). */
+  shieldBlocks: Record<string, ShieldBlockEvent>;
   /** Phase 45-04: active revival channels keyed by targetId. */
   revivalSessions: Record<string, RevivalSessionState>;
   // Phase 42-02b Task 2: BattleScreen remount control. Ownership migrated out
@@ -94,6 +102,7 @@ interface GameState {
   setBossEnraged: (message: string) => void;
   addPendingDamage: (evt: PendingDamageEvent) => void;
   clearPendingDamage: (id: string) => void;
+  showShieldBlock: (playerId: string, evt: ShieldBlockEvent) => void;
   // Phase 45-04: revival session control.
   upsertRevivalSession: (session: RevivalSessionState) => void;
   updateRevivalProgress: (targetId: string, percent: number) => void;
@@ -122,6 +131,7 @@ export const useGameState = create<GameState>()(
     bossEnraged: false,
     bossEnrageMessage: null,
     pendingDamageEvents: [],
+    shieldBlocks: {},
     revivalSessions: {},
     battleRemountKey: 0,
     isBattleUnmounting: false,
@@ -201,6 +211,9 @@ export const useGameState = create<GameState>()(
     clearPendingDamage: (id) =>
       set((s) => ({ pendingDamageEvents: s.pendingDamageEvents.filter((e) => e.id !== id) })),
 
+    showShieldBlock: (playerId, evt) =>
+      set((s) => ({ shieldBlocks: { ...s.shieldBlocks, [playerId]: evt } })),
+
     upsertRevivalSession: (session) =>
       set((s) => ({ revivalSessions: { ...s.revivalSessions, [session.targetId]: session } })),
 
@@ -245,6 +258,7 @@ export const useGameState = create<GameState>()(
       bossEnraged: false,
       bossEnrageMessage: null,
       pendingDamageEvents: [],
+      shieldBlocks: {},
       revivalSessions: {},
       battleRemountKey: 0,
       isBattleUnmounting: false,

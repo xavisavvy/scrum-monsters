@@ -1,8 +1,9 @@
-import React, { useState, useEffect, useRef, memo } from 'react';
+import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import { AvatarClass, AVATAR_CLASSES } from '@/lib/gameTypes';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
 import { SpriteRenderer } from './SpriteRenderer';
+import { FloatingDamage } from './FloatingDamage';
 import { avatarScreenBox } from './avatarPlacement';
 import { SpriteAnimation, SpriteDirection } from '@/hooks/useSpriteAnimation';
 
@@ -40,6 +41,9 @@ interface PlayerCharacterProps {
 }
 
 
+const SHIELD_GLOW_COLOR = '#5DADE2';
+const SHIELD_BLOCK_MS = 1000;
+
 export const PlayerCharacter = memo(function PlayerCharacter({
   avatarClass,
   playerName,
@@ -63,6 +67,24 @@ export const PlayerCharacter = memo(function PlayerCharacter({
   // Scalar selectors — re-render ONLY when this player's HP/maxHp changes (MAINT-06)
   const currentHp = useGameState(s => s.currentLobby?.playerCombatStates?.[playerId ?? '']?.hp ?? 100);
   const maxHp = useGameState(s => s.currentLobby?.playerCombatStates?.[playerId ?? '']?.maxHp ?? 100);
+  // Latest shield absorption on this player (combat:shield_absorbed); new id per hit.
+  const shieldBlock = useGameState(s => (playerId ? s.shieldBlocks[playerId] : undefined));
+  const [activeShieldBlock, setActiveShieldBlock] = useState<typeof shieldBlock>(undefined);
+  // Seeded with the block present at mount so a remounted avatar doesn't replay it.
+  const seenShieldBlockIdRef = useRef(shieldBlock?.id);
+  useEffect(() => {
+    if (shieldBlock && shieldBlock.id !== seenShieldBlockIdRef.current) {
+      seenShieldBlockIdRef.current = shieldBlock.id;
+      setActiveShieldBlock(shieldBlock);
+    }
+  }, [shieldBlock]);
+  const isShieldGlowing = !!activeShieldBlock;
+  // Stable per block: FloatingDamage restarts its timer when onComplete changes,
+  // and this component re-renders on every movement tick.
+  const activeShieldBlockId = activeShieldBlock?.id;
+  const handleShieldBlockDone = useCallback(() => {
+    setActiveShieldBlock(cur => (cur?.id === activeShieldBlockId ? undefined : cur));
+  }, [activeShieldBlockId]);
   // useShallow for array identity — prevents re-render when unrelated lobby fields change
   const { attackAnimations } = useGameState(useShallow(s => ({ attackAnimations: s.attackAnimations })));
 
@@ -153,6 +175,7 @@ export const PlayerCharacter = memo(function PlayerCharacter({
       className="absolute pointer-events-auto cursor-crosshair"
       data-damaged={isDamaged ? 'true' : 'false'}
       data-downed={isDowned ? 'true' : undefined}
+      data-shield-blocked={isShieldGlowing ? 'true' : undefined}
       style={{
         filter: isDowned ? 'grayscale(1)' : undefined,
         left: box.left,
@@ -174,12 +197,27 @@ export const PlayerCharacter = memo(function PlayerCharacter({
         style={{
           filter: isDamaged 
             ? `brightness(2.5) contrast(2) saturate(1.5) hue-rotate(15deg) drop-shadow(2px 2px 4px ${character.color})`
-            : `drop-shadow(2px 2px 4px ${character.color})`,
+            : isShieldGlowing
+              ? `brightness(1.3) drop-shadow(0 0 6px ${SHIELD_GLOW_COLOR}) drop-shadow(0 0 12px ${SHIELD_GLOW_COLOR})`
+              : `drop-shadow(2px 2px 4px ${character.color})`,
           transform: isDamaged ? 'scale(1.1)' : 'scale(1)',
           transition: 'transform 0.1s ease, filter 0.1s ease'
         }}
       />
       
+      {/* Shield absorption: "BLOCKED N" floats up from above the name label */}
+      {activeShieldBlock && (
+        <FloatingDamage
+          key={activeShieldBlock.id}
+          amount={activeShieldBlock.amount}
+          type="blocked"
+          centered
+          startPosition={{ x: characterSize / 2, y: -56 }}
+          duration={SHIELD_BLOCK_MS}
+          onComplete={handleShieldBlockDone}
+        />
+      )}
+
       {isDowned && (
         <div
           data-testid="downed-marker"

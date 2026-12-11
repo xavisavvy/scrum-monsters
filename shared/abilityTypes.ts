@@ -97,7 +97,7 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
       cooldownMs: 20000,           // 20 seconds
       effectType: 'shield',
       targetType: 'self',
-      power: 40,                   // 40% damage reduction
+      power: 40,                   // flat 40 HP absorb shield on self (not a % reduction)
     },
     ability_2: {
       id: 'paladin_divine_intervention',
@@ -107,7 +107,7 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
       cooldownMs: 45000,           // 45 seconds (very powerful)
       effectType: 'shield',
       targetType: 'party',
-      power: 30,                   // 30% party-wide shield
+      power: 30,                   // flat 30 HP absorb shield on each party member (not a %)
     },
   },
 

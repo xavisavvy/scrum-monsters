@@ -547,6 +547,17 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     useGameState.getState().clearRevivalSession(data.targetId);
   });
 
+  // Shield absorption: no HP change on its own (a partial absorb is followed by
+  // combat:player_damaged for the remainder), so this only drives the avatar's
+  // shield glow + floating "BLOCKED N", which every client renders.
+  registerSyncedHandler(socket, 'combat:shield_absorbed', (data) => {
+    if (data.absorbed <= 0) return;
+    useGameState.getState().showShieldBlock(data.playerId, {
+      id: `shield-${data.playerId}-${data.seq ?? Date.now()}`,
+      amount: data.absorbed,
+    });
+  });
+
   // Phase 45-04: floating heal popup — MIXED: setLobby + addPendingDamage
   registerSyncedHandler(socket, 'combat:player_healed', (data) => {
     const { currentLobby, setLobby, addPendingDamage } = useGameState.getState();
