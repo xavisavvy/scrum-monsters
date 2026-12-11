@@ -121,7 +121,7 @@ export function Discussion() {
         label: getScoreDisplayText(option, currentLobby.estimationSettings),
         estimate: toSubmittedScore(option, currentLobby.estimationSettings) as number,
       }))
-      // Only values the server accepts (the no-settings deck has 0 and 89).
+      // Only values the server accepts, should a deck and the server drift apart.
       .filter(({ estimate }) => isValidEstimationScore(estimate, currentLobby.estimationSettings));
 
   // Format timer display
