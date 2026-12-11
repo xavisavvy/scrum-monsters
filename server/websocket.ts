@@ -35,7 +35,7 @@ import {
 } from '../shared/socket-schemas.js';
 import { redactLobbyForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
-import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, type HandlerDeps } from './websocket.handlers.js';
+import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, type HandlerDeps } from './websocket.handlers.js';
 import { findNextLevelTicket } from './ticketProgression.js';
 import { handleDevGrantClassXP } from './devClassXPGrant.js';
 import { CombatError } from './errors/CombatErrors.js';
@@ -1666,34 +1666,10 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     // finalize_estimate plus host-side phase transitions driven by the
     // EstimationManager event bus.
 
-    // Finalize estimate (host only during discussion)
+    // Finalize estimate (host only during discussion). Runs through gameState,
+    // which owns the live discussion; see handleFinalizeEstimate.
     on('finalize_estimate', (data: { estimate: number }) => {
-      try {
-        const playerId = socket.data.playerId;
-        const lobbyId = socket.data.lobbyId;
-
-        if (!playerId || !lobbyId) {
-          socket.emit('game_error', { message: 'Not in a lobby' });
-          return;
-        }
-
-        const lobby = sessionManager.getLobby(lobbyId);
-        if (!lobby) {
-          socket.emit('game_error', { message: 'Lobby not found' });
-          return;
-        }
-
-        // Verify caller is host
-        if (lobby.hostId !== playerId) {
-          socket.emit('game_error', { message: 'Only host can finalize estimate' });
-          return;
-        }
-
-        estimationManager.hostFinalizeEstimate(lobbyId, playerId, data.estimate);
-        gameLogger.info({ lobbyId, estimate: data.estimate }, 'Host finalized estimate');
-      } catch (error) {
-        socket.emit('game_error', { message: (error as Error).message });
-      }
+      handleFinalizeEstimate(socket, data, { gameState });
     });
 
     // ============================================================================
