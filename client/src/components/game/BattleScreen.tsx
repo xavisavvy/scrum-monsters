@@ -28,6 +28,8 @@ import { FloatingDamageManager } from '@/components/game/FloatingDamageManager';
 import { LevelUpCelebration } from '@/components/game/LevelUpCelebration';
 import { useProgression } from '@/lib/stores/useProgression';
 import { RotateDeviceOverlay } from './RotateDeviceOverlay';
+import { AbilityBar } from './AbilityBar';
+import { useAbilitySync } from '@/lib/stores/useAbilities';
 
 export function BattleScreen() {
   const { currentLobby, addAttackAnimation, currentPlayer } = useGameState();
@@ -36,6 +38,9 @@ export function BattleScreen() {
   const victoryImage = usePhaseVictoryImage(currentLobby?.gamePhase);
   const { levelUp } = useProgression();
   const viewport = useViewport();
+  // Class abilities live on this screen: phases/BattlePhase (where they used to
+  // be wired) is not mounted by the live app.
+  useAbilitySync();
   
   
   // Collapsible sidebar state
@@ -805,6 +810,13 @@ export function BattleScreen() {
             <span aria-hidden="true">🏆</span>
             Team Stats
           </button>
+        </div>
+      )}
+
+      {/* Class abilities (and the DEV class-XP grant in development) */}
+      {currentLobby?.gamePhase === 'battle' && currentPlayer && currentPlayer.team !== 'spectators' && (
+        <div className="absolute top-52 left-6 z-40 pointer-events-auto" data-no-shoot>
+          <AbilityBar />
         </div>
       )}
 
