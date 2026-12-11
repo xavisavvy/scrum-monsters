@@ -2,7 +2,7 @@
 title: Live combat never starts (internal estimation:vote_cast is never emitted), and player HP is split across two models
 discovered: 2026-10-24 (live local verification of the dual boss-HP fix)
 severity: high (the boss AI never attacks, Cleric revive can never work, and projectile hits can end the game with no visible downs)
-status: ROOT-CAUSED, not fixed
+status: FIXED. Bug 1 by UAT bug #8 (submitScore emits estimation:vote_cast on the eventBus). Bug 2 on 2026-12-11: bossDamagePlayer and attackPlayer go through combatManager.applyDamageToPlayer, lobby.playerCombatStates is a projection synced from combat:player_* events, and game over reads CombatManager state (server/gameState.playerHp.test.ts). Needs a live play-test: boss AI downs now end the game.
 area: server / combat lifecycle (battle entry) + player HP (gameState vs CombatManager)
 reporter: investigation while verifying dual-boss-hp-model
 ---
