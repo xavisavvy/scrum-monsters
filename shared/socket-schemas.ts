@@ -472,6 +472,11 @@ export const UpdateEstimationSettingsPayloadSchema = z.object({
   estimationSettings: EstimationSettingsSchema,
 });
 
+/** Dev-only class XP grant (server refuses outside development/test) */
+export const DevGrantClassXPPayloadSchema = z.object({
+  tier: z.enum(['Expert', 'Master']),
+});
+
 /** Use class ability */
 export const UseAbilityPayloadSchema = z.object({
   abilityId: z.string().min(1),
@@ -733,6 +738,7 @@ export const ClientEventSchemas = {
   return_to_lobby: EmptyPayloadSchema,
   update_estimation_settings: UpdateEstimationSettingsPayloadSchema,
   use_ability: UseAbilityPayloadSchema,
+  dev_grant_class_xp: DevGrantClassXPPayloadSchema,
   use_item: UseItemPayloadSchema,
   client_heartbeat: EmptyPayloadSchema,
 } satisfies Record<keyof ClientToServerEvents, z.ZodTypeAny>;

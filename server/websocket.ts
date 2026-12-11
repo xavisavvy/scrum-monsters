@@ -36,6 +36,7 @@ import {
 import { redactLobbyForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
 import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, type HandlerDeps } from './websocket.handlers.js';
+import { handleDevGrantClassXP } from './devClassXPGrant.js';
 import { CombatError } from './errors/CombatErrors.js';
 import { createCombatRejectionNotifier } from './combatRejection.js';
 
@@ -1742,6 +1743,12 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
       // Success - events emitted by AbilityManager and effect handlers in domains/index.ts
       gameLogger.debug({ playerId, abilityId }, 'Player used ability');
+    });
+
+    // Dev-only class XP grant. The environment check lives inside the handler and is the
+    // security boundary (the hidden client button is not).
+    on('dev_grant_class_xp', (data) => {
+      handleDevGrantClassXP(socket, data, { classMasteryManager, nodeEnv: process.env.NODE_ENV });
     });
 
     on('use_item', ({ itemType }: { itemType: string }) => {

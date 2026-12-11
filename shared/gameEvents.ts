@@ -343,6 +343,8 @@ export interface ClientToServerEvents {
   update_estimation_settings: (data: { estimationSettings: EstimationSettings }) => void;
   // Class abilities
   use_ability: (data: { abilityId: string }) => void;
+  // dev-only; server refuses outside development/test (UAT gap 2026-12-10)
+  dev_grant_class_xp: (data: { tier: 'Expert' | 'Master' }) => void;
   // Items
   use_item: (data: { itemType: ItemType }) => void;
 }

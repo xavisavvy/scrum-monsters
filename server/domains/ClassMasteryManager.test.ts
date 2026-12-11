@@ -202,6 +202,55 @@ describe('ClassMasteryManager', () => {
     });
   });
 
+  describe('grantClassXPToTier', () => {
+    it('grants Master from 0 XP, emitting xp_awarded and tier_up', () => {
+      getPlayerClassMock.mockReturnValue('warrior');
+      const xpSpy = vi.fn();
+      const tierSpy = vi.fn();
+      eventBus.on('class_mastery:xp_awarded', xpSpy);
+      eventBus.on('class_mastery:tier_up', tierSpy);
+
+      const result = manager.grantClassXPToTier('lobby1', 'player1', 'Master');
+
+      expect(result).toEqual({ avatarClass: 'warrior', granted: 5000, newTotal: 5000 });
+      expect(xpSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ amount: 5000, newTotal: 5000, source: 'dev_grant' })
+      );
+      expect(tierSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ oldTier: 'Novice', newTier: 'Master' })
+      );
+      expect(manager.getUnlockedAbilities('lobby1', 'player1', 'warrior').length).toBeGreaterThan(0);
+    });
+
+    it('awards nothing and emits nothing when the tier is already reached', () => {
+      getPlayerClassMock.mockReturnValue('warrior');
+      manager.awardClassXP('lobby1', 'player1', 'warrior', 1200, 'vote');
+      const xpSpy = vi.fn();
+      eventBus.on('class_mastery:xp_awarded', xpSpy);
+
+      const result = manager.grantClassXPToTier('lobby1', 'player1', 'Expert');
+
+      expect(result?.granted).toBe(0);
+      expect(xpSpy).not.toHaveBeenCalled();
+    });
+
+    it('grants only the difference to Master from 1200 XP', () => {
+      getPlayerClassMock.mockReturnValue('warrior');
+      manager.awardClassXP('lobby1', 'player1', 'warrior', 1200, 'vote');
+      const result = manager.grantClassXPToTier('lobby1', 'player1', 'Master');
+      expect(result?.granted).toBe(3800);
+      expect(manager.getClassXP('lobby1', 'player1', 'warrior')).toBe(5000);
+    });
+
+    it('returns null and emits nothing when the player has no class', () => {
+      getPlayerClassMock.mockReturnValue(null);
+      const xpSpy = vi.fn();
+      eventBus.on('class_mastery:xp_awarded', xpSpy);
+      expect(manager.grantClassXPToTier('lobby1', 'player1', 'Master')).toBeNull();
+      expect(xpSpy).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getClassXP', () => {
     it('returns 0 for uninitialized player', () => {
       expect(manager.getClassXP('lobby1', 'player1', 'warrior')).toBe(0);
