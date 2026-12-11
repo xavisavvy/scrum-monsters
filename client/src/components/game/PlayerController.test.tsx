@@ -632,6 +632,30 @@ describe('Q and spectator targeting find players where they are drawn', () => {
     unmount();
   });
 
+  it.each(['warrior', 'rogue'])('a %s\'s Q beside a downed teammate fires the special attack, not a revive', (avatar) => {
+    setup({ team: 'developers', avatar }, { downed: true });
+    const { unmount } = render(<PlayerController />);
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: BESIDE_ME } }); });
+
+    pressQ();
+
+    expect(emitted('revive_start')).toHaveLength(0);
+    expect(emitted('attack_boss')).toHaveLength(1);
+    unmount();
+  });
+
+  it('a Cleric\'s Q beside a downed teammate heals the party, not a revive', () => {
+    setup({ team: 'developers', avatar: 'cleric' }, { downed: true });
+    const { unmount } = render(<PlayerController />);
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: BESIDE_ME } }); });
+
+    pressQ();
+
+    expect(emitted('heal_party')).toHaveLength(1);
+    expect(emitted('revive_start')).toHaveLength(0);
+    unmount();
+  });
+
   it('Q attacks the boss when the downed teammate is far away', () => {
     setup({ team: 'developers', avatar: 'paladin' }, { downed: true });
     const { unmount } = render(<PlayerController />);
