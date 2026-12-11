@@ -59,6 +59,7 @@ export type {
   CombatCleanupCompletePayload,
   CombatPlayerHealedPayload,
   CombatTeamAttackPayload,
+  CombatBattleCompletePayload,
   // Minion types and events
   MinionState,
   CombatMinionSpawnedPayload,
@@ -70,6 +71,7 @@ export type {
   AbilityEffectAppliedPayload,
   // Combo events
   ComboTriggeredPayload,
+  ConsensusUltimatePayload,
   // Item events
   ItemAwardedPayload,
   ItemUsedPayload,

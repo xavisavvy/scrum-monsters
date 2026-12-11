@@ -522,6 +522,57 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     battleModifier: data.modifier
   }));
 
+  // NON-STANDARD: setCountdown (not setLobby)
+  socket.on('combat:countdown_started', (data) => {
+    const { handleEvent } = useEventSync.getState();
+    const processed = handleEvent('combat:countdown_started', data, socket);
+
+    if (processed) {
+      const { setCountdown } = useGameState.getState();
+      setCountdown({
+        active: true,
+        remainingSeconds: data.durationSeconds,
+        multiplier: 3.0,
+      });
+    }
+  });
+
+  // NON-STANDARD: setCountdown (not setLobby)
+  socket.on('combat:countdown_tick', (data) => {
+    const { handleEvent } = useEventSync.getState();
+    const processed = handleEvent('combat:countdown_tick', data, socket);
+
+    if (processed) {
+      const { setCountdown } = useGameState.getState();
+      setCountdown({
+        active: true,
+        remainingSeconds: data.remainingSeconds,
+        multiplier: data.multiplier,
+      });
+    }
+  });
+
+  // NON-STANDARD: setCountdown + setTimeout
+  socket.on('combat:countdown_complete', (data) => {
+    const { handleEvent } = useEventSync.getState();
+    const processed = handleEvent('combat:countdown_complete', data, socket);
+
+    if (processed) {
+      const { setCountdown } = useGameState.getState();
+      // Keep countdown visible briefly for team attack animation
+      setCountdown({
+        active: false,
+        remainingSeconds: 0,
+        multiplier: data.finalMultiplier,
+      });
+
+      // Clear after animation
+      setTimeout(() => {
+        useGameState.getState().setCountdown(null);
+      }, 2000);
+    }
+  });
+
   // MIXED: setBoss only (no setLobby)
   registerSyncedHandler(socket, 'combat:team_attack', (data) => {
     const { currentBoss, setBoss } = useGameState.getState();
@@ -727,6 +778,9 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('estimation:consensus_reached');
   socket.off('estimation:estimate_forced');
   socket.off('estimation:discussion_ended');
+  socket.off('combat:countdown_started');
+  socket.off('combat:countdown_tick');
+  socket.off('combat:countdown_complete');
   socket.off('combat:boss_telegraph');
   socket.off('combat:boss_enraged');
   socket.off('combat:boss_phase_transition');

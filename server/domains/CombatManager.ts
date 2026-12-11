@@ -18,6 +18,7 @@ import type {
   SessionPlayerLeftPayload,
   SessionLobbyDestroyedPayload,
   EstimationVoteCastPayload,
+  EstimationFullConsensusReachedPayload,
   MinionState,
 } from '../events';
 import { TeamType, AvatarClass, AVATAR_CLASSES } from '../../shared/gameEvents';
@@ -126,6 +127,9 @@ export interface LobbyCombatState {
   battleStartTime?: number;
   modifierIntervalHandle?: NodeJS.Timeout;
   ticketIndex: number;
+  countdownActive: boolean;
+  countdownStartedAt?: number;
+  countdownIntervalHandle?: NodeJS.Timeout;
 }
 
 // =============================================================================
@@ -175,6 +179,11 @@ export class CombatManager {
     Object.entries(AVATAR_CLASSES) as [AvatarClass, typeof AVATAR_CLASSES[AvatarClass]][]
   ).filter(([, def]) => def.role === 'healer').map(([cls]) => cls);
 
+  // Countdown constants
+  private readonly COUNTDOWN_DURATION_SECONDS = 10;
+  private readonly MAX_MULTIPLIER = 3.0;
+  private readonly MIN_MULTIPLIER = 1.5;
+
   // Minion constants
   private readonly MINION_BASE_HP = 50;
   private readonly MINION_HP_SCALE_PER_VOTER = 10;
@@ -205,6 +214,104 @@ export class CombatManager {
     this.eventBus.on('estimation:vote_cast', this.handleVoteCast.bind(this));
     this.eventBus.on('session:player_left', this.handlePlayerLeft.bind(this));
     this.eventBus.on('session:lobby_destroyed', this.handleLobbyDestroyed.bind(this));
+    this.eventBus.on(
+      'estimation:full_consensus_reached',
+      this.handleFullConsensus.bind(this)
+    );
+  }
+
+  // =============================================================================
+  // Countdown Methods
+  // =============================================================================
+
+  /**
+   * Calculate damage multiplier based on remaining countdown time
+   * Linear interpolation from MAX_MULTIPLIER at 10s to MIN_MULTIPLIER at 0s
+   */
+  private calculateCountdownMultiplier(remainingSeconds: number): number {
+    const t = remainingSeconds / this.COUNTDOWN_DURATION_SECONDS;
+    return this.MIN_MULTIPLIER + (this.MAX_MULTIPLIER - this.MIN_MULTIPLIER) * t;
+  }
+
+  /**
+   * Start the countdown timer when all players have voted
+   */
+  public startCountdown(lobbyId: string): void {
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState || combatState.countdownActive) return;
+
+    combatState.countdownActive = true;
+    combatState.countdownStartedAt = Date.now();
+
+    this.eventBus.emit('combat:countdown_started', {
+      lobbyId,
+      durationSeconds: this.COUNTDOWN_DURATION_SECONDS,
+      startedAt: combatState.countdownStartedAt,
+    });
+
+    // Start tick interval (every 1 second)
+    combatState.countdownIntervalHandle = setInterval(() => {
+      this.tickCountdown(lobbyId);
+    }, 1000);
+  }
+
+  /**
+   * Process countdown tick - emit remaining time and multiplier
+   */
+  private tickCountdown(lobbyId: string): void {
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState || !combatState.countdownActive) return;
+
+    const elapsed = Math.floor(
+      (Date.now() - combatState.countdownStartedAt!) / 1000
+    );
+    const remaining = this.COUNTDOWN_DURATION_SECONDS - elapsed;
+    const multiplier = this.calculateCountdownMultiplier(remaining);
+
+    if (remaining <= 0) {
+      // Countdown complete
+      this.completeCountdown(lobbyId, multiplier);
+    } else {
+      this.eventBus.emit('combat:countdown_tick', {
+        lobbyId,
+        remainingSeconds: remaining,
+        multiplier,
+      });
+    }
+  }
+
+  /**
+   * Complete the countdown - clear interval and emit complete event
+   */
+  private completeCountdown(lobbyId: string, finalMultiplier: number): void {
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState) return;
+
+    // Clear interval
+    if (combatState.countdownIntervalHandle) {
+      clearInterval(combatState.countdownIntervalHandle);
+      combatState.countdownIntervalHandle = undefined;
+    }
+
+    combatState.countdownActive = false;
+
+    this.eventBus.emit('combat:countdown_complete', {
+      lobbyId,
+      finalMultiplier,
+    });
+
+    // Apply team attack damage after brief delay for animation
+    setTimeout(() => {
+      this.applyTeamAttack(lobbyId, finalMultiplier);
+    }, 500);
+  }
+
+  /**
+   * Handle full consensus event - triggers countdown
+   */
+  private handleFullConsensus(payload: EstimationFullConsensusReachedPayload): void {
+    const { lobbyId } = payload;
+    this.startCountdown(lobbyId);
   }
 
   // =============================================================================
@@ -401,6 +508,7 @@ export class CombatManager {
       minions: minionStates,
       battleModifier: 1.0,
       ticketIndex,
+      countdownActive: false,
     };
 
     this.combatStates.set(lobbyId, combatState);
@@ -518,6 +626,82 @@ export class CombatManager {
     // Falls back to 20 (standard DPS) for null/undefined/unknown class, matching the old switch default.
     const baseDamage = avatarClass != null ? (AVATAR_CLASSES[avatarClass]?.baseDamage ?? 20) : 20;
     return Math.floor(baseDamage * masteryMultiplier);
+  }
+
+  /**
+   * Apply team attack damage when countdown completes
+   * Calculates combined player damage multiplied by countdown multiplier
+   */
+  private applyTeamAttack(lobbyId: string, multiplier: number): void {
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState || !combatState.boss) return;
+
+    // Calculate base team damage (sum of all fighting player base damages with mastery multipliers)
+    let baseDamage = 0;
+    for (const player of combatState.players.values()) {
+      if (player.combatState === 'fighting') {
+        const playerClass = this.getPlayerClass?.(lobbyId, player.playerId) ?? null;
+        const masteryMultiplier = this.classMasteryManager?.getMasteryMultiplier(lobbyId, player.playerId, playerClass) ?? 1.0;
+        baseDamage += this.getClassBaseDamage(playerClass, masteryMultiplier);
+      }
+    }
+
+    // Apply multiplier and battle modifier
+    const totalDamage = Math.floor(baseDamage * multiplier * combatState.battleModifier);
+
+    // Apply damage to boss
+    combatState.boss.hp = Math.max(0, combatState.boss.hp - totalDamage);
+
+    // Emit team attack event
+    this.eventBus.emit('combat:team_attack', {
+      lobbyId,
+      damage: totalDamage,
+      multiplier,
+      targetBossId: combatState.boss.bossId,
+      newBossHp: combatState.boss.hp,
+    });
+
+    // Check for boss defeat
+    if (combatState.boss.hp <= 0) {
+      // Clear attack timer
+      if (combatState.boss.attackTimerHandle) {
+        clearTimeout(combatState.boss.attackTimerHandle);
+        combatState.boss.attackTimerHandle = undefined;
+      }
+
+      this.eventBus.emit('combat:boss_defeated', {
+        lobbyId,
+        bossId: combatState.boss.bossId,
+      });
+    }
+
+    // Battle complete - emit event to transition to discussion phase
+    this.handleBattleComplete(lobbyId);
+  }
+
+  /**
+   * Handle battle completion - clear timers and emit event for discussion phase
+   */
+  private handleBattleComplete(lobbyId: string): void {
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState) return;
+
+    // Clear all combat timers
+    if (combatState.boss?.attackTimerHandle) {
+      clearTimeout(combatState.boss.attackTimerHandle);
+      combatState.boss.attackTimerHandle = undefined;
+    }
+    if (combatState.modifierIntervalHandle) {
+      clearTimeout(combatState.modifierIntervalHandle);
+      combatState.modifierIntervalHandle = undefined;
+    }
+    if (combatState.minionAttackIntervalHandle) {
+      clearTimeout(combatState.minionAttackIntervalHandle);
+      combatState.minionAttackIntervalHandle = undefined;
+    }
+
+    // Emit event for EstimationManager to start discussion
+    this.eventBus.emit('combat:battle_complete', { lobbyId });
   }
 
   /**
@@ -1738,6 +1922,12 @@ export class CombatManager {
       if (combatState.modifierIntervalHandle) {
         clearTimeout(combatState.modifierIntervalHandle);
         combatState.modifierIntervalHandle = undefined;
+      }
+
+      // Clear countdown interval
+      if (combatState.countdownIntervalHandle) {
+        clearInterval(combatState.countdownIntervalHandle);
+        combatState.countdownIntervalHandle = undefined;
       }
 
       // Clear minion attack interval

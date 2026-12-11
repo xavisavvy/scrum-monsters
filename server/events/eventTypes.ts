@@ -28,6 +28,7 @@ import type {
 } from '../../shared/abilityTypes';
 import type {
   ComboTriggeredPayload as ComboTriggeredPayloadImport,
+  ConsensusUltimatePayload as ConsensusUltimatePayloadImport,
 } from '../../shared/comboTypes';
 import type {
   ItemAwardedPayload as ItemAwardedPayloadImport,
@@ -45,6 +46,7 @@ export type AbilityEffectAppliedPayload = AbilityEffectAppliedPayloadImport;
 
 // Re-export combo types for server event usage
 export type ComboTriggeredPayload = ComboTriggeredPayloadImport;
+export type ConsensusUltimatePayload = ConsensusUltimatePayloadImport;
 
 // Re-export item types for server event usage
 export type ItemAwardedPayload = ItemAwardedPayloadImport;
@@ -325,6 +327,26 @@ export interface CombatPlayerHealedPayload {
   newHealth: number;
 }
 
+/** Emitted when countdown timer starts after all players voted */
+export interface CombatCountdownStartedPayload {
+  lobbyId: string;
+  durationSeconds: number;
+  startedAt: number;
+}
+
+/** Emitted every second during countdown */
+export interface CombatCountdownTickPayload {
+  lobbyId: string;
+  remainingSeconds: number;
+  multiplier: number;
+}
+
+/** Emitted when countdown reaches zero */
+export interface CombatCountdownCompletePayload {
+  lobbyId: string;
+  finalMultiplier: number;
+}
+
 /** Emitted when coordinated team attack lands */
 export interface CombatTeamAttackPayload {
   lobbyId: string;
@@ -388,6 +410,11 @@ export interface CombatMinionKilledPayload {
   playerId: string;
   killerId: string;
   respawnInSeconds: number;
+}
+
+/** Emitted when battle phase completes (team attack landed or boss defeated) */
+export interface CombatBattleCompletePayload {
+  lobbyId: string;
 }
 
 /** Emitted when boss crosses HP phase threshold */
@@ -468,12 +495,16 @@ export interface DomainEventMap {
   'combat:player_permanently_downed': CombatPlayerPermanentlyDownedPayload;
   'combat:cleanup_complete': CombatCleanupCompletePayload;
   'combat:player_healed': CombatPlayerHealedPayload;
+  'combat:countdown_started': CombatCountdownStartedPayload;
+  'combat:countdown_tick': CombatCountdownTickPayload;
+  'combat:countdown_complete': CombatCountdownCompletePayload;
   'combat:team_attack': CombatTeamAttackPayload;
   'combat:minion_spawned': CombatMinionSpawnedPayload;
   'combat:minion_attack': CombatMinionAttackPayload;
   'combat:minion_heal_boss': CombatMinionHealBossPayload;
   'combat:minion_damaged': CombatMinionDamagedPayload;
   'combat:minion_killed': CombatMinionKilledPayload;
+  'combat:battle_complete': CombatBattleCompletePayload;
   'combat:boss_phase_transition': CombatBossPhaseTransitionPayload;
   'combat:shield_absorbed': CombatShieldAbsorbedPayload;
 
@@ -492,6 +523,7 @@ export interface DomainEventMap {
 
   // Combo events
   'combo:triggered': ComboTriggeredPayload;
+  'combo:consensus_ultimate': ConsensusUltimatePayload;
 
   // Item events
   'item:awarded': ItemAwardedPayload;

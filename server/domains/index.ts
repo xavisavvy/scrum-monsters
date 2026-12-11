@@ -182,6 +182,9 @@ const comboManager = new ComboManager({
     const player = lobby.players.find(p => p.id === playerId);
     return player?.avatar ?? null;
   },
+  // When this ticket's voting started; gameState sets it when a round begins.
+  getVotingStartTime: (lobbyId: string) =>
+    sessionManager.getLobby(lobbyId)?.votingStartedAt ?? null,
 });
 
 const itemManager = new ItemManager({

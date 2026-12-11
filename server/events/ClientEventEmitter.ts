@@ -305,6 +305,26 @@ export class ClientEventEmitter {
       });
     });
 
+    this.eventBus.on('combat:countdown_started', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combat:countdown_started', {
+        durationSeconds: payload.durationSeconds,
+        startedAt: payload.startedAt,
+      });
+    });
+
+    this.eventBus.on('combat:countdown_tick', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combat:countdown_tick', {
+        remainingSeconds: payload.remainingSeconds,
+        multiplier: payload.multiplier,
+      });
+    });
+
+    this.eventBus.on('combat:countdown_complete', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combat:countdown_complete', {
+        finalMultiplier: payload.finalMultiplier,
+      });
+    });
+
     this.eventBus.on('combat:team_attack', (payload) => {
       this.emitToLobby(payload.lobbyId, 'combat:team_attack', {
         damage: payload.damage,
@@ -458,6 +478,14 @@ export class ClientEventEmitter {
         damage: payload.damage,
         damageMultiplier: payload.damageMultiplier,
         visualEffect: payload.visualEffect,
+      });
+    });
+
+    this.eventBus.on('combo:consensus_ultimate', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combo:consensus_ultimate', {
+        damage: payload.damage,
+        damageMultiplier: payload.damageMultiplier,
+        votingDurationMs: payload.votingDurationMs,
       });
     });
 
@@ -620,6 +648,9 @@ const _BRIDGE_COVERAGE = {
   'combat:player_healed': true,
   'combat:player_entered_battle': true,
   'combat:modifier_updated': true,
+  'combat:countdown_started': true,
+  'combat:countdown_tick': true,
+  'combat:countdown_complete': true,
   'combat:team_attack': true,
   'combat:minion_spawned': true,
   'combat:minion_attack': true,
@@ -634,6 +665,7 @@ const _BRIDGE_COVERAGE = {
   'ability:cooldown_started': true,
   'ability:effect_applied': true,
   'combo:triggered': true,
+  'combo:consensus_ultimate': true,
   'item:awarded': true,
   'item:used': true,
   'item:effect_applied': true,

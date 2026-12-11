@@ -1,7 +1,7 @@
 /**
  * ComboManager Domain Tests
  *
- * Tests for class-pair combo detection and cooldown management.
+ * Tests for class-pair combo detection, consensus ultimates, and cooldown management.
  */
 
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
@@ -9,12 +9,14 @@ import { ComboManager, ComboManagerDeps } from './ComboManager';
 import { ScopedEventBus } from '../events/ScopedEventBus';
 import { AvatarClass } from '../../shared/gameEvents';
 import { AbilityUsedPayload } from '../../shared/abilityTypes';
+import { EstimationFullConsensusReachedPayload } from '../events/eventTypes';
 
 describe('ComboManager', () => {
   let comboManager: ComboManager;
   let eventBus: ScopedEventBus;
   let mockCombatManager: any;
   let mockGetPlayerClass: (lobbyId: string, playerId: string) => AvatarClass | null;
+  let mockGetVotingStartTime: (lobbyId: string) => number | null;
   let emittedEvents: Map<string, any[]>;
 
   beforeEach(() => {
@@ -49,11 +51,13 @@ describe('ComboManager', () => {
       return classMap[playerId] || null;
     });
 
+    mockGetVotingStartTime = vi.fn(() => Date.now() - 30000); // 30s ago by default
 
     const deps: ComboManagerDeps = {
       eventBus,
       combatManager: mockCombatManager,
       getPlayerClass: mockGetPlayerClass,
+      getVotingStartTime: mockGetVotingStartTime,
     };
 
     comboManager = new ComboManager(deps);
@@ -521,7 +525,119 @@ describe('ComboManager', () => {
   });
 
   // =============================================================================
-  // Damage Application Tests (2 tests)
+  // Consensus Ultimate Tests (4 tests)
+  // =============================================================================
+
+  describe('Consensus ultimate', () => {
+    it('triggers on estimation:full_consensus_reached event', () => {
+      const lobbyId = 'test-lobby';
+
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-1',
+      } as EstimationFullConsensusReachedPayload);
+
+      const ultimateEvents = emittedEvents.get('combo:consensus_ultimate') || [];
+      expect(ultimateEvents.length).toBe(1);
+      expect(ultimateEvents[0].lobbyId).toBe(lobbyId);
+    });
+
+    it('does NOT trigger twice for same ticket (one-per-ticket guard)', () => {
+      const lobbyId = 'test-lobby';
+
+      // First consensus
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-1',
+      } as EstimationFullConsensusReachedPayload);
+
+      let ultimateEvents = emittedEvents.get('combo:consensus_ultimate') || [];
+      expect(ultimateEvents.length).toBe(1);
+
+      // Try to trigger again with same ticket
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-1',
+      } as EstimationFullConsensusReachedPayload);
+
+      // Should still be only 1 ultimate event
+      ultimateEvents = emittedEvents.get('combo:consensus_ultimate') || [];
+      expect(ultimateEvents.length).toBe(1);
+
+      // Different ticket should work
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-2',
+      } as EstimationFullConsensusReachedPayload);
+
+      ultimateEvents = emittedEvents.get('combo:consensus_ultimate') || [];
+      expect(ultimateEvents.length).toBe(2);
+    });
+
+    it('calculates multiplier correctly based on voting duration', () => {
+      const lobbyId = 'test-lobby';
+
+      // Test fast voting (10s) = 3.0x multiplier
+      (mockGetVotingStartTime as any).mockReturnValue(Date.now() - 10000);
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-1',
+      } as EstimationFullConsensusReachedPayload);
+
+      let ultimateEvents = emittedEvents.get('combo:consensus_ultimate') || [];
+      expect(ultimateEvents[0].damageMultiplier).toBeCloseTo(3.0, 1);
+      expect(ultimateEvents[0].votingDurationMs).toBe(10000);
+
+      // Test slow voting (60s) = 1.5x multiplier
+      comboManager.resetCombos(lobbyId); // Reset for fresh test
+      emittedEvents.clear();
+      (mockGetVotingStartTime as any).mockReturnValue(Date.now() - 60000);
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-2',
+      } as EstimationFullConsensusReachedPayload);
+
+      ultimateEvents = emittedEvents.get('combo:consensus_ultimate') || [];
+      expect(ultimateEvents[0].damageMultiplier).toBeCloseTo(1.5, 1);
+      expect(ultimateEvents[0].votingDurationMs).toBe(60000);
+
+      // Test medium voting (30s) ≈ 2.25x multiplier
+      comboManager.resetCombos(lobbyId);
+      emittedEvents.clear();
+      (mockGetVotingStartTime as any).mockReturnValue(Date.now() - 30000);
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-3',
+      } as EstimationFullConsensusReachedPayload);
+
+      ultimateEvents = emittedEvents.get('combo:consensus_ultimate') || [];
+      expect(ultimateEvents[0].damageMultiplier).toBeGreaterThan(2.0);
+      expect(ultimateEvents[0].damageMultiplier).toBeLessThan(2.5);
+    });
+
+    it('emits combo:consensus_ultimate event with correct payload', () => {
+      const lobbyId = 'test-lobby';
+      (mockGetVotingStartTime as any).mockReturnValue(Date.now() - 20000); // 20s voting
+
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-1',
+      } as EstimationFullConsensusReachedPayload);
+
+      const ultimateEvents = emittedEvents.get('combo:consensus_ultimate') || [];
+      expect(ultimateEvents.length).toBe(1);
+      const payload = ultimateEvents[0];
+
+      expect(payload.lobbyId).toBe(lobbyId);
+      expect(payload.damage).toBeGreaterThan(0);
+      expect(payload.damageMultiplier).toBeGreaterThan(1.5);
+      expect(payload.damageMultiplier).toBeLessThan(3.0);
+      expect(payload.votingDurationMs).toBe(20000);
+    });
+  });
+
+  // =============================================================================
+  // Damage Application Tests (3 tests)
   // =============================================================================
 
   describe('Damage application', () => {
@@ -557,6 +673,28 @@ describe('ComboManager', () => {
       // Verify damage calculation: baseDamage (150) * damageMultiplier (1.3) = 195
       const callArgs = mockCombatManager.applyComboMultiplier.mock.calls[0];
       expect(callArgs[2]).toBe(195);
+    });
+
+    it('calls combatManager.applyComboMultiplier on consensus ultimate with correct damage', () => {
+      const lobbyId = 'test-lobby';
+      (mockGetVotingStartTime as any).mockReturnValue(Date.now() - 30000); // 30s voting
+
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-1',
+      } as EstimationFullConsensusReachedPayload);
+
+      expect(mockCombatManager.applyComboMultiplier).toHaveBeenCalledWith(
+        lobbyId,
+        'consensus_ultimate',
+        expect.any(Number)
+      );
+
+      // Damage should be CONSENSUS_ULTIMATE_BASE_DAMAGE (250) * multiplier (~2.25 for 30s)
+      const callArgs = mockCombatManager.applyComboMultiplier.mock.calls[0];
+      const damage = callArgs[2];
+      expect(damage).toBeGreaterThan(500); // 250 * 2.0 = 500
+      expect(damage).toBeLessThan(650); // 250 * 2.5 = 625
     });
 
     it('combo damage = baseDamage * damageMultiplier', () => {
@@ -681,6 +819,12 @@ describe('ComboManager', () => {
         effectType: 'heal',
         targetType: 'single',
       } as AbilityUsedPayload);
+
+      // Trigger consensus ultimate
+      eventBus.emit('estimation:full_consensus_reached', {
+        lobbyId,
+        ticketId: 'ticket-1',
+      } as EstimationFullConsensusReachedPayload);
 
       // Cleanup lobby
       comboManager.cleanupLobby(lobbyId);

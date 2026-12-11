@@ -3,6 +3,12 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { Lobby, Player, Boss, AttackAnimation } from '../gameTypes';
 import { withTeamsDerived } from '../withTeamsDerived';
 
+interface CountdownState {
+  active: boolean;
+  remainingSeconds: number;
+  multiplier: number;
+}
+
 interface MinionClientState {
   playerId: string;
   hp: number;
@@ -47,6 +53,7 @@ interface GameState {
   attackAnimations: AttackAnimation[];
   inviteLink: string | null;
   error: string | null;
+  countdown: CountdownState | null;
   minions: Map<string, MinionClientState>;
   telegraph: TelegraphState | null;
   bossPhase: number;
@@ -70,6 +77,7 @@ interface GameState {
   setError: (error: string | null) => void;
   addAttackAnimation: (animation: AttackAnimation) => void;
   removeAttackAnimation: (id: string) => void;
+  setCountdown: (countdown: CountdownState | null) => void;
   addMinion: (minion: MinionClientState) => void;
   removeMinion: (playerId: string) => void;
   setTelegraph: (telegraph: TelegraphState) => void;
@@ -97,6 +105,7 @@ export const useGameState = create<GameState>()(
     attackAnimations: [],
     inviteLink: null,
     error: null,
+    countdown: null,
     minions: new Map(),
     telegraph: null,
     bossPhase: 1,
@@ -132,6 +141,8 @@ export const useGameState = create<GameState>()(
       const { attackAnimations } = get();
       set({ attackAnimations: attackAnimations.filter(a => a.id !== id) });
     },
+
+    setCountdown: (countdown) => set({ countdown }),
 
     addMinion: (minion) => {
       const { minions } = get();
@@ -214,6 +225,7 @@ export const useGameState = create<GameState>()(
       attackAnimations: [],
       inviteLink: null,
       error: null,
+      countdown: null,
       minions: new Map(),
       telegraph: null,
       bossPhase: 1,

@@ -258,6 +258,12 @@ channels:
         $ref: '#/components/messages/combatPlayerEnteredBattle'
       combatModifierUpdated:
         $ref: '#/components/messages/combatModifierUpdated'
+      combatCountdownStarted:
+        $ref: '#/components/messages/combatCountdownStarted'
+      combatCountdownTick:
+        $ref: '#/components/messages/combatCountdownTick'
+      combatCountdownComplete:
+        $ref: '#/components/messages/combatCountdownComplete'
       combatTeamAttack:
         $ref: '#/components/messages/combatTeamAttack'
       combatMinionSpawned:
@@ -1163,6 +1169,30 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/CombatModifierUpdatedPayload'
+
+    combatCountdownStarted:
+      name: combat:countdown_started
+      title: Combat Countdown Started
+      summary: Combat countdown started
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CombatCountdownStartedPayload'
+
+    combatCountdownTick:
+      name: combat:countdown_tick
+      title: Combat Countdown Tick
+      summary: Combat countdown tick
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CombatCountdownTickPayload'
+
+    combatCountdownComplete:
+      name: combat:countdown_complete
+      title: Combat Countdown Complete
+      summary: Combat countdown finished
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CombatCountdownCompletePayload'
 
     combatTeamAttack:
       name: combat:team_attack
@@ -2926,6 +2956,54 @@ components:
         - timestamp
       properties:
         modifier:
+          type: number
+        seq:
+          type: number
+        timestamp:
+          type: number
+
+    CombatCountdownStartedPayload:
+      type: object
+      required:
+        - durationSeconds
+        - startedAt
+        - seq
+        - timestamp
+      properties:
+        durationSeconds:
+          type: number
+        startedAt:
+          type: number
+        seq:
+          type: number
+        timestamp:
+          type: number
+
+    CombatCountdownTickPayload:
+      type: object
+      required:
+        - remainingSeconds
+        - multiplier
+        - seq
+        - timestamp
+      properties:
+        remainingSeconds:
+          type: number
+        multiplier:
+          type: number
+        seq:
+          type: number
+        timestamp:
+          type: number
+
+    CombatCountdownCompletePayload:
+      type: object
+      required:
+        - finalMultiplier
+        - seq
+        - timestamp
+      properties:
+        finalMultiplier:
           type: number
         seq:
           type: number
