@@ -1494,6 +1494,31 @@ export class GameStateManager {
     return { lobby };
   }
 
+  /**
+   * Host override in discussion: close the ticket with one of the numbers
+   * that was voted, with or without consensus. Without it a discussion the
+   * teams can't settle (a split vote, or a team with no vote after the voting
+   * timeout) has no way forward: Advance Now only shows on consensus.
+   */
+  hostFinalizeEstimate(
+    lobbyId: string,
+    playerId: string,
+    estimate: number,
+  ): { ok: true } | { ok: false; reason: 'not_in_discussion' | 'not_host' | 'invalid_estimate' } {
+    const lobby = this.lobbies.get(lobbyId);
+    if (!lobby || lobby.gamePhase !== 'discussion') return { ok: false, reason: 'not_in_discussion' };
+    if (lobby.hostId !== playerId) return { ok: false, reason: 'not_host' };
+
+    const voted = lobby.players.some(
+      p => (p.team === 'developers' || p.team === 'qa') && p.currentScore === estimate,
+    );
+    if (typeof estimate !== 'number' || !voted) return { ok: false, reason: 'invalid_estimate' };
+
+    this.clearConsensusCountdown(lobbyId);
+    this.completeConsensus(lobbyId, estimate);
+    return { ok: true };
+  }
+
   private clearConsensusCountdown(lobbyId: string): void {
     const interval = this.consensusCountdownIntervals.get(lobbyId);
     if (interval) {
@@ -1502,7 +1527,8 @@ export class GameStateManager {
     }
   }
 
-  private completeConsensus(lobbyId: string): void {
+  /** `finalEstimate` is the host's pick (hostFinalizeEstimate); otherwise the agreed value. */
+  private completeConsensus(lobbyId: string, finalEstimate?: number): void {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby || !lobby.boss || !lobby.currentTicket) return;
     
@@ -1524,7 +1550,7 @@ export class GameStateManager {
     lobby.boss.currentHealth = 0;
     
     // Store completed ticket with agreed story points
-    const storyPoints = devTeamExists ? devScoreValues[0] : qaScoreValues[0];
+    const storyPoints = finalEstimate ?? (devTeamExists ? devScoreValues[0] : qaScoreValues[0]);
     const completedTicket: CompletedTicket = {
       id: lobby.currentTicket.id,
       title: lobby.currentTicket.title,
@@ -1532,13 +1558,13 @@ export class GameStateManager {
       storyPoints,
       completedAt: new Date().toISOString(),
       teamBreakdown: {
-        developers: { 
-          participated: devTeamExists && devScoreValues.length > 0, 
-          consensusScore: devScoreValues.length > 0 ? devScoreValues[0] : undefined 
+        developers: {
+          participated: devTeamExists && devScoreValues.length > 0,
+          consensusScore: devScoreValues.length > 0 ? devScoreValues[0] : undefined
         },
-        qa: { 
-          participated: qaTeamExists && qaScoreValues.length > 0, 
-          consensusScore: qaScoreValues.length > 0 ? qaScoreValues[0] : undefined 
+        qa: {
+          participated: qaTeamExists && qaScoreValues.length > 0,
+          consensusScore: qaScoreValues.length > 0 ? qaScoreValues[0] : undefined
         }
       }
     };

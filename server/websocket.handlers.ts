@@ -360,6 +360,44 @@ export function handleDisconnect(
  * ids). The old local catch leaked the raw message (UAT walkthrough stop 4,
  * 2026-12-10).
  */
+/** What the host is told when finalize_estimate is refused (no ids, no lobby code). */
+const FINALIZE_REJECTIONS = {
+  not_in_discussion: 'The estimate can only be finalized during team discussion.',
+  not_host: 'Only the host can finalize the estimate.',
+  invalid_estimate: 'Pick one of the values your team voted for.',
+} as const;
+
+/**
+ * finalize_estimate: the host closes a discussion with one of the voted values.
+ * Goes through gameState, which owns the live discussion; EstimationManager's
+ * estimation is never filled in live play, so finalizing there always failed
+ * with "No active estimation" and a no-consensus discussion had no way out.
+ */
+export function handleFinalizeEstimate(
+  socket: AppSocket,
+  data: { estimate: number },
+  deps: { gameState: Pick<GameStateManager, 'hostFinalizeEstimate'> },
+): void {
+  const playerId = socket.data.playerId;
+  const lobbyId = socket.data.lobbyId;
+  if (!playerId || !lobbyId) {
+    socket.emit('game_error', { message: 'Not in a lobby' });
+    return;
+  }
+
+  try {
+    const result = deps.gameState.hostFinalizeEstimate(lobbyId, playerId, data.estimate);
+    if (!result.ok) {
+      socket.emit('game_error', { message: FINALIZE_REJECTIONS[result.reason] });
+      return;
+    }
+    socketLogger.info({ lobbyId, estimate: data.estimate }, 'Host finalized estimate');
+  } catch (err) {
+    socketLogger.error({ err, lobbyId, playerId }, 'finalize_estimate failed');
+    socket.emit('game_error', { message: "Couldn't finalize the estimate. Please try again." });
+  }
+}
+
 export function handleReviveStart(
   socket: AppSocket,
   data: { targetId: string },

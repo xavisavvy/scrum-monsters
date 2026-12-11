@@ -184,8 +184,10 @@ export function Discussion() {
             </p>
           </div>
 
-          {/* Host Finalize Estimate Buttons */}
-          {isHost && discussionTimer?.active && uniqueVotedValues.length > 0 && !hasConsensus && (
+          {/* Host Finalize Estimate Buttons: the host's way out of a discussion
+              the teams can't settle. Not tied to the discussion timer, which
+              the live flow does not start (UAT lead G7J5W0). */}
+          {isHost && uniqueVotedValues.length > 0 && !hasConsensus && (
             <div className="mt-4 border-t border-gray-700 pt-4">
               <div className="text-sm text-gray-400 mb-2 text-center">Finalize with a voted value:</div>
               <div className="flex gap-2 flex-wrap justify-center">
