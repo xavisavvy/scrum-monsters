@@ -169,3 +169,32 @@ describe('discussion after a voting timeout with partial votes (UAT lead G7J5W0)
     expect(JSON.stringify(emitted)).not.toContain(lobbyId);
   });
 });
+
+describe('discussion re-vote follows the lobby estimation scale', () => {
+  function discussionLobby(scaleType: string): Lobby {
+    const lobby = timeOutIntoDiscussion({ devVote: 8 });
+    lobby.estimationSettings = { scaleType } as Lobby['estimationSettings'];
+    return lobby;
+  }
+
+  it.each([4, 16, 32, 64, 128, 256])('accepts doubling-deck value %i', (value) => {
+    const lobby = discussionLobby('doubling');
+
+    expect(gameState.updateDiscussionVote(DEV, value)).toBe(lobby);
+    expect(lobby.players.find(p => p.id === DEV)?.currentScore).toBe(value);
+  });
+
+  it('still accepts fibonacci values and ?', () => {
+    discussionLobby('fibonacci');
+    expect(gameState.updateDiscussionVote(DEV, 13)).not.toBeNull();
+    expect(gameState.updateDiscussionVote(DEV, '?')).not.toBeNull();
+  });
+
+  it('rejects values on no scale', () => {
+    const lobby = discussionLobby('doubling');
+
+    expect(gameState.updateDiscussionVote(DEV, 7)).toBeNull();
+    expect(gameState.updateDiscussionVote(DEV, Number.NaN)).toBeNull();
+    expect(lobby.players.find(p => p.id === DEV)?.currentScore).toBe(8);
+  });
+});

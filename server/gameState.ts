@@ -567,9 +567,12 @@ export class GameStateManager {
     const player = lobby.players.find(p => p.id === playerId);
     if (!player || player.team === 'spectators') return null;
 
-    // Validate score is from allowed values
-    const validScores = [1, 2, 3, 5, 8, 13, 21, '?'];
-    if (!validScores.includes(score)) return null;
+    // Same check as submitScore. A fixed fibonacci list here silently dropped
+    // re-votes on other decks (doubling 4, 16, 32...).
+    if (!isValidEstimationScore(score, lobby.estimationSettings)) {
+      gameLogger.warn({ playerId, lobbyId: lobby.id, score }, 'Rejected out-of-scale update_discussion_vote');
+      return null;
+    }
 
     // Check if score is actually changing (idempotency)
     if (player.currentScore === score) return null;
