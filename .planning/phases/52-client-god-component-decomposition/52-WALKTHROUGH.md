@@ -93,3 +93,16 @@
 - **Boss HP on screen runs a few points high during a damage boost.** The bonus hit's `combat:boss_damaged` reaches the
   client before the main hit's (the bonus is applied inside the main event's listener), so the later event carries an
   older `newHp`: the screen showed 1903 when the server had 1900. Display only; follow-up.
+
+# Downed overlay check (52-VERIFICATION human item, 2026-12-11)
+
+- **Reviewed:** the 52-07 downed banner, countdown and DOWN marker, never seen live before.
+- **Players:** Preston (host, Paladin, QA) in the built-in pane; Mira (Warrior, Developers) in Playwright. Lobby `EIALUT`, tickets DOWN-1..3.
+- **Stops:** 4. Evidence captured in one run, then shown one stop at a time.
+
+| # | Screen | Route / how to reach | Feedback | Outcome |
+|---|--------|----------------------|----------|---------|
+| 1 | Downed banner and countdown (downed player) | Mira holds threat, host votes (boss attacks start), Mira downed | Pass (overlap noted, not fixed) | Passed. "You're down! Revive window: 7s, A healer can revive you: Bard, Paladin or Cleric"; counted 5, 4, 3, 2, 1 then switched to "You've been knocked out of this fight." The banner sits on top of the boss title box and the title text shows through it. `uat-downed-stop1-banner.jpg` |
+| 2 | DOWN marker on both screens | Same run: host's view while Mira was down (Preston was downed a moment later too) | Pass | Passed. Grey avatar and "💀 DOWN" pill on Mira and on Preston in the host's view, and on Mira in her own view. The pill sits above the name label and does not cover it; Mira's label is dimmed with her avatar and hard to read over the lava. `uat-downed-stop2-markers.jpg` |
+| 3 | Healer revive clears banner and marker | Next ticket (DOWN-2): Mira downed again, the Paladin host starts a revive (`revive_start` sent from the host's page socket, not Q at range) | Pass | Passed. `player_downed` then `player_revived` 2.6s later (newHp 50, reviver = host). Right after, neither screen shows a banner or a DOWN pill. `uat-downed-stop3-revived.jpg` |
+| 4 | Timer runs out, then next level clears | Stop 1's downing left to run out; then both voted 3, host Advance Now, Next Level | Pass | Passed. At 0 the banner switched to "You've been knocked out of this fight." and stayed (`uat-downed-stop4-knocked-out.jpg`). Next Level went DOWN-1 to DOWN-2 (no skip); neither screen showed a banner or a DOWN pill (`uat-downed-stop4-next-level-clear.jpg`). |
