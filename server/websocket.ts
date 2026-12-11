@@ -36,6 +36,7 @@ import {
 import { redactLobbyForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
 import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, type HandlerDeps } from './websocket.handlers.js';
+import { findNextLevelTicket } from './ticketProgression.js';
 import { handleDevGrantClassXP } from './devClassXPGrant.js';
 import { CombatError } from './errors/CombatErrors.js';
 import { createCombatRejectionNotifier } from './combatRejection.js';
@@ -1191,8 +1192,9 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         }
 
         // Get next ticket
-        const currentIndex = lobby.tickets?.findIndex(t => t.id === lobby.currentTicket?.id) ?? -1;
-        const nextTicket = lobby.tickets?.[currentIndex + 1];
+        // First uncompleted ticket: Advance Now already moved currentTicket
+        // forward, the host-finalize path did not (see ticketProgression.ts).
+        const nextTicket = findNextLevelTicket(lobby);
         if (!nextTicket) {
           socket.emit('game_error', { message: 'No more tickets' });
           return;
