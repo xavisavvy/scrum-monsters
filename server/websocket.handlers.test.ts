@@ -15,7 +15,9 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { makeMockSocket } from './test/makeMockSocket';
-import { handleCreateLobby, handleDisconnect, handleReconnectWithToken, type HandlerDeps } from './websocket.handlers';
+import { handleCreateLobby, handleDisconnect, handleReconnectWithToken, handleReviveStart, type HandlerDeps } from './websocket.handlers';
+import { RevivalNotAllowedError, CombatError } from './errors/CombatErrors';
+import { createCombatRejectionNotifier } from './combatRejection';
 
 // ---------------------------------------------------------------------------
 // Mock getClientEventEmitter from domains/index so reconnect tests don't throw
@@ -393,5 +395,59 @@ describe('handleReconnectWithToken', () => {
     const response = emitted.find(e => e.event === 'reconnect_response');
     expect(response).toBeDefined();
     expect((response!.data as { result: string }).result).toBe('server_error');
+  });
+});
+
+describe('revive_start (UAT gap: raw RevivalNotAllowedError message)', () => {
+  const lobby = { id: 'lobby-1' };
+  const sessionManager = { getPlayerLobby: vi.fn(() => lobby) } as never;
+
+  it('lets the CombatError propagate without the socket emitting anything', () => {
+    const { socket, emitted } = makeMockSocket();
+    socket.data.playerId = 'abc123';
+    const err = new RevivalNotAllowedError('Player abc123 with class warrior cannot revive (must be healer)');
+    const combatManager = { startRevival: vi.fn(() => { throw err; }) } as never;
+
+    expect(() =>
+      handleReviveStart(socket as never, { targetId: 't1' }, { sessionManager, combatManager }),
+    ).toThrow(CombatError);
+    expect(emitted).toHaveLength(0);
+
+    const notice = createCombatRejectionNotifier()(err, 'abc123');
+    expect(notice).toEqual({ code: 'REVIVAL_NOT_ALLOWED', message: 'Only healer classes can do that.' });
+    expect(notice!.message).not.toContain('abc123');
+  });
+
+  it('emits game_error when startRevival returns false', () => {
+    const { socket, emitted } = makeMockSocket();
+    socket.data.playerId = 'p1';
+    const combatManager = { startRevival: vi.fn(() => false) } as never;
+    handleReviveStart(socket as never, { targetId: 't1' }, { sessionManager, combatManager });
+    expect(emitted).toEqual([{ event: 'game_error', data: { message: 'Cannot start revival' } }]);
+  });
+
+  it('emits nothing when startRevival returns true', () => {
+    const { socket, emitted } = makeMockSocket();
+    socket.data.playerId = 'p1';
+    const startRevival = vi.fn(() => true);
+    handleReviveStart(socket as never, { targetId: 't1' }, { sessionManager, combatManager: { startRevival } as never });
+    expect(startRevival).toHaveBeenCalledWith('lobby-1', 'p1', 't1');
+    expect(emitted).toHaveLength(0);
+  });
+
+  it('does nothing without a playerId or lobby', () => {
+    const startRevival = vi.fn(() => true);
+    const combatManager = { startRevival } as never;
+    const a = makeMockSocket();
+    handleReviveStart(a.socket as never, { targetId: 't1' }, { sessionManager, combatManager });
+    const b = makeMockSocket();
+    b.socket.data.playerId = 'p1';
+    handleReviveStart(b.socket as never, { targetId: 't1' }, {
+      sessionManager: { getPlayerLobby: vi.fn(() => null) } as never,
+      combatManager,
+    });
+    expect(startRevival).not.toHaveBeenCalled();
+    expect(a.emitted).toHaveLength(0);
+    expect(b.emitted).toHaveLength(0);
   });
 });

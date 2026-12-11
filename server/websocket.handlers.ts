@@ -22,6 +22,7 @@ import { recordLobbyCreated, updateWebsocketMetrics } from './metrics.js';
 import type { SessionManager } from './domains/SessionManager.js';
 import type { ProgressionManager } from './domains/ProgressionManager.js';
 import type { ClassMasteryManager } from './domains/ClassMasteryManager.js';
+import type { CombatManager } from './domains/CombatManager.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, {}, {
   playerId?: string;
@@ -342,5 +343,39 @@ export function handleDisconnect(
       }
       socketLogger.warn({ playerId }, 'Player removed immediately (reconnection unavailable)');
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// revive_start handler
+// ---------------------------------------------------------------------------
+
+/**
+ * Starts a revival for the acting player.
+ *
+ * Deliberately has no try/catch: CombatManager.startRevival throws
+ * RevivalNotAllowedError for non-healer classes, and its raw message contains
+ * the internal player id. Letting the CombatError propagate to the on()
+ * gateway routes it through notifyCombatRejection (friendly, throttled, no
+ * ids). The old local catch leaked the raw message (UAT walkthrough stop 4,
+ * 2026-12-10).
+ */
+export function handleReviveStart(
+  socket: AppSocket,
+  data: { targetId: string },
+  deps: {
+    sessionManager: Pick<SessionManager, 'getPlayerLobby'>;
+    combatManager: Pick<CombatManager, 'startRevival'>;
+  },
+): void {
+  const playerId = socket.data.playerId;
+  if (!playerId) return;
+  // Phase 50-02: CombatManager self-manages the 100ms interval and emits
+  // combat:revival_started internally; do not duplicate the emit here.
+  const lobby = deps.sessionManager.getPlayerLobby(playerId);
+  if (!lobby) return;
+  const success = deps.combatManager.startRevival(lobby.id, playerId, data.targetId);
+  if (!success) {
+    socket.emit('game_error', { message: 'Cannot start revival' });
   }
 }
