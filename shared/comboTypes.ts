@@ -52,16 +52,6 @@ export interface ComboTriggeredPayload {
   visualEffect: string;            // Visual effect identifier for client rendering
 }
 
-/**
- * Emitted when consensus ultimate is triggered
- */
-export interface ConsensusUltimatePayload {
-  lobbyId: string;
-  damage: number;                  // Total ultimate damage dealt
-  damageMultiplier: number;
-  votingDurationMs: number;
-}
-
 // =============================================================================
 // Class Combo Configurations
 // =============================================================================
@@ -156,32 +146,3 @@ export const CLASS_COMBOS: ComboDefinition[] = [
 export function getComboById(comboId: string): ComboDefinition | undefined {
   return CLASS_COMBOS.find((combo) => combo.id === comboId);
 }
-
-// =============================================================================
-// Consensus Ultimate Constants
-// =============================================================================
-
-/**
- * Base damage for consensus ultimate (before multiplier)
- */
-export const CONSENSUS_ULTIMATE_BASE_DAMAGE = 250;
-
-/**
- * Minimum damage multiplier for slow voting (60 seconds)
- */
-export const CONSENSUS_MIN_MULTIPLIER = 1.5;
-
-/**
- * Maximum damage multiplier for fast voting (10 seconds)
- */
-export const CONSENSUS_MAX_MULTIPLIER = 3.0;
-
-/**
- * Voting duration for maximum multiplier (10 seconds)
- */
-export const CONSENSUS_FAST_VOTE_MS = 10000;
-
-/**
- * Voting duration for minimum multiplier (60 seconds)
- */
-export const CONSENSUS_SLOW_VOTE_MS = 60000;

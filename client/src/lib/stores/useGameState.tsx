@@ -3,23 +3,11 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { Lobby, Player, Boss, AttackAnimation } from '../gameTypes';
 import { withTeamsDerived } from '../withTeamsDerived';
 
-interface CountdownState {
-  active: boolean;
-  remainingSeconds: number;
-  multiplier: number;
-}
-
 interface MinionClientState {
   playerId: string;
   hp: number;
   maxHp: number;
   isAlive: boolean;
-}
-
-interface DiscussionTimerState {
-  active: boolean;
-  endsAt: number;
-  durationMs: number;
 }
 
 interface TelegraphState {
@@ -59,9 +47,7 @@ interface GameState {
   attackAnimations: AttackAnimation[];
   inviteLink: string | null;
   error: string | null;
-  countdown: CountdownState | null;
   minions: Map<string, MinionClientState>;
-  discussionTimer: DiscussionTimerState | null;
   telegraph: TelegraphState | null;
   bossPhase: number;
   bossPhaseMessage: string | null;
@@ -84,10 +70,8 @@ interface GameState {
   setError: (error: string | null) => void;
   addAttackAnimation: (animation: AttackAnimation) => void;
   removeAttackAnimation: (id: string) => void;
-  setCountdown: (countdown: CountdownState | null) => void;
   addMinion: (minion: MinionClientState) => void;
   removeMinion: (playerId: string) => void;
-  setDiscussionTimer: (timer: DiscussionTimerState | null) => void;
   setTelegraph: (telegraph: TelegraphState) => void;
   clearTelegraph: () => void;
   setBossPhase: (phase: number, message: string, bossType: string) => void;
@@ -113,9 +97,7 @@ export const useGameState = create<GameState>()(
     attackAnimations: [],
     inviteLink: null,
     error: null,
-    countdown: null,
     minions: new Map(),
-    discussionTimer: null,
     telegraph: null,
     bossPhase: 1,
     bossPhaseMessage: null,
@@ -151,8 +133,6 @@ export const useGameState = create<GameState>()(
       set({ attackAnimations: attackAnimations.filter(a => a.id !== id) });
     },
 
-    setCountdown: (countdown) => set({ countdown }),
-
     addMinion: (minion) => {
       const { minions } = get();
       const newMinions = new Map(minions);
@@ -166,8 +146,6 @@ export const useGameState = create<GameState>()(
       newMinions.delete(playerId);
       set({ minions: newMinions });
     },
-
-    setDiscussionTimer: (timer) => set({ discussionTimer: timer }),
 
     setTelegraph: (telegraph) => set({ telegraph }),
 
@@ -236,9 +214,7 @@ export const useGameState = create<GameState>()(
       attackAnimations: [],
       inviteLink: null,
       error: null,
-      countdown: null,
       minions: new Map(),
-      discussionTimer: null,
       telegraph: null,
       bossPhase: 1,
       bossPhaseMessage: null,

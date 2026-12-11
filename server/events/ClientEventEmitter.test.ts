@@ -193,17 +193,6 @@ describe('ClientEventEmitter', () => {
       });
       expect(emittedEvents[0].data.vote).toBeUndefined();
     });
-
-    it('does NOT bridge estimation:discussion_started to the wire (Phase 45-03)', () => {
-      // The wire bridge was removed because no client handler existed and no
-      // schema declaration ever covered it.
-      eventBus.emit('estimation:discussion_started', {
-        lobbyId: 'TEST-LOBBY',
-        team: 'developers',
-      });
-
-      expect(emittedEvents).toHaveLength(0);
-    });
   });
 
   // =============================================================================
@@ -599,17 +588,9 @@ describe('ClientEventEmitter', () => {
         team: 'developers',
         consensusValue: 5,
       });
-      eventBus.emit('estimation:timer_started', {
-        lobbyId: 'TEST',
-        team: 'developers',
-        durationMs: 60000,
-        startedAt: Date.now(),
-      });
-
       expect(emittedEvents.map((e) => e.event)).toEqual([
         'estimation:vote_cast',
         'estimation:consensus_reached',
-        'estimation:timer_started',
       ]);
     });
 

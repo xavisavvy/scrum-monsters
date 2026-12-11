@@ -13,7 +13,7 @@
  *
  * Security:
  * - Vote values are MASKED (hasVoted only) until discussion phase
- * - Full vote reveals only on estimation:discussion_started
+ * - Full vote reveals only on estimation:votes_revealed (emitted by gameState)
  */
 
 import { Server } from 'socket.io';
@@ -68,7 +68,7 @@ export interface ClientEventEmitterDeps {
  *
  * Vote masking:
  * - estimation:vote_cast emits { playerId, team, hasVoted: true } (NO value)
- * - estimation:discussion_started emits revealed votes for that team
+ * - estimation:votes_revealed (gameState) carries the revealed votes
  */
 export class ClientEventEmitter {
   private io: Server;
@@ -165,50 +165,10 @@ export class ClientEventEmitter {
       });
     });
 
-    this.eventBus.on('estimation:timer_started', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:timer_started', {
-        team: payload.team,
-        endsAt: payload.startedAt + payload.durationMs,
-        durationMs: payload.durationMs,
-      });
-    });
-
-    this.eventBus.on('estimation:timer_paused', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:timer_paused', {
-        team: payload.team,
-        remainingMs: payload.remainingMs,
-      });
-    });
-
-    this.eventBus.on('estimation:timer_resumed', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:timer_resumed', {
-        team: payload.team,
-        endsAt: Date.now() + payload.remainingMs,
-      });
-    });
-
-    this.eventBus.on('estimation:timer_expired', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:timer_expired', {
-        team: payload.team,
-        votedCount: payload.votedCount,
-        eligibleCount: payload.eligibleCount,
-      });
-    });
-
     this.eventBus.on('estimation:estimate_forced', (payload) => {
       this.emitToLobby(payload.lobbyId, 'estimation:estimate_forced', {
         team: payload.team,
         consensusValue: payload.consensusValue,
-      });
-    });
-
-    // Phase 45-03: estimation:discussion_started bridge removed (no client
-    // listener and no schema declaration).
-
-    this.eventBus.on('estimation:discussion_timer_started', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:discussion_timer_started', {
-        durationMs: payload.durationMs,
-        endsAt: payload.endsAt,
       });
     });
 
@@ -342,26 +302,6 @@ export class ClientEventEmitter {
     this.eventBus.on('combat:modifier_updated', (payload) => {
       this.emitToLobby(payload.lobbyId, 'combat:modifier_updated', {
         modifier: payload.modifier,
-      });
-    });
-
-    this.eventBus.on('combat:countdown_started', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'combat:countdown_started', {
-        durationSeconds: payload.durationSeconds,
-        startedAt: payload.startedAt,
-      });
-    });
-
-    this.eventBus.on('combat:countdown_tick', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'combat:countdown_tick', {
-        remainingSeconds: payload.remainingSeconds,
-        multiplier: payload.multiplier,
-      });
-    });
-
-    this.eventBus.on('combat:countdown_complete', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'combat:countdown_complete', {
-        finalMultiplier: payload.finalMultiplier,
       });
     });
 
@@ -521,14 +461,6 @@ export class ClientEventEmitter {
       });
     });
 
-    this.eventBus.on('combo:consensus_ultimate', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'combo:consensus_ultimate', {
-        damage: payload.damage,
-        damageMultiplier: payload.damageMultiplier,
-        votingDurationMs: payload.votingDurationMs,
-      });
-    });
-
     // =============================================================================
     // Item Events
     // =============================================================================
@@ -671,12 +603,7 @@ const _BRIDGE_COVERAGE = {
   'session:team_changed': true,
   'estimation:vote_cast': true,
   'estimation:consensus_reached': true,
-  'estimation:timer_started': true,
-  'estimation:timer_paused': true,
-  'estimation:timer_resumed': true,
-  'estimation:timer_expired': true,
   'estimation:estimate_forced': true,
-  'estimation:discussion_timer_started': true,
   'estimation:discussion_ended': true,
   'combat:boss_damaged': true,
   'combat:boss_healed': true,
@@ -693,9 +620,6 @@ const _BRIDGE_COVERAGE = {
   'combat:player_healed': true,
   'combat:player_entered_battle': true,
   'combat:modifier_updated': true,
-  'combat:countdown_started': true,
-  'combat:countdown_tick': true,
-  'combat:countdown_complete': true,
   'combat:team_attack': true,
   'combat:minion_spawned': true,
   'combat:minion_attack': true,
@@ -710,7 +634,6 @@ const _BRIDGE_COVERAGE = {
   'ability:cooldown_started': true,
   'ability:effect_applied': true,
   'combo:triggered': true,
-  'combo:consensus_ultimate': true,
   'item:awarded': true,
   'item:used': true,
   'item:effect_applied': true,

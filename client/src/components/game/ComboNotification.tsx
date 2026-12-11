@@ -36,9 +36,7 @@ export function ComboNotification() {
     >
       <div className={`
         px-8 py-4 rounded-xl text-center min-w-[250px]
-        ${displayCombo.isConsensusUltimate
-          ? 'bg-gradient-to-br from-purple-600 via-violet-500 to-indigo-600 border-2 border-yellow-400 shadow-[0_0_30px_rgba(168,85,247,0.6)]'
-          : 'bg-gradient-to-br from-amber-700 via-yellow-600 to-amber-500 border-2 border-yellow-300 shadow-[0_0_20px_rgba(245,158,11,0.5)]'}
+        bg-gradient-to-br from-amber-700 via-yellow-600 to-amber-500 border-2 border-yellow-300 shadow-[0_0_20px_rgba(245,158,11,0.5)]
       `}>
         {/* Combo name */}
         <div className="text-2xl font-bold text-white drop-shadow-lg tracking-wide">
@@ -55,13 +53,6 @@ export function ComboNotification() {
             {displayCombo.damageMultiplier.toFixed(1)}x
           </span>
         </div>
-
-        {/* Consensus ultimate extra info */}
-        {displayCombo.isConsensusUltimate && displayCombo.votingDurationMs && (
-          <div className="mt-1 text-sm text-purple-200">
-            Team voted in {(displayCombo.votingDurationMs / 1000).toFixed(1)}s
-          </div>
-        )}
       </div>
     </div>
   );

@@ -452,13 +452,8 @@ export interface ServerToClientEvents {
   'estimation:vote_cast': (data: Sequenced<{ playerId: string; team: TeamType; hasVoted: boolean }>) => void;
   'estimation:votes_revealed': (data: Sequenced<{ votes: Record<string, number | '?'>; team: TeamType }>) => void;
   'estimation:consensus_reached': (data: Sequenced<{ team: TeamType; consensusValue: number }>) => void;
-  'estimation:timer_started': (data: Sequenced<{ team: TeamType; endsAt: number; durationMs: number }>) => void;
-  'estimation:timer_paused': (data: Sequenced<{ team: TeamType; remainingMs: number }>) => void;
-  'estimation:timer_resumed': (data: Sequenced<{ team: TeamType; endsAt: number }>) => void;
-  'estimation:timer_expired': (data: Sequenced<{ team: TeamType; votedCount: number; eligibleCount: number }>) => void;
   'estimation:estimate_forced': (data: Sequenced<{ team: TeamType; consensusValue: number }>) => void;
-  'estimation:discussion_timer_started': (data: Sequenced<{ durationMs: number; endsAt: number }>) => void;
-  'estimation:discussion_ended': (data: Sequenced<{ reason: string; finalEstimate: number }>) => void;
+  'estimation:discussion_ended': (data: Sequenced<{ reason: 'consensus' | 'host_finalized'; finalEstimate: number }>) => void;
   // Phase 42-02b: Per-vote update during discussion phase (replaces lobby_updated for site websocket.ts:959).
   'estimation:discussion_vote_updated': (data: Sequenced<{ playerId: string; score: number | string }>) => void;
 
@@ -478,9 +473,6 @@ export interface ServerToClientEvents {
   'combat:player_healed': (data: Sequenced<{ playerId: string; healerId: string; healAmount: number; newHp: number }>) => void;
   'combat:player_entered_battle': (data: Sequenced<{ playerId: string }>) => void;
   'combat:modifier_updated': (data: Sequenced<{ modifier: number }>) => void;
-  'combat:countdown_started': (data: Sequenced<{ durationSeconds: number; startedAt: number }>) => void;
-  'combat:countdown_tick': (data: Sequenced<{ remainingSeconds: number; multiplier: number }>) => void;
-  'combat:countdown_complete': (data: Sequenced<{ finalMultiplier: number }>) => void;
   'combat:team_attack': (data: Sequenced<{ damage: number; multiplier: number; newBossHp: number }>) => void;
   'combat:minion_spawned': (data: Sequenced<{ playerId: string; avatar: AvatarClass; hp: number; maxHp: number }>) => void;
   'combat:minion_attack': (data: Sequenced<{ minionPlayerId: string; targetId: string; damage: number; attackType: string }>) => void;
@@ -565,12 +557,6 @@ export interface ServerToClientEvents {
     damage: number;
     damageMultiplier: number;
     visualEffect: string;
-  }>) => void;
-
-  'combo:consensus_ultimate': (data: Sequenced<{
-    damage: number;
-    damageMultiplier: number;
-    votingDurationMs: number;
   }>) => void;
 
   // Item events

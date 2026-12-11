@@ -11,8 +11,6 @@ interface ActiveCombo {
   damage: number;
   damageMultiplier: number;
   visualEffect: string;
-  isConsensusUltimate: boolean;
-  votingDurationMs?: number; // Only for consensus ultimate
   timestamp: number; // When combo was received
 }
 
@@ -78,34 +76,14 @@ export function useComboSync() {
         damage: data.damage,
         damageMultiplier: data.damageMultiplier,
         visualEffect: data.visualEffect,
-        isConsensusUltimate: false,
-        timestamp: Date.now(),
-      });
-    };
-
-    const handleConsensusUltimate = (data: {
-      damage: number;
-      damageMultiplier: number;
-      votingDurationMs: number;
-    }) => {
-      useComboState.getState().showCombo({
-        comboId: 'consensus_ultimate',
-        comboName: 'Consensus Ultimate',
-        damage: data.damage,
-        damageMultiplier: data.damageMultiplier,
-        visualEffect: 'consensus_blast',
-        isConsensusUltimate: true,
-        votingDurationMs: data.votingDurationMs,
         timestamp: Date.now(),
       });
     };
 
     socket.on('combo:triggered', handleComboTriggered);
-    socket.on('combo:consensus_ultimate', handleConsensusUltimate);
 
     return () => {
       socket.off('combo:triggered', handleComboTriggered);
-      socket.off('combo:consensus_ultimate', handleConsensusUltimate);
     };
   }, [socket, showCombo]);
 }

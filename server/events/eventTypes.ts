@@ -28,7 +28,6 @@ import type {
 } from '../../shared/abilityTypes';
 import type {
   ComboTriggeredPayload as ComboTriggeredPayloadImport,
-  ConsensusUltimatePayload as ConsensusUltimatePayloadImport,
 } from '../../shared/comboTypes';
 import type {
   ItemAwardedPayload as ItemAwardedPayloadImport,
@@ -46,7 +45,6 @@ export type AbilityEffectAppliedPayload = AbilityEffectAppliedPayloadImport;
 
 // Re-export combo types for server event usage
 export type ComboTriggeredPayload = ComboTriggeredPayloadImport;
-export type ConsensusUltimatePayload = ConsensusUltimatePayloadImport;
 
 // Re-export item types for server event usage
 export type ItemAwardedPayload = ItemAwardedPayloadImport;
@@ -163,63 +161,11 @@ export interface EstimationFullConsensusReachedPayload {
   ticketId: string;
 }
 
-/** Emitted when voting begins for a ticket */
-export interface EstimationVotingStartedPayload {
-  lobbyId: string;
-  ticketId: string;
-}
-
 /** Emitted when voting timer expires before all votes are in */
 export interface EstimationVotingTimeoutPayload {
   lobbyId: string;
   submittedCount: number;
   totalCount: number;
-}
-
-/** Emitted when voting timer starts for a team */
-export interface EstimationTimerStartedPayload {
-  lobbyId: string;
-  team: TeamType;
-  durationMs: number;
-  startedAt: number;
-}
-
-/** Emitted when host pauses the voting timer */
-export interface EstimationTimerPausedPayload {
-  lobbyId: string;
-  team: TeamType;
-  remainingMs: number;
-  pausedBy: string;
-}
-
-/** Emitted when host resumes the voting timer */
-export interface EstimationTimerResumedPayload {
-  lobbyId: string;
-  team: TeamType;
-  remainingMs: number;
-  resumedBy: string;
-}
-
-/** Emitted when host extends the voting timer */
-export interface EstimationTimerExtendedPayload {
-  lobbyId: string;
-  team: TeamType;
-  additionalMs: number;
-  extendedBy: string;
-}
-
-/** Emitted when voting timer expires */
-export interface EstimationTimerExpiredPayload {
-  lobbyId: string;
-  team: TeamType;
-  votedCount: number;
-  eligibleCount: number;
-}
-
-/** Emitted when discussion phase starts for a team */
-export interface EstimationDiscussionStartedPayload {
-  lobbyId: string;
-  team: TeamType;
 }
 
 /** Emitted when host forces an estimate */
@@ -231,17 +177,10 @@ export interface EstimationEstimateForcedPayload {
   wasTied: boolean;
 }
 
-/** Emitted when discussion phase timer starts */
-export interface EstimationDiscussionTimerStartedPayload {
-  lobbyId: string;
-  durationMs: number;
-  endsAt: number;
-}
-
 /** Emitted when discussion phase ends */
 export interface EstimationDiscussionEndedPayload {
   lobbyId: string;
-  reason: 'consensus' | 'host_finalized' | 'timer_expired';
+  reason: 'consensus' | 'host_finalized';
   finalEstimate: number;
 }
 
@@ -386,26 +325,6 @@ export interface CombatPlayerHealedPayload {
   newHealth: number;
 }
 
-/** Emitted when countdown timer starts after all players voted */
-export interface CombatCountdownStartedPayload {
-  lobbyId: string;
-  durationSeconds: number;
-  startedAt: number;
-}
-
-/** Emitted every second during countdown */
-export interface CombatCountdownTickPayload {
-  lobbyId: string;
-  remainingSeconds: number;
-  multiplier: number;
-}
-
-/** Emitted when countdown reaches zero */
-export interface CombatCountdownCompletePayload {
-  lobbyId: string;
-  finalMultiplier: number;
-}
-
 /** Emitted when coordinated team attack lands */
 export interface CombatTeamAttackPayload {
   lobbyId: string;
@@ -471,11 +390,6 @@ export interface CombatMinionKilledPayload {
   respawnInSeconds: number;
 }
 
-/** Emitted when battle phase completes (team attack landed or boss defeated) */
-export interface CombatBattleCompletePayload {
-  lobbyId: string;
-}
-
 /** Emitted when boss crosses HP phase threshold */
 export interface CombatBossPhaseTransitionPayload {
   lobbyId: string;
@@ -531,16 +445,8 @@ export interface DomainEventMap {
   'estimation:consensus_reached': EstimationConsensusReachedPayload;
   'estimation:team_consensus_reached': EstimationTeamConsensusReachedPayload;
   'estimation:full_consensus_reached': EstimationFullConsensusReachedPayload;
-  'estimation:voting_started': EstimationVotingStartedPayload;
   'estimation:voting_timeout': EstimationVotingTimeoutPayload;
-  'estimation:timer_started': EstimationTimerStartedPayload;
-  'estimation:timer_paused': EstimationTimerPausedPayload;
-  'estimation:timer_resumed': EstimationTimerResumedPayload;
-  'estimation:timer_extended': EstimationTimerExtendedPayload;
-  'estimation:timer_expired': EstimationTimerExpiredPayload;
-  'estimation:discussion_started': EstimationDiscussionStartedPayload;
   'estimation:estimate_forced': EstimationEstimateForcedPayload;
-  'estimation:discussion_timer_started': EstimationDiscussionTimerStartedPayload;
   'estimation:discussion_ended': EstimationDiscussionEndedPayload;
 
   // Combat events
@@ -562,16 +468,12 @@ export interface DomainEventMap {
   'combat:player_permanently_downed': CombatPlayerPermanentlyDownedPayload;
   'combat:cleanup_complete': CombatCleanupCompletePayload;
   'combat:player_healed': CombatPlayerHealedPayload;
-  'combat:countdown_started': CombatCountdownStartedPayload;
-  'combat:countdown_tick': CombatCountdownTickPayload;
-  'combat:countdown_complete': CombatCountdownCompletePayload;
   'combat:team_attack': CombatTeamAttackPayload;
   'combat:minion_spawned': CombatMinionSpawnedPayload;
   'combat:minion_attack': CombatMinionAttackPayload;
   'combat:minion_heal_boss': CombatMinionHealBossPayload;
   'combat:minion_damaged': CombatMinionDamagedPayload;
   'combat:minion_killed': CombatMinionKilledPayload;
-  'combat:battle_complete': CombatBattleCompletePayload;
   'combat:boss_phase_transition': CombatBossPhaseTransitionPayload;
   'combat:shield_absorbed': CombatShieldAbsorbedPayload;
 
@@ -590,7 +492,6 @@ export interface DomainEventMap {
 
   // Combo events
   'combo:triggered': ComboTriggeredPayload;
-  'combo:consensus_ultimate': ConsensusUltimatePayload;
 
   // Item events
   'item:awarded': ItemAwardedPayload;

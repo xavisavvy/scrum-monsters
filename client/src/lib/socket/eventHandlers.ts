@@ -2,7 +2,7 @@ import { Socket } from 'socket.io-client';
 import { useEventSync } from '../stores/useEventSync';
 import { useGameState } from '../stores/useGameState';
 import { useAudio } from '../stores/useAudio';
-import { Lobby, Player, Boss, TeamType, AvatarClass, GamePhase, TimerState, JiraTicket, TimerSettings, JiraSettings, EstimationSettings, ServerToClientEvents, ClientToServerEvents } from '@shared/gameEvents';
+import { Lobby, Player, Boss, TeamType, AvatarClass, GamePhase, JiraTicket, TimerSettings, JiraSettings, EstimationSettings, ServerToClientEvents, ClientToServerEvents } from '@shared/gameEvents';
 import { registerSyncedLobbyHandler, registerSyncedHandler, teardownSyncedHandlers } from './eventHandlerUtils';
 
 // Phase 45-05: typed socket so payload shapes are inferred from the
@@ -313,70 +313,10 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     useEventSync.getState().handleEvent('estimation:estimate_forced', data, socket);
   });
 
-  registerSyncedLobbyHandler(socket, 'estimation:timer_started', (data, lobby) => {
-    // Bridge sends {endsAt, durationMs} but not startedAt; derive it.
-    const timerState: TimerState = {
-      startedAt: data.endsAt - data.durationMs,
-      durationMs: data.durationMs,
-      isActive: true
-    };
-    return { ...lobby, currentTimer: timerState };
-  });
-
-  registerSyncedLobbyHandler(socket, 'estimation:timer_paused', (data, lobby) => {
-    if (!lobby.currentTimer) return null;
-    return {
-      ...lobby,
-      currentTimer: {
-        ...lobby.currentTimer,
-        isActive: false
-      }
-    };
-  });
-
-  registerSyncedLobbyHandler(socket, 'estimation:timer_resumed', (data, lobby) => {
-    // Resume payload carries only endsAt; recompute the local timer
-    // anchor at "now" for the remaining duration so countdown UIs
-    // computing (Date.now() - startedAt) stay finite.
-    const now = Date.now();
-    const timerState: TimerState = {
-      startedAt: now,
-      durationMs: Math.max(0, data.endsAt - now),
-      isActive: true
-    };
-    return { ...lobby, currentTimer: timerState };
-  });
-
-  registerSyncedLobbyHandler(socket, 'estimation:timer_expired', (_data, lobby) => ({
-    ...lobby,
-    currentTimer: undefined
-  }));
-
-  // NON-STANDARD: setDiscussionTimer (not setLobby)
-  socket.on('estimation:discussion_timer_started', (data) => {
-    const { handleEvent } = useEventSync.getState();
-    const processed = handleEvent('estimation:discussion_timer_started', data, socket);
-
-    if (processed) {
-      const { setDiscussionTimer } = useGameState.getState();
-      setDiscussionTimer({
-        active: true,
-        endsAt: data.endsAt,
-        durationMs: data.durationMs,
-      });
-    }
-  });
-
-  // NON-STANDARD: setDiscussionTimer (not setLobby)
+  // NON-STANDARD: seq-guard only, NO state update. The phase transition and
+  // completedTickets arrive on session:phase_changed.
   socket.on('estimation:discussion_ended', (data) => {
-    const { handleEvent } = useEventSync.getState();
-    const processed = handleEvent('estimation:discussion_ended', data, socket);
-
-    if (processed) {
-      const { setDiscussionTimer } = useGameState.getState();
-      setDiscussionTimer(null);
-      // Phase transition is handled by session:phase_changed event.
-    }
+    useEventSync.getState().handleEvent('estimation:discussion_ended', data, socket);
   });
 
   // MIXED: setLobby (players + teams) + setPlayer
@@ -582,57 +522,6 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     battleModifier: data.modifier
   }));
 
-  // NON-STANDARD: setCountdown (not setLobby)
-  socket.on('combat:countdown_started', (data) => {
-    const { handleEvent } = useEventSync.getState();
-    const processed = handleEvent('combat:countdown_started', data, socket);
-
-    if (processed) {
-      const { setCountdown } = useGameState.getState();
-      setCountdown({
-        active: true,
-        remainingSeconds: data.durationSeconds,
-        multiplier: 3.0,
-      });
-    }
-  });
-
-  // NON-STANDARD: setCountdown (not setLobby)
-  socket.on('combat:countdown_tick', (data) => {
-    const { handleEvent } = useEventSync.getState();
-    const processed = handleEvent('combat:countdown_tick', data, socket);
-
-    if (processed) {
-      const { setCountdown } = useGameState.getState();
-      setCountdown({
-        active: true,
-        remainingSeconds: data.remainingSeconds,
-        multiplier: data.multiplier,
-      });
-    }
-  });
-
-  // NON-STANDARD: setCountdown + setTimeout
-  socket.on('combat:countdown_complete', (data) => {
-    const { handleEvent } = useEventSync.getState();
-    const processed = handleEvent('combat:countdown_complete', data, socket);
-
-    if (processed) {
-      const { setCountdown } = useGameState.getState();
-      // Keep countdown visible briefly for team attack animation
-      setCountdown({
-        active: false,
-        remainingSeconds: 0,
-        multiplier: data.finalMultiplier,
-      });
-
-      // Clear after animation
-      setTimeout(() => {
-        useGameState.getState().setCountdown(null);
-      }, 2000);
-    }
-  });
-
   // MIXED: setBoss only (no setLobby)
   registerSyncedHandler(socket, 'combat:team_attack', (data) => {
     const { currentBoss, setBoss } = useGameState.getState();
@@ -837,11 +726,7 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('session:player_joined');
   socket.off('estimation:consensus_reached');
   socket.off('estimation:estimate_forced');
-  socket.off('estimation:discussion_timer_started');
   socket.off('estimation:discussion_ended');
-  socket.off('combat:countdown_started');
-  socket.off('combat:countdown_tick');
-  socket.off('combat:countdown_complete');
   socket.off('combat:boss_telegraph');
   socket.off('combat:boss_enraged');
   socket.off('combat:boss_phase_transition');

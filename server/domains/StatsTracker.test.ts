@@ -67,31 +67,6 @@ describe('StatsTracker', () => {
       expect(summary!.totalVotes).toBe(1);
     });
 
-    it('handleVoteCast tracks voting speed when votingStartedAt provided', () => {
-      // First emit voting_started to establish baseline
-      const votingStartedAt = Date.now() - 5000; // 5 seconds ago
-      eventBus.emit('estimation:voting_started', {
-        lobbyId: 'lobby1',
-        ticketId: 'ticket1',
-      });
-
-      // Manually set the voting start time (simulating what voting_started would do)
-      (tracker as any).votingStartTimes.set('lobby1', votingStartedAt);
-
-      // Then emit vote_cast
-      eventBus.emit('estimation:vote_cast', {
-        lobbyId: 'lobby1',
-        playerId: 'player1',
-        vote: 5,
-        team: 'developers',
-      });
-
-      const summary = tracker.getSessionSummary('lobby1', 'player1');
-      expect(summary).toBeDefined();
-      expect(summary!.averageVotingSpeedMs).toBeGreaterThan(4000); // Should be ~5000ms
-      expect(summary!.averageVotingSpeedMs).toBeLessThan(6000);
-    });
-
     it('handleVoteCast calls persistStat for totalVotes', () => {
       eventBus.emit('estimation:vote_cast', {
         lobbyId: 'lobby1',

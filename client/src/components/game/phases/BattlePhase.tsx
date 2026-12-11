@@ -2,7 +2,6 @@ import React from 'react';
 import { PhaseContainer } from './PhaseContainer';
 import { PhaseComponentProps } from './index';
 import { ScoreSubmission } from '@/components/game/ScoreSubmission';
-import { CountdownOverlay } from '@/components/game/CountdownOverlay';
 import { MinionDisplay } from '@/components/game/MinionDisplay';
 import { XPBar } from '@/components/game/XPBar';
 import { FloatingXPManager } from '@/components/game/FloatingXPManager';
@@ -115,8 +114,6 @@ export function BattlePhase({
 
       {/* Tier-up toast - Bottom-right corner, defers to level-up celebration */}
       <TierUpToast />
-
-      <CountdownOverlay />
     </>
   );
 }

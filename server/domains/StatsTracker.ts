@@ -20,7 +20,6 @@ import { dbLogger } from '../logger.js';
 import type {
   EstimationVoteCastPayload,
   EstimationFullConsensusReachedPayload,
-  EstimationVotingStartedPayload,
   CombatBossDamagedPayload,
   CombatBossDefeatedPayload,
   CombatPlayerRevivedPayload,
@@ -39,14 +38,6 @@ export interface StatsTrackerDeps {
 }
 
 /**
- * Voting speed accumulator for calculating running averages
- */
-interface VotingSpeedAccumulator {
-  totalMs: number;
-  count: number;
-}
-
-/**
  * StatsTracker manages lifetime statistics and session summaries
  */
 export class StatsTracker {
@@ -56,12 +47,6 @@ export class StatsTracker {
 
   // State: Map<lobbyId, Map<playerId, SessionSummary>>
   private sessionStats = new Map<string, Map<string, SessionSummary>>();
-
-  // Voting speed tracking: Map<lobbyId, Map<playerId, VotingSpeedAccumulator>>
-  private votingSpeedAccumulator = new Map<string, Map<string, VotingSpeedAccumulator>>();
-
-  // Track voting start times per lobby for speed calculation
-  private votingStartTimes = new Map<string, number>();
 
   // Track voters per lobby for consensus events
   private lobbyVoters = new Map<string, Set<string>>();
@@ -80,7 +65,6 @@ export class StatsTracker {
    */
   private setupEventSubscriptions(): void {
     // Estimation events
-    this.eventBus.on('estimation:voting_started', this.handleVotingStarted.bind(this));
     this.eventBus.on('estimation:vote_cast', this.handleVoteCast.bind(this));
     this.eventBus.on('estimation:full_consensus_reached', this.handleConsensus.bind(this));
 
@@ -96,14 +80,7 @@ export class StatsTracker {
   }
 
   /**
-   * Handle voting started event - record timestamp for voting speed calculation
-   */
-  private handleVotingStarted(payload: EstimationVotingStartedPayload): void {
-    this.votingStartTimes.set(payload.lobbyId, Date.now());
-  }
-
-  /**
-   * Handle vote cast event - increment totalVotes, track voting speed
+   * Handle vote cast event - increment totalVotes
    */
   private handleVoteCast(payload: EstimationVoteCastPayload): void {
     const { lobbyId, playerId } = payload;
@@ -121,31 +98,6 @@ export class StatsTracker {
       this.lobbyVoters.set(lobbyId, voters);
     }
     voters.add(playerId);
-
-    // Track voting speed if we have a start time
-    const votingStartedAt = this.votingStartTimes.get(lobbyId);
-    if (votingStartedAt !== undefined) {
-      const votingDuration = Date.now() - votingStartedAt;
-
-      // Get or create speed accumulator
-      let lobbyAccumulators = this.votingSpeedAccumulator.get(lobbyId);
-      if (!lobbyAccumulators) {
-        lobbyAccumulators = new Map();
-        this.votingSpeedAccumulator.set(lobbyId, lobbyAccumulators);
-      }
-
-      let accumulator = lobbyAccumulators.get(playerId);
-      if (!accumulator) {
-        accumulator = { totalMs: 0, count: 0 };
-        lobbyAccumulators.set(playerId, accumulator);
-      }
-
-      accumulator.totalMs += votingDuration;
-      accumulator.count++;
-
-      // Update average voting speed in session summary
-      summary.averageVotingSpeedMs = Math.floor(accumulator.totalMs / accumulator.count);
-    }
 
     // Fire-and-forget: persist totalVotes increment
     this.persistStat(lobbyId, playerId, 'totalVotes', 1).catch(() => {
@@ -255,7 +207,8 @@ export class StatsTracker {
       return;
     }
 
-    // For each player, compute final consensusRate and averageVotingSpeedMs
+    // For each player, compute final consensusRate. averageVotingSpeedMs stays
+    // at its default: nothing marks when voting starts.
     for (const [playerId, summary] of lobbyStats.entries()) {
       // Calculate consensus rate
       let consensusRate = 0;
@@ -330,8 +283,6 @@ export class StatsTracker {
    */
   cleanupLobby(lobbyId: string): void {
     this.sessionStats.delete(lobbyId);
-    this.votingSpeedAccumulator.delete(lobbyId);
-    this.votingStartTimes.delete(lobbyId);
     this.lobbyVoters.delete(lobbyId);
   }
 

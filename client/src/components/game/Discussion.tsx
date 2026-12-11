@@ -37,10 +37,9 @@ function VoteTally({ players, teamLabel }: { players: PlayerWithScore[]; teamLab
 }
 
 export function Discussion() {
-  const { currentLobby, currentPlayer, discussionTimer } = useGameState();
+  const { currentLobby, currentPlayer } = useGameState();
   const { emit, socket } = useWebSocket();
   const [selectedScore, setSelectedScore] = useState<number | '?' | null>(null);
-  const [remainingSeconds, setRemainingSeconds] = useState(0);
 
   // Auto-select current player's score when component mounts
   useEffect(() => {
@@ -48,23 +47,6 @@ export function Discussion() {
       setSelectedScore(currentPlayer.currentScore);
     }
   }, [currentPlayer?.currentScore]);
-
-  // Timer countdown effect
-  useEffect(() => {
-    if (!discussionTimer?.active) {
-      setRemainingSeconds(0);
-      return;
-    }
-
-    const updateRemaining = () => {
-      const remaining = Math.max(0, Math.floor((discussionTimer.endsAt - Date.now()) / 1000));
-      setRemainingSeconds(remaining);
-    };
-
-    updateRemaining();
-    const interval = setInterval(updateRemaining, 1000);
-    return () => clearInterval(interval);
-  }, [discussionTimer]);
 
   const handleUpdateVote = () => {
     if (selectedScore === null || !currentPlayer || currentPlayer.team === 'spectators') return;
@@ -124,11 +106,6 @@ export function Discussion() {
       // Only values the server accepts, should a deck and the server drift apart.
       .filter(({ estimate }) => isValidEstimationScore(estimate, currentLobby.estimationSettings));
 
-  // Format timer display
-  const timerDisplay = remainingSeconds > 0
-    ? `${Math.floor(remainingSeconds / 60)}:${(remainingSeconds % 60).toString().padStart(2, '0')}`
-    : null;
-
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Current Ticket */}
@@ -155,16 +132,6 @@ export function Discussion() {
       {/* Discussion Status */}
       <RetroCard title="Team Discussion">
         <div className="space-y-4">
-          {/* Timer Display */}
-          {timerDisplay && discussionTimer?.active && (
-            <div className="text-center">
-              <div className="text-3xl font-mono font-bold text-yellow-400">
-                {timerDisplay}
-              </div>
-              <p className="text-xs text-gray-400">Time Remaining</p>
-            </div>
-          )}
-
           <div className="text-center">
             {hasConsensus ? (
               <div className="space-y-3">
@@ -197,8 +164,7 @@ export function Discussion() {
           </div>
 
           {/* Host Finalize Estimate Buttons: the host's way out of a discussion
-              the teams can't settle. Not tied to the discussion timer, which
-              the live flow does not start (UAT lead G7J5W0). */}
+              the teams can't settle (UAT lead G7J5W0). */}
           {isHost && !hasConsensus && (
             <div className="mt-4 border-t border-gray-700 pt-4">
               <div className="text-sm text-gray-400 mb-2 text-center">
