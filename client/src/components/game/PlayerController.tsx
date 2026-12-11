@@ -8,6 +8,8 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
 import { AvatarClass } from '@/lib/gameTypes';
 import type { RingAttack, RingAttackProjectile } from '@shared/gameEvents';
+import { AVATAR_CLASSES } from '@shared/gameEvents';
+import { DownedOverlay } from './DownedOverlay';
 import { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import { useViewport, worldToPercent, percentToWorld } from '@/lib/hooks/useViewport';
 import { useIsMobile } from '@/hooks/use-is-mobile';
@@ -621,12 +623,15 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       return;
     }
     
-    // OTHER CLASSES: Check for nearby downed players to revive
-    const nearestDowned = findNearestDownedPlayer();
-    if (nearestDowned) {
-      emit('revive_start', { targetId: nearestDowned.id });
-      if (playHit) playHit();
-      return;
+    // Bard and Paladin revive through revive_start. Non-healers skip it because the
+    // server always refuses them (UAT 2026-12-10); their Q stays the special attack.
+    if (AVATAR_CLASSES[avatarClass]?.role === 'healer') {
+      const nearestDowned = findNearestDownedPlayer();
+      if (nearestDowned) {
+        emit('revive_start', { targetId: nearestDowned.id });
+        if (playHit) playHit();
+        return;
+      }
     }
     
     // NO DOWNED PLAYERS NEARBY: Attack boss with special attack.
@@ -995,6 +1000,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
             isJumping={isJumping}
             jumpHeight={jumpHeight}
             isDead={false} // Could be tied to game state later
+            isDowned={!!currentLobby?.playerCombatStates?.[currentPlayer.id]?.isDowned}
             containerWidth={viewport.viewportWidth}
             containerHeight={viewport.viewportHeight}
             playerId={currentPlayer.id}
@@ -1002,6 +1008,10 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
             direction={currentDirection}
           />
         </div>
+      )}
+
+      {isActive && currentPlayer && currentLobby?.playerCombatStates?.[currentPlayer.id]?.isDowned && (
+        <DownedOverlay reviveEndsAt={currentLobby.playerCombatStates[currentPlayer.id].reviveEndsAt} />
       )}
 
       {/* Other players */}
@@ -1022,6 +1032,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
               onShoot={() => {}} // Other players don't shoot from here
               isJumping={false} // TODO: sync jumping state
               isDead={false}
+              isDowned={!!currentLobby.playerCombatStates?.[playerId]?.isDowned}
               containerWidth={viewport.viewportWidth}
               containerHeight={viewport.viewportHeight}
               playerId={playerId}

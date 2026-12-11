@@ -11,8 +11,13 @@ import { useGameState } from '@/lib/stores/useGameState';
 
 // ── Heavy dependency mocks ────────────────────────────────────────────────────
 
+// Records every PlayerCharacter prop set; data-downed mirrors isDowned.
+const characterRenders: any[] = [];
 vi.mock('./PlayerCharacter', () => ({
-  PlayerCharacter: () => <div data-testid="player-character" />,
+  PlayerCharacter: (props: any) => {
+    characterRenders.push(props);
+    return <div data-testid="player-character" data-player-id={props.playerId} data-downed={String(!!props.isDowned)} />;
+  },
 }));
 
 // Records every projectiles prop so tests can see what each ProjectileSystem draws.
@@ -632,6 +637,30 @@ describe('Q and spectator targeting find players where they are drawn', () => {
     unmount();
   });
 
+  it.each(['warrior', 'rogue'])('a %s\'s Q beside a downed teammate fires the special attack, not a revive', (avatar) => {
+    setup({ team: 'developers', avatar }, { downed: true });
+    const { unmount } = render(<PlayerController />);
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: BESIDE_ME } }); });
+
+    pressQ();
+
+    expect(emitted('revive_start')).toHaveLength(0);
+    expect(emitted('attack_boss')).toHaveLength(1);
+    unmount();
+  });
+
+  it('a Cleric\'s Q beside a downed teammate heals the party, not a revive', () => {
+    setup({ team: 'developers', avatar: 'cleric' }, { downed: true });
+    const { unmount } = render(<PlayerController />);
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: BESIDE_ME } }); });
+
+    pressQ();
+
+    expect(emitted('heal_party')).toHaveLength(1);
+    expect(emitted('revive_start')).toHaveLength(0);
+    unmount();
+  });
+
   it('Q attacks the boss when the downed teammate is far away', () => {
     setup({ team: 'developers', avatar: 'paladin' }, { downed: true });
     const { unmount } = render(<PlayerController />);
@@ -666,6 +695,67 @@ describe('Q and spectator targeting find players where they are drawn', () => {
 
     const drawn = projectileRenders.flat();
     expect(drawn.some((p: any) => p.targetX === 512 && p.targetY === 148)).toBe(true);
+    unmount();
+  });
+});
+
+
+describe('downed state is shown (UAT gap 2026-12-10)', () => {
+  function setupDowned(p1Downed: boolean, p2Downed: boolean) {
+    useGameState.setState({
+      currentPlayer: { id: 'p1', team: 'developers', avatar: 'warrior', name: 'Mira' } as any,
+      currentLobby: {
+        id: 'lobby1',
+        gamePhase: 'battle',
+        players: [
+          { id: 'p1', team: 'developers', avatar: 'warrior', name: 'Mira' },
+          { id: 'p2', team: 'qa', avatar: 'cleric', name: 'Preston' },
+        ],
+        playerPositions: {},
+        playerCombatStates: {
+          p1: { hp: p1Downed ? 0 : 100, maxHp: 100, isDowned: p1Downed, reviveEndsAt: Date.now() + 10000 },
+          p2: { hp: p2Downed ? 0 : 100, maxHp: 100, isDowned: p2Downed },
+        },
+      } as any,
+      addAttackAnimation: vi.fn(),
+    } as any);
+  }
+
+  beforeEach(() => {
+    mockEmit.mockClear();
+    socketHandlers.clear();
+    characterRenders.length = 0;
+    mockSocket = {
+      on: (ev: string, fn: (...args: any[]) => void) => { socketHandlers.set(ev, fn); },
+      off: vi.fn(),
+    };
+  });
+
+  afterEach(() => {
+    mockSocket = null;
+  });
+
+  it('renders the overlay for a downed local player and not otherwise', () => {
+    setupDowned(true, false);
+    const first = render(<PlayerController />);
+    expect(first.queryByTestId('downed-overlay')).not.toBeNull();
+    first.unmount();
+
+    setupDowned(false, false);
+    const second = render(<PlayerController />);
+    expect(second.queryByTestId('downed-overlay')).toBeNull();
+    second.unmount();
+  });
+
+  it('passes isDowned to the local and the remote PlayerCharacter', () => {
+    setupDowned(true, true);
+    const { container, unmount } = render(<PlayerController />);
+    act(() => { socketHandlers.get('players_pos')!({ positions: { p2: { x: 50, y: 50 } } }); });
+
+    const local = container.querySelector('[data-player-id="p1"]');
+    const remote = container.querySelector('[data-player-id="p2"]');
+    expect(local?.getAttribute('data-downed')).toBe('true');
+    expect(remote?.getAttribute('data-downed')).toBe('true');
     unmount();
   });
 });

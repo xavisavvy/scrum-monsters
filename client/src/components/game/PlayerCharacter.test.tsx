@@ -150,3 +150,39 @@ describe('MAINT-06 perf guardrail: scoped selectors prevent spurious re-renders'
     expect(healthBar?.style.width).toBe('70%');
   });
 });
+
+
+describe('downed marker (UAT gap 2026-12-10)', () => {
+  const props = {
+    avatarClass: 'warrior' as const,
+    playerName: 'Tester',
+    position: { x: 100, y: 100 },
+    onPositionChange: vi.fn(),
+    onShoot: vi.fn(),
+    isJumping: false,
+    isDead: false,
+    containerWidth: 800,
+    containerHeight: 600,
+    playerId: 'p1',
+  };
+
+  beforeEach(() => {
+    useGameState.setState({
+      currentLobby: { gamePhase: 'battle', playerCombatStates: { p1: { hp: 0, maxHp: 100 } } } as any,
+    });
+  });
+
+  it('shows a labelled marker when isDowned', () => {
+    const { getByTestId } = render(<PlayerCharacter {...props} isDowned />);
+    const marker = getByTestId('downed-marker');
+    expect(marker.getAttribute('aria-label')).toContain('Tester');
+    expect(marker.getAttribute('aria-label')).toContain('is down');
+  });
+
+  it('shows no marker when not downed', () => {
+    const { queryByTestId } = render(<PlayerCharacter {...props} />);
+    expect(queryByTestId('downed-marker')).toBeNull();
+    const again = render(<PlayerCharacter {...props} isDowned={false} />);
+    expect(again.queryByTestId('downed-marker')).toBeNull();
+  });
+});

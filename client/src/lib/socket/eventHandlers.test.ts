@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Boss, Lobby } from '@shared/gameEvents';
 import { setupEventHandlers, teardownEventHandlers } from './eventHandlers';
 import { teardownSyncedHandlers } from './eventHandlerUtils';
@@ -860,5 +860,57 @@ describe('sequenced events no listener sequences can\'t stall the lobby (UAT bug
     expect(useEventSync.getState().lastSeq).toBe(2);
     expect(voted('p1')).toBe(true);
     expect(plain).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('downed state carries the revive window (UAT gap 2026-12-10)', () => {
+  const T = new Date('2026-12-10T12:00:00Z').getTime();
+
+  beforeEach(() => {
+    useEventSync.getState().reset();
+    vi.useFakeTimers();
+    vi.setSystemTime(T);
+    useGameState.setState({
+      currentLobby: {
+        id: 'l1',
+        players: [],
+        playerCombatStates: { p2: { hp: 50, maxHp: 100, isDowned: false } },
+      } as any,
+      revivalSessions: {},
+      pendingDamageEvents: [],
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const state = () => useGameState.getState().currentLobby!.playerCombatStates.p2;
+
+  it('combat:player_downed stores reviveEndsAt from countdownSeconds', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    handlers.get('combat:player_downed')!({ playerId: 'p2', countdownSeconds: 10, seq: 1, timestamp: 0 });
+    expect(state().isDowned).toBe(true);
+    expect(state().reviveEndsAt).toBe(T + 10000);
+  });
+
+  it('combat:player_revived clears reviveEndsAt', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    handlers.get('combat:player_downed')!({ playerId: 'p2', countdownSeconds: 10, seq: 1, timestamp: 0 });
+    handlers.get('combat:player_revived')!({ playerId: 'p2', reviverId: 'p3', newHp: 40, seq: 2, timestamp: 0 });
+    expect(state().isDowned).toBe(false);
+    expect(state().reviveEndsAt).toBeUndefined();
+  });
+
+  it('combat:player_healed above 0 hp clears reviveEndsAt', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    handlers.get('combat:player_downed')!({ playerId: 'p2', countdownSeconds: 10, seq: 1, timestamp: 0 });
+    handlers.get('combat:player_healed')!({ playerId: 'p2', healerId: 'p3', healAmount: 30, newHp: 30, seq: 2, timestamp: 0 });
+    expect(state().isDowned).toBe(false);
+    expect(state().reviveEndsAt).toBeUndefined();
   });
 });
