@@ -36,6 +36,7 @@ interface PlayerCharacterProps {
   playerId?: string;
   isMoving?: boolean;
   direction?: SpriteDirection;
+  isDowned?: boolean;
 }
 
 
@@ -52,7 +53,8 @@ export const PlayerCharacter = memo(function PlayerCharacter({
   containerHeight,
   playerId,
   isMoving = false,
-  direction = 'down'
+  direction = 'down',
+  isDowned = false
 }: PlayerCharacterProps) {
   const [isDamaged, setIsDamaged] = useState(false);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
@@ -71,7 +73,7 @@ export const PlayerCharacter = memo(function PlayerCharacter({
 
   // Determine sprite animation based on character state
   const getSpriteAnimation = (): SpriteAnimation => {
-    if (isDead) return 'death';
+    if (isDead || isDowned) return 'death';
     if (isJumping) return 'victory'; // Use victory pose for jumping
     if (isMoving) return 'walk';
     return 'idle';
@@ -150,7 +152,9 @@ export const PlayerCharacter = memo(function PlayerCharacter({
     <div
       className="absolute pointer-events-auto cursor-crosshair"
       data-damaged={isDamaged ? 'true' : 'false'}
+      data-downed={isDowned ? 'true' : undefined}
       style={{
+        filter: isDowned ? 'grayscale(1)' : undefined,
         left: box.left,
         top: box.top,
         width: characterSize,
@@ -176,6 +180,18 @@ export const PlayerCharacter = memo(function PlayerCharacter({
         }}
       />
       
+      {isDowned && (
+        <div
+          data-testid="downed-marker"
+          role="img"
+          aria-label={`${playerName} is down`}
+          className="absolute -top-14 left-1/2 transform -translate-x-1/2 text-xs font-bold text-white bg-red-600 px-2 py-0.5 rounded-full whitespace-nowrap"
+          style={{ filter: 'none' }}
+        >
+          {'\u{1F480}'} DOWN
+        </div>
+      )}
+
       {/* Character Name Label */}
       <div 
         className="absolute -top-8 left-1/2 transform -translate-x-1/2 text-xs font-bold text-white bg-black bg-opacity-70 px-2 py-1 rounded whitespace-nowrap"

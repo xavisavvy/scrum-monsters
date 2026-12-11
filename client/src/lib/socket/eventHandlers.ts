@@ -479,13 +479,17 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     });
   });
 
+  // reviveEndsAt is the client's copy of the server's 10s down timer
+  // (CombatManager.DOWN_TIMER_MS). Expiry while still downed means out of the
+  // fight, because the server does not send a ghost event to the client.
   registerSyncedLobbyHandler(socket, 'combat:player_downed', (data, lobby) => ({
     ...lobby,
     playerCombatStates: {
       ...lobby.playerCombatStates,
       [data.playerId]: {
         ...lobby.playerCombatStates[data.playerId],
-        isDowned: true
+        isDowned: true,
+        reviveEndsAt: Date.now() + data.countdownSeconds * 1000
       }
     }
   }));
@@ -501,6 +505,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
           [data.playerId]: {
             ...currentLobby.playerCombatStates[data.playerId],
             isDowned: false,
+            reviveEndsAt: undefined,
             hp: data.newHp,
             revivedBy: data.reviverId
           }
@@ -555,6 +560,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
             hp: data.newHp,
             // If this heal restored a downed player above 0 hp, lift the flag.
             isDowned: data.newHp > 0 ? false : currentLobby.playerCombatStates[data.playerId]?.isDowned,
+            reviveEndsAt: data.newHp > 0 ? undefined : currentLobby.playerCombatStates[data.playerId]?.reviveEndsAt,
           },
         },
       };
