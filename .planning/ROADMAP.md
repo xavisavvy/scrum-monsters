@@ -135,8 +135,8 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 53-07-PLAN.md — Voting/completion cutover, deferred leave/switch/disconnect recheck, D-19 vote clear, assign_team emits team_changed
-- [ ] 53-08-PLAN.md — Client: countdown only in battle when enabled, timer_updated handler, switched-voter vote clear
+- [x] 53-07-PLAN.md — Voting/completion cutover, deferred leave/switch/disconnect recheck, D-19 vote clear, assign_team emits team_changed
+- [x] 53-08-PLAN.md — Client: countdown only in battle when enabled, timer_updated handler, switched-voter vote clear
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -319,7 +319,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 53. Estimation Extraction & Per-Ticket Timeout | 6/12 | In Progress|  |
+| 53. Estimation Extraction & Per-Ticket Timeout | 8/12 | In Progress|  |
 | 54. Ability-Effect Consumers & Fight Simulator | 0/TBD | Not started | - |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
