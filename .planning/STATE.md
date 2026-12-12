@@ -2,9 +2,10 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: ready_to_plan
-last_updated: "2026-12-12T05:40:52.684Z"
-last_activity: 2026-12-12
+status: planning
+stopped_at: Phase 53 context gathered
+last_updated: "2026-12-12T15:22:51.663Z"
+last_activity: 2026-12-11 — v6.1 roadmap created (10 phases, 55/55 requirements mapped)
 progress:
   total_phases: 10
   completed_phases: 0
@@ -81,9 +82,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-11
-Stopped at: v6.1 roadmap created, awaiting approval
-Resume file: None
+Last session: 2026-12-12T15:22:51.652Z
+Stopped at: Phase 53 context gathered
+Resume file: .planning/phases/53-estimation-extraction-per-ticket-timeout/53-CONTEXT.md
 Next action: /gsd:plan-phase 53
 
 ---
