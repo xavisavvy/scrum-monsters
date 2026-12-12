@@ -128,12 +128,67 @@ Which phases cover which requirements. Filled in during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| ESTM-01 | Phase 53 | Pending |
+| ESTM-02 | Phase 53 | Pending |
+| ESTM-03 | Phase 53 | Pending |
+| ESTM-04 | Phase 53 | Pending |
+| ESTM-05 | Phase 53 | Pending |
+| ESTM-06 | Phase 53 | Pending |
+| ABIL-05 | Phase 54 | Pending |
+| ABIL-06 | Phase 54 | Pending |
+| ABIL-07 | Phase 54 | Pending |
+| ABIL-08 | Phase 54 | Pending |
+| ABIL-09 | Phase 54 | Pending |
+| BAL-02 | Phase 54 | Pending |
+| FLOW-08 | Phase 55 | Pending |
+| FLOW-09 | Phase 55 | Pending |
+| SIMPLE-01 | Phase 56 | Pending |
+| SIMPLE-02 | Phase 56 | Pending |
+| SIMPLE-08 | Phase 56 | Pending |
+| SIMPLE-03 | Phase 57 | Pending |
+| SIMPLE-04 | Phase 57 | Pending |
+| SIMPLE-05 | Phase 57 | Pending |
+| SIMPLE-06 | Phase 57 | Pending |
+| SIMPLE-07 | Phase 57 | Pending |
+| SIMPLE-09 | Phase 57 | Pending |
+| SIMPLE-10 | Phase 57 | Pending |
+| SIMPLE-11 | Phase 57 | Pending |
+| THROW-01 | Phase 58 | Pending |
+| THROW-02 | Phase 58 | Pending |
+| THROW-03 | Phase 58 | Pending |
+| THROW-04 | Phase 58 | Pending |
+| THROW-05 | Phase 58 | Pending |
+| THROW-06 | Phase 58 | Pending |
+| THROW-07 | Phase 58 | Pending |
+| BOSS-07 | Phase 59 | Pending |
+| BOSS-08 | Phase 59 | Pending |
+| BOSS-09 | Phase 59 | Pending |
+| BOSS-10 | Phase 59 | Pending |
+| AVAT-02 | Phase 60 | Pending |
+| AVAT-03 | Phase 60 | Pending |
+| AVAT-04 | Phase 60 | Pending |
+| ITEM-05 | Phase 60 | Pending |
+| ITEM-06 | Phase 60 | Pending |
+| REAN-01 | Phase 61 | Pending |
+| REAN-02 | Phase 61 | Pending |
+| REAN-03 | Phase 61 | Pending |
+| REAN-04 | Phase 61 | Pending |
+| FIX-06 | Phase 62 | Pending |
+| FIX-07 | Phase 62 | Pending |
+| FIX-08 | Phase 62 | Pending |
+| FIX-09 | Phase 62 | Pending |
+| FIX-10 | Phase 62 | Pending |
+| FIX-11 | Phase 62 | Pending |
+| DEBT-05 | Phase 62 | Pending |
+| DEBT-06 | Phase 62 | Pending |
+| DEBT-07 | Phase 62 | Pending |
+| DEBT-08 | Phase 62 | Pending |
 
 **Coverage:**
 - v6.1 requirements: 55 total
-- Mapped to phases: 0
-- Unmapped: 55
+- Mapped to phases: 55
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-11*
-*Last updated: 2026-12-11 after milestone v6.1 scoping*
+*Last updated: 2026-12-11 after v6.1 roadmap creation (traceability filled)*

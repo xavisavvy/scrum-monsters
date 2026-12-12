@@ -2,11 +2,11 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: planning
+status: ready_to_plan
 last_updated: "2026-12-12T05:40:52.684Z"
 last_activity: 2026-12-12
 progress:
-  total_phases: 0
+  total_phases: 10
   completed_phases: 0
   total_plans: 0
   completed_plans: 0
@@ -20,14 +20,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-11)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Planning the next milestone
+**Current focus:** Phase 53 - Estimation Extraction & Per-Ticket Timeout
 
 ## Current Position
 
-Phase: Not started (defining requirements)
-Plan: —
-Status: Defining requirements
-Last activity: 2026-12-12 — Milestone v6.1 started
+Phase: 53 of 62 (Estimation Extraction & Per-Ticket Timeout)
+Plan: Not started
+Status: Ready to plan
+Progress: [..........] 0/10 phases (v6.1)
+Last activity: 2026-12-11 — v6.1 roadmap created (10 phases, 55/55 requirements mapped)
 
 ## Performance Metrics
 
@@ -49,6 +50,7 @@ Last activity: 2026-12-12 — Milestone v6.1 started
 | v4.0 Hosting & Deployment | 32-36 | 14 | Complete | 2026-03-11 |
 | v5.0 UX & Onboarding | 37-46 | 27 | Complete | 2026-06-17 |
 | v6.0 Maintainability & Extensibility | 47-52 | 26 | Complete | 2026-12-11 |
+| v6.1 Simple Mode & Content Expansion | 53-62 | TBD | In progress | - |
 
 ## Accumulated Context
 
@@ -80,10 +82,10 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 ## Session Continuity
 
 Last session: 2026-12-11
-Stopped at: v6.0 milestone archived
+Stopped at: v6.1 roadmap created, awaiting approval
 Resume file: None
-Next action: /gsd:new-milestone
+Next action: /gsd:plan-phase 53
 
 ---
 *State initialized: 2026-02-11*
-*Last updated: 2026-12-11 — v6.0 Maintainability & Extensibility shipped and archived*
+*Last updated: 2026-12-11 — v6.1 roadmap created*
