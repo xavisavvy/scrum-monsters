@@ -131,7 +131,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 53-06-PLAN.md — beginRound + guarded per-ticket voting timeout, no-vote re-arm, host timer length + clamp, timer_updated event
+- [x] 53-06-PLAN.md — beginRound + guarded per-ticket voting timeout, no-vote re-arm, host timer length + clamp, timer_updated event
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -319,7 +319,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 53. Estimation Extraction & Per-Ticket Timeout | 5/12 | In Progress|  |
+| 53. Estimation Extraction & Per-Ticket Timeout | 6/12 | In Progress|  |
 | 54. Ability-Effect Consumers & Fight Simulator | 0/TBD | Not started | - |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
