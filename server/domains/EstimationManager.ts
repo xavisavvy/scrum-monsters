@@ -249,7 +249,7 @@ export class EstimationManager {
     // Today's early return: a lobby without a boss or ticket never closes.
     if (!lobby || !lobby.boss || !lobby.currentTicket || lobby.gamePhase !== 'discussion') return false;
 
-    const { teamScores, agreedScore } = computeDiscussionAgreement(lobby, this.rounds.get(lobbyId)?.revealRoster);
+    const { teamScores, teamConsensus, agreedScore } = computeDiscussionAgreement(lobby, this.rounds.get(lobbyId)?.revealRoster);
 
     // Never close a ticket without points: CompletedTicket.storyPoints feeds the victory totals.
     const storyPoints = finalEstimate ?? agreedScore;
@@ -274,11 +274,12 @@ export class EstimationManager {
       teamBreakdown: {
         developers: {
           participated: devTeamExists && devScoreValues.length > 0,
-          consensusScore: devScoreValues.length > 0 ? devScoreValues[0] : undefined,
+          // D-22: the team's agreed number, undefined when the team split.
+          consensusScore: teamConsensus.developers.score,
         },
         qa: {
           participated: qaTeamExists && qaScoreValues.length > 0,
-          consensusScore: qaScoreValues.length > 0 ? qaScoreValues[0] : undefined,
+          consensusScore: teamConsensus.qa.score,
         },
       },
     };

@@ -799,6 +799,41 @@ describe('EstimationManager.closeTicket', () => {
     expect(ended?.[1]).toEqual({ lobbyId: 'LOBBY1', reason: 'host_finalized', finalEstimate: 3 });
   });
 
+  describe('teamBreakdown consensusScore (D-22)', () => {
+    it('is undefined for a split team and keeps the team that agreed', () => {
+      const lobby = discussionLobby({ dev1: 3, dev2: 5, qa: 3 });
+      const { manager } = makeDeps(lobby);
+      expect(manager.closeTicket('LOBBY1', 3)).toBe(true);
+      expect(lobby.completedTickets[0].storyPoints).toBe(3);
+      expect(lobby.completedTickets[0].teamBreakdown).toEqual({
+        developers: { participated: true, consensusScore: undefined },
+        qa: { participated: true, consensusScore: 3 },
+      });
+    });
+
+    it('records the agreed number for a unanimous team and an absent team as not participated', () => {
+      const lobby = discussionLobby({ dev1: 8, dev2: 8 });
+      lobby.teams.qa = [];
+      lobby.players = lobby.players.filter(p => p.team !== 'qa');
+      const { manager } = makeDeps(lobby);
+      expect(manager.closeTicket('LOBBY1')).toBe(true);
+      expect(lobby.completedTickets[0].teamBreakdown).toEqual({
+        developers: { participated: true, consensusScore: 8 },
+        qa: { participated: false, consensusScore: undefined },
+      });
+    });
+
+    it('all question marks: not participated, no score', () => {
+      const lobby = discussionLobby({ dev1: '?', dev2: '?', qa: '?' });
+      const { manager } = makeDeps(lobby);
+      expect(manager.closeTicket('LOBBY1', 3)).toBe(true);
+      expect(lobby.completedTickets[0].teamBreakdown).toEqual({
+        developers: { participated: false, consensusScore: undefined },
+        qa: { participated: false, consensusScore: undefined },
+      });
+    });
+  });
+
   it('closing the last ticket goes to victory with hasNext false', () => {
     const lobby = discussionLobby(undefined, 1);
     const { deps, manager } = makeDeps(lobby);
