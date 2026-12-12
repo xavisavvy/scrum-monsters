@@ -123,17 +123,24 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   registerSyncedHandler(socket, 'session:team_changed', (data) => {
     const { currentLobby, currentPlayer, setLobby, setPlayer } = useGameState.getState();
     if (currentLobby) {
+      // D-19: a voter who moves to Spectators before the reveal loses their vote
+      const clearVote =
+        data.newTeam === 'spectators' && currentLobby.gamePhase === 'battle';
+      const voteReset = clearVote
+        ? { hasSubmittedScore: false, currentScore: undefined }
+        : {};
+      const moved = currentLobby.players.find(p => p.id === data.playerId);
       const updatedLobby = {
         ...currentLobby,
         players: currentLobby.players.map(p =>
-          p.id === data.playerId ? { ...p, team: data.newTeam as TeamType } : p
+          p.id === data.playerId ? { ...p, ...voteReset, team: data.newTeam as TeamType } : p
         ),
         teams: {
           ...currentLobby.teams,
           [data.newTeam]: [
             ...(currentLobby.teams[data.newTeam as TeamType] || []),
-            currentLobby.players.find(p => p.id === data.playerId)!
-          ].filter(p => p),
+            moved ? { ...moved, ...voteReset } : undefined
+          ].filter((p): p is Player => !!p),
           [data.oldTeam]: currentLobby.teams[data.oldTeam as TeamType]?.filter(p => p.id !== data.playerId) || []
         }
       };
@@ -141,10 +148,15 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
 
       // Also update currentPlayer if this is for the current player
       if (currentPlayer && currentPlayer.id === data.playerId) {
-        setPlayer({ ...currentPlayer, team: data.newTeam as TeamType });
+        setPlayer({ ...currentPlayer, ...voteReset, team: data.newTeam as TeamType });
       }
     }
   });
+
+  // D-14: server re-armed the voting timer after a no-vote timeout (null clears it)
+  registerSyncedLobbyHandler(socket, 'estimation:timer_updated', (data) => ({
+    currentTimer: data.currentTimer ?? undefined,
+  }));
 
   // MIXED: setLobby + setPlayer
   registerSyncedHandler(socket, 'session:avatar_selected', (data) => {

@@ -6,7 +6,7 @@ export function TimerDisplay() {
   const [remainingTime, setRemainingTime] = useState<number | null>(null);
   
   useEffect(() => {
-    if (!currentLobby?.currentTimer?.isActive) {
+    if (!currentLobby?.currentTimer?.isActive || currentLobby.gamePhase !== 'battle') {
       setRemainingTime(null);
       return;
     }
@@ -29,9 +29,9 @@ export function TimerDisplay() {
     const interval = setInterval(updateTimer, 1000);
     
     return () => clearInterval(interval);
-  }, [currentLobby?.currentTimer]);
+  }, [currentLobby?.currentTimer, currentLobby?.gamePhase]);
   
-  if (!currentLobby?.timerSettings?.enabled || remainingTime === null) {
+  if (!currentLobby?.timerSettings?.enabled || currentLobby?.gamePhase !== 'battle' || remainingTime === null) {
     return null;
   }
   
@@ -42,6 +42,7 @@ export function TimerDisplay() {
   
   return (
     <div
+      data-testid="voting-timer"
       className={`
         fixed top-6 left-6 z-50 px-4 py-2 rounded-lg border-2 font-mono text-lg font-bold
         ${isCritical
