@@ -30,6 +30,9 @@ import { useProgression } from '@/lib/stores/useProgression';
 import { RotateDeviceOverlay } from './RotateDeviceOverlay';
 import { AbilityBar } from './AbilityBar';
 import { useAbilitySync } from '@/lib/stores/useAbilities';
+import { CountdownOverlay } from './CountdownOverlay';
+import { ComboNotification } from './ComboNotification';
+import { ItemBar } from './combat/ItemBar';
 
 export function BattleScreen() {
   const { currentLobby, addAttackAnimation, currentPlayer } = useGameState();
@@ -819,6 +822,22 @@ export function BattleScreen() {
           <AbilityBar />
         </div>
       )}
+
+      {/* Combat items (earned when a ticket closes); the server only accepts
+          them mid-battle */}
+      {currentLobby?.gamePhase === 'battle' && currentPlayer && currentPlayer.team !== 'spectators' && (
+        <div className="absolute top-72 left-6 z-40 pointer-events-auto" data-no-shoot>
+          <ItemBar />
+        </div>
+      )}
+
+      {/* LIMIT BREAK countdown, then combo and consensus-ultimate callouts
+          (later in the DOM, so they paint over the countdown's backdrop).
+          Both read their own stores and render nothing when idle. They sit
+          outside the phase switch so they survive the remount when consensus
+          moves the lobby on. */}
+      <CountdownOverlay />
+      <ComboNotification />
 
       {/* Team Competition Modal */}
       <TeamCompetitionModal

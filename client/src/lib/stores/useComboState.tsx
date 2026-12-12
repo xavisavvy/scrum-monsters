@@ -60,7 +60,8 @@ export const useComboState = create<ComboState>((set, get) => ({
  */
 export function useComboSync() {
   const socket = useWebSocket(state => state.socket);
-  const { showCombo } = useComboState();
+  // Select the action only, so combo state changes don't re-render the caller.
+  const showCombo = useComboState(state => state.showCombo);
 
   useEffect(() => {
     if (!socket) return;

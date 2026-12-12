@@ -3,6 +3,8 @@ import { useParams, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
+import { useItemSync, useItemStore } from '@/lib/stores/useItemStore';
+import { useComboSync } from '@/lib/stores/useComboState';
 import { useAudio } from '@/lib/stores/useAudio';
 import { LastLobbyStorage } from '@/lib/utils/lastLobbyStorage';
 import { clearSession } from '@/lib/utils/sessionStorage';
@@ -58,6 +60,18 @@ export default function GamePage() {
   } = useGameState();
 
   const { fadeOutMenuMusic } = useAudio();
+
+  // Item and combo listeners live here rather than in BattleScreen: that
+  // remounts on every phase change, and items are awarded at ticket close,
+  // right as the phase flips.
+  useItemSync();
+  useComboSync();
+
+  // Inventories are per lobby on the server; don't carry one into another lobby.
+  const currentLobbyId = currentLobby?.id;
+  useEffect(() => {
+    useItemStore.getState().resetInventory();
+  }, [currentLobbyId]);
 
   // Refs that mirror state used inside the socket-listener handlers. Handlers
   // read from these refs (not from the captured state values) so the listener

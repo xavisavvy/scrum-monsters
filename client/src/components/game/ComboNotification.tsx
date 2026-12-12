@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useComboState } from '@/lib/stores/useComboState';
+import { useGameState } from '@/lib/stores/useGameState';
 
 export function ComboNotification() {
   const activeCombo = useComboState(state => state.activeCombo);
   const dismissCombo = useComboState(state => state.dismissCombo);
+  // The consensus ultimate lands as the LIMIT BREAK countdown opens; sit above
+  // its centred number instead of under it.
+  const countdownShowing = useGameState(state => state.countdown !== null);
   const [visible, setVisible] = useState(false);
   const [displayCombo, setDisplayCombo] = useState<typeof activeCombo>(null);
 
@@ -30,7 +34,7 @@ export function ComboNotification() {
 
   return (
     <div
-      className={`fixed top-1/3 left-1/2 -translate-x-1/2 z-50 pointer-events-none
+      className={`fixed ${countdownShowing ? 'top-[8%]' : 'top-1/3'} left-1/2 -translate-x-1/2 z-50 pointer-events-none
         transition-all duration-500 ease-out
         ${visible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-75 -translate-y-4'}`}
     >

@@ -126,12 +126,16 @@ export const useItemStore = create<ItemStoreState>((set, get) => ({
 }));
 
 /**
- * Hook to sync item events from server
- * Should be called once in BattlePhase or similar component
+ * Hook to sync item events from server.
+ * Called once in GamePage: items are awarded when a ticket closes, which is
+ * also when BattleScreen remounts, so the listener must outlive it.
  */
 export function useItemSync() {
   const socket = useWebSocket(state => state.socket);
-  const { handleItemAwarded, handleItemUsed, handleItemEffectApplied } = useItemStore();
+  // Select the actions only, so inventory changes don't re-render the caller.
+  const handleItemAwarded = useItemStore(state => state.handleItemAwarded);
+  const handleItemUsed = useItemStore(state => state.handleItemUsed);
+  const handleItemEffectApplied = useItemStore(state => state.handleItemEffectApplied);
 
   useEffect(() => {
     if (!socket) return;
