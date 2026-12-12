@@ -60,6 +60,7 @@ function makeDeps(lobby: Lobby | null, overrides: Partial<EstimationManagerDeps>
     getPlayerLobby: (id: string) => (lobby?.players.some(p => p.id === id) ? lobby : null),
     emitToLobby,
     combat: { stopAttackLoops },
+    isPlayerDisconnected: vi.fn(() => false),
     ...overrides,
   };
   return {
@@ -448,5 +449,265 @@ describe('voting timeout', () => {
     expect(vi.getTimerCount()).toBe(0);
     vi.advanceTimersByTime(10 * MIN);
     expect(reveal).not.toHaveBeenCalled();
+  });
+});
+
+describe('completion and recheck', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  type P = Lobby['players'][number];
+  const newPlayer = (id: string, team: string) =>
+    ({ id, name: id, team, isHost: false, hasSubmittedScore: false }) as unknown as P;
+
+  /** A battle lobby with a live round (round state exists, which rechecks require). */
+  function setup(opts: LobbyOpts = {}, overrides: Partial<EstimationManagerDeps> = {}) {
+    vi.useFakeTimers();
+    vi.setSystemTime(100_000);
+    const lobby = makeLobby({ ...opts, phase: 'battle', votingStartedAt: null });
+    lobby.estimationSettings = { scaleType: 'fibonacci' } as Lobby['estimationSettings'];
+    const h = makeDeps(lobby, { now: () => Date.now(), ...overrides });
+    h.manager.beginRound('LOBBY1', 0);
+    // beginRound resets votes: re-apply the requested starting votes.
+    const votes: Record<string, Vote> = { dev1: opts.dev1, dev2: opts.dev2, qa: opts.qa, spec: opts.spectator };
+    for (const p of lobby.players) {
+      const v = votes[p.id];
+      if (v !== undefined) {
+        p.currentScore = v;
+        p.hasSubmittedScore = true;
+      }
+    }
+    return { lobby, ...h };
+  }
+
+  const player = (l: Lobby, id: string) => l.players.find(p => p.id === id)!;
+
+  describe('castVote', () => {
+    it('rejects spectators, unknown players, bad scores and non-battle lobbies', () => {
+      const { lobby, manager } = setup();
+      expect(manager.castVote('spec', 5)).toBeNull();
+      expect(manager.castVote('ghost', 5)).toBeNull();
+      expect(manager.castVote('dev1', 7)).toBeNull();
+      expect(manager.castVote('dev1', NaN)).toBeNull();
+      expect(player(lobby, 'dev1').hasSubmittedScore).toBe(false);
+      lobby.gamePhase = 'discussion';
+      expect(manager.castVote('dev1', 5)).toBeNull();
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('emits estimation:vote_cast on a first vote only', () => {
+      const { emitSpy, manager } = setup();
+      manager.castVote('dev1', 5);
+      manager.castVote('dev1', 8);
+      const casts = emitSpy.mock.calls.filter(c => c[0] === 'estimation:vote_cast');
+      expect(casts).toHaveLength(1);
+      expect(casts[0][1]).toEqual({ lobbyId: 'LOBBY1', playerId: 'dev1', vote: 5, team: 'developers' });
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('a throwing vote_cast listener does not stop completion', () => {
+      const { lobby, deps, manager } = setup({ dev1: 5, dev2: 5 });
+      deps.eventBus.on('estimation:vote_cast', () => {
+        throw new Error('listener down');
+      });
+      expect(() => manager.castVote('qa', 5)).not.toThrow();
+      expect(lobby.gamePhase).toBe('discussion');
+    });
+
+    it('the final vote reveals with reason all_voted', () => {
+      const { lobby, manager } = setup({ dev1: 5, dev2: 5 });
+      const reveal = vi.spyOn(manager, 'revealRound');
+      expect(manager.castVote('qa', 5)).toBe(lobby);
+      expect(reveal).toHaveBeenCalledWith('LOBBY1', 'all_voted');
+      expect(lobby.gamePhase).toBe('discussion');
+    });
+
+    it('a partial vote leaves the round in battle', () => {
+      const { lobby, manager } = setup();
+      manager.castVote('dev1', 5);
+      expect(lobby.gamePhase).toBe('battle');
+      manager.cleanupLobby('LOBBY1');
+    });
+  });
+
+  describe('checkCompletion', () => {
+    it('all voted -> all_voted', () => {
+      const { lobby, manager } = setup({ dev1: 1, dev2: 1, qa: 1 });
+      expect(manager.checkCompletion(lobby)).toBe('all_voted');
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('a disconnected non-voter with every connected voter voted -> all_connected_voted', () => {
+      const { lobby, manager } = setup({ dev1: 1, qa: 1 }, { isPlayerDisconnected: id => id === 'dev2' });
+      expect(manager.checkCompletion(lobby)).toBe('all_connected_voted');
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('a connected voter missing while a disconnected voter voted -> null', () => {
+      const { lobby, manager } = setup({ dev2: 1, qa: 1 }, { isPlayerDisconnected: id => id === 'dev2' });
+      expect(manager.checkCompletion(lobby)).toBeNull();
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('3 of 4 connected: null at 29 s, majority at 31 s', () => {
+      const { lobby, manager } = setup({ dev1: 1, dev2: 1, qa: 1 });
+      lobby.players.push(newPlayer('qa2', 'qa'));
+      vi.setSystemTime(100_000 + 29_000);
+      expect(manager.checkCompletion(lobby)).toBeNull();
+      vi.setSystemTime(100_000 + 31_000);
+      expect(manager.checkCompletion(lobby)).toBe('majority');
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('1 of 2 at 31 s -> null (needs 75%)', () => {
+      const { lobby, manager } = setup({ dev1: 1 });
+      lobby.players = lobby.players.filter(p => p.id === 'dev1' || p.id === 'dev2');
+      vi.setSystemTime(100_000 + 31_000);
+      expect(manager.checkCompletion(lobby)).toBeNull();
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('zero voters -> null', () => {
+      const lobby = makeLobby({ votingStartedAt: null });
+      lobby.players = lobby.players.filter(p => p.team === 'spectators');
+      const { manager } = makeDeps(lobby);
+      expect(manager.checkCompletion(lobby)).toBeNull();
+    });
+  });
+
+  describe('recheck (D-18)', () => {
+    it('the last non-voter leaving reveals on a microtask with reason recheck', async () => {
+      const { lobby, manager } = setup({ dev1: 5, dev2: 5 });
+      const reveal = vi.spyOn(manager, 'revealRound');
+      lobby.players = lobby.players.filter(p => p.id !== 'qa');
+      manager.handlePlayerLeft({ lobbyId: 'LOBBY1', playerId: 'qa' });
+      expect(lobby.gamePhase).toBe('battle');
+      await Promise.resolve();
+      expect(reveal).toHaveBeenCalledWith('LOBBY1', 'recheck');
+      expect(lobby.gamePhase).toBe('discussion');
+    });
+
+    it('a disconnect of the last non-voter reveals on the recheck', async () => {
+      let gone = '';
+      const { lobby, manager } = setup({ dev1: 5, dev2: 5 }, { isPlayerDisconnected: id => id === gone });
+      gone = 'qa';
+      manager.handlePlayerDisconnected({ lobbyId: 'LOBBY1', playerId: 'qa' });
+      expect(lobby.gamePhase).toBe('battle');
+      await Promise.resolve();
+      expect(lobby.gamePhase).toBe('discussion');
+    });
+
+    it('a voter moving to spectators loses the vote, absent from the reveal (D-19)', async () => {
+      const { lobby, deps, emitSpy, manager } = setup({ dev1: 5, qa: 13 });
+      player(lobby, 'qa').team = 'spectators' as never;
+      manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'qa', oldTeam: 'qa', newTeam: 'spectators' });
+      expect(player(lobby, 'qa').currentScore).toBeUndefined();
+      expect(player(lobby, 'qa').hasSubmittedScore).toBe(false);
+      await Promise.resolve();
+      expect(lobby.gamePhase).toBe('battle'); // dev2 still owes a vote
+      lobby.players = lobby.players.filter(p => p.id !== 'dev2');
+      manager.handlePlayerLeft({ lobbyId: 'LOBBY1', playerId: 'dev2' });
+      await Promise.resolve();
+      expect(lobby.gamePhase).toBe('discussion');
+      const wire = deps.emitToLobby.mock.calls.map(c => JSON.stringify(c[2])).join('|');
+      expect(wire).not.toContain('13');
+      // vote XP already awarded is kept: the manager emits nothing progression-related
+      expect(emitSpy.mock.calls.some(c => String(c[0]).startsWith('progression:'))).toBe(false);
+    });
+
+    it('a team switch that leaves everyone else voted reveals through the recheck', async () => {
+      const { lobby, manager } = setup({ dev1: 5, dev2: 5 });
+      player(lobby, 'qa').team = 'spectators' as never;
+      manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'qa', oldTeam: 'qa', newTeam: 'spectators' });
+      await Promise.resolve();
+      expect(lobby.gamePhase).toBe('discussion');
+    });
+
+    it('team moves during discussion leave the vote alone and do not recheck', async () => {
+      const { lobby, manager } = setup({ dev1: 5, dev2: 5 });
+      manager.castVote('qa', 5);
+      expect(lobby.gamePhase).toBe('discussion');
+      const reveal = vi.spyOn(manager, 'revealRound');
+      manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'qa', oldTeam: 'qa', newTeam: 'spectators' });
+      await Promise.resolve();
+      expect(player(lobby, 'qa').currentScore).toBe(5);
+      expect(reveal).not.toHaveBeenCalled();
+    });
+
+    it('moving to a voting team does nothing', async () => {
+      const { lobby, manager } = setup({ dev1: 5, dev2: 5 });
+      manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'spec', oldTeam: 'spectators', newTeam: 'developers' });
+      await Promise.resolve();
+      expect(lobby.gamePhase).toBe('battle');
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('stale-name rejoin: player_left, then the rejoiner pushed synchronously keeps the phase (ESTM-06)', async () => {
+      const { lobby, manager } = setup({ dev1: 5, dev2: 5, qa: 5 });
+      lobby.players = lobby.players.filter(p => p.id !== 'qa');
+      manager.handlePlayerLeft({ lobbyId: 'LOBBY1', playerId: 'qa' });
+      lobby.players.push(newPlayer('qa-new', 'qa'));
+      await Promise.resolve();
+      expect(lobby.gamePhase).toBe('battle');
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('several triggers in one tick schedule a single recheck', async () => {
+      const { lobby, manager } = setup({ dev1: 5, dev2: 5 });
+      const check = vi.spyOn(manager, 'checkCompletion');
+      lobby.players = lobby.players.filter(p => p.id !== 'qa');
+      manager.handlePlayerLeft({ lobbyId: 'LOBBY1', playerId: 'qa' });
+      manager.handlePlayerDisconnected({ lobbyId: 'LOBBY1', playerId: 'qa' });
+      manager.handlePlayerLeft({ lobbyId: 'LOBBY1', playerId: 'qa' });
+      await Promise.resolve();
+      expect(check).toHaveBeenCalledTimes(1);
+    });
+
+    it('never reveals with zero votes', async () => {
+      const { lobby, manager } = setup();
+      lobby.players = lobby.players.filter(p => p.id !== 'qa');
+      manager.handlePlayerLeft({ lobbyId: 'LOBBY1', playerId: 'qa' });
+      await Promise.resolve();
+      expect(lobby.gamePhase).toBe('battle');
+      manager.cleanupLobby('LOBBY1');
+    });
+
+    it('a recheck after the round already revealed is a no-op', async () => {
+      const { lobby, deps, manager } = setup({ dev1: 5, dev2: 5 });
+      lobby.players = lobby.players.filter(p => p.id !== 'qa');
+      manager.handlePlayerLeft({ lobbyId: 'LOBBY1', playerId: 'qa' });
+      manager.revealRound('LOBBY1', 'host_force');
+      const wire = deps.emitToLobby.mock.calls.length;
+      await Promise.resolve();
+      expect(deps.emitToLobby.mock.calls.length).toBe(wire);
+    });
+
+    it('no round state means no recheck', async () => {
+      const lobby = makeLobby({ dev1: 5, dev2: 5, phase: 'battle' });
+      lobby.players = lobby.players.filter(p => p.id !== 'qa');
+      const { manager } = makeDeps(lobby);
+      manager.handlePlayerLeft({ lobbyId: 'LOBBY1', playerId: 'qa' });
+      await Promise.resolve();
+      expect(lobby.gamePhase).toBe('battle');
+    });
+  });
+
+  describe('join during voting (D-15)', () => {
+    it('a player added mid-battle counts as a voter: completion waits for their vote', () => {
+      const { lobby, manager } = setup({ dev1: 5, dev2: 5, qa: 5 });
+      lobby.players.push(newPlayer('late', 'developers'));
+      expect(manager.checkCompletion(lobby)).toBeNull();
+      expect(manager.castVote('late', 5)).toBe(lobby);
+      expect(lobby.gamePhase).toBe('discussion');
+    });
+
+    it('a mid-battle join never moves the phase', async () => {
+      const { lobby, manager } = setup({ dev1: 5 });
+      lobby.players.push(newPlayer('late', 'developers'));
+      await Promise.resolve();
+      expect(lobby.gamePhase).toBe('battle');
+      manager.cleanupLobby('LOBBY1');
+    });
   });
 });

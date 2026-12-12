@@ -173,6 +173,7 @@ const estimationManager = new EstimationManager({
   getPlayerLobby: (id) => sessionManager.getPlayerLobby(id),
   emitToLobby: emitToLobbyIfReady,
   combat: { stopAttackLoops: (id) => combatManager.stopAttackLoops(id) },
+  isPlayerDisconnected: (id) => sessionManager.isPlayerDisconnected(id),
 });
 
 const abilityManager = new AbilityManager({
