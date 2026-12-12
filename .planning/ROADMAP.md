@@ -127,7 +127,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 53-05-PLAN.md — EstimationManager + single reveal/force path cutover, combat stop at reveal, delete forceVotingProgression and host-timer family
+- [x] 53-05-PLAN.md — EstimationManager + single reveal/force path cutover, combat stop at reveal, delete forceVotingProgression and host-timer family
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -319,7 +319,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 53. Estimation Extraction & Per-Ticket Timeout | 4/12 | In Progress|  |
+| 53. Estimation Extraction & Per-Ticket Timeout | 5/12 | In Progress|  |
 | 54. Ability-Effect Consumers & Fight Simulator | 0/TBD | Not started | - |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |

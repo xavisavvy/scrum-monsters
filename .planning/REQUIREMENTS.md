@@ -9,10 +9,10 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 
 ### Estimation Ownership
 
-- [ ] **ESTM-01**: Vote submission, reveal, discussion and consensus run in one server-side estimation module extracted from `server/gameState.ts`; no second copy of vote or round state exists anywhere
+- [x] **ESTM-01**: Vote submission, reveal, discussion and consensus run in one server-side estimation module extracted from `server/gameState.ts`; no second copy of vote or round state exists anywhere
 - [ ] **ESTM-02**: Every ticket, not only the first, gets the 3-minute voting timeout, and a timer left over from an earlier ticket never fires into a later one
-- [ ] **ESTM-03**: Consensus rewards (account XP, class XP, combo ultimate, consensus stats) still fire exactly once per consensus after the extraction
-- [ ] **ESTM-04**: The dead duplicate paths are gone: `proceedNextLevel`, `startTimer`, `startGame`/`proceedToNextPhase`, the unreachable GameState disconnect copy and the duplicate `removePlayer` host transfer
+- [x] **ESTM-03**: Consensus rewards (account XP, class XP, combo ultimate, consensus stats) still fire exactly once per consensus after the extraction
+- [x] **ESTM-04**: The dead duplicate paths are gone: `proceedNextLevel`, `startTimer`, `startGame`/`proceedToNextPhase`, the unreachable GameState disconnect copy and the duplicate `removePlayer` host transfer
 - [ ] **ESTM-05**: A lobby with a spectator host can move on from a discussion where every vote is '?'
 - [ ] **ESTM-06**: A player joining mid-battle does not jump the lobby to discussion
 
@@ -129,10 +129,10 @@ Which phases cover which requirements. Filled in during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| ESTM-01 | Phase 53 | Pending |
+| ESTM-01 | Phase 53 | Complete |
 | ESTM-02 | Phase 53 | Pending |
-| ESTM-03 | Phase 53 | Pending |
-| ESTM-04 | Phase 53 | Pending |
+| ESTM-03 | Phase 53 | Complete |
+| ESTM-04 | Phase 53 | Complete |
 | ESTM-05 | Phase 53 | Pending |
 | ESTM-06 | Phase 53 | Pending |
 | ABIL-05 | Phase 54 | Pending |
