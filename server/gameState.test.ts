@@ -3,7 +3,7 @@ import { gameState, GameStateManager } from './gameState';
 import { SessionManager } from './domains/SessionManager';
 import { ScopedEventBus } from './events';
 import type { Lobby } from '@shared/gameEvents';
-import { combatManager, estimationManager } from './domains';
+import { combatManager, estimationManager, sessionManager } from './domains';
 import { createBossFromTickets, initializeCombatForTicket } from './bossFactory';
 
 /**
@@ -57,19 +57,18 @@ function buildDiscussionLobby(autoAdvance: boolean | undefined): Lobby {
 
 function injectLobby(lobby: Lobby): string {
   gs.lobbies.set(lobby.id, lobby);
+  (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.set(lobby.id, lobby);
   return lobby.id;
 }
 
 function clearLobby(lobbyId: string): void {
-  // Clean up any countdown intervals the test created
-  const interval = gs.consensusCountdownIntervals?.get(lobbyId);
-  if (interval) clearInterval(interval);
-  gs.consensusCountdownIntervals?.delete(lobbyId);
+  // cleanupLobby also clears any countdown interval the test created
   estimationManager.cleanupLobby(lobbyId);
   gs.lobbies.delete(lobbyId);
+  (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.delete(lobbyId);
 }
 
-describe('GameState.checkDiscussionConsensus — autoAdvance gate (Phase 42-02a / FIX-05)', () => {
+describe('EstimationManager.evaluateDiscussion — autoAdvance gate (Phase 42-02a / FIX-05)', () => {
   const createdLobbyIds: string[] = [];
 
   afterEach(() => {
@@ -84,9 +83,9 @@ describe('GameState.checkDiscussionConsensus — autoAdvance gate (Phase 42-02a 
     const id = injectLobby(lobby);
     createdLobbyIds.push(id);
 
-    const result = gameState.checkDiscussionConsensus(id);
+    const result = estimationManager.evaluateDiscussion(id);
     expect(result).not.toBeNull();
-    expect(result!.lobby.consensusCountdown?.isActive).toBeFalsy();
+    expect(lobby.consensusCountdown?.isActive).toBeFalsy();
   });
 
   it('does NOT start consensus countdown when autoAdvance is undefined (legacy lobby)', () => {
@@ -94,9 +93,9 @@ describe('GameState.checkDiscussionConsensus — autoAdvance gate (Phase 42-02a 
     const id = injectLobby(lobby);
     createdLobbyIds.push(id);
 
-    const result = gameState.checkDiscussionConsensus(id);
+    const result = estimationManager.evaluateDiscussion(id);
     expect(result).not.toBeNull();
-    expect(result!.lobby.consensusCountdown?.isActive).toBeFalsy();
+    expect(lobby.consensusCountdown?.isActive).toBeFalsy();
   });
 
   it('DOES start consensus countdown when autoAdvance=true', () => {
@@ -104,10 +103,10 @@ describe('GameState.checkDiscussionConsensus — autoAdvance gate (Phase 42-02a 
     const id = injectLobby(lobby);
     createdLobbyIds.push(id);
 
-    const result = gameState.checkDiscussionConsensus(id);
+    const result = estimationManager.evaluateDiscussion(id);
     expect(result).not.toBeNull();
-    expect(result!.lobby.consensusCountdown?.isActive).toBe(true);
-    expect(result!.lobby.consensusCountdown?.remainingSeconds).toBeGreaterThan(0);
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    expect(lobby.consensusCountdown?.remainingSeconds).toBeGreaterThan(0);
   });
 });
 

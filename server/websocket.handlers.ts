@@ -375,14 +375,12 @@ const FINALIZE_REJECTIONS = {
 /**
  * finalize_estimate: the host closes a discussion with one of the voted values
  * (or, when nobody gave a number, any value on the deck).
- * Goes through gameState, which owns the live discussion. (It used to go
- * through the old EstimationManager, which live play never fed, so finalizing
- * always failed with "No active estimation".)
+ * Goes through EstimationManager, which owns the live discussion.
  */
 export function handleFinalizeEstimate(
   socket: AppSocket,
   data: { estimate: number },
-  deps: { gameState: Pick<GameStateManager, 'hostFinalizeEstimate'> },
+  deps: { estimationManager: Pick<EstimationManager, 'hostFinalize'> },
 ): void {
   const playerId = socket.data.playerId;
   const lobbyId = socket.data.lobbyId;
@@ -392,7 +390,7 @@ export function handleFinalizeEstimate(
   }
 
   try {
-    const result = deps.gameState.hostFinalizeEstimate(lobbyId, playerId, data.estimate);
+    const result = deps.estimationManager.hostFinalize(lobbyId, playerId, data.estimate);
     if (!result.ok) {
       socket.emit('game_error', { message: FINALIZE_REJECTIONS[result.reason] });
       return;

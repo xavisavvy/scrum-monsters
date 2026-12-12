@@ -1,4 +1,4 @@
-import { Lobby, Player, JiraTicket, TeamType, AvatarClass, TeamScores, TeamConsensus, ReconnectToken, DisconnectedPlayer, LobbySync, ReconnectResponse, RingAttack, RingAttackProjectile, isValidEstimationScore } from '../shared/gameEvents.js';
+import { Lobby, Player, JiraTicket, TeamType, AvatarClass, ReconnectToken, DisconnectedPlayer, LobbySync, ReconnectResponse, RingAttack, RingAttackProjectile } from '../shared/gameEvents.js';
 import { TeamStatsManager } from './teamStatsManager.js';
 import { createHmac, randomBytes, randomInt } from 'crypto';
 import { cacheLobby, deleteCachedLobby, deletePlayerSession, isRedisConnected } from './redis.js';
@@ -8,7 +8,7 @@ import type { Server as SocketIOServer } from 'socket.io';
 // Phase 42-02b: emit fine-grained session:phase_changed via the shared eventBus
 // when the voting timeout safety net auto-advances battle->reveal. Avoids the
 // retired lobby_updated full-state push.
-import { eventBus, estimationManager, combatManager } from './domains/index.js';
+import { eventBus, combatManager } from './domains/index.js';
 
 
 const LOBBY_CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -32,7 +32,6 @@ export class GameStateManager {
   private lobbies: Map<string, Lobby> = new Map();
   private playerToLobby: Map<string, string> = new Map();
   private playerPerformanceMap: Map<string, Map<string, { estimationTime: number; score: number | '?'; team: TeamType }>> = new Map();
-  private consensusCountdownIntervals = new Map<string, NodeJS.Timeout>();
   private modifierIntervals = new Map<string, NodeJS.Timeout>(); // Track modifier intervals per lobby
   private io?: SocketIOServer;
   
@@ -618,29 +617,6 @@ export class GameStateManager {
     return lobby;
   }
 
-  updateDiscussionVote(playerId: string, score: number | '?'): Lobby | null {
-    const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby || lobby.gamePhase !== 'discussion') return null;
-
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player || player.team === 'spectators') return null;
-
-    // Same check as EstimationManager.castVote. A fixed fibonacci list here silently dropped
-    // re-votes on other decks (doubling 4, 16, 32...).
-    if (!isValidEstimationScore(score, lobby.estimationSettings)) {
-      gameLogger.warn({ playerId, lobbyId: lobby.id, score }, 'Rejected out-of-scale update_discussion_vote');
-      return null;
-    }
-
-    // Check if score is actually changing (idempotency)
-    if (player.currentScore === score) return null;
-
-    player.currentScore = score;
-    player.hasSubmittedScore = true;
-
-    return lobby;
-  }
-
   startBattle(playerId: string, tickets: JiraTicket[]): { lobby: Lobby } | { error: string } | null {
     const lobby = this.getLobbyByPlayerId(playerId);
     if (!lobby) return null;
@@ -930,204 +906,6 @@ export class GameStateManager {
 
     return lobby;
   }
-
-  // New method to check consensus and advance from discussion phase
-  /** `agreedScore` is set only when the teams agree (the case Advance Now is shown for). */
-  checkDiscussionConsensus(lobbyId: string): { lobby: Lobby; teamScores: TeamScores; teamConsensus: TeamConsensus; agreedScore?: number } | null {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.gamePhase !== 'discussion') return null;
-
-    const teamScores = {
-      developers: {} as Record<string, number | '?'>,
-      qa: {} as Record<string, number | '?'>
-    };
-
-    // Separate scores by team
-    const developerPlayers = lobby.players.filter(p => p.team === 'developers' && p.currentScore !== undefined);
-    const qaPlayers = lobby.players.filter(p => p.team === 'qa' && p.currentScore !== undefined);
-    
-    developerPlayers.forEach(p => {
-      if (p.currentScore !== undefined) {
-        teamScores.developers[p.id] = p.currentScore;
-      }
-    });
-
-    qaPlayers.forEach(p => {
-      if (p.currentScore !== undefined) {
-        teamScores.qa[p.id] = p.currentScore;
-      }
-    });
-
-    // Check for consensus within each team (excluding "?" votes)
-    const devScoreValues = Object.values(teamScores.developers).filter(score => typeof score === 'number');
-    const qaScoreValues = Object.values(teamScores.qa).filter(score => typeof score === 'number');
-    
-    const devConsensus = devScoreValues.length > 0 && devScoreValues.every(score => score === devScoreValues[0]);
-    const qaConsensus = qaScoreValues.length > 0 && qaScoreValues.every(score => score === qaScoreValues[0]);
-
-    const teamConsensus = {
-      developers: { 
-        hasConsensus: devConsensus, 
-        score: devConsensus ? (devScoreValues[0] as number) : undefined 
-      },
-      qa: { 
-        hasConsensus: qaConsensus, 
-        score: qaConsensus ? (qaScoreValues[0] as number) : undefined 
-      }
-    };
-
-    // Handle cases where one or both teams are empty - check actual team membership
-    const devTeamExists = lobby.teams.developers.length > 0;
-    const qaTeamExists = lobby.teams.qa.length > 0;
-    
-    // Check if teams have consensus and agree on the same score
-    let teamsAgree = false;
-    
-    if (devTeamExists && qaTeamExists) {
-      // Both teams exist - require both to have consensus and agree
-      const bothTeamsHaveConsensus = devConsensus && qaConsensus;
-      teamsAgree = bothTeamsHaveConsensus && devScoreValues[0] === qaScoreValues[0];
-    } else if (devTeamExists && !qaTeamExists) {
-      // Only developers exist - just need dev consensus
-      teamsAgree = devConsensus;
-    } else if (!devTeamExists && qaTeamExists) {
-      // Only QA exists - just need QA consensus
-      teamsAgree = qaConsensus;
-    } else {
-      // No teams exist - no consensus possible
-      teamsAgree = false;
-    }
-    const agreedScore = teamsAgree
-      ? (devTeamExists ? devScoreValues[0] : qaScoreValues[0]) as number
-      : undefined;
-
-    // Phase 42-02a / FIX-05: gate consensus auto-advance on the host-only Lobby toggle.
-    // 3-min voting timeout (EstimationManager.beginRound) is intentionally NOT gated — safety net stays.
-    if (teamsAgree && lobby.boss && lobby.currentTicket && lobby.estimationSettings?.autoAdvance) {
-      // Check if countdown is already active
-      if (!lobby.consensusCountdown?.isActive) {
-        // Start consensus countdown
-        const countdownSeconds = lobby.consensusSettings?.countdownSeconds || 5;
-        lobby.consensusCountdown = {
-          isActive: true,
-          remainingSeconds: countdownSeconds,
-          startedAt: Date.now()
-        };
-        
-        // Set up countdown timer
-        this.startConsensusCountdown(lobby.id);
-
-        // Phase 45-03: emitConsensusCountdownUpdate call removed (no client listener).
-
-        return { lobby, teamScores, teamConsensus, agreedScore };
-      }
-      
-      // If countdown is active, don't process again until countdown finishes
-      return { lobby, teamScores, teamConsensus, agreedScore };
-    }
-    
-    // Clear countdown if consensus is lost
-    if (lobby.consensusCountdown?.isActive && !teamsAgree) {
-      lobby.consensusCountdown = undefined;
-      this.clearConsensusCountdown(lobby.id);
-      // Phase 45-03: emitConsensusCountdownUpdate call removed (no client listener).
-    }
-
-    return { lobby, teamScores, teamConsensus, agreedScore };
-  }
-
-  private startConsensusCountdown(lobbyId: string): void {
-    // Clear any existing countdown
-    this.clearConsensusCountdown(lobbyId);
-    
-    const countdownInterval = setInterval(() => {
-      const lobby = this.lobbies.get(lobbyId);
-      if (!lobby || !lobby.consensusCountdown?.isActive) {
-        this.clearConsensusCountdown(lobbyId);
-        return;
-      }
-      
-      const elapsed = Date.now() - lobby.consensusCountdown.startedAt;
-      const remainingMs = (lobby.consensusSettings?.countdownSeconds || 5) * 1000 - elapsed;
-      lobby.consensusCountdown.remainingSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
-      
-      if (remainingMs <= 0) {
-        // Countdown finished - complete consensus
-        estimationManager.closeTicket(lobbyId);
-        this.clearConsensusCountdown(lobbyId);
-      }
-      // Phase 45-03: emitConsensusCountdownUpdate call removed (no client listener).
-    }, 100); // Update every 100ms
-    
-    this.consensusCountdownIntervals.set(lobbyId, countdownInterval);
-  }
-
-  manualAdvancePhase(lobbyId: string): { lobby: Lobby } | null {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.gamePhase !== 'discussion') return null;
-
-    // Only an agreed estimate: without one the host settles the ticket with
-    // finalize_estimate (hostFinalizeEstimate) and picks the number.
-    const result = this.checkDiscussionConsensus(lobbyId);
-    if (result?.agreedScore === undefined) return null;
-
-    // Clear any existing countdown
-    this.clearConsensusCountdown(lobbyId);
-    
-    // Immediately complete consensus (skip countdown)
-    estimationManager.closeTicket(lobbyId);
-
-    return { lobby };
-  }
-
-  /**
-   * Host override in discussion: close the ticket with one of the numbers
-   * that was voted, with or without consensus. Without it a discussion the
-   * teams can't settle (a split vote, or a team with no vote after the voting
-   * timeout) has no way forward: Advance Now only shows on consensus.
-   * When nobody gave a number (all '?', or no votes), any value on the deck
-   * goes: a spectator host has no vote to change and would be stuck.
-   */
-  hostFinalizeEstimate(
-    lobbyId: string,
-    playerId: string,
-    estimate: number,
-  ): { ok: true } | { ok: false; reason: 'not_in_discussion' | 'not_host' | 'invalid_estimate' | 'not_on_deck' } {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.gamePhase !== 'discussion') return { ok: false, reason: 'not_in_discussion' };
-    if (lobby.hostId !== playerId) return { ok: false, reason: 'not_host' };
-
-    const votedNumbers = lobby.players
-      .filter(p => p.team === 'developers' || p.team === 'qa')
-      .map(p => p.currentScore)
-      .filter((score): score is number => typeof score === 'number');
-    if (votedNumbers.length > 0) {
-      if (typeof estimate !== 'number' || !votedNumbers.includes(estimate)) {
-        return { ok: false, reason: 'invalid_estimate' };
-      }
-    } else if (typeof estimate !== 'number' || !isValidEstimationScore(estimate, lobby.estimationSettings)) {
-      return { ok: false, reason: 'not_on_deck' };
-    }
-
-    this.clearConsensusCountdown(lobbyId);
-    estimationManager.closeTicket(lobbyId, estimate);
-    return { ok: true };
-  }
-
-  private clearConsensusCountdown(lobbyId: string): void {
-    const interval = this.consensusCountdownIntervals.get(lobbyId);
-    if (interval) {
-      clearInterval(interval);
-      this.consensusCountdownIntervals.delete(lobbyId);
-    }
-  }
-
-  // Phase 45-03: emitConsensusCountdownUpdate removed. The legacy
-  // 'consensus_countdown_update' wire emit had no client listener and no
-  // schema declaration. lobby.consensusCountdown is still tracked
-  // server-side for the auto-advance timer, but is not surfaced to clients.
-  // If a "X seconds until auto-advance" UI is desired, add a dedicated
-  // fine-grained event in a future phase.
 
   trackPlayerPerformance(playerId: string, performanceData: {
     estimationTime: number;

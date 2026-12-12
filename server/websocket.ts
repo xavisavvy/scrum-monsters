@@ -834,35 +834,17 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       const playerId = socket.data.playerId;
       if (!playerId) return;
 
-      const lobby = gameState.updateDiscussionVote(playerId, score);
-      if (lobby) {
+      const result = estimationManager.updateDiscussionVote(playerId, score);
+      if (result.ok) {
         // Phase 42-02b row #9: lobby_updated -> estimation:discussion_vote_updated.
-        emitFineGrained(lobby.id, 'estimation:discussion_vote_updated', {
+        emitFineGrained(result.lobby.id, 'estimation:discussion_vote_updated', {
           playerId,
           score,
         });
-        
-        // Check for consensus and auto-advance - rely on gameState for consensus logic
-        const result = gameState.checkDiscussionConsensus(lobby.id);
-        if (result) {
-          const { lobby: updatedLobby } = result;
-          
-          // If lobby progressed beyond discussion phase, emit appropriate updates
-          if (updatedLobby.gamePhase !== 'discussion') {
-            // Auto-advance after a brief delay for players to see the consensus
-            setTimeout(() => {
-              // Phase 42-02b row #10: lobby_updated -> session:phase_changed
-              // (discussion -> next phase via consensus auto-advance).
-              eventBus.emit('session:phase_changed', {
-                lobbyId: lobby.id,
-                oldPhase: 'discussion',
-                newPhase: updatedLobby.gamePhase,
-              });
-              // Phase 45-03: legacy `boss_defeated` emit removed (no client listener).
-              // combat:boss_defeated + session:phase_changed cover the transition.
-            }, 2000);
-          }
-        }
+        // Starts or clears the auto-advance countdown; closeTicket emits the phase change itself.
+        estimationManager.evaluateDiscussion(result.lobby.id);
+      } else if (result.reason === 'joined_mid_ticket') {
+        socket.emit('game_error', { message: 'You joined during this ticket. You can vote on the next one.' });
       }
     });
 
@@ -1088,10 +1070,9 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
           return;
         }
 
-        const result = gameState.manualAdvancePhase(lobbyId);
-        if (result) {
-          // session:phase_changed (with completedTickets) is emitted inside
-          // closeTicket, which manualAdvancePhase delegates to.
+        const advanced = estimationManager.advanceNow(lobbyId);
+        if (advanced) {
+          // session:phase_changed (with completedTickets) is emitted inside closeTicket.
           gameLogger.info({ playerId, lobbyId }, 'Host manually advanced phase');
         } else {
           socket.emit('game_error', { message: 'Cannot advance phase - consensus not reached' });
@@ -1276,7 +1257,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     // Finalize estimate (host only during discussion). Runs through gameState,
     // which owns the live discussion; see handleFinalizeEstimate.
     on('finalize_estimate', (data: { estimate: number }) => {
-      handleFinalizeEstimate(socket, data, { gameState });
+      handleFinalizeEstimate(socket, data, { estimationManager });
     });
 
     // ============================================================================

@@ -249,7 +249,7 @@ export class EstimationManager {
     // Today's early return: a lobby without a boss or ticket never closes.
     if (!lobby || !lobby.boss || !lobby.currentTicket || lobby.gamePhase !== 'discussion') return false;
 
-    const { teamScores, agreedScore } = computeDiscussionAgreement(lobby);
+    const { teamScores, agreedScore } = computeDiscussionAgreement(lobby, this.rounds.get(lobbyId)?.revealRoster);
 
     // Never close a ticket without points: CompletedTicket.storyPoints feeds the victory totals.
     const storyPoints = finalEstimate ?? agreedScore;

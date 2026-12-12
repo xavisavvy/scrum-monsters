@@ -133,10 +133,9 @@ function splitVotes(path: Path): Partial<Record<Names, Vote>> {
   return path === 'submit' ? { Host: 3, Dev1: 5, Qa1: 3 } : { Host: 3, Dev1: 5 };
 }
 
-/** The one place plan 10 changes: deps `{ gameState }` -> `{ estimationManager }`. */
 function finalize(harness: EstimationHarness, playerId: string, estimate: number) {
   const m = harness.socketFor(playerId);
-  handleFinalizeEstimate(m.socket as never, { estimate }, { gameState: harness.deps.gameState as never });
+  handleFinalizeEstimate(m.socket as never, { estimate }, { estimationManager: harness.deps.estimationManager as never });
   return m;
 }
 

@@ -33,7 +33,7 @@ import {
   type HandlerDeps,
 } from './websocket.handlers';
 import { gameState, setGameStateIO } from './gameState';
-import { combatManager, sessionManager } from './domains/index';
+import { combatManager, estimationManager, sessionManager } from './domains/index';
 import type { Lobby } from '../shared/gameEvents';
 
 const T0 = new Date('2026-12-12T12:00:00Z');
@@ -75,7 +75,7 @@ const proceed = (h: EstimationHarness) => {
   combatManager.stopAttackLoops(h.lobby.id);
 };
 const finalize = (h: EstimationHarness, estimate: number) =>
-  handleFinalizeEstimate(h.socketFor(h.hostId).socket as never, { estimate }, { gameState });
+  handleFinalizeEstimate(h.socketFor(h.hostId).socket as never, { estimate }, { estimationManager });
 const player = (h: EstimationHarness, name: string) =>
   h.lobby.players.find((p) => p.id === h.ids[name]);
 const phase = (h: EstimationHarness) => h.lobby.gamePhase;
@@ -400,8 +400,8 @@ describe('estimation characterization (53-02)', () => {
       expect(revealed).not.toContain(h.ids['Dev1']);
     });
 
-    // flips in 53-10 (D-16 discussion joiner cannot vote; manager owns the call)
-    it.fails('D-16: a discussion joiner vote is rejected and does not change consensus', () => {
+    // fixed in 53-10 (D-16 discussion joiner cannot vote; manager owns the call)
+    it('D-16: a discussion joiner vote is rejected and does not change consensus', () => {
       h = setup({ players: [{ name: 'Dev1', team: 'developers' }] });
       start(h);
       vote(h, 'Host', 5);
@@ -414,8 +414,8 @@ describe('estimation characterization (53-02)', () => {
     });
   });
 
-  /** Plan 10 edits this one call to go through the manager. */
   function discussionVote(playerId: string, score: number | '?') {
-    return gameState.updateDiscussionVote(playerId, score);
+    const r = estimationManager.updateDiscussionVote(playerId, score);
+    return r.ok ? r.lobby : null;
   }
 });

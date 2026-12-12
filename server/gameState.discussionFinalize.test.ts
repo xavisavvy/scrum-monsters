@@ -25,10 +25,10 @@ import type { Lobby } from '@shared/gameEvents';
 
 const gs = gameState as unknown as {
   lobbies: Map<string, Lobby>;
-  consensusCountdownIntervals: Map<string, NodeJS.Timeout>;
 };
 
 const sessionLobbies = (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies;
+const sessionPlayers = (sessionManager as unknown as { playerToLobby: Map<string, string> }).playerToLobby;
 
 const HOST = 'sl-host';
 const DEV = 'sl-dev';
@@ -74,6 +74,8 @@ function timeOutIntoDiscussion(opts: { devVote?: number | '?' } = {}): Lobby {
   gameState.syncPlayerToLobby(DEV, lobby);
   // The manager reads lobbies through SessionManager; the wire emitter is not under test.
   sessionLobbies.set(lobby.id, lobby);
+  sessionPlayers.set(HOST, lobby.id);
+  sessionPlayers.set(DEV, lobby.id);
   estimationManager.revealRound(lobby.id, 'timeout');
   expect(lobby.gamePhase).toBe('discussion');
   return lobby;
@@ -83,18 +85,17 @@ function finalize(playerId: string, estimate: number) {
   const { socket, emitted } = makeMockSocket();
   socket.data.playerId = playerId;
   socket.data.lobbyId = lobbyId;
-  handleFinalizeEstimate(socket as never, { estimate }, { gameState });
+  handleFinalizeEstimate(socket as never, { estimate }, { estimationManager });
   return emitted;
 }
 
 afterEach(() => {
   vi.restoreAllMocks();
-  const interval = gs.consensusCountdownIntervals.get(lobbyId);
-  if (interval) clearInterval(interval);
-  gs.consensusCountdownIntervals.delete(lobbyId);
   estimationManager.cleanupLobby(lobbyId);
   gs.lobbies.delete(lobbyId);
   sessionLobbies.delete(lobbyId);
+  sessionPlayers.delete(HOST);
+  sessionPlayers.delete(DEV);
 });
 
 describe('discussion after a voting timeout with partial votes (UAT lead G7J5W0)', () => {
@@ -172,27 +173,27 @@ describe('discussion re-vote follows the lobby estimation scale', () => {
   it.each([4, 16, 32, 64, 128, 256])('accepts doubling-deck value %i', (value) => {
     const lobby = discussionLobby('doubling');
 
-    expect(gameState.updateDiscussionVote(DEV, value)).toBe(lobby);
+    expect(estimationManager.updateDiscussionVote(DEV, value)).toEqual({ ok: true, lobby });
     expect(lobby.players.find(p => p.id === DEV)?.currentScore).toBe(value);
   });
 
   it('still accepts fibonacci values and ?', () => {
     discussionLobby('fibonacci');
-    expect(gameState.updateDiscussionVote(DEV, 13)).not.toBeNull();
-    expect(gameState.updateDiscussionVote(DEV, '?')).not.toBeNull();
+    expect(estimationManager.updateDiscussionVote(DEV, 13).ok).toBe(true);
+    expect(estimationManager.updateDiscussionVote(DEV, '?').ok).toBe(true);
   });
 
   it('rejects values on no scale', () => {
     const lobby = discussionLobby('doubling');
 
-    expect(gameState.updateDiscussionVote(DEV, 7)).toBeNull();
-    expect(gameState.updateDiscussionVote(DEV, Number.NaN)).toBeNull();
+    expect(estimationManager.updateDiscussionVote(DEV, 7).ok).toBe(false);
+    expect(estimationManager.updateDiscussionVote(DEV, Number.NaN).ok).toBe(false);
     expect(lobby.players.find(p => p.id === DEV)?.currentScore).toBe(8);
   });
 });
 
 /**
- * Advance Now (manualAdvancePhase) used to close the ticket whether or not
+ * Advance Now (EstimationManager.advanceNow) used to close the ticket whether or not
  * the teams agreed, with the first developer vote as its story points. In
  * G7J5W0 (no developer vote) that stored storyPoints: undefined, and the
  * victory totals summed to NaN. On a split vote it silently took the
@@ -203,7 +204,7 @@ describe('Advance Now needs an agreed estimate', () => {
   it('refuses when one team has no vote, instead of storing undefined points', () => {
     const lobby = timeOutIntoDiscussion();
 
-    expect(gameState.manualAdvancePhase(lobby.id)).toBeNull();
+    expect(estimationManager.advanceNow(lobby.id)).toBe(false);
     expect(lobby.gamePhase).toBe('discussion');
     expect(lobby.completedTickets).toEqual([]);
   });
@@ -211,7 +212,7 @@ describe('Advance Now needs an agreed estimate', () => {
   it('refuses a split vote instead of taking the developers’ number', () => {
     const lobby = timeOutIntoDiscussion({ devVote: 8 });
 
-    expect(gameState.manualAdvancePhase(lobby.id)).toBeNull();
+    expect(estimationManager.advanceNow(lobby.id)).toBe(false);
     expect(lobby.gamePhase).toBe('discussion');
     expect(lobby.completedTickets).toEqual([]);
   });
@@ -220,14 +221,14 @@ describe('Advance Now needs an agreed estimate', () => {
     const lobby = timeOutIntoDiscussion({ devVote: '?' });
     lobby.players.find(p => p.id === HOST)!.currentScore = '?';
 
-    expect(gameState.manualAdvancePhase(lobby.id)).toBeNull();
+    expect(estimationManager.advanceNow(lobby.id)).toBe(false);
     expect(lobby.completedTickets).toEqual([]);
   });
 
   it('closes the ticket with the agreed value', () => {
     const lobby = timeOutIntoDiscussion({ devVote: 3 });
 
-    expect(gameState.manualAdvancePhase(lobby.id)).not.toBeNull();
+    expect(estimationManager.advanceNow(lobby.id)).toBe(true);
     expect(lobby.gamePhase).toBe('next_level');
     expect(lobby.completedTickets[0]).toMatchObject({ id: 't1', storyPoints: 3 });
   });
@@ -237,7 +238,7 @@ describe('Advance Now needs an agreed estimate', () => {
     lobby.players = lobby.players.filter(p => p.id !== DEV);
     lobby.teams.developers = [];
 
-    expect(gameState.manualAdvancePhase(lobby.id)).not.toBeNull();
+    expect(estimationManager.advanceNow(lobby.id)).toBe(true);
     expect(lobby.completedTickets[0]).toMatchObject({ storyPoints: 3 });
   });
 });
@@ -312,7 +313,7 @@ describe('closing a ticket announces the ticket end', () => {
     const xpBefore = { host: progressionManager.getPlayerXP(lobby.id, HOST), dev: progressionManager.getPlayerXP(lobby.id, DEV) };
     const { seen, stop } = capture();
 
-    gameState.manualAdvancePhase(lobby.id);
+    estimationManager.advanceNow(lobby.id);
     stop();
 
     expect(seen.filter(e => e.event === 'estimation:full_consensus_reached')).toEqual([]);

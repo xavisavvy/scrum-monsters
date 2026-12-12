@@ -925,6 +925,21 @@ describe('EstimationManager discussion flow (53-10)', () => {
     });
   });
 
+  it('closeTicket ignores a post-reveal joiner (D-16)', () => {
+    const lobby = makeLobby({ dev1: undefined, dev2: undefined, qa: 5, phase: 'battle' });
+    lobby.players = lobby.players.filter(p => p.id === 'qa' || p.id === 'spec');
+    lobby.teams.developers = [];
+    lobby.tickets = [{ id: 't1', title: 'T1', description: '' }, { id: 't2', title: 'T2', description: '' }];
+    lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: 2, sprite: 's', defeated: false };
+    const { manager } = makeDeps(lobby);
+    manager.revealRound('LOBBY1', 'all_voted');
+    const joiner = { id: 'late', name: 'late', team: 'developers', avatar: 'warrior', level: 1, hasSubmittedScore: true, currentScore: 13 } as unknown as Lobby['players'][number];
+    lobby.players.push(joiner);
+    lobby.teams.developers.push(joiner);
+    expect(manager.closeTicket('LOBBY1')).toBe(true);
+    expect(lobby.completedTickets[0].storyPoints).toBe(5);
+  });
+
   describe('consensus countdown', () => {
     it('starts with autoAdvance, closes after countdownSeconds', () => {
       vi.useFakeTimers();
