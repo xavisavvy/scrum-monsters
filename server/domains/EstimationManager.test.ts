@@ -3,7 +3,7 @@
  * no SessionManager. Later plans add deps to the single makeDeps() factory.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { EstimationManager, computeTeamScores, getVotingTimeoutMs, type EstimationManagerDeps } from './EstimationManager';
+import { EstimationManager, computeTeamScores, computeDiscussionAgreement, getVotingTimeoutMs, type EstimationManagerDeps } from './EstimationManager';
 import { ScopedEventBus } from '../events/ScopedEventBus';
 import { eventBus as realEventBus, progressionManager, sessionManager } from './index.js';
 import type { Lobby } from '../../shared/gameEvents';
@@ -54,6 +54,7 @@ function makeDeps(lobby: Lobby | null, overrides: Partial<EstimationManagerDeps>
   const emitSpy = vi.spyOn(eventBus, 'emit');
   const emitToLobby = vi.fn<EstimationManagerDeps['emitToLobby']>();
   const stopAttackLoops = vi.fn<(lobbyId: string) => void>();
+  const battle = { onRoundBegin: vi.fn(), onTicketClosed: vi.fn() };
   const deps: EstimationManagerDeps = {
     eventBus,
     getLobby: () => lobby,
@@ -61,10 +62,11 @@ function makeDeps(lobby: Lobby | null, overrides: Partial<EstimationManagerDeps>
     emitToLobby,
     combat: { stopAttackLoops },
     isPlayerDisconnected: vi.fn(() => false),
+    battle,
     ...overrides,
   };
   return {
-    deps: { ...deps, emitToLobby, combat: { stopAttackLoops } },
+    deps: { ...deps, emitToLobby, combat: { stopAttackLoops }, battle },
     emitSpy,
     manager: new EstimationManager(deps),
   };
@@ -708,5 +710,164 @@ describe('completion and recheck', () => {
       expect(lobby.gamePhase).toBe('battle');
       manager.cleanupLobby('LOBBY1');
     });
+  });
+});
+
+describe('computeDiscussionAgreement', () => {
+  it('both teams agree on 5', () => {
+    const r = computeDiscussionAgreement(makeLobby({ dev1: 5, dev2: 5, qa: 5 }));
+    expect(r.teamsAgree).toBe(true);
+    expect(r.agreedScore).toBe(5);
+  });
+
+  it('both teams exist but disagree', () => {
+    const r = computeDiscussionAgreement(makeLobby({ dev1: 5, dev2: 5, qa: 3 }));
+    expect(r.teamsAgree).toBe(false);
+    expect(r.agreedScore).toBeUndefined();
+  });
+
+  it('only devs exist and agree', () => {
+    const lobby = makeLobby({ dev1: 8, dev2: 8 });
+    lobby.teams.qa = [];
+    lobby.players = lobby.players.filter(p => p.id !== 'qa');
+    const r = computeDiscussionAgreement(lobby);
+    expect(r.teamsAgree).toBe(true);
+    expect(r.agreedScore).toBe(8);
+  });
+
+  it('a team that only voted "?" does not agree', () => {
+    const r = computeDiscussionAgreement(makeLobby({ dev1: '?', dev2: '?', qa: 5 }));
+    expect(r.teamsAgree).toBe(false);
+  });
+
+  it('no teams means no agreement', () => {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5 });
+    lobby.teams.developers = [];
+    lobby.teams.qa = [];
+    expect(computeDiscussionAgreement(lobby).teamsAgree).toBe(false);
+  });
+
+  it('has no side effects on the lobby', () => {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5 });
+    lobby.consensusCountdown = { isActive: true, remainingSeconds: 3, startedAt: 1 };
+    computeDiscussionAgreement(lobby);
+    expect(lobby.consensusCountdown).toEqual({ isActive: true, remainingSeconds: 3, startedAt: 1 });
+  });
+});
+
+describe('EstimationManager.closeTicket', () => {
+  function discussionLobby(opts: LobbyOpts = { dev1: 5, dev2: 5, qa: 5 }, tickets = 2): Lobby {
+    const lobby = makeLobby({ ...opts, phase: 'discussion' });
+    lobby.tickets = Array.from({ length: tickets }, (_, i) => ({ id: `t${i + 1}`, title: `T${i + 1}`, description: '' }));
+    lobby.currentTicket = lobby.tickets[0];
+    lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: tickets, sprite: 's', defeated: false };
+    return lobby;
+  }
+
+  it('closes on agreement: completed ticket, one discussion_ended, seam, next_level, phase_changed after', () => {
+    const lobby = discussionLobby();
+    const { deps, emitSpy, manager } = makeDeps(lobby);
+
+    expect(manager.closeTicket('LOBBY1')).toBe(true);
+
+    expect(lobby.completedTickets).toHaveLength(1);
+    expect(lobby.completedTickets[0]).toMatchObject({
+      id: 't1', title: 'T1', description: '', storyPoints: 5,
+      teamBreakdown: { developers: { participated: true, consensusScore: 5 }, qa: { participated: true, consensusScore: 5 } },
+    });
+    expect(typeof lobby.completedTickets[0].completedAt).toBe('string');
+    const ended = emitSpy.mock.calls.filter(c => c[0] === 'estimation:discussion_ended');
+    expect(ended).toHaveLength(1);
+    expect(ended[0][1]).toEqual({ lobbyId: 'LOBBY1', reason: 'consensus', finalEstimate: 5 });
+    expect(deps.battle.onTicketClosed).toHaveBeenCalledTimes(1);
+    expect(deps.battle.onTicketClosed).toHaveBeenCalledWith(lobby, { hasNext: true });
+    expect(lobby.gamePhase).toBe('next_level');
+    expect(lobby.currentTicket?.id).toBe('t2');
+    const changed = emitSpy.mock.calls.filter(c => c[0] === 'session:phase_changed');
+    expect(changed).toHaveLength(1);
+    expect(changed[0][1]).toMatchObject({ lobbyId: 'LOBBY1', oldPhase: 'discussion', newPhase: 'next_level', completedTickets: lobby.completedTickets });
+    const order = (name: string) => emitSpy.mock.invocationCallOrder[emitSpy.mock.calls.findIndex(c => c[0] === name)];
+    expect(order('estimation:discussion_ended')).toBeLessThan(order('session:phase_changed'));
+  });
+
+  it('host finalize on a split vote uses the pick and reason host_finalized', () => {
+    const lobby = discussionLobby({ dev1: 5, dev2: 8, qa: 5 });
+    const { emitSpy, manager } = makeDeps(lobby);
+    expect(manager.closeTicket('LOBBY1', 3)).toBe(true);
+    expect(lobby.completedTickets[0].storyPoints).toBe(3);
+    const ended = emitSpy.mock.calls.find(c => c[0] === 'estimation:discussion_ended');
+    expect(ended?.[1]).toEqual({ lobbyId: 'LOBBY1', reason: 'host_finalized', finalEstimate: 3 });
+  });
+
+  it('closing the last ticket goes to victory with hasNext false', () => {
+    const lobby = discussionLobby(undefined, 1);
+    const { deps, manager } = makeDeps(lobby);
+    expect(manager.closeTicket('LOBBY1')).toBe(true);
+    expect(lobby.gamePhase).toBe('victory');
+    expect(deps.battle.onTicketClosed).toHaveBeenCalledWith(lobby, { hasNext: false });
+  });
+
+  it('no agreement and no finalEstimate returns false and changes nothing', () => {
+    const lobby = discussionLobby({ dev1: 5, dev2: 8, qa: 5 });
+    const { deps, emitSpy, manager } = makeDeps(lobby);
+    expect(manager.closeTicket('LOBBY1')).toBe(false);
+    expect(lobby.gamePhase).toBe('discussion');
+    expect(lobby.completedTickets).toHaveLength(0);
+    expect(emitSpy).not.toHaveBeenCalled();
+    expect(deps.battle.onTicketClosed).not.toHaveBeenCalled();
+  });
+
+  it('keeps the no-boss early return', () => {
+    const lobby = discussionLobby();
+    lobby.boss = undefined;
+    const { emitSpy, manager } = makeDeps(lobby);
+    expect(manager.closeTicket('LOBBY1')).toBe(false);
+    expect(lobby.gamePhase).toBe('discussion');
+    expect(lobby.completedTickets).toHaveLength(0);
+    expect(emitSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not close outside discussion (no double close)', () => {
+    const lobby = discussionLobby();
+    const { emitSpy, manager } = makeDeps(lobby);
+    expect(manager.closeTicket('LOBBY1')).toBe(true);
+    expect(manager.closeTicket('LOBBY1')).toBe(false);
+    expect(emitSpy.mock.calls.filter(c => c[0] === 'estimation:discussion_ended')).toHaveLength(1);
+  });
+
+  it('still closes and emits phase_changed when a discussion_ended listener throws', () => {
+    const lobby = discussionLobby();
+    const { emitSpy, manager } = makeDeps(lobby);
+    emitSpy.mockImplementation((event: string) => {
+      if (event === 'estimation:discussion_ended') throw new Error('listener boom');
+      return true;
+    });
+    expect(manager.closeTicket('LOBBY1')).toBe(true);
+    expect(lobby.gamePhase).toBe('next_level');
+    expect(emitSpy.mock.calls.some(c => c[0] === 'session:phase_changed')).toBe(true);
+  });
+});
+
+describe('EstimationManager.beginRound battle seam', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('calls onRoundBegin last, after votes reset, clocks set and the timeout armed', () => {
+    vi.useFakeTimers();
+    const lobby = makeLobby({ dev1: 5, phase: 'battle', votingStartedAt: null });
+    const seen: Record<string, unknown> = {};
+    const { deps, manager } = makeDeps(lobby);
+    deps.battle.onRoundBegin.mockImplementation((l: Lobby, idx: number) => {
+      seen.idx = idx;
+      seen.vote = l.players.find(p => p.id === 'dev1')?.hasSubmittedScore;
+      seen.votingStartedAt = l.votingStartedAt;
+      seen.vi = vi.getTimerCount();
+    });
+    expect(manager.beginRound('LOBBY1', 1)).toBe(true);
+    expect(deps.battle.onRoundBegin).toHaveBeenCalledTimes(1);
+    expect(deps.battle.onRoundBegin).toHaveBeenCalledWith(lobby, 1);
+    expect(seen.vote).toBe(false);
+    expect(seen.votingStartedAt).toBeDefined();
+    expect(seen.vi).toBe(1);
+    manager.cleanupLobby('LOBBY1');
   });
 });

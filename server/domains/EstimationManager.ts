@@ -22,6 +22,7 @@ import type {
   TeamConsensus,
   TimerSettings,
   TeamType,
+  CompletedTicket,
 } from '../../shared/gameEvents';
 import { isValidEstimationScore } from '../../shared/gameEvents';
 import { TIMER_DURATION_MINUTES, DEFAULT_VOTING_TIMEOUT_MINUTES } from '../../shared/socket-schemas';
@@ -49,6 +50,16 @@ export interface EstimationManagerDeps {
   combat: { stopAttackLoops: (lobbyId: string) => void };
   /** D-24: real connection state (SessionManager grace period). */
   isPlayerDisconnected: (playerId: string) => boolean;
+  /**
+   * Combat-side seam (Phase 56 mode-profile hook point). Optional until the
+   * 53-09 cutover wires it in domains/index.ts.
+   * onRoundBegin: boss creation + combat init at round start.
+   * onTicketClosed: boss mutation when a ticket closes.
+   */
+  battle?: {
+    onRoundBegin: (lobby: Lobby, ticketIndex: number) => void;
+    onTicketClosed: (lobby: Lobby, info: { hasNext: boolean }) => void;
+  };
   now?: () => number;
 }
 
@@ -126,6 +137,43 @@ export function computeTeamScores(lobby: Lobby): TeamScoresResult {
   };
 }
 
+export interface DiscussionAgreement {
+  teamScores: TeamScores;
+  teamConsensus: TeamConsensus;
+  teamsAgree: boolean;
+  agreedScore?: number;
+}
+
+/**
+ * Pure port of the math in GameState.checkDiscussionConsensus (no countdown
+ * side effects). Team existence comes from lobby.teams membership; "?" votes
+ * never count toward a team's agreement.
+ */
+export function computeDiscussionAgreement(lobby: Lobby): DiscussionAgreement {
+  const { teamScores, teamConsensus } = computeTeamScores(lobby);
+  const devScoreValues = Object.values(teamScores.developers).filter((s): s is number => typeof s === 'number');
+  const qaScoreValues = Object.values(teamScores.qa).filter((s): s is number => typeof s === 'number');
+  const devConsensus = teamConsensus.developers.hasConsensus;
+  const qaConsensus = teamConsensus.qa.hasConsensus;
+
+  const devTeamExists = lobby.teams.developers.length > 0;
+  const qaTeamExists = lobby.teams.qa.length > 0;
+
+  let teamsAgree = false;
+  if (devTeamExists && qaTeamExists) {
+    teamsAgree = devConsensus && qaConsensus && devScoreValues[0] === qaScoreValues[0];
+  } else if (devTeamExists) {
+    teamsAgree = devConsensus;
+  } else if (qaTeamExists) {
+    teamsAgree = qaConsensus;
+  }
+  const agreedScore = teamsAgree
+    ? (devTeamExists ? devScoreValues[0] : qaScoreValues[0])
+    : undefined;
+
+  return { teamScores, teamConsensus, teamsAgree, agreedScore };
+}
+
 export class EstimationManager {
   private readonly deps: EstimationManagerDeps;
   private readonly rounds = new Map<string, RoundState>();
@@ -166,6 +214,82 @@ export class EstimationManager {
       { lobbyId, ticketIndex, ticketId: state.ticketId, roundId: state.roundId, timeoutMs },
       'Round begun',
     );
+
+    // D-07: boss creation and combat init come last (reset votes -> clocks -> arm -> seam).
+    this.deps.battle?.onRoundBegin(lobby, ticketIndex);
+    return true;
+  }
+
+  /**
+   * Closes the ticket in 'discussion' (ported from GameState.completeConsensus).
+   * `finalEstimate` is the host's pick; otherwise the agreed value. Boss-agnostic:
+   * boss changes happen behind deps.battle.onTicketClosed. Returns true when closed.
+   */
+  closeTicket(lobbyId: string, finalEstimate?: number): boolean {
+    const lobby = this.deps.getLobby(lobbyId);
+    // Today's early return: a lobby without a boss or ticket never closes.
+    if (!lobby || !lobby.boss || !lobby.currentTicket || lobby.gamePhase !== 'discussion') return false;
+
+    const { teamScores, agreedScore } = computeDiscussionAgreement(lobby);
+
+    // Never close a ticket without points: CompletedTicket.storyPoints feeds the victory totals.
+    const storyPoints = finalEstimate ?? agreedScore;
+    if (storyPoints === undefined) {
+      gameLogger.warn({ lobbyId }, 'closeTicket skipped: no agreed or host-picked estimate');
+      return false;
+    }
+
+    const devScoreValues = Object.values(teamScores.developers).filter(score => typeof score === 'number');
+    const qaScoreValues = Object.values(teamScores.qa).filter(score => typeof score === 'number');
+    const devTeamExists = lobby.teams.developers.length > 0;
+    const qaTeamExists = lobby.teams.qa.length > 0;
+
+    lobby.consensusCountdown = undefined;
+
+    const completedTicket: CompletedTicket = {
+      id: lobby.currentTicket.id,
+      title: lobby.currentTicket.title,
+      description: lobby.currentTicket.description,
+      storyPoints,
+      completedAt: new Date().toISOString(),
+      teamBreakdown: {
+        developers: {
+          participated: devTeamExists && devScoreValues.length > 0,
+          consensusScore: devScoreValues.length > 0 ? devScoreValues[0] : undefined,
+        },
+        qa: {
+          participated: qaTeamExists && qaScoreValues.length > 0,
+          consensusScore: qaScoreValues.length > 0 ? qaScoreValues[0] : undefined,
+        },
+      },
+    };
+    const ticketId = completedTicket.id;
+    lobby.completedTickets.push(completedTicket);
+
+    const reason = finalEstimate !== undefined ? 'host_finalized' : 'consensus';
+    // Listeners run synchronously: one that throws must not stop the ticket closing.
+    try {
+      this.deps.eventBus.emit('estimation:discussion_ended', { lobbyId, reason, finalEstimate: storyPoints });
+    } catch (err) {
+      gameLogger.error({ err, lobbyId }, 'ticket-close reward listener failed');
+    }
+
+    const hasNext = lobby.completedTickets.length < lobby.tickets.length;
+    this.deps.battle?.onTicketClosed(lobby, { hasNext });
+    if (hasNext) {
+      lobby.gamePhase = 'next_level';
+      lobby.currentTicket = lobby.tickets[lobby.completedTickets.length];
+    } else {
+      lobby.gamePhase = 'victory';
+    }
+
+    this.deps.eventBus.emit('session:phase_changed', {
+      lobbyId,
+      oldPhase: 'discussion',
+      newPhase: lobby.gamePhase,
+      completedTickets: lobby.completedTickets,
+    });
+    gameLogger.info({ lobbyId, ticketId, storyPoints, reason }, 'Ticket closed');
     return true;
   }
 
