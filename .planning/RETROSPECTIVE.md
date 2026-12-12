@@ -56,7 +56,7 @@
 | Milestone | Code size at ship | Notes |
 |-----------|-------------------|-------|
 | v5.0 | — | 825 tests passing at ship |
-| v6.0 | ~69k lines TS (client/server/shared) | 18/18 requirements; 6/6 phase verifications passed |
+| v6.0 | ~69k lines TS (client/server/shared) | 1,199 tests (91 files) passing at close; 18/18 requirements; 6/6 phase verifications passed |
 
 ### Top Lessons (Verified Across Milestones)
 

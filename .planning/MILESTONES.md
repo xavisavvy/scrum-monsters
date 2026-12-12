@@ -18,7 +18,7 @@
 **Stats:**
 - 6 phases, 26 plans, 18/18 requirements (EXT-01..04, MAINT-01..14)
 - 304 commits from 7f2b0ce to b003dff; 159 files changed in client/server/shared (+13,203 / -8,067)
-- ~69,000 lines of TypeScript in client/server/shared at ship
+- ~69,000 lines of TypeScript in client/server/shared at ship; 1,199 unit tests (91 files) passing at close
 - Timeline: 2026-06-21 to 2026-12-11
 
 **Known deferred items at close:** 3 (see STATE.md Deferred Items): debug note `dual-boss-hp-model` (revive part), Phase 33 verification gaps, Phase 35 human verification. All predate v6.0.
