@@ -4,14 +4,14 @@ milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
 stopped_at: Phase 53 context gathered
-last_updated: "2026-12-12T19:02:15.386Z"
+last_updated: "2026-12-12T19:06:58.178Z"
 last_activity: 2026-12-12
 progress:
   total_phases: 10
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 12
-  completed_plans: 11
-  percent: 0
+  completed_plans: 12
+  percent: 10
 ---
 
 # Project State
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-11)
 ## Current Position
 
 Phase: 53 (estimation-extraction-per-ticket-timeout) — EXECUTING
-Plan: 6 of 12
+Plan: 7 of 12
 Status: Ready to execute
-Progress: [█████████░] 92%
+Progress: [██████████] 100%
 Last activity: 2026-12-12
 
 ## Performance Metrics
@@ -53,6 +53,7 @@ Last activity: 2026-12-12
 | v6.0 Maintainability & Extensibility | 47-52 | 26 | Complete | 2026-12-11 |
 | v6.1 Simple Mode & Content Expansion | 53-62 | TBD | In progress | - |
 | Phase 53 P05 | 25m | 3 tasks | 20 files |
+| Phase 53 P12 | 25m | 2 tasks | 9 files |
 
 ## Accumulated Context
 
@@ -61,6 +62,7 @@ Last activity: 2026-12-12
 All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.0 and v6.0 are in the phase SUMMARY files and the milestone archives.
 
 - [Phase 53-05]: revealRound moves to discussion before any wire emit and guards each emit; emitToLobbyIfReady no-ops without an emitter
+- [Phase 53]: [53-12] lint:estimation gate splits git output on CRLF; comment lines and estimation-gate-ok markers exempt
 
 ### Pending Todos
 
@@ -85,7 +87,7 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-12T19:02:15.377Z
+Last session: 2026-12-12T19:06:53.351Z
 Stopped at: Phase 53 context gathered
 Resume file: None
 Next action: /gsd:plan-phase 53

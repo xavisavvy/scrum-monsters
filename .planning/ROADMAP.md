@@ -86,7 +86,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 
 ### Phases
 
-- [ ] **Phase 53: Estimation Extraction & Per-Ticket Timeout** - One server-side estimation owner, timeout on every ticket, dead duplicate paths deleted
+- [x] **Phase 53: Estimation Extraction & Per-Ticket Timeout** - One server-side estimation owner, timeout on every ticket, dead duplicate paths deleted (completed 2026-12-12)
 - [ ] **Phase 54: Ability-Effect Consumers & Fight Simulator** - Crit, dodge, cooldown reduction, attack slow and shield stacking become real, tuned with a seeded simulator
 - [ ] **Phase 55: Victory & Phase Screens** - Victory, next-level and game-over become shared standalone screens
 - [ ] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat
@@ -152,7 +152,7 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 53-12-PLAN.md — Delete GameState disconnect copy + duplicate host transfer, move last vote writes, ESTM-04 grep gate in CI
+- [x] 53-12-PLAN.md — Delete GameState disconnect copy + duplicate host transfer, move last vote writes, ESTM-04 grep gate in CI
 
 **Research flag**: Deeper research during planning (timing-sensitive, ~600 lines; map every reader of vote state; check whether combat loops run during discussion). Write characterization tests first.
 
@@ -319,7 +319,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 53. Estimation Extraction & Per-Ticket Timeout | 11/12 | In Progress|  |
+| 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete   | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 0/TBD | Not started | - |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
