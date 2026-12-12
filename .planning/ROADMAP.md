@@ -117,8 +117,8 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 Plans:
 **Wave 1**
 
-- [ ] 53-01-PLAN.md — Extract start_battle/submit_score/proceed_next_level/force_reveal handlers + shared estimation test harness
-- [ ] 53-04-PLAN.md — CombatManager.stopAttackLoops seam (D-21)
+- [x] 53-01-PLAN.md — Extract start_battle/submit_score/proceed_next_level/force_reveal handlers + shared estimation test harness
+- [x] 53-04-PLAN.md — CombatManager.stopAttackLoops seam (D-21)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -319,7 +319,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 53. Estimation Extraction & Per-Ticket Timeout | 0/TBD | Not started | - |
+| 53. Estimation Extraction & Per-Ticket Timeout | 2/12 | In Progress|  |
 | 54. Ability-Effect Consumers & Fight Simulator | 0/TBD | Not started | - |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
