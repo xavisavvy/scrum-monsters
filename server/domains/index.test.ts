@@ -43,6 +43,10 @@ function makeMockDeps(testBus: ScopedEventBus) {
     sessionManager: {
       getLobby: vi.fn(() => null),
     } as unknown as import('./SessionManager').SessionManager,
+    estimationManager: {
+      revealRound: vi.fn(),
+      forceReveal: vi.fn(),
+    } as unknown as import('./EstimationManager').EstimationManager,
   };
 }
 

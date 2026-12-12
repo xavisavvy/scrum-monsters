@@ -25,6 +25,7 @@ import {
 import { registerGameplayMetrics } from './gameplayMetrics';
 import { ScopedEventBus } from './events';
 import { gameState } from './gameState';
+import { estimationManager, sessionManager } from './domains/index.js';
 import type { Lobby } from '@shared/gameEvents';
 
 /** Histogram values carry the series name (_bucket/_sum/_count); counters and gauges don't. */
@@ -166,6 +167,7 @@ describe('voting in gameState records vote metrics', () => {
         { id: 'mv-d1', name: 'Dev1', team: 'developers', isHost: true, hasSubmittedScore: false, level: 1 },
         { id: 'mv-d2', name: 'Dev2', team: 'developers', isHost: false, hasSubmittedScore: false, level: 1 },
       ],
+      teams: { developers: [], qa: [], spectators: [] },
       gamePhase: 'battle',
       tickets: [],
       completedTickets: [],
@@ -179,6 +181,7 @@ describe('voting in gameState records vote metrics', () => {
     if (timeout) clearTimeout(timeout);
     gs.votingTimeouts.delete(lobbyId);
     gs.lobbies.delete(lobbyId);
+    (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.delete(lobbyId);
   });
 
   it('counts first votes only, times the round, and scores its consensus', async () => {
@@ -199,7 +202,8 @@ describe('voting in gameState records vote metrics', () => {
     expect(await observations(timeToConsensus)).toBe(timedBefore + 1);
     expect(lobby.gamePhase).toBe('reveal');
 
-    const revealed = gameState.revealScores(lobby.id);
+    (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.set(lobby.id, lobby);
+    const revealed = estimationManager.revealRound(lobby.id, 'votes_complete');
     expect(revealed?.teamConsensus.developers.hasConsensus).toBe(true);
     expect(await value(consensusBonusRate)).toBeGreaterThan(0);
   });

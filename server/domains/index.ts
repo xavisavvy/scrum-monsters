@@ -17,7 +17,9 @@ import { AbilityManager } from './AbilityManager';
 import { ComboManager } from './ComboManager';
 import { ItemManager } from './ItemManager';
 import { StatsTracker } from './StatsTracker';
+import { EstimationManager } from './EstimationManager';
 import { Server } from 'socket.io';
+import type { ServerToClientEvents } from '../../shared/gameEvents';
 import { storage } from '../storage';
 
 // Create shared event bus instance
@@ -153,6 +155,24 @@ const progressionManager = new ProgressionManager({
   getUserId: (lobbyId: string, playerId: string) => {
     return playerUserIdMap.get(playerId);
   },
+});
+
+/** Fine-grained emit that quietly no-ops until setupWebSocket has created the emitter (unit tests). */
+function emitToLobbyIfReady(
+  lobbyId: string,
+  event: keyof ServerToClientEvents,
+  data: Record<string, unknown>,
+): void {
+  if (!clientEventEmitter) return;
+  clientEventEmitter.emitFineGrained(lobbyId, event, data);
+}
+
+const estimationManager = new EstimationManager({
+  eventBus,
+  getLobby: (id) => sessionManager.getLobby(id),
+  getPlayerLobby: (id) => sessionManager.getPlayerLobby(id),
+  emitToLobby: emitToLobbyIfReady,
+  combat: { stopAttackLoops: (id) => combatManager.stopAttackLoops(id) },
 });
 
 const abilityManager = new AbilityManager({
@@ -406,6 +426,7 @@ export interface WireDomainsContext {
   combatManager: CombatManager;
   statsTracker: StatsTracker;
   sessionManager: SessionManager;
+  estimationManager: EstimationManager;
 }
 
 export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
@@ -607,10 +628,10 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
 // Module-bottom production wiring call (return value discarded — same runtime
 // behavior as the 9 inline eventBus.on(...) calls that were here before MAINT-03).
 // =============================================================================
-wireDomains({ eventBus, abilityManager, comboManager, itemManager, combatManager, statsTracker, sessionManager });
+wireDomains({ eventBus, abilityManager, comboManager, itemManager, combatManager, statsTracker, sessionManager, estimationManager });
 
 // Export instances
-export { eventBus, sessionManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker };
+export { eventBus, sessionManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker, estimationManager };
 
 // Export player-user ID mapping helpers
 export function registerPlayerUserId(playerId: string, userId: number): void {
@@ -633,6 +654,7 @@ export type { AbilityManager, AbilityManagerDeps } from './AbilityManager';
 export type { ComboManager, ComboManagerDeps } from './ComboManager';
 export type { ItemManager, ItemManagerDeps } from './ItemManager';
 export type { StatsTracker, StatsTrackerDeps } from './StatsTracker';
+export type { EstimationManager, EstimationManagerDeps } from './EstimationManager';
 
 // Re-export errors
 export * from '../errors/SessionErrors';
