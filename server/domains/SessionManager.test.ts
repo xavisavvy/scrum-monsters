@@ -1246,6 +1246,7 @@ describe('SessionManager - Team Management', () => {
         oldHostId: hostId,
         newHostId: playerB.id,
         newHostName: 'Player B',
+        reason: 'Host disconnected (grace period expired)',
       });
 
       vi.useRealTimers();
@@ -1270,6 +1271,71 @@ describe('SessionManager - Team Management', () => {
 
       expect(hostChangedListener).toHaveBeenCalledTimes(1);
 
+      vi.useRealTimers();
+    });
+  });
+
+  // v6.0 audit INT-2: an explicit leave used to send only host_changed, so the
+  // remaining players got no 'X is now the host' toast.
+  describe('removePlayer — session:host_transferred event', () => {
+    it('emits session:host_transferred once when the host leaves', () => {
+      const localEventBus = new ScopedEventBus();
+      const sm = new SessionManager({ eventBus: localEventBus });
+
+      const lobby = sm.createLobby('Host A', 'Leave Test Lobby');
+      const hostId = lobby.players[0].id;
+      const { player: playerB } = sm.joinLobby(lobby.id, 'Player B');
+
+      const transferred = vi.fn();
+      const changed = vi.fn();
+      localEventBus.on('session:host_transferred', transferred);
+      localEventBus.on('session:host_changed', changed);
+
+      sm.removePlayer(hostId);
+
+      expect(transferred).toHaveBeenCalledTimes(1);
+      expect(transferred).toHaveBeenCalledWith({
+        lobbyId: lobby.id,
+        oldHostId: hostId,
+        newHostId: playerB.id,
+        newHostName: 'Player B',
+        reason: 'Host left',
+      });
+      expect(changed).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not emit session:host_transferred when a non-host leaves', () => {
+      const localEventBus = new ScopedEventBus();
+      const sm = new SessionManager({ eventBus: localEventBus });
+
+      const lobby = sm.createLobby('Host A', 'Leave Test Lobby 2');
+      const { player: playerB } = sm.joinLobby(lobby.id, 'Player B');
+
+      const transferred = vi.fn();
+      localEventBus.on('session:host_transferred', transferred);
+
+      sm.removePlayer(playerB.id);
+
+      expect(transferred).not.toHaveBeenCalled();
+    });
+
+    it('fires once on grace expiry, not again from the follow-up removal', () => {
+      vi.useFakeTimers();
+      const localEventBus = new ScopedEventBus();
+      const sm = new SessionManager({ eventBus: localEventBus });
+
+      const lobby = sm.createLobby('Host A', 'Leave Test Lobby 3');
+      const hostId = lobby.players[0].id;
+      sm.joinLobby(lobby.id, 'Player B');
+
+      const transferred = vi.fn();
+      localEventBus.on('session:host_transferred', transferred);
+
+      (sm as any).handlePlayerDisconnect(hostId);
+      vi.advanceTimersByTime(11 * 60 * 1000);
+      (sm as any).processDisconnectedPlayers();
+
+      expect(transferred).toHaveBeenCalledTimes(1);
       vi.useRealTimers();
     });
   });

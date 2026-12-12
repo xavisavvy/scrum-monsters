@@ -892,3 +892,43 @@ describe('downed state carries the revive window (UAT gap 2026-12-10)', () => {
     expect(state().reviveEndsAt).toBeUndefined();
   });
 });
+
+// v6.0 audit INT-5: stats:session_summary arrives with the victory / game_over
+// phase change, before those screens mount. The store must hold it.
+describe('stats:session_summary is kept for screens that mount later', () => {
+  const summary = {
+    totalVotes: 3, consensusCount: 2, averageVotingSpeedMs: 0, totalDamageDealt: 120,
+    bossesDefeated: 1, revives: 0, deaths: 0, itemsUsed: 1,
+  };
+
+  beforeEach(() => {
+    useEventSync.getState().reset();
+    useGameState.setState({ currentLobby: seedLobby(seedBoss()), sessionSummaries: null });
+  });
+
+  it('stores the summaries by playerId', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    handlers.get('stats:session_summary')!({ summaries: { p1: summary }, seq: 1, timestamp: 0 });
+    expect(useGameState.getState().sessionSummaries).toEqual({ p1: summary });
+  });
+
+  it('clears them when the game restarts to the lobby, not on the next level', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    handlers.get('stats:session_summary')!({ summaries: { p1: summary }, seq: 1, timestamp: 0 });
+
+    handlers.get('session:game_reset')!({ lobby: { ...seedLobby(seedBoss()), gamePhase: 'battle' }, seq: 2, timestamp: 0 });
+    expect(useGameState.getState().sessionSummaries).toEqual({ p1: summary });
+
+    handlers.get('session:game_reset')!({ lobby: { ...seedLobby(seedBoss()), gamePhase: 'lobby' }, seq: 3, timestamp: 0 });
+    expect(useGameState.getState().sessionSummaries).toBeNull();
+  });
+
+  it('is torn down with the other synced handlers', () => {
+    const { socket } = makeMockSocket();
+    setupEventHandlers(socket);
+    teardownEventHandlers(socket);
+    expect(socket.off).toHaveBeenCalledWith('stats:session_summary');
+  });
+});

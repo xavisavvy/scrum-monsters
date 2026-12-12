@@ -368,4 +368,23 @@ describe('initializeCombatForCurrentTicket — one boss-HP model', () => {
     expect(gs.lobbies.get(lobbyId).boss.maxHealth).toBe(maxHealth);
     expect(second.bossHealth).toBe(combatManager.getCombatState(lobbyId)!.boss!.hp);
   });
+
+  // v6.0 audit INT-3
+  it('keeps a spectator heal after the next hit', () => {
+    const lobby = gs.lobbies.get(lobbyId);
+    lobby.players.push({ id: 's1', name: 'Spec', team: 'spectators', isHost: false, avatar: 'warrior', avatarClass: 'warrior', level: 1 } as any);
+    gs.playerToLobby.set('s1', lobbyId);
+    gameState.initializeCombatForCurrentTicket(lobbyId, 0);
+
+    const hit = gameState.attackBoss('d1', 1)!;
+    const heal = gameState.attackBoss('s1', 1)!;
+    expect(heal.healedBoss).toBe(true);
+    expect(heal.bossHealth).toBeGreaterThan(hit.bossHealth);
+    expect(heal.bossHealth).toBe(combatManager.getCombatState(lobbyId)!.boss!.hp);
+
+    const next = gameState.attackBoss('d2', 1)!;
+    const d2Damage = heal.bossHealth - next.bossHealth;
+    expect(d2Damage).toBeGreaterThan(0);
+    expect(next.bossHealth).toBe(combatManager.getCombatState(lobbyId)!.boss!.hp);
+  });
 });

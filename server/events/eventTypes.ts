@@ -91,6 +91,8 @@ export interface SessionHostTransferredPayload {
   oldHostId: string;
   newHostId: string;
   newHostName: string;
+  /** Shown to players; e.g. 'Host left' or 'Host disconnected (grace period expired)' */
+  reason: string;
 }
 
 /** Emitted when game phase transitions */

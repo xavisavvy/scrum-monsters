@@ -1763,11 +1763,11 @@ export class GameStateManager {
     let healedBoss = false;
 
     if (player.team === 'spectators') {
-      // Spectators heal the boss for 1 + modifier
-      // TODO MAINT-05+: spectator-heal should also delegate to CombatManager
-      const healAmount = 1 + modifier;
-      lobby.boss.currentHealth = Math.min(lobby.boss.maxHealth, lobby.boss.currentHealth + healAmount);
-      healedBoss = true;
+      // Spectators heal the boss for 1 + modifier. CombatManager owns boss HP
+      // and emits combat:boss_healed; lobby.boss.currentHealth is a projection.
+      const { healAmount, newHp } = combatManager.applySpectatorHealToBoss(lobby.id, 1 + modifier);
+      lobby.boss.currentHealth = newHp;
+      healedBoss = healAmount > 0;
       gameLogger.debug({ playerName: player.name, healAmount, modifier }, 'Spectator healed boss');
     } else if (player.team === 'developers' || player.team === 'qa') {
       // Delegate to CombatManager — single boss-HP truth (MAINT-05).
@@ -1782,11 +1782,7 @@ export class GameStateManager {
       gameLogger.debug({ team: player.team, playerName: player.name, damage: actualDamage, modifier }, 'Player dealt damage to boss');
     }
 
-    // Note: boss defeat for dev/qa path is now handled above (newHp <= 0 guard).
-    // Spectator path still uses currentHealth guard below for its (un-delegated) heal+defeat edge case.
-    if (player.team === 'spectators' && lobby.boss.currentHealth <= 0) {
-      lobby.boss.defeated = true;
-    }
+    // Boss defeat is handled above (newHp <= 0 guard); a heal can't defeat it.
 
     // Check if boss should perform ring attack (every ~10 attacks or when health is low)
     const shouldRingAttack = Math.random() < 0.15 || lobby.boss.currentHealth < lobby.boss.maxHealth * 0.3;

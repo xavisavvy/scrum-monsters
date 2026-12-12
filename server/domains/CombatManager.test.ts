@@ -168,6 +168,61 @@ describe('CombatManager', () => {
     });
   });
 
+  // v6.0 audit INT-3: the spectator heal must change CombatManager's boss HP,
+  // or the next real hit overwrites it.
+  describe('applySpectatorHealToBoss', () => {
+    beforeEach(() => {
+      combatManager.initializeCombat('lobby1', [
+        { id: 'warrior1', team: 'developers' as TeamType },
+        { id: 'spec1', team: 'spectators' as TeamType },
+      ], 0);
+    });
+
+    it('raises boss HP and emits combat:boss_healed', () => {
+      combatManager.applyBasicDamageToBoss('lobby1', 'warrior1');
+      const hpAfterHit = combatManager.getCombatState('lobby1')!.boss!.hp;
+      const healed = vi.fn();
+      eventBus.on('combat:boss_healed', healed);
+
+      const result = combatManager.applySpectatorHealToBoss('lobby1', 3);
+
+      expect(result).toEqual({ healAmount: 3, newHp: hpAfterHit + 3 });
+      expect(combatManager.getCombatState('lobby1')!.boss!.hp).toBe(hpAfterHit + 3);
+      expect(healed).toHaveBeenCalledWith(expect.objectContaining({
+        lobbyId: 'lobby1', healAmount: 3, bossHealth: hpAfterHit + 3,
+      }));
+    });
+
+    it('survives the next hit (the heal is not overwritten)', () => {
+      combatManager.applyBasicDamageToBoss('lobby1', 'warrior1');
+      const hpAfterHit = combatManager.getCombatState('lobby1')!.boss!.hp;
+      combatManager.applySpectatorHealToBoss('lobby1', 5);
+
+      const { damage, newHp } = combatManager.applyBasicDamageToBoss('lobby1', 'warrior1');
+
+      expect(newHp).toBe(hpAfterHit + 5 - damage);
+    });
+
+    it('clamps at max HP and emits nothing when the boss is full', () => {
+      const boss = combatManager.getCombatState('lobby1')!.boss!;
+      const healed = vi.fn();
+      eventBus.on('combat:boss_healed', healed);
+
+      const result = combatManager.applySpectatorHealToBoss('lobby1', 10);
+
+      expect(result).toEqual({ healAmount: 0, newHp: boss.maxHp });
+      expect(healed).not.toHaveBeenCalled();
+    });
+
+    it('does not revive a defeated boss', () => {
+      combatManager.getCombatState('lobby1')!.boss!.hp = 0;
+
+      const result = combatManager.applySpectatorHealToBoss('lobby1', 10);
+
+      expect(result).toEqual({ healAmount: 0, newHp: 0 });
+    });
+  });
+
   describe('applyBasicDamageToBoss', () => {
     beforeEach(() => {
       const players = [

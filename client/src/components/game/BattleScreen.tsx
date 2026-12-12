@@ -7,6 +7,7 @@ import { Discussion } from './Discussion';
 import { PlayerHUD } from './PlayerHUD';
 import { EmoteModal } from './EmoteModal';
 import { GameOverPhase } from './phases/GameOverPhase';
+import { SessionStatsCard } from './SessionStatsCard';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { MusicControls } from '@/components/ui/MusicControls';
@@ -41,11 +42,15 @@ export function BattleScreen() {
   const victoryImage = usePhaseVictoryImage(currentLobby?.gamePhase);
   const { levelUp } = useProgression();
   const viewport = useViewport();
-  // Class abilities live on this screen: phases/BattlePhase (where they used to
+  // Class abilities live on this screen: the old phases/BattlePhase (where they used to
   // be wired) is not mounted by the live app.
   useAbilitySync();
-  
-  
+  // Session stats for the victory card; held in the store because
+  // stats:session_summary arrives before this phase renders (v6.0 audit INT-5).
+  const mySessionSummary = useGameState(state =>
+    currentPlayer ? state.sessionSummaries?.[currentPlayer.id] ?? null : null
+  );
+
   // Collapsible sidebar state
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   
@@ -467,6 +472,11 @@ export function BattleScreen() {
               </RetroCard>
             </div>
 
+            {/* Per-player session stats (v6.0 audit INT-5) */}
+            {mySessionSummary && (
+              <SessionStatsCard summary={mySessionSummary} title="Battle Report" />
+            )}
+
             {/* Battle Summary */}
             <RetroCard title="Battle Summary" className="max-w-4xl mx-auto">
               <div className="space-y-4">
@@ -725,7 +735,7 @@ export function BattleScreen() {
       default:
         return null;
     }
-  }; // End of old render function - remove this once PhaseRenderer is working
+  };
 
   useEffect(() => {
     // Play success sound on victory
