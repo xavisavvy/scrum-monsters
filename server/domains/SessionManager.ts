@@ -585,6 +585,33 @@ export class SessionManager {
   }
 
   /**
+   * Shared team move: sets the team, refreshes team assignments and emits
+   * session:team_changed when the team actually changed (D-22).
+   */
+  private applyTeamChange(lobby: Lobby, player: Player, team: TeamType): void {
+    const oldTeam = player.team;
+    player.team = team;
+    this.updateTeamAssignments(lobby);
+    if (oldTeam !== team) {
+      this.eventBus.emit('session:team_changed', {
+        lobbyId: lobby.id,
+        playerId: player.id,
+        oldTeam,
+        newTeam: team,
+      });
+    }
+  }
+
+  /**
+   * True while the player has a running disconnect grace period (D-24).
+   */
+  isPlayerDisconnected(playerId: string): boolean {
+    const entry = this.disconnectedPlayers.get(playerId);
+    if (!entry) return false;
+    return entry.graceExpiresAt > Date.now();
+  }
+
+  /**
    * Updates a player's team and refreshes team assignments
    */
   private updatePlayerTeam(playerId: string, team: TeamType): Lobby {
@@ -598,24 +625,7 @@ export class SessionManager {
       throw new PlayerNotFoundError(playerId);
     }
 
-    // Save old team for event
-    const oldTeam = player.team;
-
-    // Update player team
-    player.team = team;
-
-    // Update team assignments
-    this.updateTeamAssignments(lobby);
-
-    // Emit team changed event
-    if (oldTeam !== team) {
-      this.eventBus.emit('session:team_changed', {
-        lobbyId: lobby.id,
-        playerId,
-        oldTeam,
-        newTeam: team,
-      });
-    }
+    this.applyTeamChange(lobby, player, team);
 
     return lobby;
   }
@@ -656,11 +666,7 @@ export class SessionManager {
       throw new PlayerNotFoundError(targetPlayerId);
     }
 
-    // Update target player's team
-    targetPlayer.team = team;
-
-    // Update team assignments
-    this.updateTeamAssignments(lobby);
+    this.applyTeamChange(lobby, targetPlayer, team);
 
     return lobby;
   }
