@@ -19,7 +19,7 @@ import { ItemManager } from './ItemManager';
 import { StatsTracker } from './StatsTracker';
 import { EstimationManager } from './EstimationManager';
 import { Server } from 'socket.io';
-import type { ServerToClientEvents } from '../../shared/gameEvents';
+import type { GamePhase, ServerToClientEvents } from '../../shared/gameEvents';
 import { storage } from '../storage';
 
 // Create shared event bus instance
@@ -469,6 +469,16 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
   };
   bus.on('session:lobby_destroyed', onLobbyDestroyedItems);
 
+  // 5b. Estimation round teardown (Phase 53 D-03)
+  const onLobbyDestroyedEstimation = (payload: { lobbyId: string }) => {
+    ctx.estimationManager.cleanupLobby(payload.lobbyId);
+  };
+  bus.on('session:lobby_destroyed', onLobbyDestroyedEstimation);
+  const onPhaseChangedEstimation = (payload: { lobbyId: string; newPhase: GamePhase }) => {
+    ctx.estimationManager.handlePhaseChanged(payload);
+  };
+  bus.on('session:phase_changed', onPhaseChangedEstimation);
+
   // 6. Award items on ticket completion (discussion_ended = ticket done)
   const onDiscussionEndedItems = (payload: { lobbyId: string }) => {
     const lobby = ctx.sessionManager.getLobby(payload.lobbyId);
@@ -616,6 +626,8 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
       bus.off('combat:battle_initialized', onBattleInitCombo);
       bus.off('session:lobby_destroyed', onLobbyDestroyedCombo);
       bus.off('session:lobby_destroyed', onLobbyDestroyedItems);
+      bus.off('session:lobby_destroyed', onLobbyDestroyedEstimation);
+      bus.off('session:phase_changed', onPhaseChangedEstimation);
       bus.off('estimation:discussion_ended', onDiscussionEndedItems);
       bus.off('item:effect_applied', onItemEffectApplied);
       bus.off('combat:boss_damaged', onBossDamagedBuff);

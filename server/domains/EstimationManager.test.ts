@@ -2,8 +2,8 @@
  * EstimationManager unit tests (Phase 53-05). Fake deps only: no Socket.IO,
  * no SessionManager. Later plans add deps to the single makeDeps() factory.
  */
-import { describe, it, expect, vi } from 'vitest';
-import { EstimationManager, computeTeamScores, type EstimationManagerDeps } from './EstimationManager';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { EstimationManager, computeTeamScores, getVotingTimeoutMs, type EstimationManagerDeps } from './EstimationManager';
 import { ScopedEventBus } from '../events/ScopedEventBus';
 import { eventBus as realEventBus, progressionManager, sessionManager } from './index.js';
 import type { Lobby } from '../../shared/gameEvents';
@@ -298,5 +298,155 @@ describe('live consensus reaches the reward managers (production wiring)', () =>
       (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.delete(lobby.id);
     }
     expect(awarded.sort()).toEqual(['dev1', 'dev2', 'qa']);
+  });
+});
+
+describe('voting timeout', () => {
+  const MIN = 60_000;
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function setup(lobbyOpts: LobbyOpts = {}, timer?: { enabled: boolean; durationMinutes: number }) {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    const lobby = makeLobby({ ...lobbyOpts, phase: 'battle' });
+    if (timer) lobby.timerSettings = timer;
+    const h = makeDeps(lobby, { now: () => Date.now() });
+    const reveal = vi.spyOn(h.manager, 'revealRound');
+    return { lobby, reveal, ...h };
+  }
+  const vote = (l: Lobby, id = 'dev1') => {
+    const p = l.players.find(x => x.id === id)!;
+    p.hasSubmittedScore = true;
+    p.currentScore = 5;
+  };
+
+  it('getVotingTimeoutMs applies D-10 and D-12', () => {
+    expect(getVotingTimeoutMs(undefined)).toBe(180_000);
+    expect(getVotingTimeoutMs({ enabled: false, durationMinutes: 10 })).toBe(180_000);
+    expect(getVotingTimeoutMs({ enabled: true, durationMinutes: 10 })).toBe(600_000);
+    expect(getVotingTimeoutMs({ enabled: true, durationMinutes: 7 })).toBe(180_000);
+  });
+
+  it('beginRound resets non-spectator votes, stamps votingStartedAt and returns true', () => {
+    const { lobby, manager } = setup({ dev1: 3, spectator: 8 });
+    expect(manager.beginRound('LOBBY1', 0)).toBe(true);
+    expect(lobby.players.find(p => p.id === 'dev1')!.hasSubmittedScore).toBe(false);
+    expect(lobby.players.find(p => p.id === 'dev1')!.currentScore).toBeUndefined();
+    expect(lobby.players.find(p => p.id === 'spec')!.currentScore).toBe(8);
+    expect(lobby.votingStartedAt).toBe(10_000);
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('beginRound returns false outside battle', () => {
+    const { lobby, manager } = setup();
+    lobby.gamePhase = 'discussion';
+    expect(manager.beginRound('LOBBY1', 0)).toBe(false);
+  });
+
+  it('timeout: currentTimer is unset when the timer is disabled', () => {
+    const { lobby, manager } = setup();
+    manager.beginRound('LOBBY1', 0);
+    expect(lobby.currentTimer).toBeUndefined();
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('timeout: currentTimer is set when the timer is enabled', () => {
+    const { lobby, manager } = setup({}, { enabled: true, durationMinutes: 1 });
+    manager.beginRound('LOBBY1', 0);
+    expect(lobby.currentTimer).toEqual({ startedAt: 10_000, durationMs: 60_000, isActive: true });
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('timeout: one vote then 3 minutes reveals with reason timeout', () => {
+    const { lobby, manager, reveal } = setup();
+    manager.beginRound('LOBBY1', 0);
+    vote(lobby);
+    vi.advanceTimersByTime(3 * MIN);
+    expect(reveal).toHaveBeenCalledWith('LOBBY1', 'timeout');
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+
+  it('timeout: zero votes re-arms, emits timer_updated when enabled, then reveals once someone votes (D-14)', () => {
+    const { lobby, manager, deps } = setup({}, { enabled: true, durationMinutes: 1 });
+    manager.beginRound('LOBBY1', 0);
+    vi.advanceTimersByTime(MIN);
+    expect(lobby.gamePhase).toBe('battle');
+    expect(vi.getTimerCount()).toBeGreaterThanOrEqual(1);
+    expect(deps.emitToLobby).toHaveBeenCalledWith('LOBBY1', 'estimation:timer_updated', {
+      currentTimer: { startedAt: 10_000 + MIN, durationMs: MIN, isActive: true },
+    });
+    vote(lobby);
+    vi.advanceTimersByTime(MIN);
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+
+  it('timeout: zero votes with the timer disabled re-arms silently', () => {
+    const { lobby, manager, deps } = setup();
+    manager.beginRound('LOBBY1', 0);
+    vi.advanceTimersByTime(3 * MIN);
+    expect(lobby.gamePhase).toBe('battle');
+    expect(vi.getTimerCount()).toBe(1);
+    expect(deps.emitToLobby).not.toHaveBeenCalled();
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('timeout: a ticket-1 timer is a no-op on ticket 2 (round token)', () => {
+    const { lobby, manager } = setup();
+    manager.beginRound('LOBBY1', 0);
+    vi.advanceTimersByTime(MIN);
+    manager.revealRound('LOBBY1', 'host_force');
+    lobby.gamePhase = 'battle';
+    lobby.currentTicket = { id: 't2', title: 'T2', description: '' } as Lobby['currentTicket'];
+    manager.beginRound('LOBBY1', 1);
+    vote(lobby);
+    vi.advanceTimersByTime(2 * MIN + 1);
+    expect(lobby.gamePhase).toBe('battle');
+    vi.advanceTimersByTime(MIN);
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+
+  it('timeout: beginRound twice leaves exactly one armed timeout', () => {
+    const { manager } = setup();
+    manager.beginRound('LOBBY1', 0);
+    manager.beginRound('LOBBY1', 0);
+    expect(vi.getTimerCount()).toBe(1);
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('timeout: changing the setting mid-round applies from the next beginRound (D-13)', () => {
+    const { lobby, manager } = setup({}, { enabled: true, durationMinutes: 1 });
+    manager.beginRound('LOBBY1', 0);
+    lobby.timerSettings = { enabled: true, durationMinutes: 10 };
+    vote(lobby);
+    vi.advanceTimersByTime(MIN);
+    expect(lobby.gamePhase).toBe('discussion');
+    lobby.gamePhase = 'battle';
+    manager.beginRound('LOBBY1', 1);
+    expect(lobby.currentTimer?.durationMs).toBe(10 * MIN);
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('timeout: revealRound clears the timer and currentTimer', () => {
+    const { lobby, manager } = setup({}, { enabled: true, durationMinutes: 1 });
+    manager.beginRound('LOBBY1', 0);
+    vote(lobby);
+    manager.revealRound('LOBBY1', 'host_force');
+    expect(vi.getTimerCount()).toBe(0);
+    expect(lobby.currentTimer).toBeUndefined();
+  });
+
+  it('timeout: leaving battle clears the timer; cleanupLobby clears and drops state', () => {
+    const { lobby, manager, reveal } = setup({}, { enabled: true, durationMinutes: 1 });
+    manager.beginRound('LOBBY1', 0);
+    manager.handlePhaseChanged({ lobbyId: 'LOBBY1', newPhase: 'game_over' });
+    expect(vi.getTimerCount()).toBe(0);
+    expect(lobby.currentTimer).toBeUndefined();
+    manager.beginRound('LOBBY1', 0);
+    manager.cleanupLobby('LOBBY1');
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(10 * MIN);
+    expect(reveal).not.toHaveBeenCalled();
   });
 });

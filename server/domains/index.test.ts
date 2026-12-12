@@ -46,6 +46,8 @@ function makeMockDeps(testBus: ScopedEventBus) {
     estimationManager: {
       revealRound: vi.fn(),
       forceReveal: vi.fn(),
+      cleanupLobby: vi.fn(),
+      handlePhaseChanged: vi.fn(),
     } as unknown as import('./EstimationManager').EstimationManager,
   };
 }
@@ -66,8 +68,8 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
 
     // combat:battle_initialized has 2 listeners (ability + combo reset)
     expect(testBus.listenerCount('combat:battle_initialized')).toBe(2);
-    // session:lobby_destroyed has 3 listeners (ability + combo + items cleanup)
-    expect(testBus.listenerCount('session:lobby_destroyed')).toBe(3);
+    // session:lobby_destroyed has 4 listeners (ability + combo + items + estimation cleanup)
+    expect(testBus.listenerCount('session:lobby_destroyed')).toBe(4);
     // The remaining 4 events have 1 listener each
     expect(testBus.listenerCount('estimation:discussion_ended')).toBe(1);
     expect(testBus.listenerCount('item:effect_applied')).toBe(1);

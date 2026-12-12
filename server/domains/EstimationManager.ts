@@ -14,7 +14,15 @@
  */
 
 import { ScopedEventBus } from '../events';
-import type { Lobby, ServerToClientEvents, TeamScores, TeamConsensus } from '../../shared/gameEvents';
+import type {
+  Lobby,
+  GamePhase,
+  ServerToClientEvents,
+  TeamScores,
+  TeamConsensus,
+  TimerSettings,
+} from '../../shared/gameEvents';
+import { TIMER_DURATION_MINUTES, DEFAULT_VOTING_TIMEOUT_MINUTES } from '../../shared/socket-schemas';
 import { recordRoundConsensus } from '../metrics';
 import { gameLogger } from '../logger';
 
@@ -28,6 +36,25 @@ export interface EstimationManagerDeps {
   emitToLobby: (lobbyId: string, event: keyof ServerToClientEvents, data: Record<string, unknown>) => void;
   combat: { stopAttackLoops: (lobbyId: string) => void };
   now?: () => number;
+}
+
+/**
+ * D-10 / D-12: the voting timeout length. Host minutes when the timer is
+ * enabled and the value is an allowed dropdown value, otherwise 3 minutes.
+ * Defensive clamp for lobbies whose settings did not pass the zod gateway.
+ */
+export function getVotingTimeoutMs(timerSettings?: TimerSettings): number {
+  const allowed = (TIMER_DURATION_MINUTES as readonly number[]).includes(timerSettings?.durationMinutes as number);
+  const minutes =
+    timerSettings?.enabled && allowed ? (timerSettings.durationMinutes as number) : DEFAULT_VOTING_TIMEOUT_MINUTES;
+  return minutes * 60_000;
+}
+
+/** Per-lobby round state. The token (roundId + ticketId + phase 'battle') guards every timer callback. */
+interface RoundState {
+  roundId: number;
+  ticketId: string | undefined;
+  votingTimeout?: ReturnType<typeof setTimeout>;
 }
 
 export interface TeamScoresResult {
@@ -85,9 +112,101 @@ export function computeTeamScores(lobby: Lobby): TeamScoresResult {
 
 export class EstimationManager {
   private readonly deps: EstimationManagerDeps;
+  private readonly rounds = new Map<string, RoundState>();
 
   constructor(deps: EstimationManagerDeps) {
     this.deps = deps;
+  }
+
+  private now(): number {
+    return (this.deps.now ?? Date.now)();
+  }
+
+  /**
+   * D-07: the single round entry point for start_battle and proceed_next_level.
+   * Resets votes, stamps votingStartedAt and arms the guarded voting timeout.
+   */
+  beginRound(lobbyId: string, ticketIndex: number): boolean {
+    const lobby = this.deps.getLobby(lobbyId);
+    if (!lobby || lobby.gamePhase !== 'battle' || !lobby.currentTicket) return false;
+
+    const state = this.rounds.get(lobbyId) ?? { roundId: 0, ticketId: undefined };
+    if (state.votingTimeout) clearTimeout(state.votingTimeout);
+    state.votingTimeout = undefined;
+    state.roundId += 1;
+    state.ticketId = lobby.currentTicket.id;
+    this.rounds.set(lobbyId, state);
+
+    for (const player of lobby.players) {
+      if (player.team === 'spectators') continue;
+      player.currentScore = undefined;
+      player.hasSubmittedScore = false;
+    }
+    lobby.votingStartedAt = this.now();
+    lobby.consensusCountdown = undefined;
+
+    const timeoutMs = this.armVotingTimeout(lobby, state);
+    gameLogger.info(
+      { lobbyId, ticketIndex, ticketId: state.ticketId, roundId: state.roundId, timeoutMs },
+      'Round begun',
+    );
+    return true;
+  }
+
+  /** Arms the timeout; the length is read here only (D-13). Returns the length in ms. */
+  private armVotingTimeout(lobby: Lobby, state: RoundState): number {
+    const ms = getVotingTimeoutMs(lobby.timerSettings);
+    const { roundId, ticketId } = state;
+    state.votingTimeout = setTimeout(() => this.onVotingTimeout(lobby.id, roundId, ticketId), ms);
+    // D-11: the countdown is shown only when the host enabled the timer.
+    lobby.currentTimer = lobby.timerSettings?.enabled
+      ? { startedAt: this.now(), durationMs: ms, isActive: true }
+      : undefined;
+    return ms;
+  }
+
+  private onVotingTimeout(lobbyId: string, roundId: number, ticketId: string | undefined): void {
+    const state = this.rounds.get(lobbyId);
+    const lobby = this.deps.getLobby(lobbyId);
+    if (!state || state.roundId !== roundId) return;
+    state.votingTimeout = undefined;
+    if (!lobby || lobby.gamePhase !== 'battle' || lobby.currentTicket?.id !== ticketId) return;
+
+    const anyVote = lobby.players.some(p => p.team !== 'spectators' && p.hasSubmittedScore);
+    if (!anyVote) {
+      // D-14: nobody voted; give the room another full period.
+      this.armVotingTimeout(lobby, state);
+      if (lobby.currentTimer) {
+        try {
+          this.deps.emitToLobby(lobbyId, 'estimation:timer_updated', { currentTimer: lobby.currentTimer });
+        } catch (err) {
+          gameLogger.error({ err, lobbyId }, 'Failed to emit timer_updated');
+        }
+      }
+      gameLogger.info({ lobbyId, roundId }, 'Voting timeout re-armed: no votes yet');
+      return;
+    }
+    this.revealRound(lobbyId, 'timeout');
+  }
+
+  private clearVotingTimeout(lobbyId: string): void {
+    const state = this.rounds.get(lobbyId);
+    if (state?.votingTimeout) clearTimeout(state.votingTimeout);
+    if (state) state.votingTimeout = undefined;
+  }
+
+  /** Leaving 'battle' ends the round's timer. */
+  handlePhaseChanged(payload: { lobbyId: string; newPhase: GamePhase }): void {
+    if (payload.newPhase === 'battle') return;
+    this.clearVotingTimeout(payload.lobbyId);
+    const lobby = this.deps.getLobby(payload.lobbyId);
+    if (lobby) lobby.currentTimer = undefined;
+  }
+
+  /** Clears every handle and drops the lobby's round state. */
+  cleanupLobby(lobbyId: string): void {
+    this.clearVotingTimeout(lobbyId);
+    this.rounds.delete(lobbyId);
   }
 
   /**
@@ -100,6 +219,9 @@ export class EstimationManager {
   ): { lobby: Lobby; teamScores: TeamScores; teamConsensus: TeamConsensus } | null {
     const lobby = this.deps.getLobby(lobbyId);
     if (!lobby || (lobby.gamePhase !== 'battle' && lobby.gamePhase !== 'reveal')) return null;
+
+    this.clearVotingTimeout(lobbyId);
+    lobby.currentTimer = undefined;
 
     // D-21: nothing hurts the party once the votes are open.
     try {
