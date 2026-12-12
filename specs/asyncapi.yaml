@@ -92,8 +92,6 @@ channels:
       # Admin Control
       advancePhaseNow:
         $ref: '#/components/messages/advancePhaseNow'
-      forceVotingProgression:
-        $ref: '#/components/messages/forceVotingProgression'
       # Combat Movement
       playerPos:
         $ref: '#/components/messages/playerPos'
@@ -548,14 +546,6 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/AdvancePhaseNowPayload'
-
-    forceVotingProgression:
-      name: forceVotingProgression
-      title: Force Voting Progression
-      summary: Forces voting to progress
-      contentType: application/json
-      payload:
-        $ref: '#/components/schemas/ForceVotingProgressionPayload'
 
     # Combat Movement
     playerPos:
@@ -2016,14 +2006,6 @@ components:
         lobbyId:
           type: string
         playerId:
-          type: string
-
-    ForceVotingProgressionPayload:
-      type: object
-      required:
-        - lobbyId
-      properties:
-        lobbyId:
           type: string
 
     PlayerPosPayload:

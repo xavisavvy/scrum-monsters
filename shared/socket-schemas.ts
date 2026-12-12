@@ -358,13 +358,6 @@ export const AdvancePhaseNowPayloadSchema = z.object({
 });
 
 /**
- * Force voting progression event payload
- */
-export const ForceVotingProgressionPayloadSchema = z.object({
-  lobbyId: z.string().min(1),
-});
-
-/**
  * Battle player position event payload
  */
 export const PlayerPosPayloadSchema = z.object({
@@ -588,7 +581,6 @@ export type PlayerPerformancePayload = z.infer<typeof PlayerPerformancePayloadSc
 export type UpdateTimerSettingsPayload = z.infer<typeof UpdateTimerSettingsPayloadSchema>;
 export type YoutubePlayPayload = z.infer<typeof YoutubePlayPayloadSchema>;
 export type AdvancePhaseNowPayload = z.infer<typeof AdvancePhaseNowPayloadSchema>;
-export type ForceVotingProgressionPayload = z.infer<typeof ForceVotingProgressionPayloadSchema>;
 export type PlayerPosPayload = z.infer<typeof PlayerPosPayloadSchema>;
 export type AttackPlayerPayload = z.infer<typeof AttackPlayerPayloadSchema>;
 export type ReviveTargetPayload = z.infer<typeof ReviveTargetPayloadSchema>;
@@ -706,7 +698,6 @@ export const ClientEventSchemas = {
   youtube_play: YoutubePlayPayloadSchema,
   youtube_stop: EmptyPayloadSchema,
   advancePhaseNow: AdvancePhaseNowPayloadSchema,
-  forceVotingProgression: ForceVotingProgressionPayloadSchema,
   player_pos: PlayerPosPayloadSchema,
   attack_player: AttackPlayerPayloadSchema,
   revive_start: ReviveTargetPayloadSchema,

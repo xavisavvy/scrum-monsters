@@ -1102,58 +1102,6 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       }
     });
 
-    on('forceVotingProgression', ({ lobbyId }) => {
-      try {
-        const playerId = socket.data.playerId;
-        if (!playerId) {
-          socket.emit('game_error', { message: 'Player not authenticated' });
-          return;
-        }
-
-        const result = gameState.forceVotingProgression(playerId);
-        if (result) {
-          const { lobby, message } = result;
-
-          // Notify everyone about the forced progression.
-          io.to(lobbyId).emit('game_error', { message });
-          gameLogger.info({ lobbyId, message }, 'Forced voting progression');
-
-          // If the force advanced to reveal, run the reveal cascade and emit a
-          // SINGLE battle->discussion transition (revealScores advances the phase
-          // to 'discussion') — matching submit_score / force_reveal and avoiding
-          // a transient 'reveal' interstitial flashing over the result screen.
-          if (lobby.gamePhase === 'reveal') {
-            const revealResult = estimationManager.revealRound(lobby.id, 'host_force');
-            if (revealResult) {
-              const { lobby: updatedLobby, teamScores } = revealResult;
-              if (updatedLobby.teams.developers.length > 0) {
-                emitFineGrained(lobby.id, 'estimation:votes_revealed', {
-                  votes: teamScores.developers,
-                  team: 'developers',
-                });
-              }
-              if (updatedLobby.teams.qa.length > 0) {
-                emitFineGrained(lobby.id, 'estimation:votes_revealed', {
-                  votes: teamScores.qa,
-                  team: 'qa',
-                });
-              }
-              eventBus.emit('session:phase_changed', {
-                lobbyId: lobby.id,
-                oldPhase: 'battle',
-                newPhase: updatedLobby.gamePhase,
-              });
-            }
-          }
-        } else {
-          socket.emit('game_error', { message: 'Cannot force voting progression - insufficient permissions or invalid state' });
-        }
-      } catch (error) {
-        socketLogger.error({ err: error }, 'Error in forceVotingProgression');
-        socket.emit('game_error', { message: 'Failed to force voting progression' });
-      }
-    });
-
     // Position sync for combat - batched for performance
     on('player_pos', ({ x, y }: { x: number; y: number }) => {
       const playerId = socket.data.playerId;

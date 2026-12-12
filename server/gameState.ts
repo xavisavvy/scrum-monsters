@@ -1248,44 +1248,6 @@ export class GameStateManager {
     }
   }
 
-  // Host override to force voting progression
-  forceVotingProgression(playerId: string): { lobby: Lobby; message: string } | null {
-    const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby) return null;
-
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) {
-      return null; // Only hosts can force progression
-    }
-
-    if (lobby.gamePhase !== 'battle') {
-      return { lobby, message: 'Can only force progression during voting phase' };
-    }
-
-    const nonSpectatorPlayers = lobby.players.filter(p => p.team !== 'spectators');
-    const submittedPlayers = nonSpectatorPlayers.filter(p => p.hasSubmittedScore);
-    const connectedPlayers = nonSpectatorPlayers.filter(p => !this.isPlayerDisconnected(p.id));
-
-    if (submittedPlayers.length === 0) {
-      return { lobby, message: 'Cannot advance - no votes submitted yet' };
-    }
-
-    // Clear voting timeout
-    const existingTimeout = this.votingTimeouts.get(lobby.id);
-    if (existingTimeout) {
-      clearTimeout(existingTimeout);
-      this.votingTimeouts.delete(lobby.id);
-    }
-
-    // Force advancement to reveal phase
-    lobby.gamePhase = 'reveal';
-
-    const message = `Host forced voting progression with ${submittedPlayers.length}/${connectedPlayers.length} votes`;
-    gameLogger.info({ lobbyId: lobby.id, message }, 'Voting progression forced');
-
-    return { lobby, message };
-  }
-
   // New method to check consensus and advance from discussion phase
   /** `agreedScore` is set only when the teams agree (the case Advance Now is shown for). */
   checkDiscussionConsensus(lobbyId: string): { lobby: Lobby; teamScores: TeamScores; teamConsensus: TeamConsensus; agreedScore?: number } | null {
