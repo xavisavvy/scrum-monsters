@@ -270,7 +270,8 @@ export interface ClientToServerEvents {
     };
   }) => void;
   join_lobby: (data: { lobbyId: string; playerName: string }) => void;
-  leave_lobby: (data: Record<string, never>) => void;
+  // No payload: EmptyPayloadSchema is z.void(), which rejects {}.
+  leave_lobby: () => void;
   update_lobby_name: (data: { name: string }) => void;
   select_avatar: (data: { avatarClass: AvatarClass }) => void;
   assign_team: (data: { playerId: string; team: TeamType }) => void;

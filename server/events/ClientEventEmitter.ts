@@ -120,7 +120,7 @@ export class ClientEventEmitter {
         oldHostId: payload.oldHostId,
         newHostId: payload.newHostId,
         newHostName: payload.newHostName,
-        reason: 'Host disconnected (grace period expired)',
+        reason: payload.reason,
       });
     });
 

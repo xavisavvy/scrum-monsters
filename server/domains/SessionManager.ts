@@ -515,6 +515,16 @@ export class SessionManager {
         oldHostId,
         newHostId: newHost.id,
       });
+
+      // The toast ('X is now the host') listens for host_transferred, which
+      // used to fire only on grace expiry. An explicit leave needs it too.
+      this.eventBus.emit('session:host_transferred', {
+        lobbyId,
+        oldHostId,
+        newHostId: newHost.id,
+        newHostName: newHost.name,
+        reason: 'Host left',
+      });
     }
 
     // Update team assignments
@@ -1128,6 +1138,7 @@ export class SessionManager {
                 oldHostId,
                 newHostId: newHost.id,
                 newHostName: newHost.name,
+                reason: 'Host disconnected (grace period expired)',
               });
 
               gameLogger.info({
