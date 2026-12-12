@@ -223,6 +223,8 @@ channels:
         $ref: '#/components/messages/estimationVoteCast'
       estimationVotesRevealed:
         $ref: '#/components/messages/estimationVotesRevealed'
+      estimationTimerUpdated:
+        $ref: '#/components/messages/estimationTimerUpdated'
       estimationDiscussionEnded:
         $ref: '#/components/messages/estimationDiscussionEnded'
       # Combat Fine-grained Events
@@ -1024,6 +1026,14 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/EstimationVotesRevealedPayload'
+
+    estimationTimerUpdated:
+      name: estimation:timer_updated
+      title: Estimation Timer Updated
+      summary: Voting timer re-armed (no votes yet) or cleared
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/EstimationTimerUpdatedPayload'
 
     estimationDiscussionEnded:
       name: estimation:discussion_ended
@@ -2643,6 +2653,32 @@ components:
             $ref: '#/components/schemas/ScoreValue'
         team:
           $ref: '#/components/schemas/TeamType'
+        seq:
+          type: number
+        timestamp:
+          type: number
+
+    EstimationTimerUpdatedPayload:
+      type: object
+      required:
+        - currentTimer
+        - seq
+        - timestamp
+      properties:
+        currentTimer:
+          type: object
+          nullable: true
+          required:
+            - startedAt
+            - durationMs
+            - isActive
+          properties:
+            startedAt:
+              type: number
+            durationMs:
+              type: number
+            isActive:
+              type: boolean
         seq:
           type: number
         timestamp:

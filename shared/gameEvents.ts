@@ -448,6 +448,7 @@ export interface ServerToClientEvents {
   // Fine-grained estimation events
   'estimation:vote_cast': (data: Sequenced<{ playerId: string; team: TeamType; hasVoted: boolean }>) => void;
   'estimation:votes_revealed': (data: Sequenced<{ votes: Record<string, number | '?'>; team: TeamType }>) => void;
+  'estimation:timer_updated': (data: Sequenced<{ currentTimer: TimerState | null }>) => void;
   'estimation:discussion_ended': (data: Sequenced<{ reason: 'consensus' | 'host_finalized'; finalEstimate: number }>) => void;
   // Phase 42-02b: Per-vote update during discussion phase (replaces lobby_updated for site websocket.ts:959).
   'estimation:discussion_vote_updated': (data: Sequenced<{ playerId: string; score: number | string }>) => void;

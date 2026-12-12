@@ -101,9 +101,15 @@ export const ReconnectResultSchema = z.enum([
 /**
  * Timer configuration
  */
+export const TIMER_DURATION_MINUTES = [1, 2, 3, 5, 10, 15] as const;
+export const DEFAULT_VOTING_TIMEOUT_MINUTES = 3;
+
 export const TimerSettingsSchema = z.object({
   enabled: z.boolean(),
-  durationMinutes: z.number().positive(),
+  // D-12: only the dropdown values are accepted; anything else falls back to 3.
+  durationMinutes: z
+    .union([z.literal(1), z.literal(2), z.literal(3), z.literal(5), z.literal(10), z.literal(15)])
+    .catch(DEFAULT_VOTING_TIMEOUT_MINUTES),
 });
 
 /**
