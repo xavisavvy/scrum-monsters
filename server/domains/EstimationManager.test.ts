@@ -1063,6 +1063,47 @@ describe('EstimationManager discussion flow (53-10)', () => {
       expect(lobby.completedTickets).toHaveLength(0);
     });
 
+    function expectNothingClosed(lobby: Lobby, emitSpy: { mock: { calls: unknown[][] } }) {
+      expect(lobby.gamePhase).toBe('discussion');
+      expect(lobby.completedTickets).toHaveLength(0);
+      expect(lobby.currentTicket?.id).toBe('t1');
+      expect(emitSpy.mock.calls.filter(c => c[0] === 'estimation:discussion_ended')).toHaveLength(0);
+    }
+
+    it('Advance Now rejects a split developers vote (3 / 5), no qa', () => {
+      const lobby = discussion({ dev1: 3, dev2: 5 });
+      lobby.teams.qa = [];
+      lobby.players = lobby.players.filter(p => p.team !== 'qa');
+      const { emitSpy, manager } = makeDeps(lobby);
+      expect(manager.advanceNow('LOBBY1')).toBe(false);
+      expectNothingClosed(lobby, emitSpy);
+    });
+
+    it('Advance Now rejects two teams that each agree on different numbers', () => {
+      const lobby = discussion({ dev1: 5, dev2: 5, qa: 3 });
+      const { emitSpy, manager } = makeDeps(lobby);
+      expect(manager.advanceNow('LOBBY1')).toBe(false);
+      expectNothingClosed(lobby, emitSpy);
+    });
+
+    it('Advance Now rejects an all-question-mark vote', () => {
+      const lobby = discussion({ dev1: '?', dev2: '?' });
+      lobby.teams.qa = [];
+      lobby.players = lobby.players.filter(p => p.team !== 'qa');
+      const { emitSpy, manager } = makeDeps(lobby);
+      expect(manager.advanceNow('LOBBY1')).toBe(false);
+      expectNothingClosed(lobby, emitSpy);
+    });
+
+    it('Advance Now closes when developers agree and qa is absent', () => {
+      const lobby = discussion({ dev1: 5, dev2: 5 });
+      lobby.teams.qa = [];
+      lobby.players = lobby.players.filter(p => p.team !== 'qa');
+      const { manager } = makeDeps(lobby);
+      expect(manager.advanceNow('LOBBY1')).toBe(true);
+      expect(lobby.completedTickets[0].storyPoints).toBe(5);
+    });
+
     it('true with agreement: countdown cleared, closed with agreedScore', () => {
       vi.useFakeTimers();
       const lobby = discussion(undefined, { autoAdvance: true });
