@@ -158,20 +158,6 @@ export class ClientEventEmitter {
       });
     });
 
-    this.eventBus.on('estimation:team_consensus_reached', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:consensus_reached', {
-        team: payload.team,
-        consensusValue: payload.consensusValue,
-      });
-    });
-
-    this.eventBus.on('estimation:estimate_forced', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'estimation:estimate_forced', {
-        team: payload.team,
-        consensusValue: payload.consensusValue,
-      });
-    });
-
     this.eventBus.on('estimation:discussion_ended', (payload) => {
       this.emitToLobby(payload.lobbyId, 'estimation:discussion_ended', {
         reason: payload.reason,
@@ -629,7 +615,6 @@ export class ClientEventEmitter {
  *
  * Notable remaps (domain event → wire name):
  *   session:host_transferred → host_transferred (legacy wire name; GamePage.tsx:232 listens here)
- *   estimation:team_consensus_reached → estimation:consensus_reached
  *   stats:session_complete → stats:session_summary
  */
 const _BRIDGE_COVERAGE = {
@@ -640,8 +625,6 @@ const _BRIDGE_COVERAGE = {
   'session:phase_changed': true,
   'session:team_changed': true,
   'estimation:vote_cast': true,
-  'estimation:consensus_reached': true,
-  'estimation:estimate_forced': true,
   'estimation:discussion_ended': true,
   'combat:boss_damaged': true,
   'combat:boss_healed': true,

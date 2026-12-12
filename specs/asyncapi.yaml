@@ -166,8 +166,6 @@ channels:
       # Error and State Events
       gameError:
         $ref: '#/components/messages/gameError'
-      votingTimeout:
-        $ref: '#/components/messages/votingTimeout'
       playerDisconnected:
         $ref: '#/components/messages/playerDisconnected'
       hostTransferred:
@@ -227,10 +225,6 @@ channels:
         $ref: '#/components/messages/estimationVoteCast'
       estimationVotesRevealed:
         $ref: '#/components/messages/estimationVotesRevealed'
-      estimationConsensusReached:
-        $ref: '#/components/messages/estimationConsensusReached'
-      estimationEstimateForced:
-        $ref: '#/components/messages/estimationEstimateForced'
       estimationDiscussionEnded:
         $ref: '#/components/messages/estimationDiscussionEnded'
       # Combat Fine-grained Events
@@ -820,14 +814,6 @@ components:
       payload:
         $ref: '#/components/schemas/GameErrorPayload'
 
-    votingTimeout:
-      name: voting_timeout
-      title: Voting Timeout
-      summary: Voting timer has expired
-      contentType: application/json
-      payload:
-        $ref: '#/components/schemas/VotingTimeoutPayload'
-
     playerDisconnected:
       name: player_disconnected
       title: Player Disconnected
@@ -1048,22 +1034,6 @@ components:
       contentType: application/json
       payload:
         $ref: '#/components/schemas/EstimationVotesRevealedPayload'
-
-    estimationConsensusReached:
-      name: estimation:consensus_reached
-      title: Estimation Consensus Reached
-      summary: Team reached consensus
-      contentType: application/json
-      payload:
-        $ref: '#/components/schemas/EstimationConsensusReachedPayload'
-
-    estimationEstimateForced:
-      name: estimation:estimate_forced
-      title: Estimation Estimate Forced
-      summary: Estimate was forced
-      contentType: application/json
-      payload:
-        $ref: '#/components/schemas/EstimationEstimateForcedPayload'
 
     estimationDiscussionEnded:
       name: estimation:discussion_ended
@@ -2334,20 +2304,6 @@ components:
         message:
           type: string
 
-    VotingTimeoutPayload:
-      type: object
-      required:
-        - submittedCount
-        - totalCount
-        - message
-      properties:
-        submittedCount:
-          type: number
-        totalCount:
-          type: number
-        message:
-          type: string
-
     PlayerDisconnectedPayload:
       type: object
       required:
@@ -2705,40 +2661,6 @@ components:
             $ref: '#/components/schemas/ScoreValue'
         team:
           $ref: '#/components/schemas/TeamType'
-        seq:
-          type: number
-        timestamp:
-          type: number
-
-    EstimationConsensusReachedPayload:
-      type: object
-      required:
-        - team
-        - consensusValue
-        - seq
-        - timestamp
-      properties:
-        team:
-          $ref: '#/components/schemas/TeamType'
-        consensusValue:
-          type: number
-        seq:
-          type: number
-        timestamp:
-          type: number
-
-    EstimationEstimateForcedPayload:
-      type: object
-      required:
-        - team
-        - consensusValue
-        - seq
-        - timestamp
-      properties:
-        team:
-          $ref: '#/components/schemas/TeamType'
-        consensusValue:
-          type: number
         seq:
           type: number
         timestamp:

@@ -36,10 +36,7 @@ export type {
   SessionLobbyDestroyedPayload,
   // Estimation events
   EstimationVoteCastPayload,
-  EstimationVoteChangedPayload,
-  EstimationConsensusReachedPayload,
   EstimationFullConsensusReachedPayload,
-  EstimationVotingTimeoutPayload,
   // Combat events
   CombatBossDamagedPayload,
   CombatBossHealedPayload,

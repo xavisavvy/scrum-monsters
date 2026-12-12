@@ -134,29 +134,6 @@ export interface EstimationVoteCastPayload {
   team: TeamType;
 }
 
-/** Emitted when a player changes their existing vote */
-export interface EstimationVoteChangedPayload {
-  lobbyId: string;
-  playerId: string;
-  team: TeamType;
-  oldVote?: number | '?';
-  newVote: number | '?';
-}
-
-/** Emitted when all members of one or more teams reach consensus */
-export interface EstimationConsensusReachedPayload {
-  lobbyId: string;
-  consensusValue: number;
-  teams: TeamType[];
-}
-
-/** Emitted when a single team reaches consensus */
-export interface EstimationTeamConsensusReachedPayload {
-  lobbyId: string;
-  team: TeamType;
-  consensusValue: number;
-}
-
 /** Emitted when both teams reach consensus */
 export interface EstimationFullConsensusReachedPayload {
   lobbyId: string;
@@ -169,22 +146,6 @@ export interface EstimationFullConsensusReachedPayload {
   voterIds?: string[];
   /** When voting opened (ms epoch), for the speed-based consensus ultimate. */
   votingStartedAt?: number;
-}
-
-/** Emitted when voting timer expires before all votes are in */
-export interface EstimationVotingTimeoutPayload {
-  lobbyId: string;
-  submittedCount: number;
-  totalCount: number;
-}
-
-/** Emitted when host forces an estimate */
-export interface EstimationEstimateForcedPayload {
-  lobbyId: string;
-  team: TeamType;
-  consensusValue: number;
-  forcedBy: string;
-  wasTied: boolean;
 }
 
 /** Emitted when discussion phase ends */
@@ -476,12 +437,7 @@ export interface DomainEventMap {
 
   // Estimation events
   'estimation:vote_cast': EstimationVoteCastPayload;
-  'estimation:vote_changed': EstimationVoteChangedPayload;
-  'estimation:consensus_reached': EstimationConsensusReachedPayload;
-  'estimation:team_consensus_reached': EstimationTeamConsensusReachedPayload;
   'estimation:full_consensus_reached': EstimationFullConsensusReachedPayload;
-  'estimation:voting_timeout': EstimationVotingTimeoutPayload;
-  'estimation:estimate_forced': EstimationEstimateForcedPayload;
   'estimation:discussion_ended': EstimationDiscussionEndedPayload;
 
   // Combat events

@@ -297,22 +297,6 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     }
   });
 
-  // NON-STANDARD: seq-guard only, NO state update
-  socket.on('estimation:consensus_reached', (data) => {
-    const { handleEvent } = useEventSync.getState();
-    handleEvent('estimation:consensus_reached', data, socket);
-    // State already updated via votes_revealed
-  });
-
-  // NON-STANDARD: seq-guard only, NO state update (defensive/forward-compat)
-  socket.on('estimation:estimate_forced', (data) => {
-    // Defensive/forward-looking: estimation:estimate_forced has no production
-    // emitter. Still routed through handleEvent so the sequence counter
-    // stays consistent and it isn't treated as a gap; there is no client state
-    // field for a forced estimate, so there is nothing else to apply.
-    useEventSync.getState().handleEvent('estimation:estimate_forced', data, socket);
-  });
-
   // NON-STANDARD: seq-guard only, NO state update. The phase transition and
   // completedTickets arrive on session:phase_changed.
   socket.on('estimation:discussion_ended', (data) => {
@@ -786,8 +770,6 @@ export function teardownEventHandlers(socket: Socket): void {
 
   // Explicit offs for non-standard handlers not registered via helpers:
   socket.off('session:player_joined');
-  socket.off('estimation:consensus_reached');
-  socket.off('estimation:estimate_forced');
   socket.off('estimation:discussion_ended');
   socket.off('combat:countdown_started');
   socket.off('combat:countdown_tick');
