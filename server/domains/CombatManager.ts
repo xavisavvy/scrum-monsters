@@ -130,6 +130,8 @@ export interface LobbyCombatState {
   countdownActive: boolean;
   countdownStartedAt?: number;
   countdownIntervalHandle?: NodeJS.Timeout;
+  /** D-21: set by stopAttackLoops; blocks loop re-arming and in-flight boss/minion damage for this combat state. */
+  loopsStopped?: boolean;
 }
 
 // =============================================================================
@@ -711,13 +713,14 @@ export class CombatManager {
   }
 
   /**
-   * Handle battle completion - clear timers and emit event for discussion phase
+   * Stop boss attack, modifier and minion loops for the lobby's current combat
+   * state (D-21). Emits nothing and leaves the countdown, boss HP, players,
+   * down timers and revival sessions untouched. Idempotent.
    */
-  private handleBattleComplete(lobbyId: string): void {
+  stopAttackLoops(lobbyId: string): void {
     const combatState = this.combatStates.get(lobbyId);
     if (!combatState) return;
 
-    // Clear all combat timers
     if (combatState.boss?.attackTimerHandle) {
       clearTimeout(combatState.boss.attackTimerHandle);
       combatState.boss.attackTimerHandle = undefined;
@@ -730,6 +733,17 @@ export class CombatManager {
       clearTimeout(combatState.minionAttackIntervalHandle);
       combatState.minionAttackIntervalHandle = undefined;
     }
+    combatState.loopsStopped = true;
+  }
+
+  /**
+   * Handle battle completion - clear timers and emit event for discussion phase
+   */
+  private handleBattleComplete(lobbyId: string): void {
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState) return;
+
+    this.stopAttackLoops(lobbyId);
 
     // Ends the countdown. Nothing in estimation acts on it: gameState drives
     // discussion (see battleCompleteNoDiscussion.test.ts).
@@ -741,8 +755,8 @@ export class CombatManager {
    */
   startBossAttackLoop(lobbyId: string): void {
     const combatState = this.combatStates.get(lobbyId);
-    if (!combatState || !combatState.boss) {
-      return; // Combat not active
+    if (!combatState || !combatState.boss || combatState.loopsStopped) {
+      return; // Combat not active or loops stopped
     }
 
     // Schedule first attack after grace period
@@ -758,14 +772,14 @@ export class CombatManager {
    */
   startModifierLoop(lobbyId: string): void {
     const combatState = this.combatStates.get(lobbyId);
-    if (!combatState) {
-      return; // Combat not active
+    if (!combatState || combatState.loopsStopped) {
+      return; // Combat not active or loops stopped
     }
 
     // Increment modifier and emit event
     const incrementModifier = () => {
       const state = this.combatStates.get(lobbyId);
-      if (!state || !state.boss || state.boss.hp <= 0) {
+      if (!state || state.loopsStopped || !state.boss || state.boss.hp <= 0) {
         return; // Combat ended or boss defeated
       }
 
@@ -791,11 +805,11 @@ export class CombatManager {
    */
   private startMinionAttackLoop(lobbyId: string): void {
     const combatState = this.combatStates.get(lobbyId);
-    if (!combatState) return;
+    if (!combatState || combatState.loopsStopped) return;
 
     const performMinionActions = () => {
       const state = this.combatStates.get(lobbyId);
-      if (!state || !state.boss || state.boss.hp <= 0) return;
+      if (!state || state.loopsStopped || !state.boss || state.boss.hp <= 0) return;
 
       // Get alive minions
       const aliveMinions = Array.from(state.minions.values()).filter(m => m.isAlive);
@@ -1007,8 +1021,8 @@ export class CombatManager {
   private performBossAttack(lobbyId: string): void {
     const combatState = this.combatStates.get(lobbyId);
     const bossAI = this.bossAIs.get(lobbyId);
-    if (!combatState || !combatState.boss || !bossAI) {
-      return; // Combat ended or not initialized
+    if (!combatState || combatState.loopsStopped || !combatState.boss || !bossAI) {
+      return; // Combat ended, stopped or not initialized
     }
 
     const boss = combatState.boss;
@@ -1072,6 +1086,7 @@ export class CombatManager {
 
       // Apply damage after telegraph delay
       setTimeout(() => {
+        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped) return;
         for (const targetId of targetPlayerIds) {
           this.applyDamageToPlayer(lobbyId, targetId, scaledDamage);
         }
@@ -1189,6 +1204,7 @@ export class CombatManager {
 
       // Apply damage after delay
       setTimeout(() => {
+        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped) return;
         const damage = this.getAttackDamage(attackType, combatState.boss!.isEnraged);
 
         fightingPlayers.forEach(player => {
@@ -1230,6 +1246,7 @@ export class CombatManager {
 
       // Apply damage after delay
       setTimeout(() => {
+        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped) return;
         this.applyDamageToPlayer(lobbyId, targetId, damage);
       }, 1000);
     } else {
@@ -1260,7 +1277,7 @@ export class CombatManager {
    */
   private scheduleNextAttack(lobbyId: string): void {
     const combatState = this.combatStates.get(lobbyId);
-    if (!combatState || !combatState.boss) {
+    if (!combatState || combatState.loopsStopped || !combatState.boss) {
       return;
     }
 

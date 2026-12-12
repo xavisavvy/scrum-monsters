@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CombatManager } from './CombatManager';
 import { ScopedEventBus } from '../events';
 import { TeamType, AvatarClass } from '../../shared/gameEvents';
@@ -2325,5 +2325,140 @@ describe('CombatManager.canUseClassAbility', () => {
     expect(
       makeManager(['class_ability_1', 'class_ability_2']).canUseClassAbility('lobby1', 'p1', 'warrior_berserker_rage'),
     ).toBe(false);
+  });
+});
+
+describe('CombatManager.stopAttackLoops', () => {
+  let eventBus: ScopedEventBus;
+  let combatManager: CombatManager;
+
+  beforeEach(() => {
+    eventBus = new ScopedEventBus();
+    combatManager = new CombatManager({
+      eventBus,
+      getPlayerTeam: (_l: string, id: string) =>
+        id.startsWith('qa') ? 'qa' : id.startsWith('spectator') ? 'spectators' : 'developers',
+      getPlayerClass: () => 'ranger',
+    });
+  });
+
+  describe('stopAttackLoops (D-21)', () => {
+    const players = [
+      { id: 'dev1', team: 'developers' as TeamType },
+      { id: 'dev2', team: 'developers' as TeamType },
+      { id: 'qa1', team: 'qa' as TeamType },
+      { id: 'spectator1', team: 'spectators' as TeamType },
+    ];
+    let seen: string[];
+
+    const track = (...names: string[]) => {
+      for (const n of names) {
+        eventBus.on(n as never, (() => { seen.push(n); }) as never);
+      }
+    };
+    const castVote = (playerId = 'dev1') =>
+      eventBus.emit('estimation:vote_cast', { lobbyId: 'lobby1', playerId, vote: 5, team: 'developers' });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      seen = [];
+      combatManager.initializeCombat('lobby1', players, 0);
+    });
+
+    afterEach(() => {
+      combatManager.cleanupLobby('lobby1');
+      vi.useRealTimers();
+    });
+
+    it('stops boss, modifier and minion loops (no damage, minion or modifier events)', () => {
+      castVote();
+      vi.advanceTimersByTime(4000);
+      combatManager.stopAttackLoops('lobby1');
+      track('combat:player_damaged', 'combat:minion_attack', 'combat:modifier_updated', 'combat:boss_telegraph');
+
+      vi.advanceTimersByTime(60_000);
+
+      expect(seen).toEqual([]);
+    });
+
+    it('does not land telegraphed damage already in flight', () => {
+      const applySpy = vi.spyOn(combatManager, 'applyDamageToPlayer');
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const ai = (combatManager as any).bossAIs.get('lobby1');
+      vi.spyOn(ai, 'selectNextAction').mockReturnValue({
+        pattern: {
+          baseDamage: 10,
+          telegraphDurationMs: 2000,
+          attackType: 'heavy',
+          telegraphMessage: 'windup',
+          visualEffect: 'flash',
+        },
+        targetPlayerIds: ['dev1'],
+      });
+      let telegraphed = false;
+      eventBus.on('combat:boss_telegraph', () => { telegraphed = true; });
+      castVote();
+      for (let i = 0; i < 600 && !telegraphed; i++) vi.advanceTimersByTime(100);
+      expect(telegraphed).toBe(true);
+
+      applySpy.mockClear();
+      combatManager.stopAttackLoops('lobby1');
+      vi.advanceTimersByTime(10_000);
+
+      expect(applySpy).not.toHaveBeenCalled();
+    });
+
+    it('does not re-arm loops on a later vote_cast for the same combat state', () => {
+      combatManager.stopAttackLoops('lobby1');
+      track('combat:player_damaged', 'combat:minion_attack', 'combat:modifier_updated');
+
+      castVote();
+      castVote('dev2');
+      vi.advanceTimersByTime(60_000);
+
+      expect(seen).toEqual([]);
+      expect(combatManager.getCombatState('lobby1')!.boss!.attackTimerHandle).toBeUndefined();
+      expect(combatManager.getCombatState('lobby1')!.modifierIntervalHandle).toBeUndefined();
+    });
+
+    it('leaves the consensus countdown and team attack working', () => {
+      castVote();
+      combatManager.stopAttackLoops('lobby1');
+      track('combat:countdown_started', 'combat:countdown_complete', 'combat:team_attack');
+      const hpBefore = combatManager.getCombatState('lobby1')!.boss!.hp;
+
+      eventBus.emit('estimation:full_consensus_reached', { lobbyId: 'lobby1', ticketId: 't1' });
+      expect(seen).toContain('combat:countdown_started');
+
+      vi.advanceTimersByTime(12_000);
+      expect(seen).toContain('combat:countdown_complete');
+      expect(seen).toContain('combat:team_attack');
+      expect(combatManager.getCombatState('lobby1')!.boss!.hp).toBeLessThan(hpBefore);
+    });
+
+    it('emits nothing itself', () => {
+      castVote();
+      track('combat:battle_complete', 'combat:player_damaged', 'combat:boss_defeated');
+      combatManager.stopAttackLoops('lobby1');
+      expect(seen).toEqual([]);
+    });
+
+    it('re-initializing combat gives a fresh state where loops run again', () => {
+      combatManager.stopAttackLoops('lobby1');
+      combatManager.initializeCombat('lobby1', players, 1);
+      expect(combatManager.getCombatState('lobby1')!.loopsStopped).toBeUndefined();
+
+      track('combat:modifier_updated');
+      castVote();
+      vi.advanceTimersByTime(11_000);
+
+      expect(seen).toContain('combat:modifier_updated');
+    });
+
+    it('is a no-op for an unknown lobby and idempotent', () => {
+      expect(() => combatManager.stopAttackLoops('nope')).not.toThrow();
+      combatManager.stopAttackLoops('lobby1');
+      expect(() => combatManager.stopAttackLoops('lobby1')).not.toThrow();
+    });
   });
 });
