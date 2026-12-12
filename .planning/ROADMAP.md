@@ -100,133 +100,204 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 ### Phase Details
 
 ### Phase 53: Estimation Extraction & Per-Ticket Timeout
+
 **Goal**: Voting, reveal, discussion and consensus run in a single server-side estimation owner, and every ticket gets its voting timeout
 **Depends on**: Nothing (first phase of v6.1)
 **Requirements**: ESTM-01, ESTM-02, ESTM-03, ESTM-04, ESTM-05, ESTM-06
 **Success Criteria** (what must be TRUE):
+
   1. On ticket 2 and every later ticket, an unfinished vote ends at the 3-minute timeout, and a timer left from ticket 1 never fires into ticket 2
   2. Each consensus still awards account XP, class XP, combo ultimate and consensus stats exactly once
   3. A lobby whose spectator host sees every vote as '?' can still move on from discussion
   4. A player joining mid-battle stays in the battle instead of jumping the lobby to discussion
   5. `gameState.ts` no longer holds a copy of vote or round state, and the dead paths (`proceedNextLevel`, `startTimer`, `startGame`/`proceedToNextPhase`, duplicate disconnect and host-transfer code) are gone
-**Plans**: TBD
+
+**Plans**: 12 plans in 9 waves
+
+Plans:
+**Wave 1**
+
+- [ ] 53-01-PLAN.md — Extract start_battle/submit_score/proceed_next_level/force_reveal handlers + shared estimation test harness
+- [ ] 53-04-PLAN.md — CombatManager.stopAttackLoops seam (D-21)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 53-02-PLAN.md — Characterization: timeouts, proceed_next_level, completion rules, joiners/leavers (it.fails for planned fixes)
+- [ ] 53-03-PLAN.md — Characterization: exactly-once consensus rewards, reveal wire order, ESTM-05, combat after reveal
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 53-05-PLAN.md — EstimationManager + single reveal/force path cutover, combat stop at reveal, delete forceVotingProgression and host-timer family
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 53-06-PLAN.md — beginRound + guarded per-ticket voting timeout, no-vote re-arm, host timer length + clamp, timer_updated event
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 53-07-PLAN.md — Voting/completion cutover, deferred leave/switch/disconnect recheck, D-19 vote clear, assign_team emits team_changed
+- [ ] 53-08-PLAN.md — Client: countdown only in battle when enabled, timer_updated handler, switched-voter vote clear
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 53-09-PLAN.md — Ticket close in EstimationManager behind a battle seam, bossFactory, delete dead round methods
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 53-10-PLAN.md — Discussion votes, consensus countdown, Advance Now, host finalize (ESTM-05, D-16 roster)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 53-11-PLAN.md — D-22 fixes: per-ticket battle clock, truthful teamBreakdown, Advance Now without consensus
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 53-12-PLAN.md — Delete GameState disconnect copy + duplicate host transfer, move last vote writes, ESTM-04 grep gate in CI
+
 **Research flag**: Deeper research during planning (timing-sensitive, ~600 lines; map every reader of vote state; check whether combat loops run during discussion). Write characterization tests first.
 
 ### Phase 54: Ability-Effect Consumers & Fight Simulator
+
 **Goal**: Existing ability effects that were inert now change fights, and balance is measured by a deterministic simulator
 **Depends on**: Phase 53 (sequencing; keeps merges in `server/domains/index.ts` apart)
 **Requirements**: ABIL-05, ABIL-06, ABIL-07, ABIL-08, ABIL-09, BAL-02
 **Success Criteria** (what must be TRUE):
+
   1. A player under a crit boost sometimes lands critical hits, and other players see the crit
   2. A player under a dodge buff sometimes avoids a boss hit
   3. Cooldown reduction shortens ability cooldowns, and the on-screen cooldown matches the server
   4. Aura of Dread visibly slows the boss's attack rate
   5. Divine Intervention never replaces a stronger Holy Shield, and damage is blocked correctly with both active
   6. A seeded simulator run reproduces the same fight at 2, 5 and 8 players for every boss and prints a balance report
+
 **Plans**: TBD
 **UI hint**: yes
 
 ### Phase 55: Victory & Phase Screens
+
 **Goal**: Victory, next-level and game-over are standalone screens that Battle and Simple mode can share
 **Depends on**: Phase 53
 **Requirements**: FLOW-08, FLOW-09
 **Success Criteria** (what must be TRUE):
+
   1. Winning a ticket shows a victory screen as its own phase, not a panel inside the battle screen
   2. The victory screen scrolls on a short viewport with many tickets
   3. Next-level and game-over screens render from the same shared components Simple mode will use, with Battle mode unchanged
+
 **Plans**: TBD
 **UI hint**: yes
 
 ### Phase 56: Game Mode Flag & Profile
+
 **Goal**: The host can choose Battle or Simple before the game starts, and a Simple lobby never runs combat
 **Depends on**: Phase 53
 **Requirements**: SIMPLE-01, SIMPLE-02, SIMPLE-08
 **Success Criteria** (what must be TRUE):
+
   1. The host can switch a lobby between Battle and Simple in lobby settings, every player sees the current mode, and it locks once the first ticket starts
   2. A Simple lobby voting through several tickets shows no boss and has no combat timers, combat events or combat-only XP
   3. Voting, consensus and participation XP, class mastery XP and lifetime stats still count in Simple mode
   4. A player who reconnects sees the correct mode
+
 **Plans**: TBD
 **UI hint**: yes
 
 ### Phase 57: Simple Mode Round Table
+
 **Goal**: Simple-mode players estimate around a round tavern table with face-down cards that flip on reveal
 **Depends on**: Phase 55, Phase 56
 **Requirements**: SIMPLE-03, SIMPLE-04, SIMPLE-05, SIMPLE-06, SIMPLE-07, SIMPLE-09, SIMPLE-10, SIMPLE-11
 **Success Criteria** (what must be TRUE):
+
   1. Players sit at fixed server-assigned seats that survive reconnects and do not shift when others join or leave; spectators have a place with no combat role
   2. A player's face-down card appears at their seat once they vote, and no client receives vote values before the reveal, reconnect snapshots included
   3. On reveal the cards flip and the table shows the vote spread and the consensus or nearest card
   4. Players can change a vote before reveal, play '?' and break cards, re-vote and move to the next ticket; the host can enable the voting timer and auto-reveal
   5. The table is usable on a phone in portrait and landscape with 8+ players, 44px tap targets and reduced motion respected
+
 **Plans**: TBD
 **UI hint**: yes
 **Research flag**: Deeper research during planning (DOM layout geometry, mobile performance budget on a real phone, framer-motion `preserve-3d` flip behaviour)
 
 ### Phase 58: Throwing
+
 **Goal**: Players at the table can throw items at each other for fun, safely and without gameplay effect
 **Depends on**: Phase 57
 **Requirements**: THROW-01, THROW-02, THROW-03, THROW-04, THROW-05, THROW-06, THROW-07
 **Success Criteria** (what must be TRUE):
+
   1. A player who has voted can throw an item at another player who has voted; it arcs across the table and leaves a splat that fades after a few seconds
   2. Throws are refused during the countdown and reveal, at yourself, and at players still voting; spectators can throw at eligible players
   3. Rapid throwing is rate-limited, and throws never give XP or do damage
   4. A player can opt out of being thrown at, and the host can turn throwing off while staying in Simple mode
   5. The session summary shows who was thrown at most in that session only
+
 **Plans**: TBD
 **UI hint**: yes
 **Research flag**: Deeper research during planning (splat caps, cooldown and per-target cap numbers need playtest, mobile performance)
 
 ### Phase 59: New Bosses
+
 **Goal**: Players can face Heisenbug and Meeting Lich after a gate, with approved art
 **Depends on**: Phase 54
 **Requirements**: BOSS-07, BOSS-08, BOSS-09, BOSS-10
 **Success Criteria** (what must be TRUE):
+
   1. Players face Heisenbug, which targets at random and phases out for short windows where it cannot be hit
   2. Players face Meeting Lich, which debuffs players and silences abilities
   3. Neither new boss appears from the first ticket; both appear only after the gate (ticket number or team level)
   4. Each new boss shows its own user-approved sprite, boss display and victory lines
   5. Simulator reports at 2, 5 and 8 players show both bosses within the target balance band
+
 **Plans**: TBD
 **UI hint**: yes
 **Research flag**: Deeper research during planning (whether bosses need mechanics beyond pattern tables, since `performBossAttack` ignores `specialType`). Human-approval checkpoint: boss sprite art.
 
 ### Phase 60: New Class & Combat Items
+
 **Goal**: Players can pick the Artificer class and receive new combat items, with every registered item able to drop
 **Depends on**: Phase 54, Phase 59 (simulator tuning)
 **Requirements**: AVAT-02, AVAT-03, AVAT-04, ITEM-05, ITEM-06
 **Success Criteria** (what must be TRUE):
+
   1. A player can pick the Artificer, shown with user-approved sprite art
   2. The Artificer's two support/control abilities work, and one makes the boss take more damage for a short time
   3. Artificer combos and three mastery tiers work, and mastery persists in production through a generated migration
   4. Players receive 2-3 new combat consumables, and any registered combat item can drop
+
 **Plans**: TBD
 **UI hint**: yes
 **Research flag**: Human-approval checkpoint: class sprite art. Use `drizzle-kit generate`, never `push`.
 
 ### Phase 61: Spectator Boss Reanimation
+
 **Goal**: Spectators can bring a defeated boss back once per ticket without ever blocking estimation
 **Depends on**: Phase 54, Phase 55, Phase 59
 **Requirements**: REAN-01, REAN-02, REAN-03, REAN-04
 **Success Criteria** (what must be TRUE):
+
   1. Spectators can heal a defeated boss past a threshold within a 20-30 s window, with progress visible to everyone
   2. A reanimated boss returns at about 25% HP and attacks again, and cannot be reanimated twice on one ticket
   3. The host can always move on; with no spectators, or in Simple mode, reanimation does nothing
   4. Combat XP and item drops pay out only once the boss stays dead, and each boss defeat counts once per ticket
+
 **Plans**: TBD
 **UI hint**: yes
 **Research flag**: Deeper research during planning (BossStateMachine reset for a phase-3 boss, attack loop restart, reward deferral, double counting of defeats)
 
 ### Phase 62: Live Verification & Debt Sweep
+
 **Goal**: Earlier fixes are confirmed in live play and small debt is closed
 **Depends on**: Phases 53-61
 **Requirements**: FIX-06, FIX-07, FIX-08, FIX-09, FIX-10, FIX-11, DEBT-05, DEBT-06, DEBT-07, DEBT-08
 **Success Criteria** (what must be TRUE):
+
   1. In live play, downing every player ends the game, combat runs on the first ticket, and downed players can be revived
   2. The D-pad shows on a phone in landscape, and other players see a remote avatar's jumps and movement in the lobby
   3. The deferred Phase 33 and Phase 35 verification items are closed
   4. A full `npm test` prints no MaxListenersExceededWarning, and the downed banner no longer overlaps the boss title
   5. `matter-js` is gone, and PROJECT.md and `.planning/codebase/STACK.md` match the code
+
 **Plans**: TBD
 **UI hint**: yes
 

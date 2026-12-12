@@ -514,14 +514,18 @@ it('a ticket-1 timer never fires into ticket 2', () => {
 | A5 | Routing `assignTeam` through `updatePlayerTeam` (so it emits) is in scope under D-22 | Pitfall 9 | It also changes client-visible behavior for host assignments; may need a UI check |
 | A6 | `stopAttackLoops` with a `loopsStopped` flag is the right seam vs. CombatManager listening to `session:phase_changed` | D-21 | Both work; explicit call chosen for deterministic ordering |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **D-23 says force-reveal's "today's rule: at least one vote", but `forceRevealScores` (G:802) has no vote check; only the dead `forceVotingProgression` does. The client button already requires `submittedCount > 0` (`ScoreSubmission.tsx:~232`).**
    - Recommendation: enforce `>= 1 vote` server-side in the manager (matches D-14/D-23 intent: no empty reveal). Add a test; treat as a deliberate tightening and call it out in the plan.
+   - **RESOLVED:** enforced server-side in `EstimationManager.forceReveal` (rejects with `no_votes` → `game_error`), plan 53-05 Task 1, with the D-23 characterization `it.fails` flipped in 53-05 Task 2.
 2. **Lobby rehydration from Redis:** does anything restore a lobby in `battle` after a restart? If so, the manager has no round state and no timer for it.
    - Recommendation: grep `cacheLobby` readers (`server/redis.ts`) in plan 2; if no restore path exists, record "not applicable".
+   - **RESOLVED:** checked in plan 53-06 Task 3 (`git grep -n getCachedLobby -- server`) and recorded in 53-06-SUMMARY.md; if a reader exists, that task arms `beginRound` on the restore path and adds a test.
 3. **ESTM-06 cause is not a join transition.** Confirm with the user that pinning + timer fixes is acceptable resolution rather than a hunt for a different original trigger.
+   - **RESOLVED:** resolution = regression pins (53-02) + timer token/clear fixes (53-06) + deferred `queueMicrotask` recheck (53-07) + `reason` on every reveal log line; stated for user confirmation at verify-work in 53-07-SUMMARY.md and 53-12-SUMMARY.md.
 4. **Joiners are not in CombatManager** (known from the 52 walkthrough: "nothing adds a rejoining player to `CombatManager`"): D-15 lets them vote, but they cannot attack or be hit. Out of scope here (Phase 62 / 61); mention in the plan's "not doing" list.
+   - **RESOLVED:** not doing in Phase 53; deferred to Phase 62 and listed under "Not doing" in 53-07-SUMMARY.md and 53-12-SUMMARY.md.
 
 ## Environment Availability
 
