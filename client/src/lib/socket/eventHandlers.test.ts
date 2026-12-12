@@ -932,3 +932,91 @@ describe('stats:session_summary is kept for screens that mount later', () => {
     expect(socket.off).toHaveBeenCalledWith('stats:session_summary');
   });
 });
+
+describe('Phase 53-08: timer re-arm and D-19 vote clear', () => {
+  beforeEach(() => {
+    useEventSync.getState().reset();
+    useGameState.setState({ currentLobby: null, currentBoss: null, currentPlayer: null });
+  });
+
+  function seedVoter(gamePhase: string): Lobby {
+    const d1 = { id: 'd1', name: 'Dev1', team: 'developers', isHost: false, avatar: 'warrior', avatarClass: 'warrior', hasSubmittedScore: true, currentScore: 5, level: 1 };
+    return {
+      id: 'lobby-1',
+      hostId: 'host',
+      players: [d1],
+      teams: { developers: [d1], qa: [], spectators: [] },
+      gamePhase,
+      tickets: [],
+      completedTickets: [],
+    } as unknown as Lobby;
+  }
+
+  it('estimation:timer_updated sets currentLobby.currentTimer', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: seedVoter('battle') });
+    const timer = { startedAt: 1000, durationMs: 60000, isActive: true };
+
+    handlers.get('estimation:timer_updated')!({ currentTimer: timer, seq: 1, timestamp: 0 });
+
+    expect(useGameState.getState().currentLobby!.currentTimer).toEqual(timer);
+  });
+
+  it('estimation:timer_updated with null clears currentTimer', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({
+      currentLobby: { ...seedVoter('battle'), currentTimer: { startedAt: 1, durationMs: 2, isActive: true } } as Lobby,
+    });
+
+    handlers.get('estimation:timer_updated')!({ currentTimer: null, seq: 1, timestamp: 0 });
+
+    expect(useGameState.getState().currentLobby!.currentTimer).toBeUndefined();
+  });
+
+  it('estimation:timer_updated arriving out of order is buffered until the gap fills', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: seedVoter('battle') });
+    const timer = { startedAt: 5, durationMs: 60000, isActive: true };
+
+    handlers.get('estimation:timer_updated')!({ currentTimer: timer, seq: 2, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.currentTimer).toBeUndefined();
+
+    handlers.get('session:phase_changed')!({ lobbyId: 'lobby-1', oldPhase: 'battle', newPhase: 'battle', seq: 1, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.currentTimer).toEqual(timer);
+  });
+
+  it('session:team_changed to spectators during battle clears the vote everywhere', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    const lobby = seedVoter('battle');
+    useGameState.setState({ currentLobby: lobby, currentPlayer: lobby.players[0] });
+
+    handlers.get('session:team_changed')!({ playerId: 'd1', oldTeam: 'developers', newTeam: 'spectators', seq: 1, timestamp: 0 });
+
+    const next = useGameState.getState().currentLobby!;
+    const inPlayers = next.players.find(p => p.id === 'd1')!;
+    const inSpectators = next.teams.spectators.find(p => p.id === 'd1')!;
+    expect(inPlayers.hasSubmittedScore).toBe(false);
+    expect(inPlayers.currentScore).toBeUndefined();
+    expect(inSpectators.hasSubmittedScore).toBe(false);
+    expect(inSpectators.currentScore).toBeUndefined();
+    const me = useGameState.getState().currentPlayer!;
+    expect(me.hasSubmittedScore).toBe(false);
+    expect(me.currentScore).toBeUndefined();
+  });
+
+  it('session:team_changed to spectators during discussion keeps the vote fields', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: seedVoter('discussion') });
+
+    handlers.get('session:team_changed')!({ playerId: 'd1', oldTeam: 'developers', newTeam: 'spectators', seq: 1, timestamp: 0 });
+
+    const p = useGameState.getState().currentLobby!.players.find(p => p.id === 'd1')!;
+    expect(p.hasSubmittedScore).toBe(true);
+    expect(p.currentScore).toBe(5);
+  });
+});
