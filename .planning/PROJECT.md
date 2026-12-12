@@ -127,13 +127,23 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 
 ### Active
 
-## Next Milestone
+v6.1 requirements are defined in `.planning/REQUIREMENTS.md`. Themes:
+- Simple mode: no-combat estimation at a tavern round table
+- New combat content: 2 bosses, 1 class, abilities/items, spectator boss reanimation
+- Gameplay debt from the v6.0 audit
+- Live-play bug sweep, UAT oddities, small test/UI debt
 
-Not defined yet; run `/gsd:new-milestone`. Candidates carried from the v6.0 audit (`.planning/milestones/v6.0-MILESTONE-AUDIT.md`):
-- Finish moving battle ownership (vote, reveal, discussion) off GameState so EstimationManager is the one estimation model
-- Re-arm the 3-minute voting timeout for every ticket, not just the first
-- Give crit boost, dodge, cooldown reduction and Aura of Dread's slow a consumer
-- Gameplay oddities seen in UAT: Divine Intervention replacing a stronger Holy Shield, all-'?' discussion with a spectator host, remote avatar jump/movement sync
+## Current Milestone: v6.1 Simple Mode & Content Expansion
+
+**Goal:** Add a no-combat Simple mode and new combat content, and finish the gameplay debt and live bugs left after v6.0.
+
+**Target features:**
+- **Simple mode:** host toggles it in lobby settings (default stays Battle). Avatars sit at a round table in the tavern, play their estimate cards onto the table, and throw items at each other with light playful effects (a splat stain for a few seconds, a "most thrown at" stat). Voting, consensus and participation XP still count; combat-only XP does not.
+- **New combat content:** 2 new bosses with their own AI, 1 new avatar class (abilities, combos, mastery tiers), new abilities/items, and spectators reanimating a defeated boss.
+- **Gameplay debt (v6.0 audit):** EstimationManager becomes the one estimation model (vote, reveal, discussion off GameState); the 3-minute voting timeout re-arms for every ticket; crit boost, dodge, cooldown reduction and Aura of Dread's slow get consumers.
+- **Live-play bug sweep:** re-verify the "fixed, needs live check" bugs (boss downs ending the game, ticket-1 combat, revival, mobile landscape D-pad); victory screen promoted to its own phase; close the 3 deferred items (Phase 33/35 verification, dual-boss-hp revive).
+- **UAT oddities:** Divine Intervention replacing a stronger Holy Shield (and the 38 unblocked damage after both), all-'?' discussion with a spectator host, remote avatar jump/movement sync, mid-battle join jumping a lobby to discussion.
+- **Small debt:** MaxListenersExceededWarning in every test run, downed banner overlapping the boss title, dead duplicate `removePlayer` host transfer.
 
 ### Out of Scope
 
@@ -144,7 +154,7 @@ Not defined yet; run `/gsd:new-milestone`. Candidates carried from the v6.0 audi
 - Microservices architecture — network latency kills real-time performance
 - Pixel-perfect sprite animations — high complexity, diminishing returns for estimation app
 - Dynamic lobby OG images — server-side image generation complexity, low SEO impact
-- Lobby mini-games — scope creep risk, only warranted if wait times become problematic
+- Lobby mini-games — scope creep risk, only warranted if wait times become problematic (v6.1 Simple-mode item throwing is a light social interaction, not a scored mini-game)
 - Full SSR framework (Next.js) — overkill, vite-react-ssg handles marketing pages
 - Player collision physics in lobby — fun but non-essential, high implementation cost
 - Native mobile app (PWA/React Native) — responsive web sufficient for now
@@ -300,5 +310,22 @@ Not defined yet; run `/gsd:new-milestone`. Candidates carried from the v6.0 audi
 | Perf guardrails as acceptance criteria (v6.0) | Refactors must not add re-renders to 60fps loops | ✓ Good |
 | Extract only verified god-component seams (v6.0) | Three proposed seams were debunked and left alone | ✓ Good |
 
+## Evolution
+
+This document evolves at phase transitions and milestone boundaries.
+
+**After each phase transition** (via `/gsd-transition`):
+1. Requirements invalidated? → Move to Out of Scope with reason
+2. Requirements validated? → Move to Validated with phase reference
+3. New requirements emerged? → Add to Active
+4. Decisions to log? → Add to Key Decisions
+5. "What This Is" still accurate? → Update if drifted
+
+**After each milestone** (via `/gsd:complete-milestone`):
+1. Full review of all sections
+2. Core Value check — still the right priority?
+3. Audit Out of Scope — reasons still valid?
+4. Update Context with current state
+
 ---
-*Last updated: 2026-12-11 after v6.0 milestone*
+*Last updated: 2026-12-11 after starting v6.1 milestone*
