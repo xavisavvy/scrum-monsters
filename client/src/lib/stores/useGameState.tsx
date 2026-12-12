@@ -2,6 +2,11 @@ import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { Lobby, Player, Boss, AttackAnimation } from '../gameTypes';
 import { withTeamsDerived } from '../withTeamsDerived';
+import type { ServerToClientEvents } from '@shared/gameEvents';
+
+/** Per-player session stats from stats:session_summary, keyed by playerId. */
+export type SessionSummaries = Parameters<ServerToClientEvents['stats:session_summary']>[0]['summaries'];
+export type SessionSummaryView = SessionSummaries[string];
 
 interface CountdownState {
   active: boolean;
@@ -76,6 +81,12 @@ interface GameState {
   // + session:ticket_advanced) can trigger the remount without prop drilling.
   battleRemountKey: number;
   isBattleUnmounting: boolean;
+  /**
+   * Latest stats:session_summary (sent on entering victory / game_over). Kept
+   * in the store because the event arrives with the phase change, before the
+   * victory or game-over screen mounts a listener of its own (v6.0 audit INT-5).
+   */
+  sessionSummaries: SessionSummaries | null;
 
   // Actions
   setLobby: (lobby: Lobby) => void;
@@ -103,6 +114,7 @@ interface GameState {
   // (matches the previous GamePage behavior: 100ms unmount window so React
   // disposes the old <BattleScreen> tree before the new key mounts).
   requestBattleRemount: () => void;
+  setSessionSummaries: (summaries: SessionSummaries | null) => void;
   clearAll: () => void;
 }
 
@@ -126,6 +138,7 @@ export const useGameState = create<GameState>()(
     revivalSessions: {},
     battleRemountKey: 0,
     isBattleUnmounting: false,
+    sessionSummaries: null,
 
     setLobby: (lobby) => set({ currentLobby: withTeamsDerived(lobby) }),
     
@@ -231,6 +244,8 @@ export const useGameState = create<GameState>()(
       }, 100);
     },
 
+    setSessionSummaries: (summaries) => set({ sessionSummaries: summaries }),
+
     clearAll: () => set({
       currentLobby: null,
       currentPlayer: null,
@@ -250,6 +265,7 @@ export const useGameState = create<GameState>()(
       revivalSessions: {},
       battleRemountKey: 0,
       isBattleUnmounting: false,
+      sessionSummaries: null,
     })
   }))
 );

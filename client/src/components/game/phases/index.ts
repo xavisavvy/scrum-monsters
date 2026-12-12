@@ -15,17 +15,8 @@ export interface PhaseComponentProps {
   isTransitioning?: boolean;
 }
 
-// Phase system exports for easy importing
+// The live app renders phases from BattleScreen; only the game-over screen
+// still comes from this folder. The unused registry/renderer tree and its
+// phase components were removed with v6.0 audit INT-5.
 export { PhaseContainer } from './PhaseContainer';
-export { PhaseComponent, withPhaseWrapper } from './PhaseComponent';
-export { PhaseRegistry, PhaseConfig, usePhaseRegistry } from './PhaseRegistry';
-export { PhaseTransition, usePhaseTransition } from './PhaseTransition';
-export { PhaseRenderer, usePhaseRenderer } from './PhaseRenderer';
-
-// Individual phase components
-export { BattlePhase } from './BattlePhase';
-export { RevealPhase } from './RevealPhase';
-export { DiscussionPhase } from './DiscussionPhase';
-export { VictoryPhase } from './VictoryPhase';
-export { NextLevelPhase } from './NextLevelPhase';
 export { GameOverPhase } from './GameOverPhase';

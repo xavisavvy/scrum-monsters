@@ -205,9 +205,18 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
 
   // MIXED: full-state replace (no currentLobby guard — data.lobby IS the new lobby)
   registerSyncedHandler(socket, 'session:game_reset', (data) => {
-    const { setLobby } = useGameState.getState();
+    const { setLobby, setSessionSummaries } = useGameState.getState();
     // Full-state replace — major reset (restart_game / proceed_next_level).
     setLobby(data.lobby as Lobby);
+    // A restart starts a new session; drop the last stats card. (A new
+    // summary arrives with the next victory / game_over.)
+    if (data.lobby.gamePhase === 'lobby') setSessionSummaries(null);
+  });
+
+  // v6.0 audit INT-5: stats arrive with the victory / game_over phase change,
+  // before those screens mount, so the store holds them for the card.
+  registerSyncedHandler(socket, 'stats:session_summary', (data) => {
+    useGameState.getState().setSessionSummaries(data.summaries);
   });
 
   // MIXED: setLobby + requestBattleRemount
