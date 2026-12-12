@@ -1,5 +1,34 @@
 # Project Milestones: ScrumMonsters
 
+## v6.0 Maintainability & Extensibility (Shipped: 2026-12-11)
+
+**Delivered:** Paid down the structural debt found by the 2026-06-21 adversarial review council, without regressing performance. Adding a socket event, avatar class, boss, ability or spell is now a compile-checked, mostly single-file change; core server logic is reachable by unit tests; each piece of game state has one owner; and the two client god components are split along verified seams.
+
+**Phases completed:** 47-52 (6 phases, 26 plans; Phase 52 includes 6 UAT gap-closure plans)
+
+**Key accomplishments:**
+- Ability effects and registries: every buff/shield/debuff ability now applies; class and boss data live in `Record<Union, ...>` registries, so a missing entry is a `tsc` error (fixed the live golem-AI sprite mismatch) (Phase 47)
+- Testability seams: constructable `GameStateManager`, a first-class `damageInterceptor` in place of a runtime monkey-patch, a `wireDomains` factory and mock-socket handler tests (Phase 48)
+- Single sources of truth: `teams[]` derived from players, CombatManager owns boss HP, field-scoped Zustand selectors with a render-count guardrail (Phase 49)
+- GameState to domain-manager migration: dead duplicate methods removed, revival moved into CombatManager (two 100ms watchdogs gone), `session:host_transferred` event (Phase 50)
+- Event contracts: typed emit, `satisfies` parity guards over 88 server-to-client events, `Sequenced<T>`, and `registerSynced*Handler` helpers replacing ~30 copy-pasted client envelopes (Phase 51)
+- Client decomposition: Lobby.tsx split into TavernScene, LobbySettingsDialog, LobbyAvatar, a tested buff reducer and `useLobbyMovement`; PlayerController deduplicated; healer threat cap, downed UX and dev class-XP tools from live UAT (Phase 52)
+- Audit gap fixes: consensus XP, class XP and combo ultimate now fire in live play (INT-1); host-left toast, spectator boss heal, unused wire events removed, session stats on victory/game-over (INT-2 to INT-5)
+
+**Stats:**
+- 6 phases, 26 plans, 18/18 requirements (EXT-01..04, MAINT-01..14)
+- 304 commits from 7f2b0ce to b003dff; 159 files changed in client/server/shared (+13,203 / -8,067)
+- ~69,000 lines of TypeScript in client/server/shared at ship
+- Timeline: 2026-06-21 to 2026-12-11
+
+**Known deferred items at close:** 3 (see STATE.md Deferred Items): debug note `dual-boss-hp-model` (revive part), Phase 33 verification gaps, Phase 35 human verification. All predate v6.0.
+
+**Tech debt carried forward:** listed in `.planning/milestones/v6.0-MILESTONE-AUDIT.md` (about 20 items; highlights: voting timeout only armed for the first ticket, dead EstimationManager voting path, crit/dodge/cooldown/slow effects with no consumer, unreachable GameState disconnect copy).
+
+**What's next:** not yet defined; start with `/gsd:new-milestone`.
+
+---
+
 ## v5.0 UX & Onboarding (Shipped: 2026-06-17)
 
 **Delivered:** Made ScrumMonsters welcoming to new players and polished for everyone — graceful empty/loading/error states, responsive interaction feedback and cinematic phase transitions, a full tutorial system with JRPG narrator dialogue, reconnection-state integrity, working Auth0 sign-in, zero-downtime blue-green deploys, a socket-schema drift reconciliation (typed sockets, ESLint override removed), and persistent music controls with history.

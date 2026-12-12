@@ -2,7 +2,7 @@
 
 ## What This Is
 
-A real-time multiplayer scrum poker estimation game with JRPG-style boss battles, RPG progression, and a polished mobile-responsive UI. Teams estimate story points while battling monsters with class abilities, team combos, and combat items. Full-stack TypeScript with Socket.IO for real-time sync, React Three Fiber for 3D graphics, JRPG design tokens with WCAG AA compliance, React Router v7 clean URLs with SEO, production-ready PostgreSQL persistence with graceful lifecycle management, structured Pino logging, and production hosting on AWS Lightsail with Docker Compose, CI/CD pipeline, and full observability.
+A real-time multiplayer scrum poker estimation game with JRPG-style boss battles, RPG progression, and a polished mobile-responsive UI. Teams estimate story points while battling monsters with class abilities, team combos, and combat items. Full-stack TypeScript with Socket.IO for real-time sync, React Three Fiber for 3D graphics, JRPG design tokens with WCAG AA compliance, React Router v7 clean URLs with SEO, production-ready PostgreSQL persistence with graceful lifecycle management, structured Pino logging, and production hosting on AWS Lightsail with Docker Compose, blue-green deploys, and full observability. New players get a narrated tutorial, and the codebase is built for extension: typed class/boss/ability registries, compile-checked socket event contracts, and domain managers that each own one slice of game state.
 
 ## Core Value
 
@@ -108,19 +108,32 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 - ✓ End-to-end S3 database restore verified working — v4.0
 - ✓ Blackbox Exporter TLS certificate monitoring with Prometheus alerts — v4.0
 - ✓ Incident runbook: restart, restore, rollback, 5 failure scenarios — v4.0
+- ✓ Themed empty, loading and error states with per-phase error boundaries — v5.0
+- ✓ Button/vote-card feedback, toasts and JRPG phase interstitials — v5.0
+- ✓ Tutorial system with spotlight hints, phase-aware walkthroughs and narrator dialogue — v5.0
+- ✓ Reconnection keeps identity and host status (atomic snapshot/token storage) — v5.0
+- ✓ Auth0 sign-in round trip with graceful unconfigured UX — v5.0
+- ✓ Zero-downtime blue-green deploys with auto-rollback — v5.0
+- ✓ Typed socket events end to end; ESLint `any` override removed — v5.0
+- ✓ Persistent music controls with per-host history — v5.0
+- ✓ Every ability effect applies (buff/shield/debuff) — v6.0
+- ✓ Typed class and boss registries: a missing entry is a compile error — v6.0
+- ✓ Compile-time socket event contract (typed emit, parity guards, `Sequenced<T>`) — v6.0
+- ✓ Core server logic unit-testable (constructable GameState, damageInterceptor, wireDomains, mock socket) — v6.0
+- ✓ One owner per piece of state: derived teams, CombatManager boss HP and revival — v6.0
+- ✓ Field-scoped Zustand selectors with render-count guardrails — v6.0
+- ✓ Lobby.tsx and PlayerController split along verified seams; tested buff reducer — v6.0
+- ✓ Consensus XP, class XP and combo ultimate fire in live play — v6.0
 
 ### Active
 
-## Current Milestone: v5.0 UX & Onboarding
+## Next Milestone
 
-**Goal:** Make ScrumMonsters welcoming to new players and polished for everyone — tutorial system, contextual hints, smooth transitions, meaningful error/empty states, and responsive interaction feedback.
-
-**Target features:**
-- Interactive tutorial for first-time players
-- Contextual in-game hints for advanced mechanics
-- Smooth phase transitions and loading states
-- Meaningful error messages and inviting empty states
-- Responsive feedback for votes, abilities, and combat actions
+Not defined yet; run `/gsd:new-milestone`. Candidates carried from the v6.0 audit (`.planning/milestones/v6.0-MILESTONE-AUDIT.md`):
+- Finish moving battle ownership (vote, reveal, discussion) off GameState so EstimationManager is the one estimation model
+- Re-arm the 3-minute voting timeout for every ticket, not just the first
+- Give crit boost, dodge, cooldown reduction and Aura of Dread's slow a consumer
+- Gameplay oddities seen in UAT: Divine Intervention replacing a stronger Holy Shield, all-'?' discussion with a spectator host, remote avatar jump/movement sync
 
 ### Out of Scope
 
@@ -129,7 +142,6 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 - XP penalties for "wrong" votes — undermines collaboration
 - Pay-to-win progression — violates core value
 - Microservices architecture — network latency kills real-time performance
-- Full removal of lobby_updated fallback — intentionally retained for edge cases
 - Pixel-perfect sprite animations — high complexity, diminishing returns for estimation app
 - Dynamic lobby OG images — server-side image generation complexity, low SEO impact
 - Lobby mini-games — scope creep risk, only warranted if wait times become problematic
@@ -144,8 +156,10 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 
 ## Context
 
-**Current State (post-v4.0):**
-- ~62,000 lines of TypeScript across client/server/shared
+**Current State (post-v6.0):**
+- ~69,000 lines of TypeScript across client/server/shared
+- v6.0 structure: typed class/boss/ability registries, compile-checked socket event contract, `wireDomains` factory with mock-socket handler tests, CombatManager as the single owner of boss HP and revival, `registerSynced*Handler` client helpers, Lobby.tsx split into TavernScene/LobbySettingsDialog/LobbyAvatar/useLobbyMovement
+- v5.0 UX: tutorial + narrator, themed empty/loading/error states, interstitials, music controls, Auth0 sign-in (off in prod), blue-green deploys
 - Domain-separated architecture: SessionManager, EstimationManager, CombatManager, ProgressionManager, ClassMasteryManager, AbilityManager, ComboManager, ItemManager, StatsTracker
 - EventBus-based coordination with scoped subscriptions
 - Fine-grained events with 80-95% bandwidth reduction
@@ -161,14 +175,14 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 - Comprehensive CI/CD: ESLint (no-console enforced), Playwright E2E/visual/a11y, Vitest coverage (615 tests)
 - Security scanning: CodeQL SAST, gitleaks, audit-ci, license-checker
 - Production hosting: AWS Lightsail $5/mo, Docker Compose (app + postgres + nginx proxy manager)
-- CI/CD pipeline: auto-deploy staging on push, manual prod promote, AWS OIDC, post-deploy smoke tests
+- CI/CD pipeline: auto-deploy to prod on push to main (blue-green), AWS OIDC, post-deploy smoke tests
 - Observability: Prometheus + Grafana (10-panel dashboard), Dozzle logs, all monitoring localhost-only
 - Disaster recovery: daily S3 backups, verified restore, TLS cert monitoring, incident runbook
 
 **Deployment:**
 - Live at https://scrummonsters.com on AWS Lightsail ($5/mo)
 - Static IP: 34.199.135.244 (scrummonsters-prod instance)
-- CI/CD: push to main → staging auto-deploy → manual prod promote
+- CI/CD: push to main → Docker build → blue-green deploy to scrummonsters.com (single environment; manual workflow_dispatch for re-runs)
 - Monitoring: SSH tunnel to localhost:9090 (Prometheus), :3001 (Grafana), :9999 (Dozzle)
 - Budget: $5-20/mo
 - Scale: handles 50 concurrent users, 58% headroom for 2x growth
@@ -178,6 +192,10 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 - Grafana metric name mismatch: 1 of 10 panels shows "No data" (heap_used vs heap_size_used)
 - deploy.sh vs CI/CD deploy not documented (which to use when)
 - No Terraform/IaC — infrastructure provisioned via console (future ADV-02)
+- Battle flow (vote/reveal/discussion) still lives in GameState; EstimationManager's voting path is dead in live play (v6.0 audit)
+- Voting timeout armed only for the first ticket of a game (v6.0 audit)
+- GameState's disconnect/reconnect copy is unreachable but still read by voting-completion checks (v6.0 audit)
+- Full v6.0 debt list: `.planning/milestones/v6.0-MILESTONE-AUDIT.md`
 
 ## Shipped Milestones
 
@@ -189,6 +207,8 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 - **v3.0 Production Optimization** (2026-02-20): PostgreSQL persistence, graceful shutdown, health probes, hosting analysis
 - **v3.1 Tech Debt Cleanup** (2026-02-24): Pino structured logging, ESLint no-console enforcement, dependency cleanup, shutdown UX
 - **v4.0 Hosting & Deployment** (2026-03-11): AWS Lightsail hosting, Docker Compose, CI/CD pipeline, Prometheus/Grafana observability, S3 backups, disaster recovery
+- **v5.0 UX & Onboarding** (2026-06-17): State polish, interaction feedback, tutorial + narrator, reconnection fixes, Auth0, blue-green deploys, typed sockets, music controls
+- **v6.0 Maintainability & Extensibility** (2026-12-11): Data-driven registries, test seams, single sources of truth, GameState migration, compile-checked event contracts, client god-component decomposition
 
 ## Constraints
 
@@ -209,7 +229,7 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 | Estimation before battle entry | Keep voting focused, combat as waiting entertainment | ✓ Good |
 | Players in mixed states | Voters fight while non-voters estimate | ✓ Good |
 | Spectator minion system | Makes spectator role engaging, adds boss-side combat | ✓ Good |
-| Retain lobby_updated as fallback | Safety net during migration, documented edge cases | ✓ Good |
+| Retain lobby_updated as fallback | Safety net during migration, documented edge cases | ⚠️ Revisited: fully retired in v5.0 (42-02b); tsc is the safety net |
 | 10s countdown with scaling multiplier | Creates dramatic JRPG moment, rewards fast voting | ✓ Good |
 | Kustomize overlays over Helm | Simpler, native kubectl support, good for single app | ✓ Good |
 | Sealed Secrets over Vault | Lower complexity for self-hosted, encryption at rest | ✓ Good |
@@ -271,6 +291,14 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 | All monitoring ports localhost-only | Defense in depth, SSH tunnel required for access | ✓ Good |
 | Blackbox Exporter for TLS monitoring | Probe-based cert expiry alerts, 32MB memory cap | ✓ Good |
 | gunzip|psql for restore (not pg_restore) | Backup format is plain-text SQL, not custom format | ✓ Good |
+| Blue-green deploys via NPM upstream swap (v5.0) | Zero downtime on a single VPS without a load balancer | ✓ Good |
+| Isolated `useTutorial` store, persist excludes runtime state (v5.0) | Tutorial progress survives reloads without leaking game state | ✓ Good |
+| Seams and tests before large refactors (v6.0) | Review council sequencing: characterization tests pin behavior first | ✓ Good |
+| `Record<Union, ...>` registries for classes, bosses, effects (v6.0) | Adding an entry is a compile-checked single-file change | ✓ Good |
+| `satisfies` parity guards on the event bridge and schemas (v6.0) | Event drift becomes a tsc error instead of a silent prod bug | ✓ Good |
+| Battle methods NOT shim-migrated off GameState (v6.0) | Needs an ownership-transfer design; shims would hide the split | — Pending (INT-1 showed the cost) |
+| Perf guardrails as acceptance criteria (v6.0) | Refactors must not add re-renders to 60fps loops | ✓ Good |
+| Extract only verified god-component seams (v6.0) | Three proposed seams were debunked and left alone | ✓ Good |
 
 ---
-*Last updated: 2026-03-11 after v5.0 milestone started*
+*Last updated: 2026-12-11 after v6.0 milestone*
