@@ -148,7 +148,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 53-11-PLAN.md — D-22 fixes: per-ticket battle clock, truthful teamBreakdown, Advance Now without consensus
+- [x] 53-11-PLAN.md — D-22 fixes: per-ticket battle clock, truthful teamBreakdown, Advance Now without consensus
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
@@ -319,7 +319,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 53. Estimation Extraction & Per-Ticket Timeout | 10/12 | In Progress|  |
+| 53. Estimation Extraction & Per-Ticket Timeout | 11/12 | In Progress|  |
 | 54. Ability-Effect Consumers & Fight Simulator | 0/TBD | Not started | - |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
