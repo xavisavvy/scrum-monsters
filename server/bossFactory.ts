@@ -1,0 +1,80 @@
+/**
+ * Boss factory (Phase 53, plan 09).
+ *
+ * Boss creation and per-ticket combat initialisation, moved out of gameState.ts
+ * so server/domains/index.ts can implement the EstimationManager battle seam
+ * without importing gameState (cycle). Standalone: imports neither gameState
+ * nor domains/index.
+ */
+
+import { randomBytes } from 'crypto';
+import type { Boss, JiraTicket, Lobby } from '../shared/gameEvents.js';
+import type { CombatManager } from './domains/CombatManager.js';
+import { BOSS_BEHAVIORS } from './domains/boss-ai/index.js';
+import { gameLogger } from './logger.js';
+
+function generateSecureId(): string {
+  return randomBytes(8).toString('hex').substring(0, 13);
+}
+
+export function createBossFromTickets(tickets: JiraTicket[], activeParticipants: number = 1): Boss {
+  // Base health: 100 points per ticket
+  const baseHealthPerTicket = 100;
+  const baseHealth = tickets.length * baseHealthPerTicket;
+
+  // Player scaling: Square root of participant count for balanced scaling
+  // 1 player: 1x, 4 players: 2x, 9 players: 3x, 16 players: 4x
+  const participantScaling = Math.sqrt(Math.max(1, activeParticipants));
+
+  // Final scaled health (minimum 1x base health)
+  const scaledHealth = Math.round(baseHealth * participantScaling);
+
+  gameLogger.debug({ activeParticipants, participantScaling, scaledHealth }, 'Boss health scaling calculated');
+
+  // Available boss types derived from the single behavior registry —
+  // sprite, name, and description are authoritative on each BossBehavior.
+  const availableBosses = Object.values(BOSS_BEHAVIORS);
+
+  // Randomly select a boss type
+  const selectedBoss = availableBosses[Math.floor(Math.random() * availableBosses.length)];
+
+  const bossName = activeParticipants > 1
+    ? `${selectedBoss.name} of ${tickets.length} Challenge${tickets.length > 1 ? 's' : ''} (${activeParticipants} Warriors)`
+    : `${selectedBoss.name} of ${tickets.length} Challenge${tickets.length > 1 ? 's' : ''}`;
+
+  return {
+    id: generateSecureId(),
+    name: bossName,
+    maxHealth: scaledHealth,
+    currentHealth: scaledHealth,
+    phase: 1,
+    maxPhases: tickets.length,
+    sprite: selectedBoss.sprite,
+    defeated: false,
+  };
+}
+
+/**
+ * Start live combat for a ticket and make the combat boss the single boss-HP
+ * truth. CombatManager sizes the boss for the fight (1000 HP per active player,
+ * +20% per ticket); lobby.boss, which clients render, is created earlier by
+ * createBossFromTickets with a much smaller estimation-only number. Copying the
+ * combat HP onto lobby.boss here, before it is sent to clients, keeps the HP
+ * bar's current and max values from one model (the dual-boss-HP bug showed
+ * combat HP over the estimation max, e.g. 2145 / 173).
+ */
+export function initializeCombatForTicket(
+  lobby: Lobby,
+  ticketIndex: number,
+  combat: Pick<CombatManager, 'cleanupLobby' | 'initializeCombat' | 'getCombatState'>,
+): void {
+  combat.cleanupLobby(lobby.id);
+  const combatPlayers = lobby.players.map(p => ({ id: p.id, team: p.team }));
+  combat.initializeCombat(lobby.id, combatPlayers, ticketIndex, lobby.boss?.sprite);
+
+  const combatBoss = combat.getCombatState(lobby.id)?.boss;
+  if (lobby.boss && combatBoss) {
+    lobby.boss.maxHealth = combatBoss.maxHp;
+    lobby.boss.currentHealth = combatBoss.hp;
+  }
+}
