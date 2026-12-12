@@ -431,8 +431,8 @@ export function handleReviveStart(
 // ---------------------------------------------------------------------------
 
 export interface EstimationHandlerDeps {
-  gameState: Pick<GameStateManager, 'startBattle' | 'initializeCombatForCurrentTicket' | 'submitScore'>;
-  estimationManager: Pick<EstimationManager, 'revealRound' | 'forceReveal' | 'beginRound'>;
+  gameState: Pick<GameStateManager, 'startBattle' | 'initializeCombatForCurrentTicket'>;
+  estimationManager: Pick<EstimationManager, 'revealRound' | 'forceReveal' | 'beginRound' | 'castVote'>;
   sessionManager: Pick<SessionManager, 'getPlayerLobby' | 'getLobby' | 'recordPlayerActivity'>;
   eventBus: Pick<ScopedEventBus, 'emit'>;
   emitFineGrained: (lobbyId: string, event: keyof ServerToClientEvents, data: Record<string, unknown>) => void;
@@ -522,17 +522,10 @@ export function handleSubmitScore(socket: AppSocket, data: { score: number | '?'
   // Track activity for host transfer selection
   deps.sessionManager.recordPlayerActivity(playerId);
 
-  // submitScore announces a first vote as estimation:vote_cast on the
-  // eventBus; the ClientEventEmitter bridge sends the value-masked copy to
-  // the lobby (vote indicators) and the domain managers react to it.
-  const lobby = deps.gameState.submitScore(playerId, score);
-  if (lobby) {
-    // All votes in: submitScore moved the lobby to 'reveal'. The manager owns
-    // the rest of the reveal (consensus, wire cascade, battle -> discussion).
-    if (lobby.gamePhase === 'reveal') {
-      deps.estimationManager.revealRound(lobby.id, 'votes_complete');
-    }
-  }
+  // castVote announces a first vote as estimation:vote_cast on the eventBus
+  // (the ClientEventEmitter bridge sends the value-masked copy to the lobby) and
+  // owns the reveal cascade when that vote completes the round.
+  deps.estimationManager.castVote(playerId, score);
 }
 
 /** proceed_next_level: host starts the next ticket from the next_level phase. */

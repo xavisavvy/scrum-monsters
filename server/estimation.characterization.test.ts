@@ -294,8 +294,8 @@ describe('estimation characterization (53-02)', () => {
       expect(phase(h)).toBe('battle');
     });
 
-    // flips in 53-07 (all connected voters having voted completes the round)
-    it.fails('all connected voters voted reveals when another voter is disconnected', () => {
+    // fixed in 53-07 (all connected voters having voted completes the round)
+    it('all connected voters voted reveals when another voter is disconnected', () => {
       h = setup({
         players: [{ name: 'Dev1', team: 'developers' }, { name: 'Dev2', team: 'developers' }],
       });
@@ -353,8 +353,8 @@ describe('estimation characterization (53-02)', () => {
       expect(phase(h)).toBe('battle');
     });
 
-    // flips in 53-07 (D-18 leaving rechecks completion)
-    it.fails('D-18: a leaver completing the vote reveals', async () => {
+    // fixed in 53-07 (D-18 leaving rechecks completion)
+    it('D-18: a leaver completing the vote reveals', async () => {
       h = setup({
         players: [{ name: 'Dev1', team: 'developers' }, { name: 'Dev2', team: 'developers' }],
       });
@@ -366,8 +366,8 @@ describe('estimation characterization (53-02)', () => {
       expect(phase(h)).toBe('discussion');
     });
 
-    // flips in 53-07 (D-18 team switch rechecks completion)
-    it.fails('D-18: a switch to spectators completing the vote reveals', async () => {
+    // fixed in 53-07 (D-18 team switch rechecks completion)
+    it('D-18: a switch to spectators completing the vote reveals', async () => {
       h = setup({
         players: [{ name: 'Dev1', team: 'developers' }, { name: 'Dev2', team: 'developers' }],
       });
@@ -379,8 +379,8 @@ describe('estimation characterization (53-02)', () => {
       expect(phase(h)).toBe('discussion');
     });
 
-    // flips in 53-07 (D-19 vote cleared when a voter switches to spectators)
-    it.fails('D-19: a switched-away voter loses their vote and is absent from the reveal', async () => {
+    // fixed in 53-07 (D-19 vote cleared when a voter switches to spectators)
+    it('D-19: a switched-away voter loses their vote and is absent from the reveal', async () => {
       h = setup({
         players: [{ name: 'Dev1', team: 'developers' }, { name: 'Dev2', team: 'developers' }],
       });

@@ -104,7 +104,7 @@ describe('EstimationManager.revealRound', () => {
     const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5 });
     const { deps, emitSpy, manager } = makeDeps(lobby);
 
-    const result = manager.revealRound('LOBBY1', 'votes_complete');
+    const result = manager.revealRound('LOBBY1', 'all_voted');
 
     expect(result?.lobby).toBe(lobby);
     expect(lobby.gamePhase).toBe('discussion');
@@ -151,23 +151,22 @@ describe('EstimationManager.revealRound', () => {
   it('emits no consensus on a split vote but still reveals', () => {
     const lobby = makeLobby({ dev1: 3, dev2: 5, qa: 3 });
     const { deps, emitSpy, manager } = makeDeps(lobby);
-    manager.revealRound('LOBBY1', 'votes_complete');
+    manager.revealRound('LOBBY1', 'all_voted');
     expect(emitSpy.mock.calls.some(c => c[0] === 'estimation:full_consensus_reached')).toBe(false);
     expect(lobby.gamePhase).toBe('discussion');
     expect(deps.emitToLobby).toHaveBeenCalledTimes(2);
   });
 
-  it('accepts a lobby already in reveal', () => {
+  it('returns null for a lobby in the retired reveal phase', () => {
     const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5, phase: 'reveal' });
     const { manager } = makeDeps(lobby);
-    expect(manager.revealRound('LOBBY1', 'votes_complete')).not.toBeNull();
-    expect(lobby.gamePhase).toBe('discussion');
+    expect(manager.revealRound('LOBBY1', 'all_voted')).toBeNull();
   });
 
   it('is a no-op on a second call', () => {
     const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5 });
     const { deps, emitSpy, manager } = makeDeps(lobby);
-    manager.revealRound('LOBBY1', 'votes_complete');
+    manager.revealRound('LOBBY1', 'all_voted');
     const emits = emitSpy.mock.calls.length;
     const wire = deps.emitToLobby.mock.calls.length;
     expect(manager.revealRound('LOBBY1', 'timeout')).toBeNull();
@@ -236,7 +235,7 @@ describe('revealRound consensus payload (ported from gameState.consensusRewards)
   function reveal(opts: LobbyOpts) {
     const lobby = makeLobby(opts);
     const { emitSpy, manager } = makeDeps(lobby);
-    manager.revealRound('LOBBY1', 'votes_complete');
+    manager.revealRound('LOBBY1', 'all_voted');
     const payloads = emitSpy.mock.calls
       .filter(c => c[0] === 'estimation:full_consensus_reached')
       .map(c => c[1] as { voterIds: string[] });
@@ -274,7 +273,7 @@ describe('revealRound consensus payload (ported from gameState.consensusRewards)
     expect(payloads[0].voterIds).not.toContain('spec');
   });
 
-  it('does not fire outside battle or reveal', () => {
+  it('does not fire outside battle', () => {
     expect(reveal({ dev1: 3, dev2: 3, qa: 3, phase: 'discussion' }).payloads).toHaveLength(0);
   });
 });
@@ -293,7 +292,7 @@ describe('live consensus reaches the reward managers (production wiring)', () =>
     };
     realEventBus.on('progression:xp_awarded', listener);
     try {
-      estimationManager.revealRound(lobby.id, 'votes_complete');
+      estimationManager.revealRound(lobby.id, 'all_voted');
     } finally {
       realEventBus.off('progression:xp_awarded', listener);
       (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.delete(lobby.id);

@@ -474,12 +474,12 @@ describe('estimation round handlers (53-01)', () => {
     const gs = {
       startBattle: vi.fn(),
       initializeCombatForCurrentTicket: vi.fn(),
-      submitScore: vi.fn(),
     };
     const em = {
       revealRound: vi.fn(),
       forceReveal: vi.fn(() => ({ ok: true })),
       beginRound: vi.fn(() => true),
+      castVote: vi.fn(),
     };
     const sm = {
       getPlayerLobby: vi.fn(() => lobby),
@@ -648,30 +648,21 @@ describe('estimation round handlers (53-01)', () => {
   });
 
   describe('handleSubmitScore', () => {
-    it('records activity and submits the score without revealing mid-round', () => {
+    it('records activity and casts the vote through the manager', () => {
       const lobby = makeLobby({ gamePhase: 'battle' });
       const s = makeDeps(lobby);
-      s.gs.submitScore.mockReturnValue(lobby);
       handleSubmitScore(sockFor('p2').socket as never, { score: 5 }, s.deps);
       expect(s.sm.recordPlayerActivity).toHaveBeenCalledWith('p2');
-      expect(s.gs.submitScore).toHaveBeenCalledWith('p2', 5);
+      expect(s.em.castVote).toHaveBeenCalledWith('p2', 5);
       expect(s.em.revealRound).not.toHaveBeenCalled();
+      expect(s.fine).not.toHaveBeenCalled();
+      expect(s.bus).not.toHaveBeenCalled();
     });
 
     it('does nothing without a playerId', () => {
       const s = makeDeps(makeLobby());
       handleSubmitScore(sockFor().socket as never, { score: 5 }, s.deps);
-      expect(s.gs.submitScore).not.toHaveBeenCalled();
-    });
-
-    it('hands the reveal to the manager when the last vote moves the phase to reveal', () => {
-      const lobby = makeLobby({ gamePhase: 'reveal' });
-      const s = makeDeps(lobby);
-      s.gs.submitScore.mockReturnValue(lobby);
-      handleSubmitScore(sockFor('p2').socket as never, { score: '?' }, s.deps);
-      expect(s.em.revealRound).toHaveBeenCalledWith('L1', 'votes_complete');
-      expect(s.fine).not.toHaveBeenCalled();
-      expect(s.bus).not.toHaveBeenCalled();
+      expect(s.em.castVote).not.toHaveBeenCalled();
     });
   });
 });

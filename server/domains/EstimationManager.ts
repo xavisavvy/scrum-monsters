@@ -30,7 +30,6 @@ import { gameLogger } from '../logger';
 
 /** Why a round was revealed; logged on every reveal (ESTM-06 diagnostics). */
 export type RevealReason =
-  | 'votes_complete'
   | 'all_voted'
   | 'all_connected_voted'
   | 'majority'
@@ -227,7 +226,7 @@ export class EstimationManager {
   }
 
   /**
-   * Single reveal. Accepts lobbies in 'battle' or 'reveal'; returns null for
+   * Single reveal. Accepts lobbies in 'battle' only; returns null for
    * anything else so a second call never re-emits.
    */
   revealRound(
@@ -235,7 +234,7 @@ export class EstimationManager {
     reason: RevealReason,
   ): { lobby: Lobby; teamScores: TeamScores; teamConsensus: TeamConsensus } | null {
     const lobby = this.deps.getLobby(lobbyId);
-    if (!lobby || (lobby.gamePhase !== 'battle' && lobby.gamePhase !== 'reveal')) return null;
+    if (!lobby || lobby.gamePhase !== 'battle') return null;
 
     this.clearVotingTimeout(lobbyId);
     lobby.currentTimer = undefined;
@@ -347,7 +346,7 @@ export class EstimationManager {
    * Completion rules (D-20, unchanged): everyone voted, every connected voter
    * voted, or 75% of connected voters after 30 s with at least 2 connected.
    */
-  checkCompletion(lobby: Lobby): Exclude<RevealReason, 'votes_complete' | 'timeout' | 'host_force' | 'recheck'> | null {
+  checkCompletion(lobby: Lobby): Exclude<RevealReason, 'timeout' | 'host_force' | 'recheck'> | null {
     const voters = lobby.players.filter(p => p.team !== 'spectators');
     const connected = voters.filter(p => !this.deps.isPlayerDisconnected(p.id));
     const submitted = voters.filter(p => p.hasSubmittedScore);

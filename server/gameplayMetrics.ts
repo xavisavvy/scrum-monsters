@@ -5,7 +5,7 @@
  * Votes and consensus are NOT recorded here. Real votes arrive through the
  * submit_score path in gameState.ts, which never emits estimation:vote_cast or
  * the consensus events on this bus, so they are recorded where they happen
- * (gameState.submitScore / revealScores).
+ * (EstimationManager.castVote / revealRound).
  */
 import type { EventBus } from './events/EventBus.js';
 import { recordBossDefeated, recordDamage, recordGameCompletion } from './metrics.js';

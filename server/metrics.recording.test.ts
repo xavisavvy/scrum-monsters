@@ -180,29 +180,32 @@ describe('voting in gameState records vote metrics', () => {
     estimationManager.cleanupLobby(lobbyId);
     gs.lobbies.delete(lobbyId);
     (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.delete(lobbyId);
+    const index = (sessionManager as unknown as { playerToLobby: Map<string, string> }).playerToLobby;
+    for (const id of ['mv-d1', 'mv-d2']) index.delete(id);
   });
 
   it('counts first votes only, times the round, and scores its consensus', async () => {
     const lobby = battleLobby();
     gs.lobbies.set(lobby.id, lobby);
+    (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.set(lobby.id, lobby);
+    const index = (sessionManager as unknown as { playerToLobby: Map<string, string> }).playerToLobby;
+    for (const p of lobby.players) index.set(p.id, lobby.id);
     gameState.syncPlayerToLobby('mv-d1', lobby);
+    gameState.syncPlayerToLobby('mv-d2', lobby);
 
     const votesBefore = await value(votesSubmitted, { team: 'developers' });
     const timedBefore = await observations(timeToConsensus);
 
-    gameState.submitScore('mv-d1', 5);
-    gameState.submitScore('mv-d1', 8); // changes Dev1's vote: not a new vote
+    estimationManager.castVote('mv-d1', 5);
+    estimationManager.castVote('mv-d1', 8); // changes Dev1's vote: not a new vote
     expect(await value(votesSubmitted, { team: 'developers' })).toBe(votesBefore + 1);
     expect(await observations(timeToConsensus)).toBe(timedBefore);
 
-    gameState.submitScore('mv-d2', 8); // last vote: round complete
+    estimationManager.castVote('mv-d2', 8); // last vote: round complete
     expect(await value(votesSubmitted, { team: 'developers' })).toBe(votesBefore + 2);
     expect(await observations(timeToConsensus)).toBe(timedBefore + 1);
-    expect(lobby.gamePhase).toBe('reveal');
-
-    (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.set(lobby.id, lobby);
-    const revealed = estimationManager.revealRound(lobby.id, 'votes_complete');
-    expect(revealed?.teamConsensus.developers.hasConsensus).toBe(true);
+    // the last vote completed the round and the manager revealed it (both voted 8)
+    expect(lobby.gamePhase).toBe('discussion');
     expect(await value(consensusBonusRate)).toBeGreaterThan(0);
   });
 });

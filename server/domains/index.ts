@@ -19,7 +19,7 @@ import { ItemManager } from './ItemManager';
 import { StatsTracker } from './StatsTracker';
 import { EstimationManager } from './EstimationManager';
 import { Server } from 'socket.io';
-import type { GamePhase, ServerToClientEvents } from '../../shared/gameEvents';
+import type { GamePhase, ServerToClientEvents, TeamType } from '../../shared/gameEvents';
 import { storage } from '../storage';
 
 // Create shared event bus instance
@@ -479,6 +479,19 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
     ctx.estimationManager.handlePhaseChanged(payload);
   };
   bus.on('session:phase_changed', onPhaseChangedEstimation);
+  // D-18/D-19: leaving, disconnecting or moving to Spectators mid-round rechecks completion.
+  const onPlayerLeftEstimation = (payload: { lobbyId: string; playerId: string }) => {
+    ctx.estimationManager.handlePlayerLeft(payload);
+  };
+  bus.on('session:player_left', onPlayerLeftEstimation);
+  const onTeamChangedEstimation = (payload: { lobbyId: string; playerId: string; oldTeam: TeamType; newTeam: TeamType }) => {
+    ctx.estimationManager.handleTeamChanged(payload);
+  };
+  bus.on('session:team_changed', onTeamChangedEstimation);
+  const onPlayerDisconnectedEstimation = (payload: { lobbyId: string; playerId: string }) => {
+    ctx.estimationManager.handlePlayerDisconnected(payload);
+  };
+  bus.on('session:player_disconnected', onPlayerDisconnectedEstimation);
 
   // 6. Award items on ticket completion (discussion_ended = ticket done)
   const onDiscussionEndedItems = (payload: { lobbyId: string }) => {
@@ -629,6 +642,9 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
       bus.off('session:lobby_destroyed', onLobbyDestroyedItems);
       bus.off('session:lobby_destroyed', onLobbyDestroyedEstimation);
       bus.off('session:phase_changed', onPhaseChangedEstimation);
+      bus.off('session:player_left', onPlayerLeftEstimation);
+      bus.off('session:team_changed', onTeamChangedEstimation);
+      bus.off('session:player_disconnected', onPlayerDisconnectedEstimation);
       bus.off('estimation:discussion_ended', onDiscussionEndedItems);
       bus.off('item:effect_applied', onItemEffectApplied);
       bus.off('combat:boss_damaged', onBossDamagedBuff);
