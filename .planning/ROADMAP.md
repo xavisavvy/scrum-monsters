@@ -140,7 +140,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 53-09-PLAN.md — Ticket close in EstimationManager behind a battle seam, bossFactory, delete dead round methods
+- [x] 53-09-PLAN.md — Ticket close in EstimationManager behind a battle seam, bossFactory, delete dead round methods
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
@@ -319,7 +319,7 @@ Plans:
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 53. Estimation Extraction & Per-Ticket Timeout | 8/12 | In Progress|  |
+| 53. Estimation Extraction & Per-Ticket Timeout | 9/12 | In Progress|  |
 | 54. Ability-Effect Consumers & Fight Simulator | 0/TBD | Not started | - |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
