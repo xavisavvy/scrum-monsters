@@ -1,7 +1,8 @@
 /**
  * Extracted socket handler functions (MAINT-03)
  *
- * Standalone functions for create_lobby, reconnect_with_token, and disconnect.
+ * Standalone functions for create_lobby, reconnect_with_token, disconnect, and
+ * (Phase 53-01) start_battle, submit_score, proceed_next_level, force_reveal.
  * Extracted from setupWebSocket so they can be unit-tested via makeMockSocket
  * without a live Socket.IO server.
  *
@@ -11,7 +12,7 @@
 
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { ClientToServerEvents, ServerToClientEvents } from '../shared/gameEvents.js';
-import { socketLogger } from './logger.js';
+import { socketLogger, gameLogger } from './logger.js';
 import {
   getClientEventEmitter,
   SessionError,
@@ -23,6 +24,8 @@ import type { SessionManager } from './domains/SessionManager.js';
 import type { ProgressionManager } from './domains/ProgressionManager.js';
 import type { ClassMasteryManager } from './domains/ClassMasteryManager.js';
 import type { CombatManager } from './domains/CombatManager.js';
+import type { ScopedEventBus } from './events/index.js';
+import { findNextLevelTicket } from './ticketProgression.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, {}, {
   playerId?: string;
@@ -417,5 +420,276 @@ export function handleReviveStart(
   const success = deps.combatManager.startRevival(lobby.id, playerId, data.targetId);
   if (!success) {
     socket.emit('game_error', { message: 'Cannot start revival' });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Estimation round handlers (Phase 53-01)
+// Moved verbatim out of setupWebSocket so tests can call them without a live
+// Socket.IO server. Behavior is unchanged; dependencies are explicit.
+// ---------------------------------------------------------------------------
+
+export interface EstimationHandlerDeps {
+  gameState: Pick<GameStateManager, 'startBattle' | 'initializeCombatForCurrentTicket' | 'submitScore' | 'revealScores' | 'forceRevealScores'>;
+  sessionManager: Pick<SessionManager, 'getPlayerLobby' | 'getLobby' | 'recordPlayerActivity'>;
+  eventBus: Pick<ScopedEventBus, 'emit'>;
+  emitFineGrained: (lobbyId: string, event: keyof ServerToClientEvents, data: Record<string, unknown>) => void;
+  io: Pick<SocketIOServer, 'to'>;
+}
+
+/** start_battle: host moves the lobby from lobby to the first battle. */
+export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps): void {
+  const playerId = socket.data.playerId;
+  socketLogger.debug({ socketId: socket.id, playerId }, 'start_battle received');
+
+  if (!playerId) {
+    socketLogger.debug('No playerId found in socket data');
+    return;
+  }
+
+  // Use sessionManager to get the lobby (not gameState which has stale mappings)
+  const lobby = deps.sessionManager.getPlayerLobby(playerId);
+  if (!lobby) {
+    socketLogger.debug({ playerId }, 'No lobby found for player via sessionManager');
+    return;
+  }
+
+  // Check if player is host
+  const player = lobby.players.find(p => p.id === playerId);
+  if (!player?.isHost) {
+    socketLogger.debug({ playerId }, 'Player is not host, cannot start battle');
+    socket.emit('game_error', { message: 'Only the host can start the battle' });
+    return;
+  }
+
+  // Check if there are tickets
+  if (!lobby.tickets || lobby.tickets.length === 0) {
+    socketLogger.debug({ lobbyId: lobby.id }, 'No tickets in lobby');
+    socket.emit('game_error', { message: 'Add at least one ticket before starting' });
+    return;
+  }
+
+  // Check if there's at least one non-spectator player
+  const activeVoters = lobby.players.filter(p => p.team !== 'spectators');
+  if (activeVoters.length === 0) {
+    socketLogger.debug({ lobbyId: lobby.id }, 'No active voters in lobby');
+    socket.emit('game_error', { message: 'At least one player must be on a voting team' });
+    return;
+  }
+
+  gameLogger.info({ lobbyId: lobby.id, ticketCount: lobby.tickets.length }, 'Starting battle');
+  const result = deps.gameState.startBattle(playerId, lobby.tickets);
+  if (result) {
+    if ('error' in result) {
+      // Send error message to the client
+      gameLogger.warn({ error: result.error }, 'Battle start error');
+      socket.emit('game_error', { message: result.error });
+    } else {
+      const { lobby: updatedLobby, boss } = result;
+
+      gameLogger.info({ lobbyId: updatedLobby.id }, 'Battle started successfully');
+      // Removed lobby_updated: battle_started event contains lobby
+
+      // Initialize live combat for the FIRST ticket — mirrors the next_level
+      // transition (~L1195 below). Without this, CombatManager has no combat
+      // state for ticket 1, so the boss never attacks and attack_boss throws
+      // CombatNotActiveError (boss inert, players un-downable). CombatManager is
+      // the single boss-HP truth (see deps.gameState.attackBoss); this also copies the
+      // combat boss's HP onto `boss` before battle_started sends it to clients.
+      // ticketIndex 0 = first ticket.
+      deps.gameState.initializeCombatForCurrentTicket(updatedLobby.id, 0);
+
+      // Start the battle (synchronous - relies on socket.io event ordering)
+      deps.io.to(updatedLobby.id).emit('battle_started', { lobby: updatedLobby, boss });
+    }
+  } else {
+    gameLogger.warn('startBattle returned null/undefined');
+  }
+}
+
+/** submit_score: a player casts a vote; the last vote triggers the reveal cascade. */
+export function handleSubmitScore(socket: AppSocket, data: { score: number | '?' }, deps: EstimationHandlerDeps): void {
+  const { score } = data;
+  const playerId = socket.data.playerId;
+  if (!playerId) return;
+
+  // Track activity for host transfer selection
+  deps.sessionManager.recordPlayerActivity(playerId);
+
+  // submitScore announces a first vote as estimation:vote_cast on the
+  // eventBus; the ClientEventEmitter bridge sends the value-masked copy to
+  // the lobby (vote indicators) and the domain managers react to it.
+  const lobby = deps.gameState.submitScore(playerId, score);
+  if (lobby) {
+    // Check if all scores submitted and reveal
+    if (lobby.gamePhase === 'reveal') {
+      const result = deps.gameState.revealScores(lobby.id);
+      if (result) {
+        const { lobby: updatedLobby, teamScores, teamConsensus } = result;
+        // Phase 45-03: legacy `scores_revealed` emit removed (no client listener).
+        // Fine-grained estimation:votes_revealed per team below is canonical.
+        // The client handler mirrors each player's currentScore into BOTH
+        // players[] and teams[*]; Discussion.tsx renders the vote grid from
+        // teams.developers/qa, so that mirror is what makes votes appear.
+        if (updatedLobby.teams.developers.length > 0) {
+          deps.emitFineGrained(lobby.id, 'estimation:votes_revealed', {
+            votes: teamScores.developers,
+            team: 'developers',
+          });
+        }
+        if (updatedLobby.teams.qa.length > 0) {
+          deps.emitFineGrained(lobby.id, 'estimation:votes_revealed', {
+            votes: teamScores.qa,
+            team: 'qa',
+          });
+        }
+        // Phase 42-02b row #8: lobby_updated -> session:phase_changed.
+        // revealScores() already advanced the phase to 'discussion', so this
+        // emits a single battle->discussion transition (votes_revealed above
+        // carries the per-player scores).
+        deps.eventBus.emit('session:phase_changed', {
+          lobbyId: lobby.id,
+          oldPhase: 'battle',
+          newPhase: updatedLobby.gamePhase,
+        });
+
+        // Check if teams agreed using same logic as gameState
+        const devTeamExists = updatedLobby.teams.developers.length > 0;
+        const qaTeamExists = updatedLobby.teams.qa.length > 0;
+
+        let teamsAgree = false;
+        if (devTeamExists && qaTeamExists) {
+          teamsAgree = teamConsensus.developers.hasConsensus &&
+                      teamConsensus.qa.hasConsensus &&
+                      teamConsensus.developers.score === teamConsensus.qa.score;
+        } else if (devTeamExists && !qaTeamExists) {
+          teamsAgree = teamConsensus.developers.hasConsensus;
+        } else if (!devTeamExists && qaTeamExists) {
+          teamsAgree = teamConsensus.qa.hasConsensus;
+        }
+
+        if (teamsAgree && updatedLobby.boss?.defeated) {
+          // Phase 45-03: legacy `boss_defeated` emit removed (no client listener).
+          // combat:boss_defeated fires from CombatManager + session:phase_changed
+          // covers the battle→victory transition.
+        }
+      }
+    }
+  }
+}
+
+/** proceed_next_level: host starts the next ticket from the next_level phase. */
+export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandlerDeps): void {
+  try {
+    const playerId = socket.data.playerId;
+    const lobbyId = socket.data.lobbyId;
+    if (!playerId || !lobbyId) return;
+
+    const lobby = deps.sessionManager.getLobby(lobbyId);
+    if (!lobby || lobby.hostId !== playerId) {
+      socket.emit('game_error', { message: 'Only host can proceed to next level' });
+      return;
+    }
+
+    if (lobby.gamePhase !== 'next_level') {
+      socket.emit('game_error', { message: 'Can only proceed from next_level phase' });
+      return;
+    }
+
+    // Get next ticket
+    // First uncompleted ticket (see ticketProgression.ts).
+    const nextTicket = findNextLevelTicket(lobby);
+    if (!nextTicket) {
+      socket.emit('game_error', { message: 'No more tickets' });
+      return;
+    }
+
+    // Reset game state for next round
+    lobby.currentTicket = nextTicket;
+    lobby.gamePhase = 'battle';
+    // Restart the round clock: the consensus ultimate scales with how fast
+    // this ticket was voted on (deps.gameState.revealScores sends it along).
+    lobby.votingStartedAt = Date.now();
+
+    // Reset combat state. lobby.boss was already recreated for this ticket in
+    // deps.gameState.ts (full-consensus handler); this re-sizes its HP to the combat
+    // boss's before session:game_reset sends it to clients.
+    const ticketIndex = (lobby.completedTickets?.length ?? 0);
+    deps.gameState.initializeCombatForCurrentTicket(lobbyId, ticketIndex);
+
+    // Reset player scores
+    for (const player of lobby.players) {
+      player.hasSubmittedScore = false;
+      player.currentScore = undefined;
+    }
+
+    deps.eventBus.emit('session:phase_changed', {
+      lobbyId,
+      oldPhase: 'next_level',
+      newPhase: 'battle',
+    });
+
+    // Phase 42-02b row #11: lobby_updated -> session:game_reset.
+    // Major state reset (new ticket + reset combat/estimation) — full
+    // lobby payload is intentional here (mirrors system:full_state shape).
+    deps.emitFineGrained(lobbyId, 'session:game_reset', { lobby });
+    // Phase 42-02b Task 2 hook: explicit ticket-advanced signal so
+    // BattleScreen remounts on the new currentTicket.
+    if (lobby.currentTicket) {
+      deps.emitFineGrained(lobbyId, 'session:ticket_advanced', { currentTicket: lobby.currentTicket });
+    }
+    gameLogger.info({ lobbyId, ticketId: nextTicket.id }, 'Proceed to next level');
+  } catch (error) {
+    socket.emit('game_error', { message: (error as Error).message });
+  }
+}
+
+/** force_reveal: host reveals votes before everyone has voted. */
+export function handleForceReveal(socket: AppSocket, deps: EstimationHandlerDeps): void {
+  const playerId = socket.data.playerId;
+  if (!playerId) return;
+
+  const result = deps.gameState.forceRevealScores(playerId);
+  if (result) {
+    const { lobby: updatedLobby, teamScores, teamConsensus } = result;
+    // Emit per-team estimation:votes_revealed here so the Discussion screen
+    // receives per-player scores when the host uses force-reveal.
+    if (updatedLobby.teams.developers.length > 0) {
+      deps.emitFineGrained(updatedLobby.id, 'estimation:votes_revealed', {
+        votes: teamScores.developers,
+        team: 'developers',
+      });
+    }
+    if (updatedLobby.teams.qa.length > 0) {
+      deps.emitFineGrained(updatedLobby.id, 'estimation:votes_revealed', {
+        votes: teamScores.qa,
+        team: 'qa',
+      });
+    }
+    deps.eventBus.emit('session:phase_changed', {
+      lobbyId: updatedLobby.id,
+      oldPhase: 'battle',
+      newPhase: updatedLobby.gamePhase,
+    });
+    
+    // Check if teams agreed using same logic as gameState
+    const devTeamExists = updatedLobby.teams.developers.length > 0;
+    const qaTeamExists = updatedLobby.teams.qa.length > 0;
+    
+    let teamsAgree = false;
+    if (devTeamExists && qaTeamExists) {
+      teamsAgree = teamConsensus.developers.hasConsensus && 
+                  teamConsensus.qa.hasConsensus &&
+                  teamConsensus.developers.score === teamConsensus.qa.score;
+    } else if (devTeamExists && !qaTeamExists) {
+      teamsAgree = teamConsensus.developers.hasConsensus;
+    } else if (!devTeamExists && qaTeamExists) {
+      teamsAgree = teamConsensus.qa.hasConsensus;
+    }
+    
+    if (teamsAgree && updatedLobby.boss?.defeated) {
+      // Phase 45-03: legacy `boss_defeated` emit removed (no client listener).
+      // combat:boss_defeated + session:phase_changed cover the transition.
+    }
   }
 }

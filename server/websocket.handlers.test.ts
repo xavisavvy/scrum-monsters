@@ -15,7 +15,8 @@
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { makeMockSocket } from './test/makeMockSocket';
-import { handleCreateLobby, handleDisconnect, handleReconnectWithToken, handleReviveStart, type HandlerDeps } from './websocket.handlers';
+import { handleCreateLobby, handleDisconnect, handleReconnectWithToken, handleReviveStart, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers';
+import type { Lobby } from '../shared/gameEvents';
 import { RevivalNotAllowedError, CombatError } from './errors/CombatErrors';
 import { createCombatRejectionNotifier } from './combatRejection';
 
@@ -449,5 +450,228 @@ describe('revive_start (UAT gap: raw RevivalNotAllowedError message)', () => {
     expect(startRevival).not.toHaveBeenCalled();
     expect(a.emitted).toHaveLength(0);
     expect(b.emitted).toHaveLength(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Estimation round handlers (53-01): start_battle, submit_score,
+// proceed_next_level, force_reveal
+// ---------------------------------------------------------------------------
+
+describe('estimation round handlers (53-01)', () => {
+  type Stubs = {
+    deps: EstimationHandlerDeps;
+    gs: Record<string, ReturnType<typeof vi.fn>>;
+    sm: Record<string, ReturnType<typeof vi.fn>>;
+    bus: ReturnType<typeof vi.fn>;
+    fine: ReturnType<typeof vi.fn>;
+    roomEmit: ReturnType<typeof vi.fn>;
+  };
+
+  function makeDeps(lobby: unknown): Stubs {
+    const roomEmit = vi.fn();
+    const gs = {
+      startBattle: vi.fn(),
+      initializeCombatForCurrentTicket: vi.fn(),
+      submitScore: vi.fn(),
+      revealScores: vi.fn(),
+      forceRevealScores: vi.fn(),
+    };
+    const sm = {
+      getPlayerLobby: vi.fn(() => lobby),
+      getLobby: vi.fn(() => lobby),
+      recordPlayerActivity: vi.fn(),
+    };
+    const bus = vi.fn();
+    const fine = vi.fn();
+    const deps = {
+      gameState: gs,
+      sessionManager: sm,
+      eventBus: { emit: bus },
+      emitFineGrained: fine,
+      io: { to: vi.fn(() => ({ emit: roomEmit })) },
+    } as unknown as EstimationHandlerDeps;
+    return { deps, gs, sm, bus, fine, roomEmit };
+  }
+
+  function makeLobby(over: Record<string, unknown> = {}): Lobby {
+    return {
+      id: 'L1',
+      hostId: 'host',
+      gamePhase: 'battle',
+      tickets: [{ id: 't1', title: 'T1', description: '' }, { id: 't2', title: 'T2', description: '' }],
+      completedTickets: [],
+      players: [
+        { id: 'host', isHost: true, team: 'developers', hasSubmittedScore: true, currentScore: 3 },
+        { id: 'p2', isHost: false, team: 'qa', hasSubmittedScore: true, currentScore: 5 },
+      ],
+      teams: { developers: ['host'], qa: ['p2'], spectators: [] },
+      ...over,
+    } as unknown as Lobby;
+  }
+
+  function sockFor(playerId?: string, lobbyId?: string) {
+    const m = makeMockSocket();
+    if (playerId) m.socket.data.playerId = playerId;
+    if (lobbyId) m.socket.data.lobbyId = lobbyId;
+    return m;
+  }
+
+  const order = (f: ReturnType<typeof vi.fn>) => f.mock.invocationCallOrder[0];
+
+  describe('handleStartBattle', () => {
+    it('does nothing without a playerId', () => {
+      const s = makeDeps(makeLobby());
+      const m = sockFor();
+      handleStartBattle(m.socket as never, s.deps);
+      expect(s.sm.getPlayerLobby).not.toHaveBeenCalled();
+      expect(m.emitted).toHaveLength(0);
+    });
+
+    it('rejects a non-host', () => {
+      const s = makeDeps(makeLobby());
+      const m = sockFor('p2');
+      handleStartBattle(m.socket as never, s.deps);
+      expect(m.emitted).toContainEqual({ event: 'game_error', data: { message: 'Only the host can start the battle' } });
+      expect(s.gs.startBattle).not.toHaveBeenCalled();
+    });
+
+    it('rejects a lobby with no tickets', () => {
+      const s = makeDeps(makeLobby({ tickets: [] }));
+      const m = sockFor('host');
+      handleStartBattle(m.socket as never, s.deps);
+      expect(m.emitted).toContainEqual({ event: 'game_error', data: { message: 'Add at least one ticket before starting' } });
+    });
+
+    it('rejects when everybody is a spectator', () => {
+      const lobby = makeLobby();
+      lobby.players.forEach(p => { p.team = 'spectators'; });
+      const s = makeDeps(lobby);
+      const m = sockFor('host');
+      handleStartBattle(m.socket as never, s.deps);
+      expect(m.emitted).toContainEqual({ event: 'game_error', data: { message: 'At least one player must be on a voting team' } });
+    });
+
+    it('forwards a startBattle error to the host', () => {
+      const s = makeDeps(makeLobby());
+      s.gs.startBattle.mockReturnValue({ error: 'nope' });
+      const m = sockFor('host');
+      handleStartBattle(m.socket as never, s.deps);
+      expect(m.emitted).toContainEqual({ event: 'game_error', data: { message: 'nope' } });
+      expect(s.roomEmit).not.toHaveBeenCalled();
+    });
+
+    it('starts the battle, inits combat for ticket 0, then emits battle_started', () => {
+      const lobby = makeLobby();
+      const s = makeDeps(lobby);
+      const boss = { name: 'B' };
+      s.gs.startBattle.mockReturnValue({ lobby, boss });
+      const m = sockFor('host');
+      handleStartBattle(m.socket as never, s.deps);
+      expect(s.gs.startBattle).toHaveBeenCalledWith('host', lobby.tickets);
+      expect(s.gs.initializeCombatForCurrentTicket).toHaveBeenCalledWith('L1', 0);
+      expect(s.roomEmit).toHaveBeenCalledWith('battle_started', { lobby, boss });
+      expect(order(s.gs.startBattle)).toBeLessThan(order(s.gs.initializeCombatForCurrentTicket));
+      expect(order(s.gs.initializeCombatForCurrentTicket)).toBeLessThan(order(s.roomEmit));
+    });
+  });
+
+  describe('handleProceedNextLevel', () => {
+    it('rejects a non-host', () => {
+      const s = makeDeps(makeLobby({ gamePhase: 'next_level' }));
+      const m = sockFor('p2', 'L1');
+      handleProceedNextLevel(m.socket as never, s.deps);
+      expect(m.emitted).toContainEqual({ event: 'game_error', data: { message: 'Only host can proceed to next level' } });
+    });
+
+    it('rejects outside the next_level phase', () => {
+      const s = makeDeps(makeLobby({ gamePhase: 'battle' }));
+      const m = sockFor('host', 'L1');
+      handleProceedNextLevel(m.socket as never, s.deps);
+      expect(m.emitted).toContainEqual({ event: 'game_error', data: { message: 'Can only proceed from next_level phase' } });
+    });
+
+    it('resets the round and announces the next ticket', () => {
+      const lobby = makeLobby({ gamePhase: 'next_level', completedTickets: [{ id: 't1' }] });
+      const s = makeDeps(lobby);
+      const m = sockFor('host', 'L1');
+      handleProceedNextLevel(m.socket as never, s.deps);
+      expect(lobby.gamePhase).toBe('battle');
+      expect(lobby.currentTicket?.id).toBe('t2');
+      expect(lobby.players.every(p => p.hasSubmittedScore === false && p.currentScore === undefined)).toBe(true);
+      expect(s.gs.initializeCombatForCurrentTicket).toHaveBeenCalledWith('L1', 1);
+      expect(s.bus).toHaveBeenCalledWith('session:phase_changed', { lobbyId: 'L1', oldPhase: 'next_level', newPhase: 'battle' });
+      const events = s.fine.mock.calls.map(c => c[1]);
+      expect(events).toEqual(['session:game_reset', 'session:ticket_advanced']);
+      expect(order(s.bus)).toBeLessThan(order(s.fine));
+    });
+  });
+
+  describe('handleForceReveal', () => {
+    const result = (lobby: Lobby) => ({
+      lobby: { ...lobby, gamePhase: 'discussion' },
+      teamScores: { developers: [{ playerId: 'host', score: 3 }], qa: [{ playerId: 'p2', score: 5 }] },
+      teamConsensus: { developers: { hasConsensus: false }, qa: { hasConsensus: false } },
+    });
+
+    it('does nothing without a playerId', () => {
+      const s = makeDeps(makeLobby());
+      handleForceReveal(sockFor().socket as never, s.deps);
+      expect(s.gs.forceRevealScores).not.toHaveBeenCalled();
+    });
+
+    it('emits nothing when the reveal is refused', () => {
+      const s = makeDeps(makeLobby());
+      s.gs.forceRevealScores.mockReturnValue(null);
+      handleForceReveal(sockFor('host').socket as never, s.deps);
+      expect(s.fine).not.toHaveBeenCalled();
+      expect(s.bus).not.toHaveBeenCalled();
+    });
+
+    it('reveals per team (developers then qa) then announces the phase change', () => {
+      const lobby = makeLobby();
+      const s = makeDeps(lobby);
+      s.gs.forceRevealScores.mockReturnValue(result(lobby));
+      handleForceReveal(sockFor('host').socket as never, s.deps);
+      expect(s.fine.mock.calls.map(c => [c[1], (c[2] as { team: string }).team])).toEqual([
+        ['estimation:votes_revealed', 'developers'],
+        ['estimation:votes_revealed', 'qa'],
+      ]);
+      expect(s.bus).toHaveBeenCalledWith('session:phase_changed', { lobbyId: 'L1', oldPhase: 'battle', newPhase: 'discussion' });
+      expect(order(s.fine)).toBeLessThan(order(s.bus));
+    });
+  });
+
+  describe('handleSubmitScore', () => {
+    it('records activity and submits the score without revealing mid-round', () => {
+      const lobby = makeLobby({ gamePhase: 'battle' });
+      const s = makeDeps(lobby);
+      s.gs.submitScore.mockReturnValue(lobby);
+      handleSubmitScore(sockFor('p2').socket as never, { score: 5 }, s.deps);
+      expect(s.sm.recordPlayerActivity).toHaveBeenCalledWith('p2');
+      expect(s.gs.submitScore).toHaveBeenCalledWith('p2', 5);
+      expect(s.gs.revealScores).not.toHaveBeenCalled();
+    });
+
+    it('does nothing without a playerId', () => {
+      const s = makeDeps(makeLobby());
+      handleSubmitScore(sockFor().socket as never, { score: 5 }, s.deps);
+      expect(s.gs.submitScore).not.toHaveBeenCalled();
+    });
+
+    it('runs the reveal cascade when the last vote moves the phase to reveal', () => {
+      const lobby = makeLobby({ gamePhase: 'reveal' });
+      const s = makeDeps(lobby);
+      s.gs.submitScore.mockReturnValue(lobby);
+      s.gs.revealScores.mockReturnValue({
+        lobby: { ...lobby, gamePhase: 'discussion' },
+        teamScores: { developers: [], qa: [] },
+        teamConsensus: { developers: { hasConsensus: false }, qa: { hasConsensus: false } },
+      });
+      handleSubmitScore(sockFor('p2').socket as never, { score: '?' }, s.deps);
+      expect(s.gs.revealScores).toHaveBeenCalledWith('L1');
+      expect(s.fine.mock.calls.map(c => (c[2] as { team: string }).team)).toEqual(['developers', 'qa']);
+      expect(s.bus).toHaveBeenCalledWith('session:phase_changed', { lobbyId: 'L1', oldPhase: 'battle', newPhase: 'discussion' });
+    });
   });
 });
