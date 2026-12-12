@@ -3,7 +3,7 @@ import { gameState, GameStateManager } from './gameState';
 import { SessionManager } from './domains/SessionManager';
 import { ScopedEventBus } from './events';
 import type { Lobby } from '@shared/gameEvents';
-import { combatManager } from './domains';
+import { combatManager, estimationManager } from './domains';
 
 /**
  * Phase 42-02a / FIX-05 — auto-advance toggle gate.
@@ -12,7 +12,7 @@ import { combatManager } from './domains';
  *   1. With estimationSettings.autoAdvance === false (default), checkDiscussionConsensus
  *      does NOT start consensusCountdown when teams agree.
  *   2. With autoAdvance === true, the same call DOES start consensusCountdown.
- *   3. handleVotingTimeout (3-min safety net at gameState.ts:1322-1346) advances the
+ *   3. the 3-min voting timeout (EstimationManager.beginRound) advances the
  *      phase regardless of autoAdvance — the safety-net path is unchanged.
  */
 
@@ -64,9 +64,7 @@ function clearLobby(lobbyId: string): void {
   const interval = gs.consensusCountdownIntervals?.get(lobbyId);
   if (interval) clearInterval(interval);
   gs.consensusCountdownIntervals?.delete(lobbyId);
-  const vt = gs.votingTimeouts?.get(lobbyId);
-  if (vt) clearTimeout(vt);
-  gs.votingTimeouts?.delete(lobbyId);
+  estimationManager.cleanupLobby(lobbyId);
   gs.lobbies.delete(lobbyId);
 }
 

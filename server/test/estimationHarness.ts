@@ -153,6 +153,7 @@ export function createEstimationHarness(opts: {
     setTeam,
     dispose() {
       combatManager.cleanupLobby(lobby.id);
+      estimationManager.cleanupLobby(lobby.id);
       for (const p of [...lobby.players]) {
         sessionManager.removePlayer(p.id);
       }

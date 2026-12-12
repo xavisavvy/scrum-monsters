@@ -432,7 +432,7 @@ export function handleReviveStart(
 
 export interface EstimationHandlerDeps {
   gameState: Pick<GameStateManager, 'startBattle' | 'initializeCombatForCurrentTicket' | 'submitScore'>;
-  estimationManager: Pick<EstimationManager, 'revealRound' | 'forceReveal'>;
+  estimationManager: Pick<EstimationManager, 'revealRound' | 'forceReveal' | 'beginRound'>;
   sessionManager: Pick<SessionManager, 'getPlayerLobby' | 'getLobby' | 'recordPlayerActivity'>;
   eventBus: Pick<ScopedEventBus, 'emit'>;
   emitFineGrained: (lobbyId: string, event: keyof ServerToClientEvents, data: Record<string, unknown>) => void;
@@ -491,6 +491,10 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
 
       gameLogger.info({ lobbyId: updatedLobby.id }, 'Battle started successfully');
       // Removed lobby_updated: battle_started event contains lobby
+
+      // D-07: one round entry point resets votes and arms the voting timeout.
+      // Runs before battle_started so the lobby on the wire carries currentTimer.
+      deps.estimationManager.beginRound(updatedLobby.id, 0);
 
       // Initialize live combat for the FIRST ticket — mirrors the next_level
       // transition (~L1195 below). Without this, CombatManager has no combat
@@ -560,21 +564,16 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
     // Reset game state for next round
     lobby.currentTicket = nextTicket;
     lobby.gamePhase = 'battle';
-    // Restart the round clock: the consensus ultimate scales with how fast
-    // this ticket was voted on (EstimationManager.revealRound sends it along).
-    lobby.votingStartedAt = Date.now();
 
     // Reset combat state. lobby.boss was already recreated for this ticket in
     // deps.gameState.ts (full-consensus handler); this re-sizes its HP to the combat
     // boss's before session:game_reset sends it to clients.
     const ticketIndex = (lobby.completedTickets?.length ?? 0);
+    // D-07: beginRound resets votes, restarts the round clock (the consensus
+    // ultimate scales with how fast the ticket was voted on) and arms the
+    // guarded voting timeout.
+    deps.estimationManager.beginRound(lobbyId, ticketIndex);
     deps.gameState.initializeCombatForCurrentTicket(lobbyId, ticketIndex);
-
-    // Reset player scores
-    for (const player of lobby.players) {
-      player.hasSubmittedScore = false;
-      player.currentScore = undefined;
-    }
 
     deps.eventBus.emit('session:phase_changed', {
       lobbyId,

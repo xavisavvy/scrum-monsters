@@ -29,9 +29,12 @@ import {
   handleProceedNextLevel,
   handleForceReveal,
   handleFinalizeEstimate,
+  handleReconnectWithToken,
+  type HandlerDeps,
 } from './websocket.handlers';
 import { gameState, setGameStateIO } from './gameState';
 import { combatManager, sessionManager } from './domains/index';
+import type { Lobby } from '../shared/gameEvents';
 
 const T0 = new Date('2026-12-12T12:00:00Z');
 const MIN = 60_000;
@@ -143,8 +146,8 @@ describe('estimation characterization (53-02)', () => {
       expect(phaseEvt.newPhase).toBe('battle');
     });
 
-    // flips in 53-06 (D-07 beginRound arms the timer for every ticket)
-    it.fails('ticket 2: unfinished vote reveals at 3 min', () => {
+    // fixed in 53-06 (D-07 beginRound arms the timer for every ticket)
+    it('ticket 2: unfinished vote reveals at 3 min', () => {
       h = setup();
       start(h);
       for (const n of ['Host', 'Dev1', 'Dev2', 'Qa1']) vote(h, n, 5);
@@ -156,8 +159,8 @@ describe('estimation characterization (53-02)', () => {
       expect(phase(h)).toBe('discussion');
     });
 
-    // flips in 53-06 (per-ticket timer is cleared on reveal/force reveal)
-    it.fails('stale ticket-1 timer never reveals ticket 2', () => {
+    // fixed in 53-06 (per-ticket timer is cleared on reveal/force reveal)
+    it('stale ticket-1 timer never reveals ticket 2', () => {
       h = setup();
       start(h);
       vote(h, 'Dev1', 5);
@@ -174,8 +177,8 @@ describe('estimation characterization (53-02)', () => {
       expect(phase(h)).toBe('battle');
     });
 
-    // flips in 53-06 (D-14 re-arm instead of silently dropping the timer)
-    it.fails('no-vote timeout re-arms and stays in voting (D-14)', () => {
+    // fixed in 53-06 (D-14 re-arm instead of silently dropping the timer)
+    it('no-vote timeout re-arms and stays in voting (D-14)', () => {
       h = setup();
       start(h);
       vi.advanceTimersByTime(3 * MIN + 10);
@@ -185,8 +188,44 @@ describe('estimation characterization (53-02)', () => {
       expect(phase(h)).toBe('discussion');
     });
 
-    // flips in 53-06 (D-13 timer settings read when each ticket's timer is armed)
-    it.fails('timer setting changed mid-ticket applies from the next ticket (D-13)', () => {
+    it('D-11: a reconnect snapshot carries lobby.currentTimer', async () => {
+      h = createEstimationHarness({
+        host: { name: 'Host', team: 'developers' },
+        players: [{ name: 'Dev1', team: 'developers' }],
+        timerSettings: { enabled: true, durationMinutes: 2 },
+      });
+      start(h);
+      const dev1 = h.ids.Dev1;
+      const disconnect = sessionManager.handlePlayerDisconnect(dev1);
+      expect(disconnect).not.toBeNull();
+      const m = h.socketFor(dev1);
+      const deps = {
+        gameState,
+        io: { to: () => ({ emit: () => true }) },
+        sessionManager,
+        progressionManager: {},
+        classMasteryManager: {},
+        registerPlayerUserId: () => undefined,
+        activeConnections: { value: 0 },
+        disconnectReasons: new Map(),
+      } as unknown as HandlerDeps;
+      await handleReconnectWithToken(
+        m.socket as never,
+        { reconnectToken: disconnect!.reconnectToken },
+        deps,
+      );
+      const sync = m.emitted.find((e) => e.event === 'lobby_sync');
+      expect(sync).toBeDefined();
+      const wireLobby = (sync!.data as { lobby: Lobby }).lobby;
+      expect(wireLobby.currentTimer).toEqual({
+        startedAt: T0.getTime(),
+        durationMs: 2 * MIN,
+        isActive: true,
+      });
+    });
+
+    // fixed in 53-06 (D-13 timer settings read when each ticket's timer is armed)
+    it('timer setting changed mid-ticket applies from the next ticket (D-13)', () => {
       h = setup();
       h.lobby.timerSettings = { enabled: true, durationMinutes: 1 } as never;
       start(h);

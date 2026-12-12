@@ -154,7 +154,7 @@ describe('registerGameplayMetrics', () => {
 });
 
 describe('voting in gameState records vote metrics', () => {
-  const gs = gameState as unknown as { lobbies: Map<string, Lobby>; votingTimeouts: Map<string, NodeJS.Timeout> };
+  const gs = gameState as unknown as { lobbies: Map<string, Lobby> };
   let lobbyId = '';
 
   function battleLobby(): Lobby {
@@ -177,9 +177,7 @@ describe('voting in gameState records vote metrics', () => {
   }
 
   afterEach(() => {
-    const timeout = gs.votingTimeouts.get(lobbyId);
-    if (timeout) clearTimeout(timeout);
-    gs.votingTimeouts.delete(lobbyId);
+    estimationManager.cleanupLobby(lobbyId);
     gs.lobbies.delete(lobbyId);
     (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies.delete(lobbyId);
   });

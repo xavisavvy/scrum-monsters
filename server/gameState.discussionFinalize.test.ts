@@ -20,12 +20,11 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { gameState } from './gameState';
 import { handleFinalizeEstimate } from './websocket.handlers';
 import { makeMockSocket } from './test/makeMockSocket';
-import { eventBus, sessionManager, progressionManager } from './domains/index.js';
+import { eventBus, sessionManager, progressionManager, estimationManager } from './domains/index.js';
 import type { Lobby } from '@shared/gameEvents';
 
 const gs = gameState as unknown as {
   lobbies: Map<string, Lobby>;
-  votingTimeouts: Map<string, NodeJS.Timeout>;
   consensusCountdownIntervals: Map<string, NodeJS.Timeout>;
 };
 
@@ -67,7 +66,7 @@ function battleLobby(opts: { devVote?: number | '?' } = {}): Lobby {
   } as unknown as Lobby;
 }
 
-/** Runs the live 3-minute voting timeout and returns the lobby in discussion. */
+/** Reveals the round as the voting timeout would, and returns the lobby in discussion. */
 function timeOutIntoDiscussion(opts: { devVote?: number | '?' } = {}): Lobby {
   const lobby = battleLobby(opts);
   gs.lobbies.set(lobby.id, lobby);
@@ -75,7 +74,7 @@ function timeOutIntoDiscussion(opts: { devVote?: number | '?' } = {}): Lobby {
   gameState.syncPlayerToLobby(DEV, lobby);
   // The manager reads lobbies through SessionManager; the wire emitter is not under test.
   sessionLobbies.set(lobby.id, lobby);
-  gameState.handleVotingTimeout(lobby.id);
+  estimationManager.revealRound(lobby.id, 'timeout');
   expect(lobby.gamePhase).toBe('discussion');
   return lobby;
 }
@@ -93,9 +92,7 @@ afterEach(() => {
   const interval = gs.consensusCountdownIntervals.get(lobbyId);
   if (interval) clearInterval(interval);
   gs.consensusCountdownIntervals.delete(lobbyId);
-  const timeout = gs.votingTimeouts.get(lobbyId);
-  if (timeout) clearTimeout(timeout);
-  gs.votingTimeouts.delete(lobbyId);
+  estimationManager.cleanupLobby(lobbyId);
   gs.lobbies.delete(lobbyId);
   sessionLobbies.delete(lobbyId);
 });

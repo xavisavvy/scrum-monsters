@@ -34,7 +34,6 @@ export class GameStateManager {
   private playerToLobby: Map<string, string> = new Map();
   private playerPerformanceMap: Map<string, Map<string, { estimationTime: number; score: number | '?'; team: TeamType }>> = new Map();
   private consensusCountdownIntervals = new Map<string, NodeJS.Timeout>();
-  private votingTimeouts = new Map<string, NodeJS.Timeout>(); // Store voting timeouts separately
   private modifierIntervals = new Map<string, NodeJS.Timeout>(); // Track modifier intervals per lobby
   private io?: SocketIOServer;
   
@@ -673,19 +672,13 @@ export class GameStateManager {
 
     // Reset player states for battle
     lobby.players.forEach(p => {
-      if (p.team !== 'spectators') {
-        p.hasSubmittedScore = false;
-        p.currentScore = undefined;
-      }
+      // Votes are reset by EstimationManager.beginRound (D-07)
       // Reset combat states
       if (lobby.playerCombatStates[p.id]) {
         lobby.playerCombatStates[p.id].hp = lobby.playerCombatStates[p.id].maxHp;
         lobby.playerCombatStates[p.id].isDowned = false;
       }
     });
-
-    // Start voting timeout for this battle
-    this.startVotingPhase(lobby.id);
 
     return { lobby, boss: lobby.boss };
   }
@@ -1149,12 +1142,6 @@ export class GameStateManager {
         recordVotingComplete(Date.now() - lobby.votingStartedAt);
       }
       lobby.gamePhase = 'reveal';
-      // Clear any existing voting timeout
-      const existingTimeout = this.votingTimeouts.get(lobby.id);
-      if (existingTimeout) {
-        clearTimeout(existingTimeout);
-        this.votingTimeouts.delete(lobby.id);
-      }
     }
 
     return lobby;
@@ -1199,53 +1186,6 @@ export class GameStateManager {
   private isPlayerDisconnected(playerId: string): boolean {
     const disconnectedPlayer = this.disconnectedPlayers.get(playerId);
     return !!disconnectedPlayer && disconnectedPlayer.graceExpiresAt > Date.now();
-  }
-
-  // Start voting timeout when battle begins
-  startVotingPhase(lobbyId: string): void {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby) return;
-
-    // Set voting start time
-    lobby.votingStartedAt = Date.now();
-
-    // Clear any existing timeout
-    const existingTimeout = this.votingTimeouts.get(lobbyId);
-    if (existingTimeout) {
-      clearTimeout(existingTimeout);
-    }
-
-    // Set voting timeout (3 minutes)
-    const votingTimeoutMs = 3 * 60 * 1000; // 3 minutes
-    const timeout = setTimeout(() => {
-      this.handleVotingTimeout(lobbyId);
-    }, votingTimeoutMs);
-    this.votingTimeouts.set(lobbyId, timeout);
-
-    gameLogger.debug({ lobbyId }, 'Voting timeout started - 3 minutes until auto-advance');
-  }
-
-  // Handle voting timeout - force progression with available votes
-  public handleVotingTimeout(lobbyId: string): void {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.gamePhase !== 'battle') return;
-
-    const nonSpectatorPlayers = lobby.players.filter(p => p.team !== 'spectators');
-    const submittedPlayers = nonSpectatorPlayers.filter(p => p.hasSubmittedScore);
-    const connectedPlayers = nonSpectatorPlayers.filter(p => !this.isPlayerDisconnected(p.id));
-
-    gameLogger.info({ lobbyId, voted: submittedPlayers.length, total: connectedPlayers.length }, 'Voting timeout reached');
-
-    // Force advancement if at least one person voted
-    if (submittedPlayers.length > 0) {
-      this.votingTimeouts.delete(lobbyId);
-      // Phase 45-03: legacy `voting_timeout` toast emit removed (no client
-      // listener). The reveal cascade is the canonical signal.
-      estimationManager.revealRound(lobbyId, 'timeout');
-      gameLogger.info({ voteCount: submittedPlayers.length }, 'Auto-advanced to reveal phase');
-    } else {
-      gameLogger.info('No votes submitted - keeping in battle phase');
-    }
   }
 
   // New method to check consensus and advance from discussion phase
@@ -1319,7 +1259,7 @@ export class GameStateManager {
       : undefined;
 
     // Phase 42-02a / FIX-05: gate consensus auto-advance on the host-only Lobby toggle.
-    // 3-min voting timeout (handleVotingTimeout) is intentionally NOT gated — safety net stays.
+    // 3-min voting timeout (EstimationManager.beginRound) is intentionally NOT gated — safety net stays.
     if (teamsAgree && lobby.boss && lobby.currentTicket && lobby.estimationSettings?.autoAdvance) {
       // Check if countdown is already active
       if (!lobby.consensusCountdown?.isActive) {

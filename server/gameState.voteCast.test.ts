@@ -6,12 +6,11 @@
  */
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { gameState } from './gameState';
-import { eventBus, combatManager } from './domains/index.js';
+import { eventBus, combatManager, estimationManager } from './domains/index.js';
 import type { Lobby } from '@shared/gameEvents';
 
 const gs = gameState as unknown as {
   lobbies: Map<string, Lobby>;
-  votingTimeouts: Map<string, NodeJS.Timeout>;
 };
 
 describe('submitScore announces votes on the eventBus (UAT bug #8)', () => {
@@ -44,9 +43,7 @@ describe('submitScore announces votes on the eventBus (UAT bug #8)', () => {
 
   afterEach(() => {
     combatManager.cleanupLobby(lobbyId);
-    const timeout = gs.votingTimeouts.get(lobbyId);
-    if (timeout) clearTimeout(timeout);
-    gs.votingTimeouts.delete(lobbyId);
+    estimationManager.cleanupLobby(lobbyId);
     gs.lobbies.delete(lobbyId);
     vi.useRealTimers();
   });

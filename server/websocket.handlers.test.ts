@@ -479,6 +479,7 @@ describe('estimation round handlers (53-01)', () => {
     const em = {
       revealRound: vi.fn(),
       forceReveal: vi.fn(() => ({ ok: true })),
+      beginRound: vi.fn(() => true),
     };
     const sm = {
       getPlayerLobby: vi.fn(() => lobby),
@@ -573,9 +574,11 @@ describe('estimation round handlers (53-01)', () => {
       const m = sockFor('host');
       handleStartBattle(m.socket as never, s.deps);
       expect(s.gs.startBattle).toHaveBeenCalledWith('host', lobby.tickets);
+      expect(s.em.beginRound).toHaveBeenCalledWith('L1', 0);
       expect(s.gs.initializeCombatForCurrentTicket).toHaveBeenCalledWith('L1', 0);
       expect(s.roomEmit).toHaveBeenCalledWith('battle_started', { lobby, boss });
-      expect(order(s.gs.startBattle)).toBeLessThan(order(s.gs.initializeCombatForCurrentTicket));
+      expect(order(s.gs.startBattle)).toBeLessThan(order(s.em.beginRound));
+      expect(order(s.em.beginRound)).toBeLessThan(order(s.gs.initializeCombatForCurrentTicket));
       expect(order(s.gs.initializeCombatForCurrentTicket)).toBeLessThan(order(s.roomEmit));
     });
   });
@@ -602,7 +605,9 @@ describe('estimation round handlers (53-01)', () => {
       handleProceedNextLevel(m.socket as never, s.deps);
       expect(lobby.gamePhase).toBe('battle');
       expect(lobby.currentTicket?.id).toBe('t2');
-      expect(lobby.players.every(p => p.hasSubmittedScore === false && p.currentScore === undefined)).toBe(true);
+      // beginRound (mocked here) owns the vote reset and votingStartedAt (D-07)
+      expect(s.em.beginRound).toHaveBeenCalledWith('L1', 1);
+      expect(order(s.em.beginRound)).toBeLessThan(order(s.gs.initializeCombatForCurrentTicket));
       expect(s.gs.initializeCombatForCurrentTicket).toHaveBeenCalledWith('L1', 1);
       expect(s.bus).toHaveBeenCalledWith('session:phase_changed', { lobbyId: 'L1', oldPhase: 'next_level', newPhase: 'battle' });
       const events = s.fine.mock.calls.map(c => c[1]);
