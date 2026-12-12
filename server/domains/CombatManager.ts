@@ -527,6 +527,37 @@ export class CombatManager {
   }
 
   /**
+   * Spectator "attack": heals the boss instead of damaging it (v6.0 audit INT-3).
+   * The heal used to touch only lobby.boss.currentHealth, so the next real hit,
+   * computed from CombatManager's boss.hp, overwrote it. This is now the single
+   * HP write and the single combat:boss_healed emit for spectator heals.
+   * Clamped to maxHp; a heal of 0 (boss already full) emits nothing.
+   */
+  applySpectatorHealToBoss(lobbyId: string, amount: number): { healAmount: number; newHp: number } {
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState || !combatState.boss) {
+      throw new CombatNotActiveError(lobbyId);
+    }
+
+    const boss = combatState.boss;
+    if (boss.hp <= 0) {
+      return { healAmount: 0, newHp: boss.hp };
+    }
+
+    const healAmount = Math.max(0, Math.min(Math.floor(amount), boss.maxHp - boss.hp));
+    if (healAmount > 0) {
+      boss.hp += healAmount;
+      this.eventBus.emit('combat:boss_healed', {
+        lobbyId,
+        healAmount,
+        bossHealth: boss.hp,
+      });
+    }
+
+    return { healAmount, newHp: boss.hp };
+  }
+
+  /**
    * Basic attack on boss (from attack_boss socket event via gameState.attackBoss delegate).
    * Single authoritative HP drain for basic attacks — replaces gameState.attackBoss HP write.
    * The combat:boss_damaged emit below is the ONLY combat:boss_damaged for basic attacks;

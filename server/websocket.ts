@@ -1004,18 +1004,10 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
       const result = gameState.attackBoss(playerId, damage);
       if (result) {
-        const { lobby, bossHealth, ringAttack, healedBoss, modifier } = result;
-        
-        if (healedBoss) {
-          // Phase 45-05B L5: legacy `boss_healed` emit removed; the
-          // fine-grained combat:boss_healed (bridged from gameState's
-          // spectator-heal path via eventBus elsewhere) is the single source.
-          eventBus.emit('combat:boss_healed', {
-            lobbyId: lobby.id,
-            healAmount: (modifier || 0) + 1,
-            bossHealth,
-          });
-        }
+        const { lobby, ringAttack } = result;
+
+        // combat:boss_healed for spectator heals is emitted by
+        // CombatManager.applySpectatorHealToBoss (v6.0 audit INT-3).
         // MAINT-05: combat:boss_damaged is no longer emitted here.
         // CombatManager.applyBasicDamageToBoss (called via gameState.attackBoss) is the
         // single authoritative emitter for basic-attack boss-damaged events.
