@@ -29,7 +29,7 @@ describe('autoAdvance reconnect round-trip (Phase 41 regression)', () => {
   } {
     const eventBus = new ScopedEventBus();
     const sessionManager = new SessionManager({ eventBus });
-    const gameStateMgr = new GameStateManager(undefined, { startWatchdogs: false });
+    const gameStateMgr = new GameStateManager();
 
     const lobby = sessionManager.createLobby('TestHost', 'Reconnect Test Lobby', {
       estimationSettings: { scaleType: 'fibonacci', autoAdvance },

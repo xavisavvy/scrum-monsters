@@ -713,6 +713,26 @@ describe('completion and recheck', () => {
   });
 });
 
+describe('EstimationManager.resetVotes', () => {
+  it('clears every player vote and tolerates an unknown lobby', () => {
+    const lobby = {
+      id: 'L',
+      players: [
+        { id: 'a', team: 'developers', hasSubmittedScore: true, currentScore: 5 },
+        { id: 'b', team: 'qa', hasSubmittedScore: true, currentScore: '?' },
+      ],
+    } as unknown as Lobby;
+    const { manager } = makeDeps(lobby);
+    manager.resetVotes('L');
+    for (const p of lobby.players) {
+      expect(p.hasSubmittedScore).toBe(false);
+      expect(p.currentScore).toBeUndefined();
+    }
+    const { manager: none } = makeDeps(null);
+    expect(() => none.resetVotes('X')).not.toThrow();
+  });
+});
+
 describe('computeDiscussionAgreement', () => {
   it('both teams agree on 5', () => {
     const r = computeDiscussionAgreement(makeLobby({ dev1: 5, dev2: 5, qa: 5 }));

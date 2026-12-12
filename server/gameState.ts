@@ -1,14 +1,14 @@
-import { Lobby, Player, JiraTicket, TeamType, AvatarClass, ReconnectToken, DisconnectedPlayer, LobbySync, ReconnectResponse, RingAttack, RingAttackProjectile } from '../shared/gameEvents.js';
+import { Lobby, JiraTicket, TeamType, AvatarClass, RingAttack, RingAttackProjectile } from '../shared/gameEvents.js';
 import { TeamStatsManager } from './teamStatsManager.js';
-import { createHmac, randomBytes, randomInt } from 'crypto';
-import { cacheLobby, deleteCachedLobby, deletePlayerSession, isRedisConnected } from './redis.js';
+import { randomBytes, randomInt } from 'crypto';
+import { cacheLobby, deleteCachedLobby, isRedisConnected } from './redis.js';
 import { gameLogger } from './logger.js';
 import type { Server as SocketIOServer } from 'socket.io';
 
 // Phase 42-02b: emit fine-grained session:phase_changed via the shared eventBus
 // when the voting timeout safety net auto-advances battle->reveal. Avoids the
 // retired lobby_updated full-state push.
-import { eventBus, combatManager } from './domains/index.js';
+import { eventBus, combatManager, estimationManager } from './domains/index.js';
 
 
 const LOBBY_CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -35,25 +35,10 @@ export class GameStateManager {
   private modifierIntervals = new Map<string, NodeJS.Timeout>(); // Track modifier intervals per lobby
   private io?: SocketIOServer;
   
-  // Reconnection system
-  private disconnectedPlayers: Map<string, DisconnectedPlayer> = new Map(); // key: playerId
-  private reconnectTokens: Map<string, ReconnectToken> = new Map(); // key: token string
-  private disconnectWatchdog!: NodeJS.Timeout;
-  private readonly DISCONNECT_GRACE_PERIOD = 10 * 60 * 1000; // 10 minutes
-  private readonly TOKEN_EXPIRY_TIME = 15 * 60 * 1000; // 15 minutes
-  private readonly TOKEN_SECRET = process.env.RECONNECT_TOKEN_SECRET || 'scrum-monsters-secret-' + randomBytes(16).toString('hex');
-
-  constructor(io?: SocketIOServer, opts?: { startWatchdogs?: boolean }) {
+  constructor(io?: SocketIOServer) {
     this.io = io;
-    const startWatchdogs = opts?.startWatchdogs ?? true;
-    if (startWatchdogs) {
-      // Phase 50-02: The revival watchdog was removed from here.
-      // CombatManager owns the revival lifecycle via self-managed per-session intervals.
-      // Start disconnect watchdog timer (RETAINED — drives processDisconnectedPlayers/removePlayer)
-      this.disconnectWatchdog = setInterval(() => {
-        this.processDisconnectedPlayers();
-      }, 30000); // Check every 30 seconds
-    }
+    // Phase 50-02: revival lifecycle is owned by CombatManager. Phase 53: the
+    // disconnect watchdog was deleted; SessionManager owns disconnect/reconnect.
   }
 
   private syncLobbyToCache(lobby: Lobby): void {
@@ -65,12 +50,6 @@ export class GameStateManager {
   private removeLobbyFromCache(lobbyId: string): void {
     if (isRedisConnected()) {
       deleteCachedLobby(lobbyId).catch(() => {});
-    }
-  }
-
-  private removePlayerSessionFromCache(playerId: string): void {
-    if (isRedisConnected()) {
-      deletePlayerSession(playerId).catch(() => {});
     }
   }
 
@@ -87,145 +66,6 @@ export class GameStateManager {
     }
     // Otherwise, generate random 6-character ID
     return generateSecureLobbyCode();
-  }
-
-  // Phase 45-05B: promoted from private — the websocket.ts watchdog drove
-  // the eventBus emit off the completion list. Phase 50-02: both external
-  // watchdogs removed; this method is retained until the GameState revival
-  // Reconnection Management Methods
-  private processDisconnectedPlayers(): void {
-    const now = Date.now();
-    const expiredPlayers: string[] = [];
-
-    for (const [playerId, disconnectedPlayer] of this.disconnectedPlayers) {
-      if (now > disconnectedPlayer.graceExpiresAt) {
-        expiredPlayers.push(playerId);
-      }
-    }
-
-    // Remove expired players permanently
-    for (const playerId of expiredPlayers) {
-      const disconnectedPlayer = this.disconnectedPlayers.get(playerId);
-      if (disconnectedPlayer) {
-        gameLogger.info({ playerId, playerName: disconnectedPlayer.playerName }, 'Player grace period expired - removing permanently');
-        this.disconnectedPlayers.delete(playerId);
-
-        // Remove from lobby permanently
-        // Phase 42-02b row #25: lobby_updated removed; SessionManager emits the
-        // appropriate session:player_left / player_disconnected event; no
-        // additional broadcast needed here.
-        this.removePlayer(playerId);
-      }
-    }
-
-    // Clean up expired tokens
-    this.cleanupExpiredTokens();
-  }
-
-  private generateReconnectToken(playerId: string, lobbyId: string, playerName: string): string {
-    const now = Date.now();
-    const tokenData = {
-      playerId,
-      lobbyId,
-      playerName,
-      issuedAt: now,
-      expiresAt: now + this.TOKEN_EXPIRY_TIME
-    };
-
-    // Create signature for token integrity
-    const tokenPayload = JSON.stringify(tokenData);
-    const signature = createHmac('sha256', this.TOKEN_SECRET).update(tokenPayload).digest('hex');
-    
-    const token: ReconnectToken = {
-      ...tokenData,
-      signature
-    };
-
-    const tokenString = Buffer.from(JSON.stringify(token)).toString('base64');
-    this.reconnectTokens.set(tokenString, token);
-    
-    return tokenString;
-  }
-
-  private validateReconnectToken(tokenString: string): ReconnectToken | null {
-    try {
-      const token = this.reconnectTokens.get(tokenString);
-      if (!token) {
-        gameLogger.debug('Token not found in active tokens');
-        return null;
-      }
-
-      // Check expiry
-      if (Date.now() > token.expiresAt) {
-        gameLogger.debug('Token expired');
-        this.reconnectTokens.delete(tokenString);
-        return null;
-      }
-
-      // Verify signature
-      const { signature, ...tokenData } = token;
-      const expectedSignature = createHmac('sha256', this.TOKEN_SECRET).update(JSON.stringify(tokenData)).digest('hex');
-      
-      if (signature !== expectedSignature) {
-        gameLogger.debug('Token signature invalid');
-        this.reconnectTokens.delete(tokenString);
-        return null;
-      }
-
-      return token;
-    } catch (error) {
-      gameLogger.debug({ err: error }, 'Token validation error');
-      return null;
-    }
-  }
-
-  private promoteNewHost(lobby: Lobby, oldHostId: string): { newHostId: string; newHostName: string } | null {
-    // Get all connected players (excluding the disconnecting host and any other disconnected players)
-    const connectedPlayers = lobby.players.filter(
-      p => p.id !== oldHostId && !this.disconnectedPlayers.has(p.id)
-    );
-
-    if (connectedPlayers.length === 0) {
-      return null; // No eligible replacement
-    }
-
-    // Priority order: spectators → developers → qa
-    const spectators = connectedPlayers.filter(p => p.team === 'spectators');
-    const developers = connectedPlayers.filter(p => p.team === 'developers');
-    const qa = connectedPlayers.filter(p => p.team === 'qa');
-
-    let newHost: Player | undefined;
-    
-    if (spectators.length > 0) {
-      newHost = spectators[0];
-    } else if (developers.length > 0) {
-      newHost = developers[0];
-    } else if (qa.length > 0) {
-      newHost = qa[0];
-    }
-
-    if (!newHost) {
-      return null;
-    }
-
-    // Update host status
-    lobby.hostId = newHost.id;
-    
-    // Remove host flag from old host (if they're still in lobby during grace period)
-    const oldHost = lobby.players.find(p => p.id === oldHostId);
-    if (oldHost) {
-      oldHost.isHost = false;
-    }
-    
-    // Set new host flag
-    newHost.isHost = true;
-
-    gameLogger.info({ oldHostId, oldHostName: oldHost?.name, newHostId: newHost.id, newHostName: newHost.name }, 'Host transferred');
-
-    return {
-      newHostId: newHost.id,
-      newHostName: newHost.name
-    };
   }
 
   // Battle Modifier System
@@ -309,204 +149,6 @@ export class GameStateManager {
     if (!lobby) return;
     this.syncPlayerCombatProjection(lobbyId, playerId, Date.now() + countdownSeconds * 1000);
     this.endBattleIfPartyDown(lobby);
-  }
-
-  handlePlayerDisconnect(playerId: string): { disconnectedPlayer: DisconnectedPlayer; reconnectToken: string; hostTransfer?: { oldHostId: string; newHostId: string; newHostName: string } } | null {
-    const lobbyId = this.playerToLobby.get(playerId);
-    if (!lobbyId) return null;
-
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby) return null;
-
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player) return null;
-
-    const now = Date.now();
-    
-    // Create disconnected player record
-    const disconnectedPlayer: DisconnectedPlayer = {
-      playerId,
-      lobbyId,
-      playerName: player.name,
-      disconnectedAt: now,
-      graceExpiresAt: now + this.DISCONNECT_GRACE_PERIOD,
-      lastKnownPosition: lobby.playerPositions[playerId],
-      lastKnownCombatState: lobby.playerCombatStates[playerId]
-    };
-
-    // Generate reconnect token
-    const reconnectToken = this.generateReconnectToken(playerId, lobbyId, player.name);
-
-    // Store disconnected player but keep them in the lobby temporarily
-    this.disconnectedPlayers.set(playerId, disconnectedPlayer);
-
-    gameLogger.info({ playerId, playerName: player.name, gracePeriodMinutes: this.DISCONNECT_GRACE_PERIOD / 60000 }, 'Player disconnected with grace period');
-
-    // If this was the host, immediately transfer host privileges
-    let hostTransfer: { oldHostId: string; newHostId: string; newHostName: string } | undefined;
-    if (lobby.hostId === playerId) {
-      const transfer = this.promoteNewHost(lobby, playerId);
-      if (transfer) {
-        hostTransfer = {
-          oldHostId: playerId,
-          newHostId: transfer.newHostId,
-          newHostName: transfer.newHostName
-        };
-      }
-    }
-
-    return { disconnectedPlayer, reconnectToken, hostTransfer };
-  }
-
-  attemptPlayerReconnect(tokenString: string): ReconnectResponse {
-    // Validate token
-    const token = this.validateReconnectToken(tokenString);
-    if (!token) {
-      return { result: 'invalid_token', message: 'Invalid or expired reconnection token' };
-    }
-
-    // Check if lobby still exists
-    const lobby = this.lobbies.get(token.lobbyId);
-    if (!lobby) {
-      this.disconnectedPlayers.delete(token.playerId);
-      this.reconnectTokens.delete(tokenString);
-      return { result: 'lobby_closed', message: 'Lobby no longer exists' };
-    }
-
-    // Check if player was disconnected
-    const disconnectedPlayer = this.disconnectedPlayers.get(token.playerId);
-    if (!disconnectedPlayer) {
-      return { result: 'grace_expired', message: 'Reconnection grace period has expired' };
-    }
-
-    // Check if grace period expired
-    if (Date.now() > disconnectedPlayer.graceExpiresAt) {
-      this.disconnectedPlayers.delete(token.playerId);
-      this.reconnectTokens.delete(tokenString);
-      return { result: 'grace_expired', message: 'Reconnection grace period has expired' };
-    }
-
-    // Find player in lobby
-    const player = lobby.players.find(p => p.id === token.playerId);
-    if (!player) {
-      return { result: 'server_error', message: 'Player not found in lobby' };
-    }
-
-    // Restore player state
-    if (disconnectedPlayer.lastKnownPosition) {
-      lobby.playerPositions[token.playerId] = disconnectedPlayer.lastKnownPosition;
-    }
-    if (disconnectedPlayer.lastKnownCombatState) {
-      lobby.playerCombatStates[token.playerId] = disconnectedPlayer.lastKnownCombatState;
-    }
-
-    // Generate new token for next potential disconnect
-    const newReconnectToken = this.generateReconnectToken(token.playerId, token.lobbyId, token.playerName);
-
-    // Clean up old disconnect record and token
-    this.disconnectedPlayers.delete(token.playerId);
-    this.reconnectTokens.delete(tokenString);
-
-    // Create lobby sync response
-    const lobbySync: LobbySync = {
-      lobby,
-      yourPlayer: player,
-      reconnectToken: newReconnectToken,
-      pendingActions: {
-        timers: lobby.currentTimer,
-        consensus: lobby.consensusCountdown,
-        battleState: lobby.boss
-      },
-      stateChanges: {
-        phaseChanged: true, // Always assume phase might have changed
-        playersJoined: [], // TODO: Track players who joined during disconnect
-        playersLeft: [], // TODO: Track players who left during disconnect  
-        ticketsChanged: true // Always assume tickets might have changed
-      }
-    };
-
-    gameLogger.info({ playerId: token.playerId, playerName: token.playerName, lobbyId: token.lobbyId }, 'Player successfully reconnected');
-
-    // Check if this player lost host status during disconnect
-    let newHostName: string | undefined;
-    if (!player.isHost && lobby.hostId !== token.playerId) {
-      const currentHost = lobby.players.find(p => p.id === lobby.hostId);
-      if (currentHost) {
-        newHostName = currentHost.name;
-        gameLogger.info({ playerName: token.playerName, currentHostName: currentHost.name }, 'Player reconnected but is no longer host');
-      }
-    }
-
-    return { 
-      result: 'success', 
-      lobbySync,
-      message: 'Successfully reconnected to lobby',
-      newHost: newHostName
-    };
-  }
-
-  private cleanupExpiredTokens(): void {
-    const now = Date.now();
-    const expiredTokens: string[] = [];
-
-    for (const [tokenString, token] of this.reconnectTokens) {
-      if (now > token.expiresAt) {
-        expiredTokens.push(tokenString);
-      }
-    }
-
-    for (const tokenString of expiredTokens) {
-      this.reconnectTokens.delete(tokenString);
-    }
-
-    if (expiredTokens.length > 0) {
-      gameLogger.debug({ expiredTokenCount: expiredTokens.length }, 'Cleaned up expired reconnect tokens');
-    }
-  }
-
-  // NOTE: GameStateManager.removePlayer is INTENTIONALLY RETAINED.
-  // processDisconnectedPlayers (the 30s disconnectWatchdog at gameState.ts:193)
-  // still calls this.removePlayer(playerId) internally. Deletion is deferred to a
-  // future GameState-decommission phase that removes processDisconnectedPlayers and
-  // the disconnectWatchdog together. Do not treat its presence as an oversight.
-  removePlayer(playerId: string): Lobby | null {
-    const lobbyId = this.playerToLobby.get(playerId);
-    if (!lobbyId) return null;
-
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby) return null;
-
-    // Remove player from lobby
-    lobby.players = lobby.players.filter(p => p.id !== playerId);
-    
-    // Update team assignments
-    this.updateTeamAssignments(lobby);
-    
-    // Remove from player mapping
-    this.playerToLobby.delete(playerId);
-
-    // Clean up combat state and position
-    delete lobby.playerCombatStates[playerId];
-    delete lobby.playerPositions[playerId];
-    
-    this.removePlayerSessionFromCache(playerId);
-
-    // If no players left, remove lobby
-    if (lobby.players.length === 0) {
-      this.lobbies.delete(lobbyId);
-      this.removeLobbyFromCache(lobbyId);
-      return null;
-    }
-
-    // Transfer host if needed
-    if (lobby.hostId === playerId && lobby.players.length > 0) {
-      lobby.hostId = lobby.players[0].id;
-      lobby.players[0].isHost = true;
-    }
-
-    this.syncLobbyToCache(lobby);
-    
-    return lobby;
   }
 
   private updateTeamAssignments(lobby: Lobby): void {
@@ -667,9 +309,8 @@ export class GameStateManager {
     lobby.completedTickets = [];
 
     // Reset all player states
+    estimationManager.resetVotes(lobby.id);
     lobby.players.forEach(p => {
-      p.hasSubmittedScore = false;
-      p.currentScore = undefined;
       if (lobby.playerCombatStates[p.id]) {
         lobby.playerCombatStates[p.id].hp = lobby.playerCombatStates[p.id].maxHp;
         lobby.playerCombatStates[p.id].isDowned = false;
@@ -707,9 +348,8 @@ export class GameStateManager {
     // Note: Keep completedTickets to preserve victory progress
 
     // Reset player states for next session
+    estimationManager.resetVotes(lobby.id);
     lobby.players.forEach(p => {
-      p.hasSubmittedScore = false;
-      p.currentScore = undefined;
       if (lobby.playerCombatStates[p.id]) {
         lobby.playerCombatStates[p.id].hp = lobby.playerCombatStates[p.id].maxHp;
         lobby.playerCombatStates[p.id].isDowned = false;

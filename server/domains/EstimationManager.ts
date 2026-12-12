@@ -490,6 +490,16 @@ export class EstimationManager {
     if (lobby) lobby.currentTimer = undefined;
   }
 
+  /** Clears every player's vote (abandon / return to lobby). The only non-round vote reset. */
+  resetVotes(lobbyId: string): void {
+    const lobby = this.deps.getLobby(lobbyId);
+    if (!lobby) return;
+    for (const p of lobby.players) {
+      p.hasSubmittedScore = false;
+      p.currentScore = undefined;
+    }
+  }
+
   /** Clears every handle and drops the lobby's round state. */
   cleanupLobby(lobbyId: string): void {
     this.clearVotingTimeout(lobbyId);

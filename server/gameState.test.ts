@@ -111,63 +111,17 @@ describe('EstimationManager.evaluateDiscussion — autoAdvance gate (Phase 42-02
 });
 
 /**
- * Phase 48-01 — MAINT-01 testability seam.
- *
- * Asserts that:
- *   1. GameStateManager is exported and constructable without starting watchdog timers.
- *   2. The default constructor (no opts) starts exactly two setInterval watchdogs.
- *
- * Key notes:
- *   - Tests use new GameStateManager(undefined, { startWatchdogs: false }) — no timer leaks.
- *   - Fake timers are scoped to this describe only; restored in afterEach.
+ * Phase 53 (ESTM-04): GameState's disconnect watchdog is gone; the constructor
+ * starts no timers at all.
  */
-describe('GameStateManager — MAINT-01 testability seam', () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('constructs without starting timers when startWatchdogs: false', () => {
-    const gs = new GameStateManager(undefined, { startWatchdogs: false });
-    expect(gs).toBeInstanceOf(GameStateManager);
-    // No setInterval was called — timer count is zero
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('default constructor (no opts) starts exactly ONE watchdog interval (disconnectWatchdog only)', () => {
-    // Phase 50-02: revivalWatchdog removed — only disconnectWatchdog starts now.
+describe('GameStateManager — constructor', () => {
+  it('starts no intervals', () => {
     const spy = vi.spyOn(globalThis, 'setInterval');
-    const gs = new GameStateManager();
     try {
-      expect(spy).toHaveBeenCalledTimes(1);
+      const gs = new GameStateManager();
       expect(gs).toBeInstanceOf(GameStateManager);
+      expect(spy).not.toHaveBeenCalled();
     } finally {
-      // Clean up the one real interval the production singleton started
-      vi.clearAllTimers();
-      spy.mockRestore();
-    }
-  });
-
-  it('no revival timer is created under startWatchdogs:true (Phase 50-02)', () => {
-    // Confirms revivalWatchdog is absent — CombatManager owns revival lifecycle.
-    const spy = vi.spyOn(globalThis, 'setInterval');
-    // Instantiate to trigger the watchdog setup — result not needed for assertions
-    new GameStateManager(undefined, { startWatchdogs: true });
-    try {
-      // Only one interval created: the 30s disconnectWatchdog
-      expect(spy).toHaveBeenCalledTimes(1);
-      const firstCall = spy.mock.calls[0] as unknown as [unknown, number];
-      expect(firstCall[1]).toBe(30000); // disconnectWatchdog
-      // revivalWatchdog (100ms) must NOT be created
-      const revival100ms = spy.mock.calls.some(
-        (call) => (call as unknown as [unknown, number])[1] === 100
-      );
-      expect(revival100ms).toBe(false);
-    } finally {
-      vi.clearAllTimers();
       spy.mockRestore();
     }
   });
@@ -178,7 +132,7 @@ describe('GameStateManager.syncPlayerToLobby — alias registration', () => {
   // (production pattern). GameStateManager.createLobby deleted in Task 4.
 
   it('registers aliases for ALL lobby members, not just the triggering player', () => {
-    const mgr = new GameStateManager(undefined, { startWatchdogs: false });
+    const mgr = new GameStateManager();
     const smBus = new ScopedEventBus();
     const sm = new SessionManager({ eventBus: smBus });
 
@@ -201,7 +155,7 @@ describe('GameStateManager.syncPlayerToLobby — alias registration', () => {
   });
 
   it('is idempotent — calling syncPlayerToLobby again does not throw or overwrite', () => {
-    const mgr = new GameStateManager(undefined, { startWatchdogs: false });
+    const mgr = new GameStateManager();
     const smBus = new ScopedEventBus();
     const sm = new SessionManager({ eventBus: smBus });
 
@@ -217,7 +171,7 @@ describe('GameStateManager.syncPlayerToLobby — alias registration', () => {
   });
 
   it('always refreshes the lobby reference unconditionally', () => {
-    const mgr = new GameStateManager(undefined, { startWatchdogs: false });
+    const mgr = new GameStateManager();
     const smBus = new ScopedEventBus();
     const sm = new SessionManager({ eventBus: smBus });
 

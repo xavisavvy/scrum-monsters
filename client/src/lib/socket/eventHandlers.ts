@@ -236,7 +236,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     const { currentLobby, setLobby, requestBattleRemount } = useGameState.getState();
     if (currentLobby) {
       // Reset per-ticket vote state on the client. Server resets these in
-      // gameState.proceedNextLevel (see gameState.ts:858/889/929/1154) but
+      // EstimationManager.beginRound (via handleProceedNextLevel) but
       // the fine-grained session:ticket_advanced payload only carries
       // currentTicket — without this reset, players stay marked as
       // hasSubmittedScore=true from the previous ticket and the vote-
