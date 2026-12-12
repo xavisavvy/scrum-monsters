@@ -107,6 +107,7 @@ Deferred; tracked but not in this roadmap.
 - Boss-side minion spawning (needed for a Dependency Hell Spider-style boss)
 - Persistent cross-session "most thrown at" history
 - More classes, including a taunt-based Tactician
+- Energy Vampire boss: office worker by day who drains the energy of people around him (details in `FUTURE-ENHANCEMENTS.md`)
 - Redis-backed reconnect tokens that survive a server restart (Phase 41 concern)
 
 ## Out of Scope
