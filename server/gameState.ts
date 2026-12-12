@@ -3,7 +3,6 @@ import { TeamStatsManager } from './teamStatsManager.js';
 import { createHmac, randomBytes, randomInt } from 'crypto';
 import { cacheLobby, deleteCachedLobby, deletePlayerSession, isRedisConnected } from './redis.js';
 import { gameLogger } from './logger.js';
-import { recordVote, recordVotingComplete } from './metrics.js';
 import type { Server as SocketIOServer } from 'socket.io';
 
 // Phase 42-02b: emit fine-grained session:phase_changed via the shared eventBus
@@ -626,7 +625,7 @@ export class GameStateManager {
     const player = lobby.players.find(p => p.id === playerId);
     if (!player || player.team === 'spectators') return null;
 
-    // Same check as submitScore. A fixed fibonacci list here silently dropped
+    // Same check as EstimationManager.castVote. A fixed fibonacci list here silently dropped
     // re-votes on other decks (doubling 4, 16, 32...).
     if (!isValidEstimationScore(score, lobby.estimationSettings)) {
       gameLogger.warn({ playerId, lobbyId: lobby.id, score }, 'Rejected out-of-scale update_discussion_vote');
@@ -1091,101 +1090,6 @@ export class GameStateManager {
     }
 
     return lobby;
-  }
-
-  submitScore(playerId: string, score: number | '?'): Lobby | null {
-    const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby || lobby.gamePhase !== 'battle') return null;
-
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player || player.team === 'spectators') return null;
-
-    // Reject values outside the configured estimation scale (abstain '?' is
-    // always allowed). Without this, a client could submit arbitrary/huge/NaN
-    // values that corrupt consensus math and the reveal grid. (Security: M-1)
-    if (!isValidEstimationScore(score, lobby.estimationSettings)) {
-      gameLogger.warn({ playerId, lobbyId: lobby.id, score }, 'Rejected out-of-scale submit_score');
-      return null;
-    }
-
-    // A resubmission in the same round changes the vote; only the first counts.
-    const isFirstVote = !player.hasSubmittedScore;
-    if (isFirstVote) {
-      recordVote(player.team, score);
-    }
-    player.currentScore = score;
-    player.hasSubmittedScore = true;
-
-    // UAT bug #8: announce the vote on the server eventBus, not only to clients.
-    // CombatManager (starts the boss's attacks), ClassMasteryManager and
-    // ProgressionManager (vote XP) and StatsTracker (vote counts) all listen
-    // for it; the ClientEventEmitter bridge forwards a value-masked copy to the
-    // lobby. First votes only, so a changed vote isn't counted twice. Listeners
-    // run synchronously: one that throws must not stop the round advancing.
-    if (isFirstVote) {
-      try {
-        eventBus.emit('estimation:vote_cast', {
-          lobbyId: lobby.id,
-          playerId,
-          vote: score,
-          team: player.team,
-        });
-      } catch (err) {
-        gameLogger.error({ err, playerId, lobbyId: lobby.id }, 'estimation:vote_cast listener failed');
-      }
-    }
-
-    // Enhanced voting logic with deadlock prevention
-    const shouldAdvanceToReveal = this.checkVotingCompletion(lobby);
-    if (shouldAdvanceToReveal) {
-      if (lobby.votingStartedAt) {
-        recordVotingComplete(Date.now() - lobby.votingStartedAt);
-      }
-      lobby.gamePhase = 'reveal';
-    }
-
-    return lobby;
-  }
-
-  // Enhanced voting completion check with multiple strategies
-  private checkVotingCompletion(lobby: Lobby): boolean {
-    const nonSpectatorPlayers = lobby.players.filter(p => p.team !== 'spectators');
-    const connectedPlayers = nonSpectatorPlayers.filter(p => !this.isPlayerDisconnected(p.id));
-    const submittedPlayers = nonSpectatorPlayers.filter(p => p.hasSubmittedScore);
-
-    // Strategy 1: All players submitted (original logic)
-    if (submittedPlayers.length === nonSpectatorPlayers.length && nonSpectatorPlayers.length > 0) {
-      gameLogger.info({ playerCount: nonSpectatorPlayers.length }, 'All players voted - advancing to reveal');
-      return true;
-    }
-
-    // Strategy 2: All connected players submitted (exclude disconnected)
-    if (connectedPlayers.length > 0 && submittedPlayers.length === connectedPlayers.length) {
-      const disconnectedCount = nonSpectatorPlayers.length - connectedPlayers.length;
-      gameLogger.info({ connectedCount: connectedPlayers.length, disconnectedCount }, 'All connected players voted - advancing to reveal');
-      return true;
-    }
-
-    // Strategy 3: Majority threshold (75%) with minimum time elapsed
-    const votingStartTime = lobby.votingStartedAt || 0;
-    const minVotingTime = 30000; // 30 seconds minimum voting time
-    const timeElapsed = Date.now() - votingStartTime;
-    
-    if (timeElapsed >= minVotingTime && connectedPlayers.length >= 2) {
-      const votePercentage = submittedPlayers.length / connectedPlayers.length;
-      if (votePercentage >= 0.75) { // 75% threshold
-        gameLogger.info({ voted: submittedPlayers.length, total: connectedPlayers.length, percentage: Math.round(votePercentage * 100), seconds: Math.round(timeElapsed/1000) }, 'Majority vote reached');
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  // Helper to check if a player is currently disconnected (using reconnection grace period)
-  private isPlayerDisconnected(playerId: string): boolean {
-    const disconnectedPlayer = this.disconnectedPlayers.get(playerId);
-    return !!disconnectedPlayer && disconnectedPlayer.graceExpiresAt > Date.now();
   }
 
   // New method to check consensus and advance from discussion phase

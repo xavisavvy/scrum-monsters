@@ -48,6 +48,9 @@ function makeMockDeps(testBus: ScopedEventBus) {
       forceReveal: vi.fn(),
       cleanupLobby: vi.fn(),
       handlePhaseChanged: vi.fn(),
+      handlePlayerLeft: vi.fn(),
+      handlePlayerDisconnected: vi.fn(),
+      handleTeamChanged: vi.fn(),
     } as unknown as import('./EstimationManager').EstimationManager,
   };
 }
@@ -70,6 +73,10 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
     expect(testBus.listenerCount('combat:battle_initialized')).toBe(2);
     // session:lobby_destroyed has 4 listeners (ability + combo + items + estimation cleanup)
     expect(testBus.listenerCount('session:lobby_destroyed')).toBe(4);
+    // Estimation round rechecks (D-18/D-19)
+    expect(testBus.listenerCount('session:player_left')).toBe(1);
+    expect(testBus.listenerCount('session:team_changed')).toBe(1);
+    expect(testBus.listenerCount('session:player_disconnected')).toBe(1);
     // The remaining 4 events have 1 listener each
     expect(testBus.listenerCount('estimation:discussion_ended')).toBe(1);
     expect(testBus.listenerCount('item:effect_applied')).toBe(1);
@@ -96,6 +103,26 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
     expect(testBus.listenerCount('item:effect_applied')).toBe(0);
     expect(testBus.listenerCount('combat:boss_damaged')).toBe(0);
     expect(testBus.listenerCount('ability:effect_applied')).toBe(0);
+    expect(testBus.listenerCount('session:player_left')).toBe(0);
+    expect(testBus.listenerCount('session:team_changed')).toBe(0);
+    expect(testBus.listenerCount('session:player_disconnected')).toBe(0);
+    expect(testBus.listenerCount('session:phase_changed')).toBe(0);
+  });
+
+  it('routes leave, team change and disconnect to the estimation manager', () => {
+    testBus = new ScopedEventBus();
+    const deps = makeMockDeps(testBus);
+    const handle = wireDomains(deps);
+    dispose = handle.dispose;
+    const em = deps.estimationManager as unknown as Record<string, ReturnType<typeof vi.fn>>;
+
+    testBus.emit('session:player_left', { lobbyId: 'L', playerId: 'p' });
+    testBus.emit('session:team_changed', { lobbyId: 'L', playerId: 'p', oldTeam: 'qa', newTeam: 'spectators' });
+    testBus.emit('session:player_disconnected', { lobbyId: 'L', playerId: 'p', disconnectedAt: 1, graceExpiresAt: 2 });
+
+    expect(em.handlePlayerLeft).toHaveBeenCalledWith({ lobbyId: 'L', playerId: 'p' });
+    expect(em.handleTeamChanged).toHaveBeenCalledTimes(1);
+    expect(em.handlePlayerDisconnected).toHaveBeenCalledTimes(1);
   });
 
   it('calling wireDomains multiple times with fresh buses does not accumulate listeners', () => {

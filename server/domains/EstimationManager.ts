@@ -21,13 +21,25 @@ import type {
   TeamScores,
   TeamConsensus,
   TimerSettings,
+  TeamType,
 } from '../../shared/gameEvents';
+import { isValidEstimationScore } from '../../shared/gameEvents';
 import { TIMER_DURATION_MINUTES, DEFAULT_VOTING_TIMEOUT_MINUTES } from '../../shared/socket-schemas';
-import { recordRoundConsensus } from '../metrics';
+import { recordRoundConsensus, recordVote, recordVotingComplete } from '../metrics';
 import { gameLogger } from '../logger';
 
 /** Why a round was revealed; logged on every reveal (ESTM-06 diagnostics). */
-export type RevealReason = 'votes_complete' | 'timeout' | 'host_force';
+export type RevealReason =
+  | 'all_voted'
+  | 'all_connected_voted'
+  | 'majority'
+  | 'timeout'
+  | 'host_force'
+  | 'recheck';
+
+/** D-20: minimum voting time before the 75% majority rule applies, and the threshold. */
+const MAJORITY_MIN_VOTING_MS = 30_000;
+const MAJORITY_THRESHOLD = 0.75;
 
 export interface EstimationManagerDeps {
   eventBus: ScopedEventBus;
@@ -35,6 +47,8 @@ export interface EstimationManagerDeps {
   getPlayerLobby: (playerId: string) => Lobby | null;
   emitToLobby: (lobbyId: string, event: keyof ServerToClientEvents, data: Record<string, unknown>) => void;
   combat: { stopAttackLoops: (lobbyId: string) => void };
+  /** D-24: real connection state (SessionManager grace period). */
+  isPlayerDisconnected: (playerId: string) => boolean;
   now?: () => number;
 }
 
@@ -55,6 +69,8 @@ interface RoundState {
   roundId: number;
   ticketId: string | undefined;
   votingTimeout?: ReturnType<typeof setTimeout>;
+  /** D-18: one queued completion recheck per lobby (T-53-22). */
+  recheckQueued?: boolean;
 }
 
 export interface TeamScoresResult {
@@ -210,7 +226,7 @@ export class EstimationManager {
   }
 
   /**
-   * Single reveal. Accepts lobbies in 'battle' or 'reveal'; returns null for
+   * Single reveal. Accepts lobbies in 'battle' only; returns null for
    * anything else so a second call never re-emits.
    */
   revealRound(
@@ -218,7 +234,7 @@ export class EstimationManager {
     reason: RevealReason,
   ): { lobby: Lobby; teamScores: TeamScores; teamConsensus: TeamConsensus } | null {
     const lobby = this.deps.getLobby(lobbyId);
-    if (!lobby || (lobby.gamePhase !== 'battle' && lobby.gamePhase !== 'reveal')) return null;
+    if (!lobby || lobby.gamePhase !== 'battle') return null;
 
     this.clearVotingTimeout(lobbyId);
     lobby.currentTimer = undefined;
@@ -273,6 +289,142 @@ export class EstimationManager {
     );
 
     return { lobby, teamScores, teamConsensus };
+  }
+
+  /**
+   * Vote submission (ported from GameState.submitScore). Writes only
+   * player.currentScore / hasSubmittedScore (D-02). Returns the lobby, or null
+   * when the vote is rejected.
+   */
+  castVote(playerId: string, score: number | '?'): Lobby | null {
+    const lobby = this.deps.getPlayerLobby(playerId);
+    if (!lobby || lobby.gamePhase !== 'battle') return null;
+
+    const player = lobby.players.find(p => p.id === playerId);
+    if (!player || player.team === 'spectators') return null;
+
+    // Security M-1 / T-53-19: reject values outside the configured scale.
+    if (!isValidEstimationScore(score, lobby.estimationSettings)) {
+      gameLogger.warn({ playerId, lobbyId: lobby.id, score }, 'Rejected out-of-scale submit_score');
+      return null;
+    }
+
+    // A resubmission in the same round changes the vote; only the first counts.
+    const isFirstVote = !player.hasSubmittedScore;
+    if (isFirstVote) {
+      recordVote(player.team, score);
+    }
+    player.currentScore = score;
+    player.hasSubmittedScore = true;
+
+    // UAT bug #8: announce the first vote on the server eventBus. Listeners run
+    // synchronously; one that throws must not stop the round advancing.
+    if (isFirstVote) {
+      try {
+        this.deps.eventBus.emit('estimation:vote_cast', {
+          lobbyId: lobby.id,
+          playerId,
+          vote: score,
+          team: player.team,
+        });
+      } catch (err) {
+        gameLogger.error({ err, playerId, lobbyId: lobby.id }, 'estimation:vote_cast listener failed');
+      }
+    }
+
+    const reason = this.checkCompletion(lobby);
+    if (reason) {
+      if (lobby.votingStartedAt) {
+        recordVotingComplete(this.now() - lobby.votingStartedAt);
+      }
+      this.revealRound(lobby.id, reason);
+    }
+    return lobby;
+  }
+
+  /**
+   * Completion rules (D-20, unchanged): everyone voted, every connected voter
+   * voted, or 75% of connected voters after 30 s with at least 2 connected.
+   */
+  checkCompletion(lobby: Lobby): Exclude<RevealReason, 'timeout' | 'host_force' | 'recheck'> | null {
+    const voters = lobby.players.filter(p => p.team !== 'spectators');
+    const connected = voters.filter(p => !this.deps.isPlayerDisconnected(p.id));
+    const submitted = voters.filter(p => p.hasSubmittedScore);
+    const connectedSubmitted = connected.filter(p => p.hasSubmittedScore);
+
+    if (voters.length > 0 && submitted.length === voters.length) {
+      gameLogger.info({ playerCount: voters.length }, 'All players voted - advancing to reveal');
+      return 'all_voted';
+    }
+
+    if (connected.length > 0 && connectedSubmitted.length === connected.length) {
+      gameLogger.info(
+        { connectedCount: connected.length, disconnectedCount: voters.length - connected.length },
+        'All connected players voted - advancing to reveal',
+      );
+      return 'all_connected_voted';
+    }
+
+    const elapsed = this.now() - (lobby.votingStartedAt || 0);
+    if (elapsed >= MAJORITY_MIN_VOTING_MS && connected.length >= 2) {
+      const pct = connectedSubmitted.length / connected.length;
+      if (pct >= MAJORITY_THRESHOLD) {
+        gameLogger.info(
+          { voted: connectedSubmitted.length, total: connected.length, percentage: Math.round(pct * 100), seconds: Math.round(elapsed / 1000) },
+          'Majority vote reached',
+        );
+        return 'majority';
+      }
+    }
+    return null;
+  }
+
+  /**
+   * D-18: re-check completion after the triggering operation has returned.
+   * Deferred on a microtask so a stale-name rejoin (player_left fires before
+   * the rejoiner is added) is judged on the final roster (ESTM-06).
+   */
+  scheduleCompletionRecheck(lobbyId: string): void {
+    const state = this.rounds.get(lobbyId);
+    if (!state || state.recheckQueued) return;
+    state.recheckQueued = true;
+    queueMicrotask(() => {
+      const current = this.rounds.get(lobbyId);
+      if (!current) return;
+      current.recheckQueued = false;
+      const lobby = this.deps.getLobby(lobbyId);
+      if (!lobby || lobby.gamePhase !== 'battle') return;
+      const anyVote = lobby.players.some(p => p.team !== 'spectators' && p.hasSubmittedScore);
+      if (!anyVote) return;
+      const rule = this.checkCompletion(lobby);
+      if (!rule) return;
+      gameLogger.info({ lobbyId, rule }, 'Completion recheck satisfied');
+      if (lobby.votingStartedAt) {
+        recordVotingComplete(this.now() - lobby.votingStartedAt);
+      }
+      this.revealRound(lobbyId, 'recheck');
+    });
+  }
+
+  handlePlayerLeft(payload: { lobbyId: string; playerId: string }): void {
+    this.scheduleCompletionRecheck(payload.lobbyId);
+  }
+
+  handlePlayerDisconnected(payload: { lobbyId: string; playerId: string }): void {
+    this.scheduleCompletionRecheck(payload.lobbyId);
+  }
+
+  /** D-18/D-19: a move to Spectators mid-round drops that vote and rechecks. */
+  handleTeamChanged(payload: { lobbyId: string; playerId: string; oldTeam: TeamType; newTeam: TeamType }): void {
+    if (payload.newTeam !== 'spectators') return;
+    const lobby = this.deps.getLobby(payload.lobbyId);
+    if (!lobby || lobby.gamePhase !== 'battle') return;
+    const player = lobby.players.find(p => p.id === payload.playerId);
+    if (player) {
+      player.currentScore = undefined;
+      player.hasSubmittedScore = false;
+    }
+    this.scheduleCompletionRecheck(payload.lobbyId);
   }
 
   /** Host force reveal (D-23): host only, phase 'battle', at least one non-spectator vote. */

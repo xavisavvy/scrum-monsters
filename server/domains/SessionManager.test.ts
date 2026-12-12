@@ -551,6 +551,18 @@ describe('SessionManager - Reconnection System', () => {
       expect(result.disconnectedPlayer.lastKnownCombatState).toEqual(lobby.playerCombatStates[hostId]);
     });
 
+    it('isPlayerDisconnected tracks the grace period and reconnect (D-24)', () => {
+      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
+      const { player: p2 } = sessionManager.joinLobby(lobby.id, 'Player 2');
+      expect(sessionManager.isPlayerDisconnected(p2.id)).toBe(false);
+
+      const result = sessionManager.handlePlayerDisconnect(p2.id);
+      expect(sessionManager.isPlayerDisconnected(p2.id)).toBe(true);
+
+      sessionManager.attemptPlayerReconnect(result!.reconnectToken);
+      expect(sessionManager.isPlayerDisconnected(p2.id)).toBe(false);
+    });
+
     it('returns the token the client already holds, still valid', () => {
       const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
       const hostId = lobby.players[0].id;
@@ -1085,6 +1097,45 @@ describe('SessionManager - Team Management', () => {
       expect(player.team).toBe('qa');
       expect(updatedLobby.teams.qa).toHaveLength(1);
       expect(updatedLobby.teams.developers).toHaveLength(0);
+    });
+
+    it('emits session:team_changed once when the host moves a player (D-22)', () => {
+      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
+      const hostId = lobby.players[0].id;
+      const { player: player2 } = sessionManager.joinLobby(lobby.id, 'Player 2');
+      const oldTeam = player2.team;
+      const handler = vi.fn();
+      eventBus.on('session:team_changed', handler);
+
+      sessionManager.assignTeam(hostId, player2.id, 'spectators');
+
+      expect(handler).toHaveBeenCalledTimes(1);
+      expect(handler).toHaveBeenCalledWith(
+        expect.objectContaining({ lobbyId: lobby.id, playerId: player2.id, oldTeam, newTeam: 'spectators' }),
+      );
+    });
+
+    it('emits nothing when the team does not change', () => {
+      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
+      const hostId = lobby.players[0].id;
+      const { player: player2 } = sessionManager.joinLobby(lobby.id, 'Player 2');
+      const handler = vi.fn();
+      eventBus.on('session:team_changed', handler);
+
+      sessionManager.assignTeam(hostId, player2.id, player2.team);
+
+      expect(handler).not.toHaveBeenCalled();
+    });
+
+    it('non-host assignTeam throws and emits nothing', () => {
+      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
+      const { player: player2 } = sessionManager.joinLobby(lobby.id, 'Player 2');
+      const { player: player3 } = sessionManager.joinLobby(lobby.id, 'Player 3');
+      const handler = vi.fn();
+      eventBus.on('session:team_changed', handler);
+
+      expect(() => sessionManager.assignTeam(player2.id, player3.id, 'spectators')).toThrow(PlayerNotHostError);
+      expect(handler).not.toHaveBeenCalled();
     });
 
     it('should throw PlayerNotFoundError for unknown target', () => {
