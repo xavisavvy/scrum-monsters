@@ -182,6 +182,9 @@ const estimationManager = new EstimationManager({
   battle: {
     // Round start: first boss (or a missing one) + live combat for the ticket.
     onRoundBegin: (lobby, ticketIndex) => {
+      // D-22: the spectator damage/heal modifier counts from the current ticket's start.
+      lobby.battleModifier = 0;
+      lobby.battleStartTime = Date.now();
       if (ticketIndex === 0 || !lobby.boss) {
         lobby.boss = createBossFromTickets(lobby.tickets.slice(ticketIndex), countActiveParticipants(lobby));
       }

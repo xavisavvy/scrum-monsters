@@ -638,9 +638,7 @@ export class GameStateManager {
     lobby.gamePhase = 'battle';
     lobby.currentTicket = tickets[0];
 
-    // Initialize battle modifier system
-    lobby.battleModifier = 0;
-    lobby.battleStartTime = Date.now();
+    // battleModifier / battleStartTime are reset per ticket by the battle seam (onRoundBegin).
 
     // Reset player states for battle
     lobby.players.forEach(p => {

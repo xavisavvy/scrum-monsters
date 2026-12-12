@@ -146,6 +146,22 @@ describe('estimation characterization (53-02)', () => {
       expect(phaseEvt.newPhase).toBe('battle');
     });
 
+    // D-22 (53-11): every ticket counts the spectator damage/heal modifier from its own start
+    it('resets the battle clock and modifier on every ticket', () => {
+      h = setup();
+      start(h);
+      expect(h.lobby.battleStartTime).toBe(T0.getTime());
+      expect(h.lobby.battleModifier).toBe(0);
+      for (const n of ['Host', 'Dev1', 'Dev2', 'Qa1']) vote(h, n, 5);
+      finalize(h, 5);
+      h.lobby.battleModifier = 7;
+      vi.advanceTimersByTime(20_000);
+      proceed(h);
+      expect(phase(h)).toBe('battle');
+      expect(h.lobby.battleStartTime).toBe(Date.now());
+      expect(h.lobby.battleModifier).toBe(0);
+    });
+
     // fixed in 53-06 (D-07 beginRound arms the timer for every ticket)
     it('ticket 2: unfinished vote reveals at 3 min', () => {
       h = setup();
