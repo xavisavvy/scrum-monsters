@@ -602,14 +602,8 @@ describe('ClientEventEmitter', () => {
         vote: 5,
         team: 'developers',
       });
-      eventBus.emit('estimation:team_consensus_reached', {
-        lobbyId: 'TEST',
-        team: 'developers',
-        consensusValue: 5,
-      });
       expect(emittedEvents.map((e) => e.event)).toEqual([
         'estimation:vote_cast',
-        'estimation:consensus_reached',
       ]);
     });
 

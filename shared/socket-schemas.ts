@@ -507,15 +507,6 @@ export const GameErrorPayloadSchema = z.object({
 });
 
 /**
- * Voting timeout event payload
- */
-export const VotingTimeoutPayloadSchema = z.object({
-  submittedCount: z.number().nonnegative(),
-  totalCount: z.number().positive(),
-  message: z.string(),
-});
-
-/**
  * Player disconnected event payload
  */
 export const PlayerDisconnectedPayloadSchema = z.object({
@@ -611,7 +602,6 @@ export type FinalizeEstimatePayload = z.infer<typeof FinalizeEstimatePayloadSche
 
 // Server-to-Client payloads
 export type GameErrorPayload = z.infer<typeof GameErrorPayloadSchema>;
-export type VotingTimeoutPayload = z.infer<typeof VotingTimeoutPayloadSchema>;
 export type PlayerDisconnectedPayload = z.infer<typeof PlayerDisconnectedPayloadSchema>;
 export type HostTransferredPayload = z.infer<typeof HostTransferredPayloadSchema>;
 export type ReconnectAttemptPayload = z.infer<typeof ReconnectAttemptPayloadSchema>;
