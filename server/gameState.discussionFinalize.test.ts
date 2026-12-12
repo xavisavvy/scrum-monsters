@@ -322,7 +322,7 @@ describe('closing a ticket announces the ticket end', () => {
     expect(progressionManager.getPlayerXP(lobby.id, HOST)).toBe(xpBefore.host);
     expect(progressionManager.getPlayerXP(lobby.id, DEV)).toBe(xpBefore.dev);
     expect(seen.filter(e => e.event === 'item:awarded').map(e => e.payload.playerId).sort()).toEqual([DEV, HOST].sort());
-    // The ticket is recorded once, by completeConsensus.
+    // The ticket is recorded once, by closeTicket.
     expect(lobby.completedTickets).toHaveLength(1);
   });
 

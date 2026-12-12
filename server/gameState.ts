@@ -1,4 +1,4 @@
-import { Lobby, Player, Boss, JiraTicket, CompletedTicket, TeamType, AvatarClass, TeamScores, TeamConsensus, ReconnectToken, DisconnectedPlayer, LobbySync, ReconnectResponse, RingAttack, RingAttackProjectile, isValidEstimationScore } from '../shared/gameEvents.js';
+import { Lobby, Player, JiraTicket, TeamType, AvatarClass, TeamScores, TeamConsensus, ReconnectToken, DisconnectedPlayer, LobbySync, ReconnectResponse, RingAttack, RingAttackProjectile, isValidEstimationScore } from '../shared/gameEvents.js';
 import { TeamStatsManager } from './teamStatsManager.js';
 import { createHmac, randomBytes, randomInt } from 'crypto';
 import { cacheLobby, deleteCachedLobby, deletePlayerSession, isRedisConnected } from './redis.js';
@@ -8,7 +8,7 @@ import type { Server as SocketIOServer } from 'socket.io';
 // Phase 42-02b: emit fine-grained session:phase_changed via the shared eventBus
 // when the voting timeout safety net auto-advances battle->reveal. Avoids the
 // retired lobby_updated full-state push.
-import { eventBus, estimationManager, BOSS_BEHAVIORS, combatManager } from './domains/index.js';
+import { eventBus, estimationManager, combatManager } from './domains/index.js';
 
 
 const LOBBY_CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -641,7 +641,7 @@ export class GameStateManager {
     return lobby;
   }
 
-  startBattle(playerId: string, tickets: JiraTicket[]): { lobby: Lobby; boss: Boss } | { error: string } | null {
+  startBattle(playerId: string, tickets: JiraTicket[]): { lobby: Lobby } | { error: string } | null {
     const lobby = this.getLobbyByPlayerId(playerId);
     if (!lobby) return null;
 
@@ -657,14 +657,11 @@ export class GameStateManager {
       return { error: 'Cannot start battle: At least one Developer or QA team member is required to participate in estimation battles. Please assign players to active teams first.' };
     }
 
-    // Count active participants for health scaling
-    const activeParticipants = lobby.players.filter(p => p.team === 'developers' || p.team === 'qa').length;
-
-    // Initialize game state
+    // Initialize game state. The first boss is created by EstimationManager.beginRound
+    // through the battle seam (bossFactory).
     lobby.gamePhase = 'battle';
     lobby.currentTicket = tickets[0];
-    lobby.boss = this.createBossFromTickets(tickets, activeParticipants);
-    
+
     // Initialize battle modifier system
     lobby.battleModifier = 0;
     lobby.battleStartTime = Date.now();
@@ -679,49 +676,7 @@ export class GameStateManager {
       }
     });
 
-    return { lobby, boss: lobby.boss };
-  }
-
-  proceedNextLevel(playerId: string): Lobby | null {
-    const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby) return null;
-
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null;
-
-    if (lobby.gamePhase !== 'next_level') return null;
-
-    // Move to next ticket
-    const nextTicketIndex = lobby.completedTickets.length;
-    if (nextTicketIndex < lobby.tickets.length) {
-      // Count active participants for consistent health scaling
-      const activeParticipants = lobby.players.filter(p => p.team === 'developers' || p.team === 'qa').length;
-      
-      lobby.currentTicket = lobby.tickets[nextTicketIndex];
-      lobby.boss = this.createBossFromTickets(lobby.tickets.slice(nextTicketIndex), activeParticipants);
-      lobby.gamePhase = 'battle';
-      
-      // Reset battle modifier for new battle
-      lobby.battleModifier = 0;
-      lobby.battleStartTime = Date.now();
-      
-      // Reset player states for new battle
-      lobby.players.forEach(p => {
-        if (p.team !== 'spectators') {
-          p.hasSubmittedScore = false;
-          p.currentScore = undefined;
-        }
-        // Reset combat states
-        if (lobby.playerCombatStates[p.id]) {
-          lobby.playerCombatStates[p.id].hp = lobby.playerCombatStates[p.id].maxHp;
-          lobby.playerCombatStates[p.id].isDowned = false;
-        }
-      });
-    } else {
-      lobby.gamePhase = 'victory';
-    }
-
-    return lobby;
+    return { lobby };
   }
 
   abandonQuest(playerId: string): Lobby | null {
@@ -951,122 +906,6 @@ export class GameStateManager {
     return lobby;
   }
 
-  /**
-   * @deprecated Dead code as of 2026-05-15. The `avatar_selection` server
-   * phase was retired in favor of per-player client-side gating via
-   * `Player.hasSelectedAvatar`. `startBattle` is the live host-start path.
-   * This method (and `proceedToNextPhase`) is no longer wired to any socket
-   * event. Kept temporarily to avoid breaking any external callers; remove
-   * after Phase 43 ships.
-   * See .planning/debug/resolved/avatar-selection-skipped.md.
-   */
-  startGame(playerId: string): Lobby | null {
-    const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby) return null;
-
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null;
-
-    if (lobby.tickets.length === 0) return null;
-
-    // Initialize game state
-    lobby.gamePhase = 'avatar_selection';
-    lobby.currentTicket = lobby.tickets[0];
-    
-    // Count active participants for health scaling (even in avatar selection phase)
-    const activeParticipants = lobby.players.filter(p => p.team === 'developers' || p.team === 'qa').length;
-    lobby.boss = this.createBossFromTickets(lobby.tickets, activeParticipants);
-
-    return lobby;
-  }
-
-  /**
-   * @deprecated Dead code as of 2026-05-15. Counterpart to the deprecated
-   * `startGame`. The avatar_selection -> battle transition no longer flows
-   * through this method. Use `startBattle` / `proceedNextLevel` instead.
-   * See .planning/debug/resolved/avatar-selection-skipped.md.
-   */
-  proceedToNextPhase(playerId: string): Lobby | null {
-    const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby) return null;
-
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null;
-
-    switch (lobby.gamePhase) {
-      case 'avatar_selection':
-        lobby.gamePhase = 'battle';
-        break;
-      case 'next_level': {
-        // Move to next ticket
-        const nextTicketIndex = lobby.completedTickets.length;
-        if (nextTicketIndex < lobby.tickets.length) {
-          // Count active participants for consistent health scaling
-          const activeParticipants = lobby.players.filter(p => p.team === 'developers' || p.team === 'qa').length;
-          
-          lobby.currentTicket = lobby.tickets[nextTicketIndex];
-          lobby.boss = this.createBossFromTickets(lobby.tickets.slice(nextTicketIndex), activeParticipants);
-          lobby.gamePhase = 'battle';
-          
-          // Reset player states for new battle
-          lobby.players.forEach(p => {
-            if (p.team !== 'spectators') {
-              p.hasSubmittedScore = false;
-              p.currentScore = undefined;
-            }
-            // Reset combat states
-            if (lobby.playerCombatStates[p.id]) {
-              lobby.playerCombatStates[p.id].hp = lobby.playerCombatStates[p.id].maxHp;
-              lobby.playerCombatStates[p.id].isDowned = false;
-            }
-          });
-        } else {
-          lobby.gamePhase = 'victory';
-        }
-        break;
-      }
-    }
-
-    return lobby;
-  }
-
-  private createBossFromTickets(tickets: JiraTicket[], activeParticipants: number = 1): Boss {
-    // Base health: 100 points per ticket
-    const baseHealthPerTicket = 100;
-    const baseHealth = tickets.length * baseHealthPerTicket;
-    
-    // Player scaling: Square root of participant count for balanced scaling
-    // 1 player: 1x, 4 players: 2x, 9 players: 3x, 16 players: 4x
-    const participantScaling = Math.sqrt(Math.max(1, activeParticipants));
-    
-    // Final scaled health (minimum 1x base health)
-    const scaledHealth = Math.round(baseHealth * participantScaling);
-    
-    gameLogger.debug({ activeParticipants, participantScaling, scaledHealth }, 'Boss health scaling calculated');
-    
-    // Available boss types derived from the single behavior registry —
-    // sprite, name, and description are now authoritative on each BossBehavior.
-    const availableBosses = Object.values(BOSS_BEHAVIORS);
-    
-    // Randomly select a boss type
-    const selectedBoss = availableBosses[Math.floor(Math.random() * availableBosses.length)];
-    
-    const bossName = activeParticipants > 1 
-      ? `${selectedBoss.name} of ${tickets.length} Challenge${tickets.length > 1 ? 's' : ''} (${activeParticipants} Warriors)`
-      : `${selectedBoss.name} of ${tickets.length} Challenge${tickets.length > 1 ? 's' : ''}`;
-    
-    return {
-      id: generateSecureId(),
-      name: bossName,
-      maxHealth: scaledHealth,
-      currentHealth: scaledHealth,
-      phase: 1,
-      maxPhases: tickets.length,
-      sprite: selectedBoss.sprite,
-      defeated: false
-    };
-  }
-
   updatePlayerPosition(playerId: string, position: { x: number; y: number }): Lobby | null {
     const lobby = this.getLobbyByPlayerId(playerId);
     if (!lobby) return null;
@@ -1214,7 +1053,7 @@ export class GameStateManager {
       
       if (remainingMs <= 0) {
         // Countdown finished - complete consensus
-        this.completeConsensus(lobbyId);
+        estimationManager.closeTicket(lobbyId);
         this.clearConsensusCountdown(lobbyId);
       }
       // Phase 45-03: emitConsensusCountdownUpdate call removed (no client listener).
@@ -1236,7 +1075,7 @@ export class GameStateManager {
     this.clearConsensusCountdown(lobbyId);
     
     // Immediately complete consensus (skip countdown)
-    this.completeConsensus(lobbyId);
+    estimationManager.closeTicket(lobbyId);
 
     return { lobby };
   }
@@ -1271,7 +1110,7 @@ export class GameStateManager {
     }
 
     this.clearConsensusCountdown(lobbyId);
-    this.completeConsensus(lobbyId, estimate);
+    estimationManager.closeTicket(lobbyId, estimate);
     return { ok: true };
   }
 
@@ -1281,94 +1120,6 @@ export class GameStateManager {
       clearInterval(interval);
       this.consensusCountdownIntervals.delete(lobbyId);
     }
-  }
-
-  /** `finalEstimate` is the host's pick (hostFinalizeEstimate); otherwise the agreed value. */
-  private completeConsensus(lobbyId: string, finalEstimate?: number): void {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || !lobby.boss || !lobby.currentTicket) return;
-    
-    // Re-calculate consensus to get current scores
-    const result = this.checkDiscussionConsensus(lobbyId);
-    if (!result) return;
-    
-    const { teamScores, agreedScore } = result;
-
-    // Never close a ticket without points: CompletedTicket.storyPoints feeds
-    // the victory totals. Votes can change between the check and this call.
-    const storyPoints = finalEstimate ?? agreedScore;
-    if (storyPoints === undefined) {
-      gameLogger.warn({ lobbyId }, 'completeConsensus skipped: no agreed or host-picked estimate');
-      return;
-    }
-
-    const devScoreValues = Object.values(teamScores.developers).filter(score => typeof score === 'number');
-    const qaScoreValues = Object.values(teamScores.qa).filter(score => typeof score === 'number');
-    const devTeamExists = lobby.teams.developers.length > 0;
-    const qaTeamExists = lobby.teams.qa.length > 0;
-    
-    // Clear countdown
-    lobby.consensusCountdown = undefined;
-    
-    // Complete the consensus process
-    this.updateTeamCompetitionStats(lobby);
-    lobby.boss.currentHealth = 0;
-    
-    // Store completed ticket with agreed story points
-    const completedTicket: CompletedTicket = {
-      id: lobby.currentTicket.id,
-      title: lobby.currentTicket.title,
-      description: lobby.currentTicket.description,
-      storyPoints,
-      completedAt: new Date().toISOString(),
-      teamBreakdown: {
-        developers: {
-          participated: devTeamExists && devScoreValues.length > 0,
-          consensusScore: devScoreValues.length > 0 ? devScoreValues[0] : undefined
-        },
-        qa: {
-          participated: qaTeamExists && qaScoreValues.length > 0,
-          consensusScore: qaScoreValues.length > 0 ? qaScoreValues[0] : undefined
-        }
-      }
-    };
-    lobby.completedTickets.push(completedTicket);
-
-    // One item per player hangs off discussion_ended (consensus rewards fire
-    // earlier, from EstimationManager.revealRound). Listeners run synchronously: one that
-    // throws must not stop the ticket closing.
-    try {
-      eventBus.emit('estimation:discussion_ended', {
-        lobbyId,
-        reason: finalEstimate !== undefined ? 'host_finalized' : 'consensus',
-        finalEstimate: storyPoints,
-      });
-    } catch (err) {
-      gameLogger.error({ err, lobbyId }, 'ticket-close reward listener failed');
-    }
-
-    if (lobby.completedTickets.length >= lobby.tickets.length) {
-      lobby.gamePhase = 'victory';
-      lobby.boss.defeated = true;
-    } else {
-      lobby.gamePhase = 'next_level';
-      lobby.boss.defeated = true;
-      // Progress to next phase/ticket
-      // Count active participants for consistent health scaling
-      const activeParticipants = lobby.players.filter(p => p.team === 'developers' || p.team === 'qa').length;
-
-      lobby.currentTicket = lobby.tickets[lobby.completedTickets.length];
-      lobby.boss = this.createBossFromTickets(lobby.tickets.slice(lobby.completedTickets.length), activeParticipants);
-    }
-
-    // Broadcast the phase change and the updated completedTickets so clients
-    // can display accurate story-point totals on the victory/next_level screen.
-    eventBus.emit('session:phase_changed', {
-      lobbyId,
-      oldPhase: 'discussion',
-      newPhase: lobby.gamePhase,
-      completedTickets: lobby.completedTickets,
-    });
   }
 
   // Phase 45-03: emitConsensusCountdownUpdate removed. The legacy
@@ -1395,7 +1146,7 @@ export class GameStateManager {
     lobbyPerformance.set(playerId, performanceData);
   }
 
-  private updateTeamCompetitionStats(lobby: Lobby): void {
+  updateTeamCompetitionStats(lobby: Lobby): void {
     const lobbyPerformance = this.playerPerformanceMap.get(lobby.id);
     if (!lobbyPerformance || !lobby.teamCompetition) return;
 
@@ -1404,30 +1155,6 @@ export class GameStateManager {
 
     // Clear performance data for this round
     this.playerPerformanceMap.delete(lobby.id);
-  }
-
-  /**
-   * Start live combat for the lobby's current ticket and make the combat boss the
-   * single boss-HP truth. CombatManager sizes the boss for the fight (1000 HP per
-   * active player, +20% per ticket); lobby.boss, which clients render, is created
-   * earlier by createBossFromTickets with a much smaller estimation-only number.
-   * Copying the combat HP onto lobby.boss here, before it is sent to clients, keeps
-   * the HP bar's current and max values from one model (the dual-boss-HP bug
-   * showed combat HP over the estimation max, e.g. 2145 / 173).
-   */
-  initializeCombatForCurrentTicket(lobbyId: string, ticketIndex: number): void {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby) return;
-
-    combatManager.cleanupLobby(lobbyId);
-    const combatPlayers = lobby.players.map(p => ({ id: p.id, team: p.team }));
-    combatManager.initializeCombat(lobbyId, combatPlayers, ticketIndex, lobby.boss?.sprite);
-
-    const combatBoss = combatManager.getCombatState(lobbyId)?.boss;
-    if (lobby.boss && combatBoss) {
-      lobby.boss.maxHealth = combatBoss.maxHp;
-      lobby.boss.currentHealth = combatBoss.hp;
-    }
   }
 
   attackBoss(playerId: string, _damage: number): { lobby: Lobby; bossHealth: number; ringAttack?: RingAttack | null; healedBoss?: boolean; modifier?: number } | null {
@@ -1553,6 +1280,15 @@ eventBus.on('combat:player_revived', ({ lobbyId, playerId }) => {
 });
 eventBus.on('combat:player_downed', ({ lobbyId, playerId, countdownSeconds }) => {
   gameState.handleCombatPlayerDowned(lobbyId, playerId, countdownSeconds);
+});
+
+// Ticket close (EstimationManager.closeTicket) announces discussion_ended; this keeps
+// the team competition stats update it used to trigger inline. Provable no-op today:
+// playerPerformanceMap is only filled by trackPlayerPerformance, which only the
+// unimported server/socketHandlers.ts calls. Left for Phase 62 with that dead code.
+eventBus.on('estimation:discussion_ended', ({ lobbyId }) => {
+  const lobby = gameState.getLobby(lobbyId);
+  if (lobby) gameState.updateTeamCompetitionStats(lobby);
 });
 
 // Method to set the io instance after it's created

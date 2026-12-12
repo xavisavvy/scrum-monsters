@@ -139,7 +139,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     getClientEventEmitter()?.emitFineGrained(lobbyId, event, data);
   };
 
-  // Ticket close (next_level / victory) is gameState.completeConsensus, which
+  // Ticket close (next_level / victory) is EstimationManager.closeTicket, which
   // also announces estimation:discussion_ended for the end-of-ticket item award.
 
   // Connection monitoring for Replit
@@ -1091,7 +1091,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         const result = gameState.manualAdvancePhase(lobbyId);
         if (result) {
           // session:phase_changed (with completedTickets) is emitted inside
-          // completeConsensus, which manualAdvancePhase delegates to.
+          // closeTicket, which manualAdvancePhase delegates to.
           gameLogger.info({ playerId, lobbyId }, 'Host manually advanced phase');
         } else {
           socket.emit('game_error', { message: 'Cannot advance phase - consensus not reached' });

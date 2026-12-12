@@ -51,12 +51,11 @@ export interface EstimationManagerDeps {
   /** D-24: real connection state (SessionManager grace period). */
   isPlayerDisconnected: (playerId: string) => boolean;
   /**
-   * Combat-side seam (Phase 56 mode-profile hook point). Optional until the
-   * 53-09 cutover wires it in domains/index.ts.
+   * Combat-side seam (Phase 56 mode-profile hook point).
    * onRoundBegin: boss creation + combat init at round start.
    * onTicketClosed: boss mutation when a ticket closes.
    */
-  battle?: {
+  battle: {
     onRoundBegin: (lobby: Lobby, ticketIndex: number) => void;
     onTicketClosed: (lobby: Lobby, info: { hasNext: boolean }) => void;
   };
@@ -216,7 +215,7 @@ export class EstimationManager {
     );
 
     // D-07: boss creation and combat init come last (reset votes -> clocks -> arm -> seam).
-    this.deps.battle?.onRoundBegin(lobby, ticketIndex);
+    this.deps.battle.onRoundBegin(lobby, ticketIndex);
     return true;
   }
 
@@ -275,7 +274,7 @@ export class EstimationManager {
     }
 
     const hasNext = lobby.completedTickets.length < lobby.tickets.length;
-    this.deps.battle?.onTicketClosed(lobby, { hasNext });
+    this.deps.battle.onTicketClosed(lobby, { hasNext });
     if (hasNext) {
       lobby.gamePhase = 'next_level';
       lobby.currentTicket = lobby.tickets[lobby.completedTickets.length];

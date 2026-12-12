@@ -473,7 +473,6 @@ describe('estimation round handlers (53-01)', () => {
     const roomEmit = vi.fn();
     const gs = {
       startBattle: vi.fn(),
-      initializeCombatForCurrentTicket: vi.fn(),
     };
     const em = {
       revealRound: vi.fn(),
@@ -566,20 +565,19 @@ describe('estimation round handlers (53-01)', () => {
       expect(s.roomEmit).not.toHaveBeenCalled();
     });
 
-    it('starts the battle, inits combat for ticket 0, then emits battle_started', () => {
+    it('starts the battle, begins round 0 (boss + combat via the seam), then emits battle_started', () => {
       const lobby = makeLobby();
       const s = makeDeps(lobby);
       const boss = { name: 'B' };
-      s.gs.startBattle.mockReturnValue({ lobby, boss });
+      (lobby as { boss?: unknown }).boss = boss;
+      s.gs.startBattle.mockReturnValue({ lobby });
       const m = sockFor('host');
       handleStartBattle(m.socket as never, s.deps);
       expect(s.gs.startBattle).toHaveBeenCalledWith('host', lobby.tickets);
       expect(s.em.beginRound).toHaveBeenCalledWith('L1', 0);
-      expect(s.gs.initializeCombatForCurrentTicket).toHaveBeenCalledWith('L1', 0);
       expect(s.roomEmit).toHaveBeenCalledWith('battle_started', { lobby, boss });
       expect(order(s.gs.startBattle)).toBeLessThan(order(s.em.beginRound));
-      expect(order(s.em.beginRound)).toBeLessThan(order(s.gs.initializeCombatForCurrentTicket));
-      expect(order(s.gs.initializeCombatForCurrentTicket)).toBeLessThan(order(s.roomEmit));
+      expect(order(s.em.beginRound)).toBeLessThan(order(s.roomEmit));
     });
   });
 
@@ -607,8 +605,6 @@ describe('estimation round handlers (53-01)', () => {
       expect(lobby.currentTicket?.id).toBe('t2');
       // beginRound (mocked here) owns the vote reset and votingStartedAt (D-07)
       expect(s.em.beginRound).toHaveBeenCalledWith('L1', 1);
-      expect(order(s.em.beginRound)).toBeLessThan(order(s.gs.initializeCombatForCurrentTicket));
-      expect(s.gs.initializeCombatForCurrentTicket).toHaveBeenCalledWith('L1', 1);
       expect(s.bus).toHaveBeenCalledWith('session:phase_changed', { lobbyId: 'L1', oldPhase: 'next_level', newPhase: 'battle' });
       const events = s.fine.mock.calls.map(c => c[1]);
       expect(events).toEqual(['session:game_reset', 'session:ticket_advanced']);

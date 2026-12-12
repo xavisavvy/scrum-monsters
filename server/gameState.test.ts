@@ -4,6 +4,7 @@ import { SessionManager } from './domains/SessionManager';
 import { ScopedEventBus } from './events';
 import type { Lobby } from '@shared/gameEvents';
 import { combatManager, estimationManager } from './domains';
+import { createBossFromTickets, initializeCombatForTicket } from './bossFactory';
 
 /**
  * Phase 42-02a / FIX-05 — auto-advance toggle gate.
@@ -239,9 +240,9 @@ describe('GameStateManager.syncPlayerToLobby — alias registration', () => {
  * Dual boss-HP model regression (UAT Test 12, prod lobby 7DG3TN): the HP bar showed
  * 2145 / 173 because lobby.boss.maxHealth came from the estimation formula while
  * attack_boss drained the CombatManager boss (1000 HP per player). Combat now owns
- * boss HP, and initializeCombatForCurrentTicket copies it onto lobby.boss.
+ * boss HP, and initializeCombatForTicket copies it onto lobby.boss.
  */
-describe('initializeCombatForCurrentTicket — one boss-HP model', () => {
+describe('initializeCombatForTicket: one boss-HP model (attack path)', () => {
   let lobbyId: string;
 
   beforeEach(() => {
@@ -249,7 +250,7 @@ describe('initializeCombatForCurrentTicket — one boss-HP model', () => {
     lobby.gamePhase = 'battle';
     lobby.players.push({ id: 'd2', name: 'Dev2', team: 'developers', isHost: false, avatar: 'warrior', avatarClass: 'warrior', level: 1 } as any);
     lobby.tickets = [{ id: 't1', title: 'Test', description: '' } as any];
-    lobby.boss = gs.createBossFromTickets(lobby.tickets, 3);
+    lobby.boss = createBossFromTickets(lobby.tickets, 3);
     lobbyId = injectLobby(lobby);
     for (const p of lobby.players) gs.playerToLobby.set(p.id, lobbyId);
   });
@@ -263,7 +264,7 @@ describe('initializeCombatForCurrentTicket — one boss-HP model', () => {
     const estimationMax = gs.lobbies.get(lobbyId).boss.maxHealth;
     expect(estimationMax).toBe(173); // 100 x 1 ticket x sqrt(3 players)
 
-    gameState.initializeCombatForCurrentTicket(lobbyId, 0);
+    initializeCombatForTicket(gs.lobbies.get(lobbyId), 0, combatManager);
 
     const combatBoss = combatManager.getCombatState(lobbyId)!.boss!;
     const boss = gs.lobbies.get(lobbyId).boss;
@@ -273,13 +274,13 @@ describe('initializeCombatForCurrentTicket — one boss-HP model', () => {
   });
 
   it('scales the boss up on later tickets', () => {
-    gameState.initializeCombatForCurrentTicket(lobbyId, 2);
+    initializeCombatForTicket(gs.lobbies.get(lobbyId), 2, combatManager);
 
     expect(gs.lobbies.get(lobbyId).boss.maxHealth).toBe(4200); // 3000 x (1 + 2 x 0.2)
   });
 
   it('keeps the HP bar within its max as attacks land', () => {
-    gameState.initializeCombatForCurrentTicket(lobbyId, 0);
+    initializeCombatForTicket(gs.lobbies.get(lobbyId), 0, combatManager);
     const maxHealth = gs.lobbies.get(lobbyId).boss.maxHealth;
 
     const first = gameState.attackBoss('d1', 1)!;
@@ -296,7 +297,7 @@ describe('initializeCombatForCurrentTicket — one boss-HP model', () => {
     const lobby = gs.lobbies.get(lobbyId);
     lobby.players.push({ id: 's1', name: 'Spec', team: 'spectators', isHost: false, avatar: 'warrior', avatarClass: 'warrior', level: 1 } as any);
     gs.playerToLobby.set('s1', lobbyId);
-    gameState.initializeCombatForCurrentTicket(lobbyId, 0);
+    initializeCombatForTicket(gs.lobbies.get(lobbyId), 0, combatManager);
 
     const hit = gameState.attackBoss('d1', 1)!;
     const heal = gameState.attackBoss('s1', 1)!;

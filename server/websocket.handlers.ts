@@ -431,7 +431,7 @@ export function handleReviveStart(
 // ---------------------------------------------------------------------------
 
 export interface EstimationHandlerDeps {
-  gameState: Pick<GameStateManager, 'startBattle' | 'initializeCombatForCurrentTicket'>;
+  gameState: Pick<GameStateManager, 'startBattle'>;
   estimationManager: Pick<EstimationManager, 'revealRound' | 'forceReveal' | 'beginRound' | 'castVote'>;
   sessionManager: Pick<SessionManager, 'getPlayerLobby' | 'getLobby' | 'recordPlayerActivity'>;
   eventBus: Pick<ScopedEventBus, 'emit'>;
@@ -487,26 +487,20 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
       gameLogger.warn({ error: result.error }, 'Battle start error');
       socket.emit('game_error', { message: result.error });
     } else {
-      const { lobby: updatedLobby, boss } = result;
+      const { lobby: updatedLobby } = result;
 
       gameLogger.info({ lobbyId: updatedLobby.id }, 'Battle started successfully');
       // Removed lobby_updated: battle_started event contains lobby
 
-      // D-07: one round entry point resets votes and arms the voting timeout.
-      // Runs before battle_started so the lobby on the wire carries currentTimer.
+      // D-07: one round entry point resets votes, arms the voting timeout and,
+      // through the battle seam, creates the first boss and initialises live
+      // combat for ticket 0 (without it the boss never attacks and attack_boss
+      // throws CombatNotActiveError). Runs before battle_started so the lobby on
+      // the wire carries currentTimer and the combat-sized boss HP.
       deps.estimationManager.beginRound(updatedLobby.id, 0);
 
-      // Initialize live combat for the FIRST ticket — mirrors the next_level
-      // transition (~L1195 below). Without this, CombatManager has no combat
-      // state for ticket 1, so the boss never attacks and attack_boss throws
-      // CombatNotActiveError (boss inert, players un-downable). CombatManager is
-      // the single boss-HP truth (see deps.gameState.attackBoss); this also copies the
-      // combat boss's HP onto `boss` before battle_started sends it to clients.
-      // ticketIndex 0 = first ticket.
-      deps.gameState.initializeCombatForCurrentTicket(updatedLobby.id, 0);
-
       // Start the battle (synchronous - relies on socket.io event ordering)
-      deps.io.to(updatedLobby.id).emit('battle_started', { lobby: updatedLobby, boss });
+      deps.io.to(updatedLobby.id).emit('battle_started', { lobby: updatedLobby, boss: updatedLobby.boss });
     }
   } else {
     gameLogger.warn('startBattle returned null/undefined');
@@ -558,15 +552,13 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
     lobby.currentTicket = nextTicket;
     lobby.gamePhase = 'battle';
 
-    // Reset combat state. lobby.boss was already recreated for this ticket in
-    // deps.gameState.ts (full-consensus handler); this re-sizes its HP to the combat
-    // boss's before session:game_reset sends it to clients.
+    // lobby.boss was pre-created for this ticket at ticket close (battle seam).
     const ticketIndex = (lobby.completedTickets?.length ?? 0);
     // D-07: beginRound resets votes, restarts the round clock (the consensus
-    // ultimate scales with how fast the ticket was voted on) and arms the
-    // guarded voting timeout.
+    // ultimate scales with how fast the ticket was voted on), arms the guarded
+    // voting timeout and re-initialises combat, re-sizing the boss HP to the
+    // combat boss's before session:game_reset sends it to clients.
     deps.estimationManager.beginRound(lobbyId, ticketIndex);
-    deps.gameState.initializeCombatForCurrentTicket(lobbyId, ticketIndex);
 
     deps.eventBus.emit('session:phase_changed', {
       lobbyId,

@@ -18,6 +18,7 @@ import { ComboManager } from './ComboManager';
 import { ItemManager } from './ItemManager';
 import { StatsTracker } from './StatsTracker';
 import { EstimationManager } from './EstimationManager';
+import { createBossFromTickets, initializeCombatForTicket } from '../bossFactory';
 import { Server } from 'socket.io';
 import type { GamePhase, ServerToClientEvents, TeamType } from '../../shared/gameEvents';
 import { storage } from '../storage';
@@ -167,6 +168,10 @@ function emitToLobbyIfReady(
   clientEventEmitter.emitFineGrained(lobbyId, event, data);
 }
 
+function countActiveParticipants(lobby: { players: { team: string }[] }): number {
+  return Math.max(1, lobby.players.filter(p => p.team === 'developers' || p.team === 'qa').length);
+}
+
 const estimationManager = new EstimationManager({
   eventBus,
   getLobby: (id) => sessionManager.getLobby(id),
@@ -174,6 +179,28 @@ const estimationManager = new EstimationManager({
   emitToLobby: emitToLobbyIfReady,
   combat: { stopAttackLoops: (id) => combatManager.stopAttackLoops(id) },
   isPlayerDisconnected: (id) => sessionManager.isPlayerDisconnected(id),
+  battle: {
+    // Round start: first boss (or a missing one) + live combat for the ticket.
+    onRoundBegin: (lobby, ticketIndex) => {
+      if (ticketIndex === 0 || !lobby.boss) {
+        lobby.boss = createBossFromTickets(lobby.tickets.slice(ticketIndex), countActiveParticipants(lobby));
+      }
+      initializeCombatForTicket(lobby, ticketIndex, combatManager);
+    },
+    // Ticket close: defeat the boss; pre-create the next one when a ticket remains.
+    onTicketClosed: (lobby, { hasNext }) => {
+      if (lobby.boss) {
+        lobby.boss.currentHealth = 0;
+        lobby.boss.defeated = true;
+      }
+      if (hasNext) {
+        lobby.boss = createBossFromTickets(
+          lobby.tickets.slice(lobby.completedTickets.length),
+          countActiveParticipants(lobby),
+        );
+      }
+    },
+  },
 });
 
 const abilityManager = new AbilityManager({

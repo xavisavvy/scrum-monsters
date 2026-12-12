@@ -1,16 +1,18 @@
 /**
  * UAT gap: Advance Now then Next Level skipped a ticket.
  *
- * gameState.completeConsensus (reached by manualAdvancePhase) already moves
+ * EstimationManager.closeTicket (reached by manualAdvancePhase) already moves
  * lobby.currentTicket to the next ticket, so the old proceed_next_level
  * formula tickets[findIndex(currentTicket) + 1] landed one ticket too far.
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { gameState } from './gameState';
+import { sessionManager } from './domains/index.js';
 import { findNextLevelTicket } from './ticketProgression';
 import type { Lobby, JiraTicket, CompletedTicket } from '@shared/gameEvents';
 
 const gs = gameState as unknown as { lobbies: Map<string, Lobby> };
+const sessionLobbies = (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies;
 
 const tickets: JiraTicket[] = [
   { id: 'UAT-1', title: 'one', description: '' },
@@ -25,6 +27,7 @@ describe('Advance Now ticket skip', () => {
 
   afterEach(() => {
     gs.lobbies.delete(lobbyId);
+    sessionLobbies.delete(lobbyId);
   });
 
   it('Advance Now leaves currentTicket on the next ticket, so the old formula skips one', () => {
@@ -45,6 +48,7 @@ describe('Advance Now ticket skip', () => {
       estimationSettings: { scaleType: 'fibonacci' },
     } as unknown as Lobby;
     gs.lobbies.set(lobbyId, lobby);
+    sessionLobbies.set(lobbyId, lobby);
     gameState.syncPlayerToLobby('tp-d1', lobby);
 
     expect(gameState.manualAdvancePhase(lobbyId)).toBeTruthy();

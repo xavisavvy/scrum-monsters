@@ -4,7 +4,7 @@ import type { JiraTicket, Lobby } from '../shared/gameEvents.js';
  * The ticket the next level should start: the first ticket not yet completed.
  *
  * Index arithmetic on lobby.currentTicket is wrong here:
- * gameState.completeConsensus, which closes every ticket, already moves
+ * EstimationManager.closeTicket, which closes every ticket, already moves
  * currentTicket to the next one.
  */
 export function findNextLevelTicket(
