@@ -871,3 +871,190 @@ describe('EstimationManager.beginRound battle seam', () => {
     manager.cleanupLobby('LOBBY1');
   });
 });
+
+describe('EstimationManager discussion flow (53-10)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function discussion(opts: LobbyOpts = { dev1: 5, dev2: 5, qa: 5 }, extra: { autoAdvance?: boolean } = {}): Lobby {
+    const lobby = makeLobby({ ...opts, phase: 'discussion' });
+    lobby.tickets = [
+      { id: 't1', title: 'T1', description: '' },
+      { id: 't2', title: 'T2', description: '' },
+    ];
+    lobby.currentTicket = lobby.tickets[0];
+    lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: 2, sprite: 's', defeated: false };
+    lobby.estimationSettings = { autoAdvance: extra.autoAdvance ?? false } as Lobby['estimationSettings'];
+    return lobby;
+  }
+
+  describe('updateDiscussionVote', () => {
+    it('accepts a roster voter with a new valid score', () => {
+      const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5, phase: 'battle' });
+      const { manager } = makeDeps(lobby);
+      manager.revealRound('LOBBY1', 'all_voted');
+      const r = manager.updateDiscussionVote('dev1', 8);
+      expect(r).toEqual({ ok: true, lobby });
+      expect(lobby.players.find(p => p.id === 'dev1')?.currentScore).toBe(8);
+    });
+
+    it('rejects by named reason', () => {
+      const lobby = discussion();
+      const { manager } = makeDeps(lobby);
+      expect(manager.updateDiscussionVote('spec', 5)).toEqual({ ok: false, reason: 'spectator' });
+      expect(manager.updateDiscussionVote('dev1', 7)).toEqual({ ok: false, reason: 'invalid_score' });
+      expect(manager.updateDiscussionVote('dev1', 5)).toEqual({ ok: false, reason: 'unchanged' });
+      lobby.gamePhase = 'battle';
+      expect(manager.updateDiscussionVote('dev1', 8)).toEqual({ ok: false, reason: 'not_in_discussion' });
+    });
+
+    it('D-16: a post-reveal joiner cannot vote and does not affect agreement', () => {
+      const lobby = makeLobby({ dev1: undefined, dev2: undefined, qa: 5, phase: 'battle' });
+      lobby.players = lobby.players.filter(p => p.id === 'qa' || p.id === 'spec');
+      lobby.teams.developers = [];
+      const { manager } = makeDeps(lobby);
+      manager.revealRound('LOBBY1', 'all_voted');
+
+      const joiner = { id: 'late', name: 'late', team: 'developers', avatar: 'warrior', level: 1, hasSubmittedScore: false } as unknown as Lobby['players'][number];
+      lobby.players.push(joiner);
+      lobby.teams.developers.push(joiner);
+
+      expect(manager.updateDiscussionVote('late', 8)).toEqual({ ok: false, reason: 'joined_mid_ticket' });
+      const agreement = manager.evaluateDiscussion('LOBBY1');
+      expect(agreement?.teamsAgree).toBe(true);
+      expect(agreement?.agreedScore).toBe(5);
+    });
+  });
+
+  describe('consensus countdown', () => {
+    it('starts with autoAdvance, closes after countdownSeconds', () => {
+      vi.useFakeTimers();
+      const lobby = discussion(undefined, { autoAdvance: true });
+      const { deps, manager } = makeDeps(lobby);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(lobby.consensusCountdown).toMatchObject({ isActive: true, remainingSeconds: 5 });
+      vi.advanceTimersByTime(5_000 + 100);
+      expect(lobby.gamePhase).toBe('next_level');
+      expect(lobby.completedTickets).toHaveLength(1);
+      expect(deps.battle.onTicketClosed).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('honors consensusSettings.countdownSeconds', () => {
+      vi.useFakeTimers();
+      const lobby = discussion(undefined, { autoAdvance: true });
+      lobby.consensusSettings = { countdownSeconds: 2 } as Lobby['consensusSettings'];
+      const { manager } = makeDeps(lobby);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(lobby.consensusCountdown?.remainingSeconds).toBe(2);
+      vi.advanceTimersByTime(2_100);
+      expect(lobby.gamePhase).toBe('next_level');
+    });
+
+    it('autoAdvance off starts no countdown (D-20 gate)', () => {
+      vi.useFakeTimers();
+      const lobby = discussion();
+      const { manager } = makeDeps(lobby);
+      const r = manager.evaluateDiscussion('LOBBY1');
+      expect(r?.teamsAgree).toBe(true);
+      expect(lobby.consensusCountdown).toBeUndefined();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('losing consensus clears the countdown without closing', () => {
+      vi.useFakeTimers();
+      const lobby = discussion(undefined, { autoAdvance: true });
+      const { manager } = makeDeps(lobby);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(manager.updateDiscussionVote('dev1', 8).ok).toBe(true);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(lobby.consensusCountdown).toBeUndefined();
+      vi.advanceTimersByTime(10_000);
+      expect(lobby.gamePhase).toBe('discussion');
+      expect(lobby.completedTickets).toHaveLength(0);
+    });
+
+    it('beginRound of the next ticket and cleanupLobby stop the interval', () => {
+      vi.useFakeTimers();
+      const lobby = discussion(undefined, { autoAdvance: true });
+      const { manager } = makeDeps(lobby);
+      manager.evaluateDiscussion('LOBBY1');
+      lobby.gamePhase = 'battle';
+      manager.beginRound('LOBBY1', 1);
+      expect(lobby.consensusCountdown).toBeUndefined();
+      manager.cleanupLobby('LOBBY1');
+      expect(vi.getTimerCount()).toBe(0);
+
+      const lobby2 = discussion(undefined, { autoAdvance: true });
+      const h = makeDeps(lobby2);
+      h.manager.evaluateDiscussion('LOBBY1');
+      expect(vi.getTimerCount()).toBe(1);
+      h.manager.cleanupLobby('LOBBY1');
+      expect(vi.getTimerCount()).toBe(0);
+      expect(lobby2.consensusCountdown).toBeUndefined();
+    });
+
+    it('handlePhaseChanged away from discussion clears the countdown', () => {
+      vi.useFakeTimers();
+      const lobby = discussion(undefined, { autoAdvance: true });
+      const { manager } = makeDeps(lobby);
+      manager.evaluateDiscussion('LOBBY1');
+      manager.handlePhaseChanged({ lobbyId: 'LOBBY1', newPhase: 'next_level' });
+      expect(vi.getTimerCount()).toBe(0);
+      expect(lobby.consensusCountdown).toBeUndefined();
+    });
+  });
+
+  describe('advanceNow', () => {
+    it('false without agreement, nothing closed', () => {
+      const lobby = discussion({ dev1: 5, dev2: 8, qa: 5 });
+      const { manager } = makeDeps(lobby);
+      expect(manager.advanceNow('LOBBY1')).toBe(false);
+      expect(lobby.gamePhase).toBe('discussion');
+      expect(lobby.completedTickets).toHaveLength(0);
+    });
+
+    it('true with agreement: countdown cleared, closed with agreedScore', () => {
+      vi.useFakeTimers();
+      const lobby = discussion(undefined, { autoAdvance: true });
+      const { manager } = makeDeps(lobby);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(manager.advanceNow('LOBBY1')).toBe(true);
+      expect(lobby.completedTickets[0].storyPoints).toBe(5);
+      expect(lobby.gamePhase).toBe('next_level');
+      expect(vi.getTimerCount()).toBe(0);
+    });
+  });
+
+  describe('hostFinalize', () => {
+    it('not_in_discussion, not_host, invalid_estimate, not_on_deck', () => {
+      const lobby = discussion({ dev1: 5, dev2: 8, qa: 5 });
+      const { manager } = makeDeps(lobby);
+      expect(manager.hostFinalize('LOBBY1', 'dev1', 5)).toEqual({ ok: false, reason: 'not_host' });
+      expect(manager.hostFinalize('LOBBY1', 'qa', 3)).toEqual({ ok: false, reason: 'invalid_estimate' });
+      const q = discussion({ dev1: '?', dev2: '?', qa: '?' });
+      const h = makeDeps(q);
+      expect(h.manager.hostFinalize('LOBBY1', 'qa', 7)).toEqual({ ok: false, reason: 'not_on_deck' });
+      q.gamePhase = 'battle';
+      expect(h.manager.hostFinalize('LOBBY1', 'qa', 3)).toEqual({ ok: false, reason: 'not_in_discussion' });
+    });
+
+    it('closes with a voted number and reason host_finalized', () => {
+      const lobby = discussion({ dev1: 5, dev2: 8, qa: 5 });
+      const { emitSpy, manager } = makeDeps(lobby);
+      expect(manager.hostFinalize('LOBBY1', 'qa', 8)).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(8);
+      expect(emitSpy.mock.calls.find(c => c[0] === 'estimation:discussion_ended')?.[1])
+        .toMatchObject({ reason: 'host_finalized', finalEstimate: 8 });
+    });
+
+    it('all question marks with spectator host finalizes', () => {
+      const lobby = discussion({ dev1: '?', dev2: '?', qa: '?', hostId: 'spec' });
+      const { emitSpy, manager } = makeDeps(lobby);
+      expect(manager.hostFinalize('LOBBY1', 'spec', 3)).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(3);
+      expect(lobby.gamePhase).toBe('next_level');
+      expect(emitSpy.mock.calls.find(c => c[0] === 'estimation:discussion_ended')?.[1])
+        .toMatchObject({ reason: 'host_finalized', finalEstimate: 3 });
+    });
+  });
+});

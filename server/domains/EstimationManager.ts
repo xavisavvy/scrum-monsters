@@ -81,7 +81,19 @@ interface RoundState {
   votingTimeout?: ReturnType<typeof setTimeout>;
   /** D-18: one queued completion recheck per lobby (T-53-22). */
   recheckQueued?: boolean;
+  /** Discussion consensus countdown tick (auto-advance). Guarded by roundId. */
+  consensusCountdown?: ReturnType<typeof setInterval>;
+  /** D-16: ids of non-spectator players present at reveal (membership only, not votes, D-02). */
+  revealRoster?: Set<string>;
 }
+
+export type DiscussionVoteResult =
+  | { ok: true; lobby: Lobby }
+  | { ok: false; reason: 'not_in_discussion' | 'spectator' | 'invalid_score' | 'unchanged' | 'joined_mid_ticket' };
+
+export type HostFinalizeResult =
+  | { ok: true }
+  | { ok: false; reason: 'not_in_discussion' | 'not_host' | 'invalid_estimate' | 'not_on_deck' };
 
 export interface TeamScoresResult {
   teamScores: TeamScores;
@@ -148,15 +160,21 @@ export interface DiscussionAgreement {
  * side effects). Team existence comes from lobby.teams membership; "?" votes
  * never count toward a team's agreement.
  */
-export function computeDiscussionAgreement(lobby: Lobby): DiscussionAgreement {
-  const { teamScores, teamConsensus } = computeTeamScores(lobby);
+export function computeDiscussionAgreement(lobby: Lobby, roster?: ReadonlySet<string>): DiscussionAgreement {
+  // D-16: with a roster, players who joined after the reveal neither vote nor make a team exist.
+  const players = roster ? lobby.players.filter(p => roster.has(p.id)) : lobby.players;
+  const { teamScores, teamConsensus } = computeTeamScores(roster ? { ...lobby, players } : lobby);
   const devScoreValues = Object.values(teamScores.developers).filter((s): s is number => typeof s === 'number');
   const qaScoreValues = Object.values(teamScores.qa).filter((s): s is number => typeof s === 'number');
   const devConsensus = teamConsensus.developers.hasConsensus;
   const qaConsensus = teamConsensus.qa.hasConsensus;
 
-  const devTeamExists = lobby.teams.developers.length > 0;
-  const qaTeamExists = lobby.teams.qa.length > 0;
+  const devTeamExists = roster
+    ? players.some(p => p.team === 'developers')
+    : lobby.teams.developers.length > 0;
+  const qaTeamExists = roster
+    ? players.some(p => p.team === 'qa')
+    : lobby.teams.qa.length > 0;
 
   let teamsAgree = false;
   if (devTeamExists && qaTeamExists) {
@@ -196,6 +214,8 @@ export class EstimationManager {
     const state = this.rounds.get(lobbyId) ?? { roundId: 0, ticketId: undefined };
     if (state.votingTimeout) clearTimeout(state.votingTimeout);
     state.votingTimeout = undefined;
+    this.clearCountdownHandle(state);
+    state.revealRoster = undefined;
     state.roundId += 1;
     state.ticketId = lobby.currentTicket.id;
     this.rounds.set(lobbyId, state);
@@ -243,7 +263,7 @@ export class EstimationManager {
     const devTeamExists = lobby.teams.developers.length > 0;
     const qaTeamExists = lobby.teams.qa.length > 0;
 
-    lobby.consensusCountdown = undefined;
+    this.clearCountdown(lobbyId);
 
     const completedTicket: CompletedTicket = {
       id: lobby.currentTicket.id,
@@ -292,6 +312,132 @@ export class EstimationManager {
     return true;
   }
 
+
+  private clearCountdownHandle(state: RoundState): void {
+    if (state.consensusCountdown) clearInterval(state.consensusCountdown);
+    state.consensusCountdown = undefined;
+  }
+
+  /** Stops the auto-advance tick and drops lobby.consensusCountdown. */
+  private clearCountdown(lobbyId: string): void {
+    const state = this.rounds.get(lobbyId);
+    if (state) this.clearCountdownHandle(state);
+    const lobby = this.deps.getLobby(lobbyId);
+    if (lobby) lobby.consensusCountdown = undefined;
+  }
+
+  /**
+   * Discussion re-vote (ported from GameState.updateDiscussionVote). Writes only
+   * player.currentScore / hasSubmittedScore (D-02). D-16: a player who is not on
+   * the reveal roster cannot vote until the next ticket.
+   */
+  updateDiscussionVote(playerId: string, score: number | '?'): DiscussionVoteResult {
+    const lobby = this.deps.getPlayerLobby(playerId);
+    if (!lobby || lobby.gamePhase !== 'discussion') return { ok: false, reason: 'not_in_discussion' };
+
+    const player = lobby.players.find(p => p.id === playerId);
+    if (!player || player.team === 'spectators') return { ok: false, reason: 'spectator' };
+
+    const roster = this.rounds.get(lobby.id)?.revealRoster;
+    if (roster && !roster.has(playerId)) return { ok: false, reason: 'joined_mid_ticket' };
+
+    if (!isValidEstimationScore(score, lobby.estimationSettings)) {
+      gameLogger.warn({ playerId, lobbyId: lobby.id, score }, 'Rejected out-of-scale update_discussion_vote');
+      return { ok: false, reason: 'invalid_score' };
+    }
+    if (player.currentScore === score) return { ok: false, reason: 'unchanged' };
+
+    player.currentScore = score;
+    player.hasSubmittedScore = true;
+    return { ok: true, lobby };
+  }
+
+  /**
+   * Re-evaluates agreement after a discussion vote (side effects of the former
+   * checkDiscussionConsensus): starts the auto-advance countdown when the teams
+   * agree and autoAdvance is on (D-20 gate), clears it when consensus is lost.
+   */
+  evaluateDiscussion(lobbyId: string): DiscussionAgreement | null {
+    const lobby = this.deps.getLobby(lobbyId);
+    if (!lobby || lobby.gamePhase !== 'discussion') return null;
+    const state = this.rounds.get(lobbyId);
+    const agreement = computeDiscussionAgreement(lobby, state?.revealRoster);
+
+    if (agreement.teamsAgree && lobby.boss && lobby.currentTicket && lobby.estimationSettings?.autoAdvance) {
+      if (!lobby.consensusCountdown?.isActive) {
+        const countdownSeconds = lobby.consensusSettings?.countdownSeconds || 5;
+        lobby.consensusCountdown = { isActive: true, remainingSeconds: countdownSeconds, startedAt: this.now() };
+        this.startCountdown(lobbyId);
+      }
+      return agreement;
+    }
+
+    if (lobby.consensusCountdown?.isActive && !agreement.teamsAgree) {
+      this.clearCountdown(lobbyId);
+    }
+    return agreement;
+  }
+
+  private startCountdown(lobbyId: string): void {
+    const state = this.rounds.get(lobbyId) ?? { roundId: 0, ticketId: undefined };
+    this.rounds.set(lobbyId, state);
+    this.clearCountdownHandle(state);
+    const { roundId } = state;
+
+    state.consensusCountdown = setInterval(() => {
+      const current = this.rounds.get(lobbyId);
+      const lobby = this.deps.getLobby(lobbyId);
+      if (!current || current.roundId !== roundId || !lobby || lobby.gamePhase !== 'discussion'
+        || !lobby.consensusCountdown?.isActive) {
+        if (current && current.roundId === roundId) this.clearCountdownHandle(current);
+        return;
+      }
+      const totalMs = (lobby.consensusSettings?.countdownSeconds || 5) * 1000;
+      const remainingMs = totalMs - (this.now() - lobby.consensusCountdown.startedAt);
+      lobby.consensusCountdown.remainingSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+      if (remainingMs <= 0) {
+        this.clearCountdownHandle(current);
+        this.closeTicket(lobbyId);
+      }
+    }, 100);
+  }
+
+  /** Advance Now (ported from GameState.manualAdvancePhase): only with an agreed estimate. */
+  advanceNow(lobbyId: string): boolean {
+    const lobby = this.deps.getLobby(lobbyId);
+    if (!lobby || lobby.gamePhase !== 'discussion') return false;
+    const agreement = this.evaluateDiscussion(lobbyId);
+    if (agreement?.agreedScore === undefined) return false;
+    this.clearCountdown(lobbyId);
+    return this.closeTicket(lobbyId);
+  }
+
+  /**
+   * Host override (ported from GameState.hostFinalizeEstimate, T-53-26): close with one
+   * of the voted numbers, or any deck value when nobody voted a number (ESTM-05).
+   */
+  hostFinalize(lobbyId: string, playerId: string, estimate: number): HostFinalizeResult {
+    const lobby = this.deps.getLobby(lobbyId);
+    if (!lobby || lobby.gamePhase !== 'discussion') return { ok: false, reason: 'not_in_discussion' };
+    if (lobby.hostId !== playerId) return { ok: false, reason: 'not_host' };
+
+    const votedNumbers = lobby.players
+      .filter(p => p.team === 'developers' || p.team === 'qa')
+      .map(p => p.currentScore)
+      .filter((score): score is number => typeof score === 'number');
+    if (votedNumbers.length > 0) {
+      if (typeof estimate !== 'number' || !votedNumbers.includes(estimate)) {
+        return { ok: false, reason: 'invalid_estimate' };
+      }
+    } else if (typeof estimate !== 'number' || !isValidEstimationScore(estimate, lobby.estimationSettings)) {
+      return { ok: false, reason: 'not_on_deck' };
+    }
+
+    this.clearCountdown(lobbyId);
+    this.closeTicket(lobbyId, estimate);
+    return { ok: true };
+  }
+
   /** Arms the timeout; the length is read here only (D-13). Returns the length in ms. */
   private armVotingTimeout(lobby: Lobby, state: RoundState): number {
     const ms = getVotingTimeoutMs(lobby.timerSettings);
@@ -336,6 +482,7 @@ export class EstimationManager {
 
   /** Leaving 'battle' ends the round's timer. */
   handlePhaseChanged(payload: { lobbyId: string; newPhase: GamePhase }): void {
+    if (payload.newPhase !== 'discussion') this.clearCountdown(payload.lobbyId);
     if (payload.newPhase === 'battle') return;
     this.clearVotingTimeout(payload.lobbyId);
     const lobby = this.deps.getLobby(payload.lobbyId);
@@ -345,6 +492,7 @@ export class EstimationManager {
   /** Clears every handle and drops the lobby's round state. */
   cleanupLobby(lobbyId: string): void {
     this.clearVotingTimeout(lobbyId);
+    this.clearCountdown(lobbyId);
     this.rounds.delete(lobbyId);
   }
 
@@ -375,6 +523,9 @@ export class EstimationManager {
     // Phase moves before any wire emit so a throwing emitter can never leave
     // the lobby stuck in battle/reveal.
     lobby.gamePhase = 'discussion';
+    const revealState = this.rounds.get(lobbyId) ?? { roundId: 0, ticketId: lobby.currentTicket?.id };
+    revealState.revealRoster = new Set(lobby.players.filter(p => p.team !== 'spectators').map(p => p.id));
+    this.rounds.set(lobbyId, revealState);
 
     if (roundConsensus && lobby.currentTicket) {
       this.deps.eventBus.emit('estimation:full_consensus_reached', {
