@@ -462,6 +462,7 @@ describe('estimation round handlers (53-01)', () => {
   type Stubs = {
     deps: EstimationHandlerDeps;
     gs: Record<string, ReturnType<typeof vi.fn>>;
+    em: Record<string, ReturnType<typeof vi.fn>>;
     sm: Record<string, ReturnType<typeof vi.fn>>;
     bus: ReturnType<typeof vi.fn>;
     fine: ReturnType<typeof vi.fn>;
@@ -474,8 +475,10 @@ describe('estimation round handlers (53-01)', () => {
       startBattle: vi.fn(),
       initializeCombatForCurrentTicket: vi.fn(),
       submitScore: vi.fn(),
-      revealScores: vi.fn(),
-      forceRevealScores: vi.fn(),
+    };
+    const em = {
+      revealRound: vi.fn(),
+      forceReveal: vi.fn(() => ({ ok: true })),
     };
     const sm = {
       getPlayerLobby: vi.fn(() => lobby),
@@ -486,12 +489,13 @@ describe('estimation round handlers (53-01)', () => {
     const fine = vi.fn();
     const deps = {
       gameState: gs,
+      estimationManager: em,
       sessionManager: sm,
       eventBus: { emit: bus },
       emitFineGrained: fine,
       io: { to: vi.fn(() => ({ emit: roomEmit })) },
     } as unknown as EstimationHandlerDeps;
-    return { deps, gs, sm, bus, fine, roomEmit };
+    return { deps, gs, em, sm, bus, fine, roomEmit };
   }
 
   function makeLobby(over: Record<string, unknown> = {}): Lobby {
@@ -608,37 +612,33 @@ describe('estimation round handlers (53-01)', () => {
   });
 
   describe('handleForceReveal', () => {
-    const result = (lobby: Lobby) => ({
-      lobby: { ...lobby, gamePhase: 'discussion' },
-      teamScores: { developers: [{ playerId: 'host', score: 3 }], qa: [{ playerId: 'p2', score: 5 }] },
-      teamConsensus: { developers: { hasConsensus: false }, qa: { hasConsensus: false } },
-    });
-
     it('does nothing without a playerId', () => {
       const s = makeDeps(makeLobby());
       handleForceReveal(sockFor().socket as never, s.deps);
-      expect(s.gs.forceRevealScores).not.toHaveBeenCalled();
+      expect(s.em.forceReveal).not.toHaveBeenCalled();
     });
 
-    it('emits nothing when the reveal is refused', () => {
+    it('asks the manager with the socket player and emits nothing on success', () => {
+      const m = sockFor('host');
       const s = makeDeps(makeLobby());
-      s.gs.forceRevealScores.mockReturnValue(null);
-      handleForceReveal(sockFor('host').socket as never, s.deps);
+      handleForceReveal(m.socket as never, s.deps);
+      expect(s.em.forceReveal).toHaveBeenCalledWith('host');
+      expect(m.emitted).toEqual([]);
       expect(s.fine).not.toHaveBeenCalled();
       expect(s.bus).not.toHaveBeenCalled();
     });
 
-    it('reveals per team (developers then qa) then announces the phase change', () => {
-      const lobby = makeLobby();
-      const s = makeDeps(lobby);
-      s.gs.forceRevealScores.mockReturnValue(result(lobby));
-      handleForceReveal(sockFor('host').socket as never, s.deps);
-      expect(s.fine.mock.calls.map(c => [c[1], (c[2] as { team: string }).team])).toEqual([
-        ['estimation:votes_revealed', 'developers'],
-        ['estimation:votes_revealed', 'qa'],
-      ]);
-      expect(s.bus).toHaveBeenCalledWith('session:phase_changed', { lobbyId: 'L1', oldPhase: 'battle', newPhase: 'discussion' });
-      expect(order(s.fine)).toBeLessThan(order(s.bus));
+    it.each([
+      ['not_in_lobby', 'Not in a lobby'],
+      ['not_in_battle', 'Votes can only be revealed during voting.'],
+      ['not_host', 'Only the host can reveal the votes.'],
+      ['no_votes', 'Nobody has voted yet. Wait for at least one vote.'],
+    ])('answers a %s rejection with a game_error', (reason, message) => {
+      const m = sockFor('host');
+      const s = makeDeps(makeLobby());
+      s.em.forceReveal.mockReturnValue({ ok: false, reason });
+      handleForceReveal(m.socket as never, s.deps);
+      expect(m.emitted).toEqual([{ event: 'game_error', data: { message } }]);
     });
   });
 
@@ -650,7 +650,7 @@ describe('estimation round handlers (53-01)', () => {
       handleSubmitScore(sockFor('p2').socket as never, { score: 5 }, s.deps);
       expect(s.sm.recordPlayerActivity).toHaveBeenCalledWith('p2');
       expect(s.gs.submitScore).toHaveBeenCalledWith('p2', 5);
-      expect(s.gs.revealScores).not.toHaveBeenCalled();
+      expect(s.em.revealRound).not.toHaveBeenCalled();
     });
 
     it('does nothing without a playerId', () => {
@@ -659,19 +659,14 @@ describe('estimation round handlers (53-01)', () => {
       expect(s.gs.submitScore).not.toHaveBeenCalled();
     });
 
-    it('runs the reveal cascade when the last vote moves the phase to reveal', () => {
+    it('hands the reveal to the manager when the last vote moves the phase to reveal', () => {
       const lobby = makeLobby({ gamePhase: 'reveal' });
       const s = makeDeps(lobby);
       s.gs.submitScore.mockReturnValue(lobby);
-      s.gs.revealScores.mockReturnValue({
-        lobby: { ...lobby, gamePhase: 'discussion' },
-        teamScores: { developers: [], qa: [] },
-        teamConsensus: { developers: { hasConsensus: false }, qa: { hasConsensus: false } },
-      });
       handleSubmitScore(sockFor('p2').socket as never, { score: '?' }, s.deps);
-      expect(s.gs.revealScores).toHaveBeenCalledWith('L1');
-      expect(s.fine.mock.calls.map(c => (c[2] as { team: string }).team)).toEqual(['developers', 'qa']);
-      expect(s.bus).toHaveBeenCalledWith('session:phase_changed', { lobbyId: 'L1', oldPhase: 'battle', newPhase: 'discussion' });
+      expect(s.em.revealRound).toHaveBeenCalledWith('L1', 'votes_complete');
+      expect(s.fine).not.toHaveBeenCalled();
+      expect(s.bus).not.toHaveBeenCalled();
     });
   });
 });

@@ -24,6 +24,7 @@ import type { SessionManager } from './domains/SessionManager.js';
 import type { ProgressionManager } from './domains/ProgressionManager.js';
 import type { ClassMasteryManager } from './domains/ClassMasteryManager.js';
 import type { CombatManager } from './domains/CombatManager.js';
+import type { EstimationManager } from './domains/EstimationManager.js';
 import type { ScopedEventBus } from './events/index.js';
 import { findNextLevelTicket } from './ticketProgression.js';
 
@@ -430,7 +431,8 @@ export function handleReviveStart(
 // ---------------------------------------------------------------------------
 
 export interface EstimationHandlerDeps {
-  gameState: Pick<GameStateManager, 'startBattle' | 'initializeCombatForCurrentTicket' | 'submitScore' | 'revealScores' | 'forceRevealScores'>;
+  gameState: Pick<GameStateManager, 'startBattle' | 'initializeCombatForCurrentTicket' | 'submitScore'>;
+  estimationManager: Pick<EstimationManager, 'revealRound' | 'forceReveal'>;
   sessionManager: Pick<SessionManager, 'getPlayerLobby' | 'getLobby' | 'recordPlayerActivity'>;
   eventBus: Pick<ScopedEventBus, 'emit'>;
   emitFineGrained: (lobbyId: string, event: keyof ServerToClientEvents, data: Record<string, unknown>) => void;
@@ -521,59 +523,10 @@ export function handleSubmitScore(socket: AppSocket, data: { score: number | '?'
   // the lobby (vote indicators) and the domain managers react to it.
   const lobby = deps.gameState.submitScore(playerId, score);
   if (lobby) {
-    // Check if all scores submitted and reveal
+    // All votes in: submitScore moved the lobby to 'reveal'. The manager owns
+    // the rest of the reveal (consensus, wire cascade, battle -> discussion).
     if (lobby.gamePhase === 'reveal') {
-      const result = deps.gameState.revealScores(lobby.id);
-      if (result) {
-        const { lobby: updatedLobby, teamScores, teamConsensus } = result;
-        // Phase 45-03: legacy `scores_revealed` emit removed (no client listener).
-        // Fine-grained estimation:votes_revealed per team below is canonical.
-        // The client handler mirrors each player's currentScore into BOTH
-        // players[] and teams[*]; Discussion.tsx renders the vote grid from
-        // teams.developers/qa, so that mirror is what makes votes appear.
-        if (updatedLobby.teams.developers.length > 0) {
-          deps.emitFineGrained(lobby.id, 'estimation:votes_revealed', {
-            votes: teamScores.developers,
-            team: 'developers',
-          });
-        }
-        if (updatedLobby.teams.qa.length > 0) {
-          deps.emitFineGrained(lobby.id, 'estimation:votes_revealed', {
-            votes: teamScores.qa,
-            team: 'qa',
-          });
-        }
-        // Phase 42-02b row #8: lobby_updated -> session:phase_changed.
-        // revealScores() already advanced the phase to 'discussion', so this
-        // emits a single battle->discussion transition (votes_revealed above
-        // carries the per-player scores).
-        deps.eventBus.emit('session:phase_changed', {
-          lobbyId: lobby.id,
-          oldPhase: 'battle',
-          newPhase: updatedLobby.gamePhase,
-        });
-
-        // Check if teams agreed using same logic as gameState
-        const devTeamExists = updatedLobby.teams.developers.length > 0;
-        const qaTeamExists = updatedLobby.teams.qa.length > 0;
-
-        let teamsAgree = false;
-        if (devTeamExists && qaTeamExists) {
-          teamsAgree = teamConsensus.developers.hasConsensus &&
-                      teamConsensus.qa.hasConsensus &&
-                      teamConsensus.developers.score === teamConsensus.qa.score;
-        } else if (devTeamExists && !qaTeamExists) {
-          teamsAgree = teamConsensus.developers.hasConsensus;
-        } else if (!devTeamExists && qaTeamExists) {
-          teamsAgree = teamConsensus.qa.hasConsensus;
-        }
-
-        if (teamsAgree && updatedLobby.boss?.defeated) {
-          // Phase 45-03: legacy `boss_defeated` emit removed (no client listener).
-          // combat:boss_defeated fires from CombatManager + session:phase_changed
-          // covers the battle→victory transition.
-        }
-      }
+      deps.estimationManager.revealRound(lobby.id, 'votes_complete');
     }
   }
 }
@@ -608,7 +561,7 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
     lobby.currentTicket = nextTicket;
     lobby.gamePhase = 'battle';
     // Restart the round clock: the consensus ultimate scales with how fast
-    // this ticket was voted on (deps.gameState.revealScores sends it along).
+    // this ticket was voted on (EstimationManager.revealRound sends it along).
     lobby.votingStartedAt = Date.now();
 
     // Reset combat state. lobby.boss was already recreated for this ticket in
@@ -644,52 +597,21 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
   }
 }
 
-/** force_reveal: host reveals votes before everyone has voted. */
+/** Player-facing text for each force_reveal rejection (D-23). */
+const FORCE_REVEAL_REJECTIONS = {
+  not_in_lobby: 'Not in a lobby',
+  not_in_battle: 'Votes can only be revealed during voting.',
+  not_host: 'Only the host can reveal the votes.',
+  no_votes: 'Nobody has voted yet. Wait for at least one vote.',
+} as const;
+
+/** force_reveal: host reveals votes before everyone has voted (at least one vote needed). */
 export function handleForceReveal(socket: AppSocket, deps: EstimationHandlerDeps): void {
   const playerId = socket.data.playerId;
   if (!playerId) return;
 
-  const result = deps.gameState.forceRevealScores(playerId);
-  if (result) {
-    const { lobby: updatedLobby, teamScores, teamConsensus } = result;
-    // Emit per-team estimation:votes_revealed here so the Discussion screen
-    // receives per-player scores when the host uses force-reveal.
-    if (updatedLobby.teams.developers.length > 0) {
-      deps.emitFineGrained(updatedLobby.id, 'estimation:votes_revealed', {
-        votes: teamScores.developers,
-        team: 'developers',
-      });
-    }
-    if (updatedLobby.teams.qa.length > 0) {
-      deps.emitFineGrained(updatedLobby.id, 'estimation:votes_revealed', {
-        votes: teamScores.qa,
-        team: 'qa',
-      });
-    }
-    deps.eventBus.emit('session:phase_changed', {
-      lobbyId: updatedLobby.id,
-      oldPhase: 'battle',
-      newPhase: updatedLobby.gamePhase,
-    });
-    
-    // Check if teams agreed using same logic as gameState
-    const devTeamExists = updatedLobby.teams.developers.length > 0;
-    const qaTeamExists = updatedLobby.teams.qa.length > 0;
-    
-    let teamsAgree = false;
-    if (devTeamExists && qaTeamExists) {
-      teamsAgree = teamConsensus.developers.hasConsensus && 
-                  teamConsensus.qa.hasConsensus &&
-                  teamConsensus.developers.score === teamConsensus.qa.score;
-    } else if (devTeamExists && !qaTeamExists) {
-      teamsAgree = teamConsensus.developers.hasConsensus;
-    } else if (!devTeamExists && qaTeamExists) {
-      teamsAgree = teamConsensus.qa.hasConsensus;
-    }
-    
-    if (teamsAgree && updatedLobby.boss?.defeated) {
-      // Phase 45-03: legacy `boss_defeated` emit removed (no client listener).
-      // combat:boss_defeated + session:phase_changed cover the transition.
-    }
+  const result = deps.estimationManager.forceReveal(playerId);
+  if (!result.ok) {
+    socket.emit('game_error', { message: FORCE_REVEAL_REJECTIONS[result.reason] });
   }
 }

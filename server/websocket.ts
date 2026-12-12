@@ -19,6 +19,7 @@ import {
   itemManager,
   registerPlayerUserId,
   eventBus,
+  estimationManager,
   initializeClientEventEmitter,
   getClientEventEmitter,
   LobbyNotFoundError,
@@ -367,7 +368,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       disconnectReasons,
     };
 
-    const estimationDeps: EstimationHandlerDeps = { gameState, sessionManager, eventBus, emitFineGrained, io };
+    const estimationDeps: EstimationHandlerDeps = { gameState, estimationManager, sessionManager, eventBus, emitFineGrained, io };
 
     on('create_lobby', (data) => { handleCreateLobby(socket, data, handlerDeps); });
 
@@ -1122,7 +1123,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
           // to 'discussion') — matching submit_score / force_reveal and avoiding
           // a transient 'reveal' interstitial flashing over the result screen.
           if (lobby.gamePhase === 'reveal') {
-            const revealResult = gameState.revealScores(lobby.id);
+            const revealResult = estimationManager.revealRound(lobby.id, 'host_force');
             if (revealResult) {
               const { lobby: updatedLobby, teamScores } = revealResult;
               if (updatedLobby.teams.developers.length > 0) {

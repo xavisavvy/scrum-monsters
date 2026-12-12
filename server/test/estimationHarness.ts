@@ -19,6 +19,7 @@ import type { Lobby, TeamType, TimerSettings, EstimationSettings } from '../../s
 import { gameState } from '../gameState';
 import {
   combatManager,
+  estimationManager,
   eventBus,
   getClientEventEmitter,
   initializeClientEventEmitter,
@@ -64,6 +65,7 @@ initializeClientEventEmitter(fakeIo);
 export function buildEstimationDeps(): EstimationHandlerDeps {
   return {
     gameState,
+    estimationManager,
     sessionManager,
     eventBus,
     emitFineGrained: (lobbyId, event, data) => {

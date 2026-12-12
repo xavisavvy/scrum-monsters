@@ -1,15 +1,15 @@
-import { Lobby, Player, Boss, JiraTicket, CompletedTicket, TeamType, AvatarClass, TeamScores, TeamConsensus, TimerState, ReconnectToken, DisconnectedPlayer, LobbySync, ReconnectResponse, RingAttack, RingAttackProjectile, isValidEstimationScore } from '../shared/gameEvents.js';
+import { Lobby, Player, Boss, JiraTicket, CompletedTicket, TeamType, AvatarClass, TeamScores, TeamConsensus, ReconnectToken, DisconnectedPlayer, LobbySync, ReconnectResponse, RingAttack, RingAttackProjectile, isValidEstimationScore } from '../shared/gameEvents.js';
 import { TeamStatsManager } from './teamStatsManager.js';
 import { createHmac, randomBytes, randomInt } from 'crypto';
 import { cacheLobby, deleteCachedLobby, deletePlayerSession, isRedisConnected } from './redis.js';
 import { gameLogger } from './logger.js';
-import { recordRoundConsensus, recordVote, recordVotingComplete } from './metrics.js';
+import { recordVote, recordVotingComplete } from './metrics.js';
 import type { Server as SocketIOServer } from 'socket.io';
 
 // Phase 42-02b: emit fine-grained session:phase_changed via the shared eventBus
 // when the voting timeout safety net auto-advances battle->reveal. Avoids the
 // retired lobby_updated full-state push.
-import { eventBus, getClientEventEmitter, BOSS_BEHAVIORS, combatManager } from './domains/index.js';
+import { eventBus, estimationManager, BOSS_BEHAVIORS, combatManager } from './domains/index.js';
 
 
 const LOBBY_CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -33,7 +33,6 @@ export class GameStateManager {
   private lobbies: Map<string, Lobby> = new Map();
   private playerToLobby: Map<string, string> = new Map();
   private playerPerformanceMap: Map<string, Map<string, { estimationTime: number; score: number | '?'; team: TeamType }>> = new Map();
-  private timerIntervals = new Map<string, NodeJS.Timeout>();
   private consensusCountdownIntervals = new Map<string, NodeJS.Timeout>();
   private votingTimeouts = new Map<string, NodeJS.Timeout>(); // Store voting timeouts separately
   private modifierIntervals = new Map<string, NodeJS.Timeout>(); // Track modifier intervals per lobby
@@ -799,18 +798,6 @@ export class GameStateManager {
     return lobby;
   }
 
-  forceRevealScores(playerId: string): { lobby: Lobby; teamScores: TeamScores; teamConsensus: TeamConsensus } | null {
-    const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby || lobby.gamePhase !== 'battle') return null;
-
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null;
-
-    // Force reveal by changing phase to reveal
-    lobby.gamePhase = 'reveal';
-    return this.revealScores(lobby.id);
-  }
-
   attackPlayer(attackerId: string, targetId: string, _damage: number): { lobby: Lobby; targetHealth: number; gameOver?: boolean; modifier?: number } | null {
     const lobby = this.getLobbyByPlayerId(attackerId);
     if (!lobby || lobby.gamePhase !== 'battle') return null;
@@ -1238,41 +1225,6 @@ export class GameStateManager {
     gameLogger.debug({ lobbyId }, 'Voting timeout started - 3 minutes until auto-advance');
   }
 
-  /**
-   * Shared reveal cascade for the auto-advance paths (3-minute voting timeout
-   * and host-timer expiry). Caller must have set lobby.gamePhase = 'reveal'
-   * first. Emits per-team estimation:votes_revealed (so the client populates
-   * the Discussion vote grid) then a SINGLE battle->discussion phase change —
-   * matching the submit_score / force_reveal paths, which avoids a transient
-   * 'reveal' interstitial flashing over the result screen. No-ops without IO.
-   */
-  private emitRevealCascade(lobbyId: string): void {
-    if (!this.io) return;
-    const revealResult = this.revealScores(lobbyId);
-    if (!revealResult) return;
-    const { lobby: revealedLobby, teamScores } = revealResult;
-    const emitter = getClientEventEmitter();
-    if (revealedLobby.teams.developers.length > 0) {
-      emitter.emitFineGrained(lobbyId, 'estimation:votes_revealed', {
-        votes: teamScores.developers,
-        team: 'developers',
-      });
-    }
-    if (revealedLobby.teams.qa.length > 0) {
-      emitter.emitFineGrained(lobbyId, 'estimation:votes_revealed', {
-        votes: teamScores.qa,
-        team: 'qa',
-      });
-    }
-    // Single battle->discussion transition (revealScores already advanced the
-    // phase to 'discussion'); the normal submit_score path emits the same.
-    eventBus.emit('session:phase_changed', {
-      lobbyId,
-      oldPhase: 'battle',
-      newPhase: 'discussion',
-    });
-  }
-
   // Handle voting timeout - force progression with available votes
   public handleVotingTimeout(lobbyId: string): void {
     const lobby = this.lobbies.get(lobbyId);
@@ -1286,11 +1238,10 @@ export class GameStateManager {
 
     // Force advancement if at least one person voted
     if (submittedPlayers.length > 0) {
-      lobby.gamePhase = 'reveal';
       this.votingTimeouts.delete(lobbyId);
       // Phase 45-03: legacy `voting_timeout` toast emit removed (no client
-      // listener). The reveal cascade below is the canonical signal.
-      this.emitRevealCascade(lobbyId);
+      // listener). The reveal cascade is the canonical signal.
+      estimationManager.revealRound(lobbyId, 'timeout');
       gameLogger.info({ voteCount: submittedPlayers.length }, 'Auto-advanced to reveal phase');
     } else {
       gameLogger.info('No votes submitted - keeping in battle phase');
@@ -1333,77 +1284,6 @@ export class GameStateManager {
     gameLogger.info({ lobbyId: lobby.id, message }, 'Voting progression forced');
 
     return { lobby, message };
-  }
-
-  revealScores(lobbyId: string): { lobby: Lobby; teamScores: TeamScores; teamConsensus: TeamConsensus } | null {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.gamePhase !== 'reveal') return null;
-
-    const teamScores = {
-      developers: {} as Record<string, number | '?'>,
-      qa: {} as Record<string, number | '?'>
-    };
-
-    // Separate scores by team
-    const developerPlayers = lobby.players.filter(p => p.team === 'developers' && p.currentScore !== undefined);
-    const qaPlayers = lobby.players.filter(p => p.team === 'qa' && p.currentScore !== undefined);
-    
-    developerPlayers.forEach(p => {
-      if (p.currentScore !== undefined) {
-        teamScores.developers[p.id] = p.currentScore;
-      }
-    });
-
-    qaPlayers.forEach(p => {
-      if (p.currentScore !== undefined) {
-        teamScores.qa[p.id] = p.currentScore;
-      }
-    });
-
-    // Check for consensus within each team (excluding "?" votes)
-    const devScoreValues = Object.values(teamScores.developers).filter(score => typeof score === 'number');
-    const qaScoreValues = Object.values(teamScores.qa).filter(score => typeof score === 'number');
-    
-    const devConsensus = devScoreValues.length > 0 && devScoreValues.every(score => score === devScoreValues[0]);
-    const qaConsensus = qaScoreValues.length > 0 && qaScoreValues.every(score => score === qaScoreValues[0]);
-
-    const teamConsensus = {
-      developers: { 
-        hasConsensus: devConsensus, 
-        score: devConsensus ? (devScoreValues[0] as number) : undefined 
-      },
-      qa: { 
-        hasConsensus: qaConsensus, 
-        score: qaConsensus ? (qaScoreValues[0] as number) : undefined 
-      }
-    };
-
-    // Consensus for the round: at least one team voted, and every team that
-    // voted agreed. A team with no number votes (absent or all "?") is skipped.
-    const devVoted = devScoreValues.length > 0;
-    const qaVoted = qaScoreValues.length > 0;
-    const roundConsensus =
-      (devVoted || qaVoted) && (!devVoted || devConsensus) && (!qaVoted || qaConsensus);
-    recordRoundConsensus(roundConsensus);
-
-    // Consensus rewards (XP bonus, class XP, consensus ultimate, stats, combat
-    // countdown) all hang off this domain event. EstimationManager used to be
-    // its only emitter, and live play never feeds it, so emit it here: every
-    // live reveal path (submit_score, force reveal, voting timeout) runs
-    // through revealScores exactly once per ticket.
-    if (roundConsensus && lobby.currentTicket) {
-      eventBus.emit('estimation:full_consensus_reached', {
-        lobbyId,
-        ticketId: lobby.currentTicket.id,
-        voterIds: [...developerPlayers, ...qaPlayers].map(p => p.id),
-        ...(lobby.votingStartedAt ? { votingStartedAt: lobby.votingStartedAt } : {}),
-      });
-    }
-
-    // Transition to discussion phase to allow players to see individual votes and update them
-    lobby.gamePhase = 'discussion';
-
-    return { lobby, teamScores, teamConsensus };
   }
 
   // New method to check consensus and advance from discussion phase
@@ -1649,7 +1529,7 @@ export class GameStateManager {
     lobby.completedTickets.push(completedTicket);
 
     // One item per player hangs off discussion_ended (consensus rewards fire
-    // earlier, from revealScores). Listeners run synchronously: one that
+    // earlier, from EstimationManager.revealRound). Listeners run synchronously: one that
     // throws must not stop the ticket closing.
     try {
       eventBus.emit('estimation:discussion_ended', {
@@ -1850,73 +1730,6 @@ export class GameStateManager {
 
   // Phase 50-02: startRevive, cancelRevive, tickRevive deleted here.
   // Revival now flows through CombatManager.startRevival/cancelRevival (Task 3).
-
-  // Timer management methods (updateTimerSettings/updateJiraSettings/updateEstimationSettings
-  // deleted in Phase 50-01 — now owned by SessionManager with host guard)
-  startTimer(lobbyId: string): { lobby: Lobby; timerState: TimerState } | null {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || !lobby.timerSettings?.enabled) return null;
-
-    // Clear any existing timer
-    this.clearTimer(lobbyId);
-
-    const durationMs = lobby.timerSettings.durationMinutes * 60 * 1000;
-    const timerState: TimerState = {
-      startedAt: Date.now(),
-      durationMs,
-      isActive: true
-    };
-
-    lobby.currentTimer = timerState;
-
-    // Set up auto-reveal timer
-    const timeoutId = setTimeout(() => {
-      this.autoRevealOnTimerExpiry(lobbyId);
-    }, durationMs);
-
-    this.timerIntervals.set(lobbyId, timeoutId);
-
-    return { lobby, timerState };
-  }
-
-  clearTimer(lobbyId: string): void {
-    const timeoutId = this.timerIntervals.get(lobbyId);
-    if (timeoutId) {
-      clearTimeout(timeoutId);
-      this.timerIntervals.delete(lobbyId);
-    }
-
-    const lobby = this.lobbies.get(lobbyId);
-    if (lobby) {
-      lobby.currentTimer = undefined;
-    }
-  }
-
-  private autoRevealOnTimerExpiry(lobbyId: string): void {
-    const lobby = this.lobbies.get(lobbyId);
-    if (!lobby || lobby.gamePhase !== 'battle') return;
-
-    // Force reveal phase if timer expires
-    lobby.gamePhase = 'reveal';
-    lobby.currentTimer = undefined;
-    this.timerIntervals.delete(lobbyId);
-    this.emitRevealCascade(lobbyId);
-  }
-
-  forceReveal(playerId: string): Lobby | null {
-    const lobby = this.getLobbyByPlayerId(playerId);
-    if (!lobby || lobby.gamePhase !== 'battle') return null;
-
-    const requester = lobby.players.find(p => p.id === playerId);
-    if (!requester?.isHost) return null;
-
-    // Clear any active timer
-    this.clearTimer(lobby.id);
-
-    // Force transition to reveal phase
-    lobby.gamePhase = 'reveal';
-    return lobby;
-  }
 }
 
 export const gameState = new GameStateManager();

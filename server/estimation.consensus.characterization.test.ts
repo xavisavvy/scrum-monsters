@@ -5,8 +5,8 @@
  * real singletons (see server/test/estimationHarness.ts) BEFORE the refactor.
  * Rules for later plans:
  *  - Every case here must keep passing after each plan.
- *  - A case written as `it.fails(...)` pins behavior that a later plan changes
- *    on purpose. The plan that owns the change flips `it.fails` to `it` in the
+ *  - A case written with vitest's fails modifier pins behavior that a later plan changes
+ *    on purpose. The plan that owns the change flips it to a plain `it` in the
  *    SAME commit as the fix. Never weaken an assertion to make it pass.
  *  - Dependencies change in one place: buildEstimationDeps() in the harness
  *    and the local `finalize()` helper below.
@@ -298,8 +298,8 @@ describe('combat after reveal (D-21)', () => {
 
   beforeEach(() => build({ autoAdvance: true }));
 
-  // flips in 53-05: reveal stops boss/minion/modifier loops (CombatManager.stopAttackLoops).
-  it.fails('stops boss, minion and modifier events once a split vote reveals (flips in 53-05)', () => {
+  // Fixed in 53-05: reveal stops boss/minion/modifier loops (CombatManager.stopAttackLoops).
+  it('stops boss, minion and modifier events once a split vote reveals', () => {
     vi.advanceTimersByTime(5000);
     submit('Host', 3);
     submit('Dev1', 5);
@@ -330,8 +330,8 @@ describe('combat after reveal (D-21)', () => {
 describe('force reveal with zero votes (D-23)', () => {
   beforeEach(() => build());
 
-  // flips in 53-05: force_reveal with nobody voted is rejected with a game_error.
-  it.fails('rejects the force reveal and stays in battle (flips in 53-05)', () => {
+  // Fixed in 53-05: force_reveal with nobody voted is rejected with a game_error.
+  it('rejects the force reveal and stays in battle', () => {
     const m = h.socketFor(h.hostId);
     handleForceReveal(m.socket as never, h.deps);
     expect(h.lobby.gamePhase).toBe('battle');

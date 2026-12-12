@@ -112,57 +112,16 @@ describe('GameState.checkDiscussionConsensus — autoAdvance gate (Phase 42-02a 
   });
 });
 
-describe('GameState.handleVotingTimeout — safety net unchanged (Phase 42-02a / FIX-05)', () => {
-  const createdLobbyIds: string[] = [];
-
-  afterEach(() => {
-    while (createdLobbyIds.length) {
-      const id = createdLobbyIds.pop();
-      if (id) clearLobby(id);
-    }
-  });
-
-  function buildBattleLobby(autoAdvance: boolean): Lobby {
-    const lobby = buildDiscussionLobby(autoAdvance);
-    lobby.gamePhase = 'battle';
-    return lobby;
-  }
-
-  it('advances the phase to reveal when autoAdvance=false (safety net fires)', () => {
-    const lobby = buildBattleLobby(false);
-    const id = injectLobby(lobby);
-    createdLobbyIds.push(id);
-
-    gs.handleVotingTimeout(id);
-
-    expect(gs.lobbies.get(id)?.gamePhase).toBe('reveal');
-  });
-
-  it('advances the phase to reveal when autoAdvance=true (safety net fires)', () => {
-    const lobby = buildBattleLobby(true);
-    const id = injectLobby(lobby);
-    createdLobbyIds.push(id);
-
-    gs.handleVotingTimeout(id);
-
-    expect(gs.lobbies.get(id)?.gamePhase).toBe('reveal');
-  });
-});
-
 /**
  * Phase 48-01 — MAINT-01 testability seam.
  *
  * Asserts that:
  *   1. GameStateManager is exported and constructable without starting watchdog timers.
  *   2. The default constructor (no opts) starts exactly two setInterval watchdogs.
- *   3. handleVotingTimeout is callable as a public method without `as any`.
  *
  * Key notes:
  *   - Tests use new GameStateManager(undefined, { startWatchdogs: false }) — no timer leaks.
  *   - Fake timers are scoped to this describe only; restored in afterEach.
- *   - handleVotingTimeout calls emitRevealCascade which checks this.io; when io is
- *     undefined (as in these tests), the cascade no-ops (RESEARCH Pitfall 6). The
- *     gamePhase mutation still fires — that is the assertion target.
  */
 describe('GameStateManager — MAINT-01 testability seam', () => {
   beforeEach(() => {
@@ -213,41 +172,6 @@ describe('GameStateManager — MAINT-01 testability seam', () => {
       vi.clearAllTimers();
       spy.mockRestore();
     }
-  });
-
-  it('handleVotingTimeout is callable as a public method without as any', () => {
-    const gs = new GameStateManager(undefined, { startWatchdogs: false });
-
-    // Phase 50-01: fixture migrated from gs.createLobby to sessionManager.createLobby
-    // + gs.syncPlayerToLobby (production pattern). gs.createLobby deleted in Task 4.
-    const eventBus = new ScopedEventBus();
-    const sessionManager = new SessionManager({ eventBus });
-    const lobby = sessionManager.createLobby('Host', 'Test Lobby');
-    // Sync the lobby into gs so getLobby/handleVotingTimeout can find it
-    gs.syncPlayerToLobby(lobby.hostId, lobby);
-
-    // Advance to battle phase and add a player with a submitted vote via the
-    // mutable lobby reference returned by getLobby (no `as any` on gs needed).
-    // io is undefined so emitRevealCascade will no-op (RESEARCH Pitfall 6) —
-    // the gamePhase mutation still fires, which is what we assert.
-    const lobbyRef = gs.getLobby(lobby.id)!;
-    lobbyRef.gamePhase = 'battle';
-    lobbyRef.players.push({
-      id: 'voter-1',
-      name: 'Voter',
-      team: 'developers',
-      isHost: false,
-      avatar: 'warrior',
-      avatarClass: 'warrior',
-      hasSubmittedScore: true,
-      currentScore: 5,
-      level: 1,
-    } as any);
-
-    // Call the public method directly — no `as any` on gs
-    gs.handleVotingTimeout(lobby.id);
-
-    expect(gs.getLobby(lobby.id)?.gamePhase).toBe('reveal');
   });
 });
 

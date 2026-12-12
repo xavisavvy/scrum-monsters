@@ -23,21 +23,13 @@ import { makeMockSocket } from './test/makeMockSocket';
 import { eventBus, sessionManager, progressionManager } from './domains/index.js';
 import type { Lobby } from '@shared/gameEvents';
 
-// emitRevealCascade needs the client emitter; the wire side is not under test.
-vi.mock('./domains/index.js', async (importOriginal) => {
-  const actual = await importOriginal() as Record<string, unknown>;
-  return {
-    ...actual,
-    getClientEventEmitter: vi.fn(() => ({ emitFineGrained: vi.fn() })),
-  };
-});
-
 const gs = gameState as unknown as {
-  io: unknown;
   lobbies: Map<string, Lobby>;
   votingTimeouts: Map<string, NodeJS.Timeout>;
   consensusCountdownIntervals: Map<string, NodeJS.Timeout>;
 };
+
+const sessionLobbies = (sessionManager as unknown as { lobbies: Map<string, Lobby> }).lobbies;
 
 const HOST = 'sl-host';
 const DEV = 'sl-dev';
@@ -81,7 +73,8 @@ function timeOutIntoDiscussion(opts: { devVote?: number | '?' } = {}): Lobby {
   gs.lobbies.set(lobby.id, lobby);
   gameState.syncPlayerToLobby(HOST, lobby);
   gameState.syncPlayerToLobby(DEV, lobby);
-  gs.io = {}; // emitRevealCascade no-ops without IO
+  // The manager reads lobbies through SessionManager; the wire emitter is not under test.
+  sessionLobbies.set(lobby.id, lobby);
   gameState.handleVotingTimeout(lobby.id);
   expect(lobby.gamePhase).toBe('discussion');
   return lobby;
@@ -104,7 +97,7 @@ afterEach(() => {
   if (timeout) clearTimeout(timeout);
   gs.votingTimeouts.delete(lobbyId);
   gs.lobbies.delete(lobbyId);
-  gs.io = undefined;
+  sessionLobbies.delete(lobbyId);
 });
 
 describe('discussion after a voting timeout with partial votes (UAT lead G7J5W0)', () => {
