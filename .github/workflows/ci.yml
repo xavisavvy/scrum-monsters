@@ -58,6 +58,9 @@ jobs:
       - name: Check for retired app name
         run: npm run lint:names
 
+      - name: Check estimation dead paths
+        run: npm run lint:estimation
+
   test:
     name: Test
     runs-on: '${{ fromJSON((github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == ''dependabot[bot]'' || github.actor == ''dependabot[bot]'') && ''["ubuntu-latest"]'' || ''["self-hosted", "Linux", "X64"]'') }}'

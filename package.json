@@ -38,6 +38,7 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "lint:names": "node scripts/ci/check-app-name.mjs",
+    "lint:estimation": "node scripts/ci/check-estimation-dead-paths.mjs",
     "db:push": "drizzle-kit push",
     "db:migrate:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
