@@ -314,8 +314,6 @@ export interface ClientToServerEvents {
   player_pos: (data: { x: number; y: number }) => void;
   attack_player: (data: { targetId: string; damage: number }) => void;
   revive_start: (data: { targetId: string }) => void;
-  revive_cancel: (data: { targetId: string }) => void;
-  revive_tick: (data: { targetId: string }) => void;
   heal_party: () => void;
   player_jump: (data: { isJumping: boolean }) => void;
   boss_damage_player: (data: { playerId: string; damage: number }) => void;
@@ -401,7 +399,6 @@ export interface ServerToClientEvents {
   quest_abandoned: (data: { lobby: Lobby }) => void;
   game_error: (data: { message: string; code?: string; tiedValues?: (number | "?")[] }) => void;
   host_transferred: (data: { oldHostId: string; newHostId: string; newHostName: string; reason: string }) => void;
-  timer_updated: (data: { timerState: TimerState | null }) => void;
   youtube_play_synced: (data: { videoId: string; url: string }) => void;
   youtube_stop_synced: () => void;
   players_pos: (data: { positions: Record<string, Position> }) => void;
@@ -539,17 +536,6 @@ export interface ServerToClientEvents {
     abilityId: string;
     durationMs: number;
     expiresAt: number;
-  }>) => void;
-
-  'ability:effect_applied': (data: Sequenced<{
-    playerId: string;
-    abilityId: string;
-    effectType: string;
-    targetIds: string[];
-    value: number;
-    buffType?: import('./abilityTypes').BuffType;
-    debuffType?: import('./abilityTypes').DebuffType;
-    durationMs?: number;
   }>) => void;
 
   // Combo events

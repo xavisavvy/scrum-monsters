@@ -710,8 +710,6 @@ export const ClientEventSchemas = {
   player_pos: PlayerPosPayloadSchema,
   attack_player: AttackPlayerPayloadSchema,
   revive_start: ReviveTargetPayloadSchema,
-  revive_cancel: ReviveTargetPayloadSchema,
-  revive_tick: ReviveTargetPayloadSchema,
   // heal_party carries no payload; the client emits it with no args, so the
   // wire value is `undefined`. Use the void schema (HealPartyPayloadSchema is
   // a strict empty-object that would reject `undefined`). (Security: M-2)

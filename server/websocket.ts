@@ -1459,15 +1459,9 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       handleReviveStart(socket, data, { sessionManager, combatManager });
     });
 
-    on('revive_cancel', ({ targetId: _targetId }: { targetId: string }) => {
-      const playerId = socket.data.playerId;
-      if (!playerId) return;
-      // Phase 50-02: CombatManager.cancelRevival emits combat:revival_cancelled internally
-      combatManager.cancelRevival(playerId, 'cancelled_by_reviver');
-    });
-
-    // revive_tick removed in Phase 50-02: CombatManager's internal setInterval
-    // per-session replaces the external keep-alive pattern (Pitfall 6 — no ack contract).
+    // revive_cancel and revive_tick were removed (v6.0 audit INT-4): no client
+    // ever sent them. CombatManager runs each revive channel on its own timer
+    // and cancels it on damage, downs, leaves and combat end.
 
     // Jumping state sync
     on('player_jump', ({ isJumping }: { isJumping: boolean }) => {
@@ -1653,9 +1647,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     });
 
     // Phase 45-05B: removed dead start_revival / cancel_revival handlers (both
-    // `as any`). Live revival flow uses revive_start / revive_cancel /
-    // revive_tick which are declared in ClientToServerEvents and bound earlier
-    // in this file.
+    // `as any`). The live revival flow is revive_start, bound earlier in this file.
 
     // Attack minion (player targeting spectator minion)
     on('attack_minion', (data: { minionPlayerId: string }) => {

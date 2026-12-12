@@ -448,18 +448,9 @@ export class ClientEventEmitter {
       });
     });
 
-    this.eventBus.on('ability:effect_applied', (payload) => {
-      this.emitToLobby(payload.lobbyId, 'ability:effect_applied', {
-        playerId: payload.playerId,
-        abilityId: payload.abilityId,
-        effectType: payload.effectType,
-        targetIds: payload.targetIds,
-        value: payload.value,
-        buffType: payload.buffType,
-        debuffType: payload.debuffType,
-        durationMs: payload.durationMs,
-      });
-    });
+    // ability:effect_applied is server-internal (the effect handler in
+    // domains/index.ts consumes it); no client listened, so it is no longer
+    // bridged (v6.0 audit INT-4). Clients see results via ability:used and combat:*.
 
     // =============================================================================
     // Combo Events
@@ -657,7 +648,6 @@ const _BRIDGE_COVERAGE = {
   'class_mastery:tier_up': true,
   'ability:used': true,
   'ability:cooldown_started': true,
-  'ability:effect_applied': true,
   'combo:triggered': true,
   'combo:consensus_ultimate': true,
   'item:awarded': true,
