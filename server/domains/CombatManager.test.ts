@@ -2130,6 +2130,182 @@ describe('CombatManager', () => {
       }
     );
   });
+
+  describe('Phase 54: crit (D-01/D-02)', () => {
+    const players = [
+      { id: 'ranger1', team: 'developers' as TeamType },
+      { id: 'warrior1', team: 'developers' as TeamType },
+    ];
+
+    function make(chance: number | undefined, rng: () => number = () => 0) {
+      const getCritChance = chance === undefined ? undefined : vi.fn(() => chance);
+      const cm = new CombatManager({ eventBus, getPlayerTeam, getPlayerClass, rng, getCritChance });
+      cm.initializeCombat('lobby1', players, 0);
+      const damaged: Array<Record<string, unknown>> = [];
+      eventBus.on('combat:boss_damaged', (p) => {
+        damaged.push(p as unknown as Record<string, unknown>);
+      });
+      return { cm, getCritChance, damaged };
+    }
+
+    it('crit chance 100 doubles a basic hit and flags isCrit', () => {
+      const { cm, damaged } = make(100);
+      const hpBefore = cm.getCombatState('lobby1')!.boss!.hp;
+      const result = cm.applyBasicDamageToBoss('lobby1', 'ranger1');
+      expect(result.damage).toBe(40);
+      expect(cm.getCombatState('lobby1')!.boss!.hp).toBe(hpBefore - 40);
+      expect(damaged[0]).toMatchObject({ lobbyId: 'lobby1', playerId: 'ranger1', damage: 40, isCrit: true });
+    });
+
+    it('chance 0 never crits and omits isCrit', () => {
+      const { cm, damaged } = make(0);
+      expect(cm.applyBasicDamageToBoss('lobby1', 'ranger1').damage).toBe(20);
+      expect(damaged[0]).not.toHaveProperty('isCrit');
+    });
+
+    it('absent dep never crits', () => {
+      const { cm, damaged } = make(undefined);
+      expect(cm.applyBasicDamageToBoss('lobby1', 'ranger1').damage).toBe(20);
+      expect(damaged[0]).not.toHaveProperty('isCrit');
+    });
+
+    it('roll is rng*100 < chance', () => {
+      const a = make(40, () => 0.39);
+      expect(a.cm.applyBasicDamageToBoss('lobby1', 'ranger1').damage).toBe(40);
+      const b = make(40, () => 0.4);
+      expect(b.cm.applyBasicDamageToBoss('lobby1', 'ranger1').damage).toBe(20);
+    });
+
+    it('seeded distribution at 40% lands within 36-44%', () => {
+      let a = 12345;
+      const rng = () => {
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const { cm } = make(40, rng);
+      cm.getCombatState('lobby1')!.boss!.hp = 1e9;
+      cm.getCombatState('lobby1')!.boss!.maxHp = 1e9;
+      let crits = 0;
+      for (let i = 0; i < 2000; i++) {
+        if (cm.applyBasicDamageToBoss('lobby1', 'ranger1').damage === 40) crits++;
+      }
+      expect(crits / 2000).toBeGreaterThan(0.36);
+      expect(crits / 2000).toBeLessThan(0.44);
+    });
+
+    it('ability damage crits only with canCrit', () => {
+      const { cm, getCritChance, damaged } = make(100);
+      cm.applyAbilityDamageToBoss('lobby1', 'ranger1', 90, { canCrit: true });
+      expect(damaged[0]).toMatchObject({ damage: 180, isCrit: true });
+      (getCritChance as ReturnType<typeof vi.fn>).mockClear();
+      cm.applyAbilityDamageToBoss('lobby1', 'ranger1', 90);
+      expect(damaged[1].damage).toBe(90);
+      expect(damaged[1]).not.toHaveProperty('isCrit');
+      expect(getCritChance).not.toHaveBeenCalled();
+    });
+
+    it('damage-boost bonus compounds from the crit and never crits itself', () => {
+      const { cm, damaged } = make(100);
+      let reentrant = false;
+      eventBus.on('combat:boss_damaged', (p) => {
+        if (reentrant) return;
+        reentrant = true;
+        cm.applyAbilityDamageToBoss('lobby1', 'ranger1', Math.floor((p as unknown as { damage: number }).damage * 0.5));
+        reentrant = false;
+      });
+      cm.applyBasicDamageToBoss('lobby1', 'ranger1');
+      expect(damaged).toHaveLength(2);
+      const crits = damaged.filter((d) => d.isCrit === true);
+      expect(crits).toHaveLength(1);
+      expect(damaged.find((d) => d.isCrit !== true)!.damage).toBe(20);
+    });
+
+    it('a crit killing blow fires defeat once (basic and ability)', () => {
+      const defeated = vi.fn();
+      eventBus.on('combat:boss_defeated', defeated);
+      const { cm } = make(100);
+      cm.getCombatState('lobby1')!.boss!.hp = 30;
+      cm.applyBasicDamageToBoss('lobby1', 'ranger1');
+      expect(defeated).toHaveBeenCalledTimes(1);
+
+      const m = make(100);
+      m.cm.getCombatState('lobby1')!.boss!.hp = 100;
+      m.cm.applyAbilityDamageToBoss('lobby1', 'ranger1', 60, { canCrit: true });
+      expect(defeated).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Phase 54: attack slow (D-06)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    function setup(slow: () => number, phase = 1) {
+      const cm = new CombatManager({
+        eventBus,
+        getPlayerTeam,
+        getPlayerClass,
+        rng: () => 0.5,
+        getAttackSlowPercent: slow,
+      });
+      cm.initializeCombat('lobby1', [{ id: 'ranger1', team: 'developers' as TeamType }], 0);
+      cm.getCombatState('lobby1')!.boss!.currentPhase = phase as 1 | 2 | 3;
+      const attack = vi
+        .spyOn(cm as unknown as { performBossAttack: () => void }, 'performBossAttack')
+        .mockImplementation(() => {});
+      return { cm, attack };
+    }
+    const schedule = (cm: CombatManager) =>
+      (cm as unknown as { scheduleNextAttack: (l: string) => void }).scheduleNextAttack('lobby1');
+
+    it('slow 40 delays a phase-1 attack to exactly 7000ms', () => {
+      const { cm, attack } = setup(() => 40);
+      schedule(cm);
+      vi.advanceTimersByTime(6999);
+      expect(attack).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(attack).toHaveBeenCalledTimes(1);
+    });
+
+    it('slow 0 keeps 5000ms', () => {
+      const { cm, attack } = setup(() => 0);
+      schedule(cm);
+      vi.advanceTimersByTime(4999);
+      expect(attack).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(attack).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [2, 4200],
+      [3, 2800],
+    ])('phase %i slowed interval is %ims', (phase, ms) => {
+      const { cm, attack } = setup(() => 40, phase);
+      schedule(cm);
+      vi.advanceTimersByTime(ms - 1);
+      expect(attack).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(attack).toHaveBeenCalledTimes(1);
+    });
+
+    it('toggling slow off returns the next interval to base', () => {
+      let slow = 40;
+      const { cm, attack } = setup(() => slow);
+      schedule(cm);
+      vi.advanceTimersByTime(7000);
+      expect(attack).toHaveBeenCalledTimes(1);
+      slow = 0;
+      schedule(cm);
+      vi.advanceTimersByTime(5000);
+      expect(attack).toHaveBeenCalledTimes(2);
+    });
+  });
 });
 
 describe('CombatManager — damageInterceptor seam (MAINT-02)', () => {
