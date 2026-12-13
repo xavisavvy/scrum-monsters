@@ -1,5 +1,6 @@
-import React, { useEffect, useState, useRef } from 'react';
-import { useGameState } from '@/lib/stores/useGameState';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
+import { useGameState, BOSS_EFFECT_KEY } from '@/lib/stores/useGameState';
+import { FloatingDamage } from './FloatingDamage';
 import { useAudio } from '@/lib/stores/useAudio';
 import { Boss } from '@/lib/gameTypes';
 import { ExplosionAnimation } from './ExplosionAnimation';
@@ -54,6 +55,38 @@ const getLairBackground = (sprite: string): string => {
   return background;
 };
 
+const CRIT_POPUP_MS = 1200;
+const SLOW_TICK_MS = 250;
+
+/** Phase 54 D-13: "Slowed Ns" chip while Aura of Dread's attack_slow is live. */
+function SlowedChip() {
+  const effects = useGameState(s => s.activeEffects[BOSS_EFFECT_KEY]);
+  const [now, setNow] = useState(() => Date.now());
+  const slow = effects?.find(e => e.effectType === 'attack_slow');
+
+  // Tick only while an attack_slow entry exists; cleared on unmount (T-54-20).
+  useEffect(() => {
+    if (!slow) return;
+    setNow(Date.now());
+    const id = setInterval(() => setNow(Date.now()), SLOW_TICK_MS);
+    return () => clearInterval(id);
+  }, [slow]);
+
+  if (!slow || slow.expiresAt <= now) return null;
+  const secs = Math.ceil((slow.expiresAt - now) / 1000);
+  return (
+    <span
+      data-testid="boss-slowed-chip"
+      role="status"
+      aria-label={`Boss slowed, ${secs}s left`}
+      className="inline-block whitespace-nowrap bg-black bg-opacity-70 border-2 border-indigo-400 rounded px-2 py-1 text-indigo-200"
+      style={{ fontFamily: '"Press Start 2P", monospace', fontSize: '0.6rem' }}
+    >
+      {'\u{1F40C}'} Slowed {secs}s
+    </span>
+  );
+}
+
 interface BossDisplayProps {
   boss: Boss;
   onAttack?: () => void;
@@ -70,6 +103,34 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastProcessedAttackId = useRef<string | null>(null);
   const deathAnimationRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Phase 54 D-11: gold CRIT! popup over the boss; seeded so remounts don't replay.
+  const bossCrit = useGameState(s => s.bossCrit);
+  const [activeCrit, setActiveCrit] = useState<typeof bossCrit>(null);
+  const seenCritIdRef = useRef(bossCrit?.id);
+  useEffect(() => {
+    if (bossCrit && bossCrit.id !== seenCritIdRef.current) {
+      seenCritIdRef.current = bossCrit.id;
+      setActiveCrit(bossCrit);
+    }
+  }, [bossCrit]);
+  const activeCritId = activeCrit?.id;
+  const handleCritDone = useCallback(() => {
+    setActiveCrit(cur => (cur?.id === activeCritId ? null : cur));
+  }, [activeCritId]);
+  const critPopup = activeCrit && (
+    <div className="absolute left-1/2 top-0 w-0 h-0 pointer-events-none" style={{ zIndex: 60 }}>
+      <FloatingDamage
+        key={activeCrit.id}
+        amount={activeCrit.amount}
+        type="crit"
+        centered
+        startPosition={{ x: 0, y: -40 }}
+        duration={CRIT_POPUP_MS}
+        onComplete={handleCritDone}
+      />
+    </div>
+  );
 
   // No need to load explosion sound separately - using central audio store
 
@@ -189,6 +250,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
           {/* Boss Sprite positioned in center */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
             <div className="relative">
+              {critPopup}
               {/* Explosion Animation Overlay */}
               {isDeathAnimationActive && (
                 <ExplosionAnimation 
@@ -290,6 +352,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
     
     return (
       <div className="relative flex justify-center items-center" style={{ width: '300px', height: '300px' }}>
+        {critPopup}
         {/* Explosion Animation Overlay for non-fullscreen */}
         {isDeathAnimationActive && (
           <ExplosionAnimation 
@@ -372,16 +435,19 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
             </p>
             
             {/* Health Bar */}
-            <div style={{ width: '300px' }} className="mx-auto" data-hint-target="boss-health">
-              <HealthBar
-                value={boss.currentHealth}
-                max={boss.maxHealth}
-                showValue={true}
-                size="lg"
-                label={`${boss.name} HP`}
-                animated={true}
-                className="mx-auto"
-              />
+            <div className="flex items-center justify-center gap-2">
+              <div style={{ width: '300px' }} data-hint-target="boss-health">
+                <HealthBar
+                  value={boss.currentHealth}
+                  max={boss.maxHealth}
+                  showValue={true}
+                  size="lg"
+                  label={`${boss.name} HP`}
+                  animated={true}
+                  className="mx-auto"
+                />
+              </div>
+              <SlowedChip />
             </div>
 
             {onAttack && (
@@ -431,16 +497,19 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
       </div>
 
       {/* Health Bar */}
-      <div style={{ width: '300px' }} className="mx-auto" data-hint-target="boss-health">
-        <HealthBar
-          value={boss.currentHealth}
-          max={boss.maxHealth}
-          showValue={true}
-          size="lg"
-          label={`${boss.name} HP`}
-          animated={true}
-          className="mx-auto"
-        />
+      <div className="flex items-center justify-center gap-2">
+        <div style={{ width: '300px' }} data-hint-target="boss-health">
+          <HealthBar
+            value={boss.currentHealth}
+            max={boss.maxHealth}
+            showValue={true}
+            size="lg"
+            label={`${boss.name} HP`}
+            animated={true}
+            className="mx-auto"
+          />
+        </div>
+        <SlowedChip />
       </div>
 
       {onAttack && (
