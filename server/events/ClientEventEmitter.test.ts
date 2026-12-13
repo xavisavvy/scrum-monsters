@@ -4,7 +4,7 @@
  * Tests for the bridge between internal domain events and Socket.IO client events.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ClientEventEmitter, redactLobbyForWire } from './ClientEventEmitter';
 import { ScopedEventBus } from './ScopedEventBus';
 import { LobbyEventSequencer } from './LobbyEventSequencer';
@@ -188,6 +188,180 @@ describe('ClientEventEmitter', () => {
       expect(typeof emittedEvents[0].data.seq).toBe('number');
       expect(typeof emittedEvents[0].data.timestamp).toBe('number');
       expect(emittedEvents[0].data).not.toHaveProperty('lobbyId');
+    });
+
+    it('forwards isCrit on combat:boss_damaged (D-11)', () => {
+      eventBus.emit('combat:boss_damaged', {
+        lobbyId: 'TEST-LOBBY',
+        playerId: 'p1',
+        damage: 40,
+        bossHealth: 960,
+        isCrit: true,
+      } as any);
+
+      expect(emittedEvents).toHaveLength(1);
+      expect(emittedEvents[0].room).toBe('TEST-LOBBY');
+      expect(emittedEvents[0].event).toBe('combat:boss_damaged');
+      expect(emittedEvents[0].data).toMatchObject({
+        playerId: 'p1',
+        damage: 40,
+        newHp: 960,
+        isCrit: true,
+      });
+      expect(typeof emittedEvents[0].data.seq).toBe('number');
+      expect(typeof emittedEvents[0].data.timestamp).toBe('number');
+    });
+
+    it('omits isCrit on non-crit combat:boss_damaged', () => {
+      eventBus.emit('combat:boss_damaged', {
+        lobbyId: 'TEST-LOBBY',
+        playerId: 'p1',
+        damage: 40,
+        bossHealth: 960,
+      } as any);
+
+      expect(emittedEvents).toHaveLength(1);
+      expect(emittedEvents[0].data).not.toHaveProperty('isCrit');
+    });
+
+    it('bridges combat:player_dodged as { playerId } without lobbyId (D-12)', () => {
+      eventBus.emit('combat:player_dodged', { lobbyId: 'TEST-LOBBY', playerId: 'p1' });
+
+      expect(emittedEvents).toHaveLength(1);
+      expect(emittedEvents[0]).toMatchObject({
+        room: 'TEST-LOBBY',
+        event: 'combat:player_dodged',
+        data: { playerId: 'p1' },
+      });
+      expect(typeof emittedEvents[0].data.seq).toBe('number');
+      expect(typeof emittedEvents[0].data.timestamp).toBe('number');
+      expect(emittedEvents[0].data).not.toHaveProperty('lobbyId');
+    });
+
+    it('bridges boss combat:effect_applied without lobbyId (D-13)', () => {
+      eventBus.emit('combat:effect_applied', {
+        lobbyId: 'TEST-LOBBY',
+        targetKind: 'boss',
+        effectType: 'attack_slow',
+        value: 40,
+        durationMs: 8000,
+        remainingMs: 8000,
+      });
+
+      expect(emittedEvents).toHaveLength(1);
+      expect(emittedEvents[0]).toMatchObject({
+        room: 'TEST-LOBBY',
+        event: 'combat:effect_applied',
+        data: { targetKind: 'boss', effectType: 'attack_slow', value: 40, durationMs: 8000, remainingMs: 8000 },
+      });
+      expect(emittedEvents[0].data).not.toHaveProperty('lobbyId');
+      expect(typeof emittedEvents[0].data.seq).toBe('number');
+    });
+
+    it('bridges player combat:effect_applied carrying playerId', () => {
+      eventBus.emit('combat:effect_applied', {
+        lobbyId: 'TEST-LOBBY',
+        targetKind: 'player',
+        playerId: 'p1',
+        effectType: 'dodge',
+        value: 30,
+        durationMs: 5000,
+        remainingMs: 5000,
+      });
+
+      expect(emittedEvents).toHaveLength(1);
+      expect(emittedEvents[0].data).toMatchObject({ targetKind: 'player', playerId: 'p1', effectType: 'dodge' });
+      expect(emittedEvents[0].data).not.toHaveProperty('lobbyId');
+    });
+
+    it('bridges combat:effect_expired without lobbyId (D-14)', () => {
+      eventBus.emit('combat:effect_expired', {
+        lobbyId: 'TEST-LOBBY',
+        targetKind: 'player',
+        playerId: 'p1',
+        effectType: 'dodge',
+      });
+
+      expect(emittedEvents).toHaveLength(1);
+      expect(emittedEvents[0]).toMatchObject({
+        room: 'TEST-LOBBY',
+        event: 'combat:effect_expired',
+        data: { targetKind: 'player', playerId: 'p1', effectType: 'dodge' },
+      });
+      expect(emittedEvents[0].data).not.toHaveProperty('lobbyId');
+    });
+
+    it('sequences and buffers the new effect events for missed-event replay', () => {
+      eventBus.emit('combat:player_dodged', { lobbyId: 'TEST-LOBBY', playerId: 'p1' });
+      eventBus.emit('combat:effect_expired', {
+        lobbyId: 'TEST-LOBBY',
+        targetKind: 'boss',
+        effectType: 'attack_slow',
+      });
+
+      expect(emittedEvents[1].data.seq).toBe(emittedEvents[0].data.seq + 1);
+      const missed = emitter.getMissedEvents('TEST-LOBBY', 0);
+      expect((missed ?? []).map((e: any) => e.event)).toEqual(['combat:player_dodged', 'combat:effect_expired']);
+    });
+  });
+
+  describe('sendFullState effects snapshot (D-14)', () => {
+    const mockLobby: any = { id: 'TEST-LOBBY', players: [], gamePhase: 'lobby' };
+    const effects = [
+      { targetKind: 'boss', effectType: 'attack_slow', value: 40, remainingMs: 3000, durationMs: 8000 },
+    ];
+
+    function build(withSnapshot: boolean) {
+      const getEffectsSnapshot = vi.fn((_lobbyId: string) => effects as any);
+      const e = new ClientEventEmitter({
+        io: mockIo,
+        eventBus: new ScopedEventBus(),
+        sequencer: new LobbyEventSequencer(),
+        ...(withSnapshot ? { getEffectsSnapshot } : {}),
+      });
+      return { e, getEffectsSnapshot };
+    }
+
+    it('emits full_state then combat:effects_snapshot to the target socket', () => {
+      const { e, getEffectsSnapshot } = build(true);
+      e.sendFullState('TEST-LOBBY', mockLobby, 'socket-1');
+
+      expect(emittedEvents.map((x) => [x.room, x.event])).toEqual([
+        ['socket-1', 'system:full_state'],
+        ['socket-1', 'combat:effects_snapshot'],
+      ]);
+      expect(emittedEvents[1].data).toEqual({ effects });
+      expect(getEffectsSnapshot).toHaveBeenCalledTimes(1);
+      expect(getEffectsSnapshot).toHaveBeenCalledWith('TEST-LOBBY');
+    });
+
+    it('sends both to the lobby room when no socketId is given', () => {
+      const { e } = build(true);
+      e.sendFullState('TEST-LOBBY', mockLobby);
+
+      expect(emittedEvents.map((x) => [x.room, x.event])).toEqual([
+        ['TEST-LOBBY', 'system:full_state'],
+        ['TEST-LOBBY', 'combat:effects_snapshot'],
+      ]);
+    });
+
+    it('emits only full_state when getEffectsSnapshot is not provided', () => {
+      const { e } = build(false);
+      e.sendFullState('TEST-LOBBY', mockLobby, 'socket-1');
+
+      expect(emittedEvents.map((x) => x.event)).toEqual(['system:full_state']);
+    });
+
+    it('still emits combat:effects_snapshot with an empty list', () => {
+      const e = new ClientEventEmitter({
+        io: mockIo,
+        eventBus: new ScopedEventBus(),
+        sequencer: new LobbyEventSequencer(),
+        getEffectsSnapshot: () => [],
+      });
+      e.sendFullState('TEST-LOBBY', mockLobby, 'socket-1');
+
+      expect(emittedEvents[1]).toMatchObject({ event: 'combat:effects_snapshot', data: { effects: [] } });
     });
   });
 

@@ -19,7 +19,7 @@
 import { Server } from 'socket.io';
 import { ScopedEventBus } from './ScopedEventBus';
 import { LobbyEventSequencer, BufferedEvent } from './LobbyEventSequencer';
-import { Lobby, ServerToClientEvents } from '../../shared/gameEvents';
+import { Lobby, ServerToClientEvents, ActiveEffectSnapshot } from '../../shared/gameEvents';
 
 /**
  * Phases in which per-player vote values (`currentScore`) are still secret.
@@ -51,6 +51,8 @@ export interface ClientEventEmitterDeps {
   io: Server;
   eventBus: ScopedEventBus;
   sequencer: LobbyEventSequencer;
+  /** D-14: active effects for a lobby; when present, sendFullState follows system:full_state with combat:effects_snapshot. */
+  getEffectsSnapshot?: (lobbyId: string) => ActiveEffectSnapshot[];
 }
 
 /**
@@ -74,11 +76,13 @@ export class ClientEventEmitter {
   private io: Server;
   private eventBus: ScopedEventBus;
   private sequencer: LobbyEventSequencer;
+  private getEffectsSnapshot?: (lobbyId: string) => ActiveEffectSnapshot[];
 
   constructor(deps: ClientEventEmitterDeps) {
     this.io = deps.io;
     this.eventBus = deps.eventBus;
     this.sequencer = deps.sequencer;
+    this.getEffectsSnapshot = deps.getEffectsSnapshot;
 
     this.setupInternalEventListeners();
   }
@@ -174,6 +178,8 @@ export class ClientEventEmitter {
         playerId: payload.playerId,
         damage: payload.damage,
         newHp: payload.bossHealth,
+        // D-11: crit flag reaches every client; omitted on non-crits
+        ...(payload.isCrit ? { isCrit: true } : {}),
       });
     });
 
@@ -235,6 +241,34 @@ export class ClientEventEmitter {
         playerId: payload.playerId,
         absorbed: payload.absorbed,
         shieldRemaining: payload.shieldRemaining,
+      });
+    });
+
+    // D-12: dodge is visible to the whole lobby
+    this.eventBus.on('combat:player_dodged', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combat:player_dodged', {
+        playerId: payload.playerId,
+      });
+    });
+
+    // D-13 / D-14: effect applied or refreshed (lobbyId deliberately not forwarded)
+    this.eventBus.on('combat:effect_applied', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combat:effect_applied', {
+        targetKind: payload.targetKind,
+        playerId: payload.playerId,
+        effectType: payload.effectType,
+        value: payload.value,
+        durationMs: payload.durationMs,
+        remainingMs: payload.remainingMs,
+      });
+    });
+
+    // D-14: effect ended
+    this.eventBus.on('combat:effect_expired', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combat:effect_expired', {
+        targetKind: payload.targetKind,
+        playerId: payload.playerId,
+        effectType: payload.effectType,
       });
     });
 
@@ -576,6 +610,14 @@ export class ClientEventEmitter {
       // Emit to entire lobby
       this.io.to(lobbyId).emit('system:full_state', payload);
     }
+
+    // D-14: follow full_state with the lobby's active effects, same target.
+    // Unsequenced on purpose (one-socket state sync, like full_state).
+    // Scoped to lobbyId of the caller's lobby only (T-54-03).
+    if (this.getEffectsSnapshot) {
+      const effects = this.getEffectsSnapshot(lobbyId);
+      this.io.to(socketId ?? lobbyId).emit('combat:effects_snapshot', { effects });
+    }
   }
 
   /**
@@ -625,6 +667,9 @@ const _BRIDGE_COVERAGE = {
   'combat:boss_defeated': true,
   'combat:player_damaged': true,
   'combat:shield_absorbed': true,
+  'combat:player_dodged': true,
+  'combat:effect_applied': true,
+  'combat:effect_expired': true,
   'combat:player_downed': true,
   'combat:player_revived': true,
   'combat:revival_started': true,
