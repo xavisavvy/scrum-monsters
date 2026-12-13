@@ -565,7 +565,7 @@ describe('Phase 54: cooldown reduction (D-05)', () => {
   it('uses the full cooldown when no dep is supplied', () => {
     const plain = new AbilityManager({ ...deps, getCooldownReductionPercent: undefined });
     const started: any[] = [];
-    eventBus.on('ability:cooldown_started', (p: any) => started.push(p));
+    eventBus.on('ability:cooldown_started', (p: any) => { started.push(p); });
     plain.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile');
     expect(started[0].durationMs).toBe(8000);
     expect(plain.getActiveCooldowns('lobby-1', 'player-1')[0].durationMs).toBe(8000);
@@ -573,7 +573,7 @@ describe('Phase 54: cooldown reduction (D-05)', () => {
 
   it('shortens stored cooldown and emit identically (30% of 8000 = 5600)', () => {
     const started: any[] = [];
-    eventBus.on('ability:cooldown_started', (p: any) => started.push(p));
+    eventBus.on('ability:cooldown_started', (p: any) => { started.push(p); });
     manager.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile');
     const stored = manager.getActiveCooldowns('lobby-1', 'player-1')[0];
     expect(stored.durationMs).toBe(5600);
