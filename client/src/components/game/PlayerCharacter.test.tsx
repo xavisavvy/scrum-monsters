@@ -140,6 +140,67 @@ describe('PlayerCharacter shield block feedback', () => {
   });
 });
 
+describe('PlayerCharacter dodge popup and buff row (Phase 54)', () => {
+  const baseProps = {
+    avatarClass: 'rogue' as const,
+    playerName: 'Dodger',
+    position: { x: 100, y: 100 },
+    onPositionChange: vi.fn(),
+    onShoot: vi.fn(),
+    isJumping: false,
+    isDead: false,
+    containerWidth: 800,
+    containerHeight: 600,
+    playerId: 'p1',
+  };
+
+  beforeEach(() => {
+    useGameState.setState({
+      dodges: {},
+      activeEffects: {},
+      currentLobby: {
+        gamePhase: 'battle',
+        playerCombatStates: { p1: { hp: 100, maxHp: 100 } },
+      } as any,
+    });
+  });
+
+  it('floats DODGE when a dodge arrives after mount, then clears', () => {
+    vi.useFakeTimers();
+    try {
+      const { queryByText } = render(<PlayerCharacter {...baseProps} />);
+      expect(queryByText('DODGE')).toBeNull();
+      act(() => {
+        useGameState.setState({ dodges: { p1: { id: 'dodge-p1-1' } } });
+      });
+      expect(queryByText('DODGE')).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(1050);
+      });
+      expect(queryByText('DODGE')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not replay a dodge already in the store at mount', () => {
+    useGameState.setState({ dodges: { p1: { id: 'old' } } });
+    const { queryByText } = render(<PlayerCharacter {...baseProps} />);
+    expect(queryByText('DODGE')).toBeNull();
+  });
+
+  it('renders the buff row for its player', () => {
+    const now = Date.now();
+    useGameState.setState({
+      activeEffects: {
+        p1: [{ effectType: 'dodge', value: 1, durationMs: 10000, startedAt: now, expiresAt: now + 10000 }],
+      } as any,
+    });
+    const { getByTestId } = render(<PlayerCharacter {...baseProps} />);
+    expect(getByTestId('buff-icon-dodge')).toBeTruthy();
+  });
+});
+
 describe('MAINT-06 perf guardrail: scoped selectors prevent spurious re-renders', () => {
   const baseProps = {
     avatarClass: 'warrior' as const,

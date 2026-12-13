@@ -4,6 +4,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
 import { SpriteRenderer } from './SpriteRenderer';
 import { FloatingDamage } from './FloatingDamage';
+import { BuffIconRow } from './BuffIconRow';
 import { avatarScreenBox } from './avatarPlacement';
 import { SpriteAnimation, SpriteDirection } from '@/hooks/useSpriteAnimation';
 
@@ -85,6 +86,20 @@ export const PlayerCharacter = memo(function PlayerCharacter({
   const handleShieldBlockDone = useCallback(() => {
     setActiveShieldBlock(cur => (cur?.id === activeShieldBlockId ? undefined : cur));
   }, [activeShieldBlockId]);
+  // Phase 54 D-12: dodge popup, same seeded-ref plumbing as the shield block.
+  const dodge = useGameState(s => (playerId ? s.dodges[playerId] : undefined));
+  const [activeDodge, setActiveDodge] = useState<typeof dodge>(undefined);
+  const seenDodgeIdRef = useRef(dodge?.id);
+  useEffect(() => {
+    if (dodge && dodge.id !== seenDodgeIdRef.current) {
+      seenDodgeIdRef.current = dodge.id;
+      setActiveDodge(dodge);
+    }
+  }, [dodge]);
+  const activeDodgeId = activeDodge?.id;
+  const handleDodgeDone = useCallback(() => {
+    setActiveDodge(cur => (cur?.id === activeDodgeId ? undefined : cur));
+  }, [activeDodgeId]);
   // useShallow for array identity — prevents re-render when unrelated lobby fields change
   const { attackAnimations } = useGameState(useShallow(s => ({ attackAnimations: s.attackAnimations })));
 
@@ -216,6 +231,29 @@ export const PlayerCharacter = memo(function PlayerCharacter({
           duration={SHIELD_BLOCK_MS}
           onComplete={handleShieldBlockDone}
         />
+      )}
+
+      {/* Phase 54 D-12: "DODGE" popup (no number) */}
+      {activeDodge && (
+        <FloatingDamage
+          key={activeDodge.id}
+          amount={0}
+          type="dodge"
+          centered
+          startPosition={{ x: characterSize / 2, y: -56 }}
+          duration={SHIELD_BLOCK_MS}
+          onComplete={handleDodgeDone}
+        />
+      )}
+
+      {/* Phase 54 D-14: active buff icons under the avatar */}
+      {playerId && (
+        <div
+          className="absolute left-1/2 -translate-x-1/2 pointer-events-none"
+          style={{ top: characterSize + 4 }}
+        >
+          <BuffIconRow targetKey={playerId} />
+        </div>
       )}
 
       {isDowned && (
