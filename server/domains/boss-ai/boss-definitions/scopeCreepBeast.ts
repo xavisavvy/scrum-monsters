@@ -20,7 +20,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'light',
     targetMode: 'random',
-    baseDamage: 15,
+    baseDamage: 2,
   },
   {
     id: 'scope-creep-beast-requirement-bite',
@@ -32,7 +32,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'light',
     targetMode: 'highest_threat',
-    baseDamage: 18,
+    baseDamage: 2,
   },
   {
     id: 'scope-creep-beast-scope-expansion',
@@ -44,7 +44,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'glow',
     attackType: 'heavy',
     targetMode: 'random',
-    baseDamage: 25,
+    baseDamage: 3,
   },
 
   // Phase 2 patterns (66-34% HP) - Increased damage
@@ -58,7 +58,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'charge',
     attackType: 'heavy',
     targetMode: 'highest_threat',
-    baseDamage: 35,
+    baseDamage: 4,
   },
   {
     id: 'scope-creep-beast-feature-flood',
@@ -70,7 +70,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'particles',
     attackType: 'aoe',
     targetMode: 'all',
-    baseDamage: 20,
+    baseDamage: 2,
   },
   {
     id: 'scope-creep-beast-requirement-avalanche',
@@ -83,7 +83,7 @@ const patterns: AttackPattern[] = [
     attackType: 'special',
     targetMode: 'multi',
     targetCount: 3,
-    baseDamage: 30,
+    baseDamage: 4,
   },
 
   // Phase 3 patterns (33-0% HP) - Maximum damage
@@ -97,7 +97,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'particles',
     attackType: 'aoe',
     targetMode: 'all',
-    baseDamage: 40,
+    baseDamage: 5,
   },
   {
     id: 'scope-creep-beast-never-ending-story',
@@ -109,7 +109,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'glow',
     attackType: 'special',
     targetMode: 'highest_threat',
-    baseDamage: 50,
+    baseDamage: 6,
   },
   {
     id: 'scope-creep-beast-kitchen-sink',
@@ -122,7 +122,7 @@ const patterns: AttackPattern[] = [
     attackType: 'heavy',
     targetMode: 'multi',
     targetCount: 4,
-    baseDamage: 35,
+    baseDamage: 4,
   },
 ];
 
@@ -131,6 +131,7 @@ export const SCOPE_CREEP_BEAST_BEHAVIOR: BossBehavior = {
   name: 'Scope Creep Beast',
   sprite: 'scope-creep-beast.png',
   description: 'Ever-Expanding Horror of Feature Bloat',
+  hpMultiplier: 5.8,
   patterns,
   phaseTransitionMessages: {
     1: '',

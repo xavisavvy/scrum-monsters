@@ -20,8 +20,8 @@ import { getBossBehavior, getBossTypeFromSprite } from '../domains/boss-ai';
 import type { BossType } from '../domains/boss-ai/types';
 import type { AvatarClass } from '../../shared/gameEvents';
 import { MASTERY_TIERS } from '../../shared/classMasteryTypes';
-import { mulberry32 } from './rng';
-import { startSimPlayers } from './simPlayer';
+import { deriveSeed, mulberry32 } from './rng';
+import { SIM_BEHAVIOR, startSimPlayers } from './simPlayer';
 
 export interface RunFightOptions {
   bossType: BossType;
@@ -29,6 +29,8 @@ export interface RunFightOptions {
   seed: number;
   effects?: 'live' | 'inert';
   maxDurationMs?: number;
+  /** Test-only override of SIM_BEHAVIOR.telegraphAvoidChance. */
+  telegraphAvoidChance?: number;
 }
 
 export interface FightResult {
@@ -47,6 +49,8 @@ export interface FightResult {
   dodges: number;
   shieldAbsorbed: number;
   abilityCasts: number;
+  /** Telegraphed hits a targeted player avoided (D-18 amendment). */
+  avoidedHits: number;
   /** FNV-1a hex over the ordered combat event log. */
   eventLogHash: string;
 }
@@ -105,12 +109,44 @@ export function runFight(opts: RunFightOptions): FightResult {
     const store = new EffectStore({ eventBus });
     effectStore = store;
 
-    const damageInterceptor = createDamageInterceptor({
+    // D-18 amendment: telegraph avoidance. A separate seeded stream keeps the gameplay rng's
+    // roll sequence unchanged. Telegraphs announce when (and, if single-target, on whom) damage
+    // lands; a hit arriving at exactly that virtual time is the telegraphed hit.
+    const avoidChance = opts.telegraphAvoidChance ?? SIM_BEHAVIOR.telegraphAvoidChance;
+    const avoidRng = mulberry32(deriveSeed(opts.seed, 'telegraph-avoid', 0xa701d));
+    const landings = new Map<number, Set<string> | 'all'>();
+    let avoidedHits = 0;
+    eventBus.on('combat:boss_telegraph', (payload: unknown) => {
+      const p = payload as { targetId?: string; delayMs?: number };
+      if (typeof p.delayMs !== 'number') return;
+      const at = Date.now() + p.delayMs;
+      const existing = landings.get(at);
+      if (!p.targetId || existing === 'all') {
+        landings.set(at, 'all');
+      } else if (existing) {
+        existing.add(p.targetId);
+      } else {
+        landings.set(at, new Set([p.targetId]));
+      }
+    });
+    const isTelegraphedHit = (playerId: string): boolean => {
+      const entry = landings.get(Date.now());
+      return entry === 'all' || (entry !== undefined && entry.has(playerId));
+    };
+
+    const baseInterceptor = createDamageInterceptor({
       eventBus,
       rng,
       getDodgeChance: live ? (l, p) => store.getDodgeChance(l, p) : () => 0,
       shields: store,
     });
+    const damageInterceptor: typeof baseInterceptor = (lobbyId, playerId, damage, applyFn) => {
+      if (damage > 0 && isTelegraphedHit(playerId) && avoidRng() < avoidChance) {
+        avoidedHits++;
+        return;
+      }
+      baseInterceptor(lobbyId, playerId, damage, applyFn);
+    };
 
     const combat = new CombatManager({
       eventBus,
@@ -224,6 +260,7 @@ export function runFight(opts: RunFightOptions): FightResult {
       dodges,
       shieldAbsorbed,
       abilityCasts,
+      avoidedHits,
       eventLogHash: hash.toString(16).padStart(8, '0'),
     };
   } finally {

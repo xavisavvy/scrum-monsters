@@ -30,6 +30,7 @@ export interface CellResult {
   critsPerFight: number;
   dodgesPerFight: number;
   shieldAbsorbedPerFight: number;
+  avoidedHitsPerFight: number;
   inBand: boolean;
 }
 
@@ -104,6 +105,7 @@ export function runMatrix(opts: {
           critsPerFight: mean(fights.map((f) => f.crits)),
           dodgesPerFight: mean(fights.map((f) => f.dodges)),
           shieldAbsorbedPerFight: mean(fights.map((f) => f.shieldAbsorbed)),
+          avoidedHitsPerFight: mean(fights.map((f) => f.avoidedHits)),
         };
         cells.push({ ...base, inBand: isCellInBand(base) });
       }
@@ -137,6 +139,9 @@ export function formatReport(result: MatrixResult): string {
     `- Ability policy: both class abilities fire as soon as they are off cooldown (checked every ${SIM_BEHAVIOR.abilityCheckIntervalMs}ms), first action after ${SIM_BEHAVIOR.firstActionDelayMs}ms.`,
   );
   lines.push(`- Mastery tier: ${SIM_BEHAVIOR.masteryTier} for every player.`);
+  lines.push(
+    `- Telegraph avoid chance: ${Math.round(SIM_BEHAVIOR.telegraphAvoidChance * 100)}% per targeted player per telegraphed hit (untelegraphed hits are never avoided).`,
+  );
   lines.push('- Party mixes:');
   const sizes = [...new Set(result.cells.map((c) => c.size))];
   for (const size of sizes) {
@@ -159,12 +164,12 @@ export function formatReport(result: MatrixResult): string {
   );
   lines.push('## Results', '');
   lines.push(
-    '| Boss | Size | Party | Runs | Win | Wipe % | Timeouts | TTK median | TTK p10-p90 | Crits/fight | Dodges/fight | Band |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Boss | Size | Party | Runs | Win | Wipe % | Timeouts | TTK median | TTK p10-p90 | Crits/fight | Dodges/fight | Avoided/fight | Band |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const c of result.cells) {
     lines.push(
-      `| ${c.bossName} | ${c.size} | ${c.party} | ${c.runs} | ${c.wins} | ${(c.wipeRate * 100).toFixed(0)}% | ${c.timeouts} | ${sec(c.ttkMedianMs)} | ${c.ttkP10Ms === null || c.ttkP90Ms === null ? '-' : `${sec(c.ttkP10Ms)}-${sec(c.ttkP90Ms)}`} | ${c.critsPerFight.toFixed(1)} | ${c.dodgesPerFight.toFixed(1)} | ${c.inBand ? 'in' : 'OUT'} |`,
+      `| ${c.bossName} | ${c.size} | ${c.party} | ${c.runs} | ${c.wins} | ${(c.wipeRate * 100).toFixed(0)}% | ${c.timeouts} | ${sec(c.ttkMedianMs)} | ${c.ttkP10Ms === null || c.ttkP90Ms === null ? '-' : `${sec(c.ttkP10Ms)}-${sec(c.ttkP90Ms)}`} | ${c.critsPerFight.toFixed(1)} | ${c.dodgesPerFight.toFixed(1)} | ${c.avoidedHitsPerFight.toFixed(1)} | ${c.inBand ? 'in' : 'OUT'} |`,
     );
   }
   const inBand = result.cells.filter((c) => c.inBand).length;

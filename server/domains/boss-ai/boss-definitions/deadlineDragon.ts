@@ -20,7 +20,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'light',
     targetMode: 'highest_threat',
-    baseDamage: 20,
+    baseDamage: 2,
   },
   {
     id: 'deadline-dragon-deadline-pressure',
@@ -32,7 +32,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'glow',
     attackType: 'heavy',
     targetMode: 'highest_threat',
-    baseDamage: 32,
+    baseDamage: 4,
   },
   {
     id: 'deadline-dragon-temporal-warning',
@@ -44,7 +44,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'light',
     targetMode: 'random',
-    baseDamage: 18,
+    baseDamage: 2,
   },
 
   // Phase 2 patterns (66-34% HP)
@@ -58,7 +58,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'charge',
     attackType: 'special',
     targetMode: 'highest_threat',
-    baseDamage: 38,
+    baseDamage: 5,
   },
   {
     id: 'deadline-dragon-clock-strike',
@@ -71,7 +71,7 @@ const patterns: AttackPattern[] = [
     attackType: 'heavy',
     targetMode: 'multi',
     targetCount: 2,
-    baseDamage: 30,
+    baseDamage: 4,
   },
   {
     id: 'deadline-dragon-tick-tock',
@@ -83,7 +83,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'light',
     targetMode: 'random',
-    baseDamage: 20,
+    baseDamage: 2,
   },
 
   // Phase 3 patterns (33-0% HP)
@@ -97,7 +97,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'shake',
     attackType: 'aoe',
     targetMode: 'all',
-    baseDamage: 45,
+    baseDamage: 5,
   },
   {
     id: 'deadline-dragon-final-hour',
@@ -109,7 +109,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'glow',
     attackType: 'special',
     targetMode: 'lowest_hp',
-    baseDamage: 50,
+    baseDamage: 6,
   },
   {
     id: 'deadline-dragon-overtime-slam',
@@ -121,7 +121,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'charge',
     attackType: 'heavy',
     targetMode: 'highest_threat',
-    baseDamage: 40,
+    baseDamage: 5,
   },
 ];
 
@@ -130,6 +130,7 @@ export const DEADLINE_DRAGON_BEHAVIOR: BossBehavior = {
   name: 'Deadline Dragon',
   sprite: 'deadline-dragon.png',
   description: 'Ancient Terror of Time Constraints',
+  hpMultiplier: 5.8,
   patterns,
   phaseTransitionMessages: {
     1: '',

@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createBossFromTickets, initializeCombatForTicket } from './bossFactory';
 import { combatManager } from './domains';
 import { BOSS_BEHAVIORS } from './domains/boss-ai';
@@ -35,6 +35,19 @@ describe('createBossFromTickets', () => {
 });
 
 describe('initializeCombatForTicket: one boss-HP model', () => {
+
+  // Phase 54-14 tuning gave every boss an hpMultiplier; these tests check the base HP formula,
+  // so run them with a neutral multiplier.
+  const savedHpMultipliers = new Map<string, number | undefined>();
+  beforeEach(() => {
+    for (const [k, b] of Object.entries(BOSS_BEHAVIORS)) {
+      savedHpMultipliers.set(k, b.hpMultiplier);
+      b.hpMultiplier = 1;
+    }
+  });
+  afterEach(() => {
+    for (const [k, b] of Object.entries(BOSS_BEHAVIORS)) b.hpMultiplier = savedHpMultipliers.get(k);
+  });
   let lobby: Lobby;
 
   function build(): Lobby {

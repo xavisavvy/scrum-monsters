@@ -3,9 +3,12 @@ import { BOSS_BEHAVIORS } from '../domains/boss-ai';
 import type { BossType } from '../domains/boss-ai/types';
 import { BALANCED_PARTIES, SIM_PARTY_SIZES } from './parties';
 import { runFight } from './runFight';
+import { BALANCE_BAND, runMatrix } from './report';
 
 const BOSSES = Object.keys(BOSS_BEHAVIORS) as BossType[];
 const T = 60_000;
+/** Seeds per cell for the CI band test; the committed 54-BALANCE-AFTER.md uses the same count. */
+const SIM_CI_SEEDS = 30;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -70,4 +73,38 @@ describe('fight simulator determinism (BAL-02, D-20)', () => {
     expect(Date.now()).toBeGreaterThan(1_000_000_000_000);
     expect(Date.now()).toBeGreaterThanOrEqual(before);
   }, T);
+
+  it('telegraph avoidance is off at 0 and total at 1 (D-18 amendment)', () => {
+    const classes = BALANCED_PARTIES[5];
+    for (const bossType of BOSSES) {
+      const none = runFight({ bossType, classes, seed: 6, telegraphAvoidChance: 0 });
+      expect(none.avoidedHits).toBe(0);
+      const all = runFight({ bossType, classes, seed: 6, telegraphAvoidChance: 1 });
+      const base = runFight({ bossType, classes, seed: 6 });
+      expect(all.avoidedHits).toBeGreaterThan(0);
+      expect(base.avoidedHits).toBeGreaterThan(0);
+      // Avoiding every telegraphed hit can only lower incoming damage.
+      expect(all.damageTaken).toBeLessThanOrEqual(none.damageTaken);
+    }
+  }, T);
+
+  it('avoidance at 0 reproduces the same fight as a second run (stream is separate)', () => {
+    const a = runFight({ bossType: BOSSES[0], classes: BALANCED_PARTIES[8], seed: 7, telegraphAvoidChance: 0 });
+    const b = runFight({ bossType: BOSSES[0], classes: BALANCED_PARTIES[8], seed: 7, telegraphAvoidChance: 0 });
+    expect(b).toEqual(a);
+  }, T);
+
+  it('every boss at 2/5/8 players stays inside the balance band (D-19/D-20)', () => {
+    const matrix = runMatrix({ seedsPerCell: SIM_CI_SEEDS, effects: 'live' });
+    expect(matrix.cells).toHaveLength(BOSSES.length * SIM_PARTY_SIZES.length * 2);
+    const failing = matrix.cells
+      .filter((c) => !c.inBand)
+      .map(
+        (c) =>
+          `${c.bossName} ${c.size}p ${c.party}: median TTK ${c.ttkMedianMs === null ? 'none' : `${(c.ttkMedianMs / 1000).toFixed(1)}s`}, ` +
+          `wipe ${(c.wipeRate * 100).toFixed(0)}%, timeouts ${c.timeouts} ` +
+          `(band ${BALANCE_BAND.minTtkMs / 1000}-${BALANCE_BAND.maxTtkMs / 1000}s, wipe < ${BALANCE_BAND.maxWipeRate * 100}%)`,
+      );
+    expect(failing, `cells outside the balance band:\n${failing.join('\n')}`).toEqual([]);
+  }, 120_000);
 });
