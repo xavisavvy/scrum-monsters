@@ -1,0 +1,73 @@
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { BOSS_BEHAVIORS } from '../domains/boss-ai';
+import type { BossType } from '../domains/boss-ai/types';
+import { BALANCED_PARTIES, SIM_PARTY_SIZES } from './parties';
+import { runFight } from './runFight';
+
+const BOSSES = Object.keys(BOSS_BEHAVIORS) as BossType[];
+const T = 60_000;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe('fight simulator determinism (BAL-02, D-20)', () => {
+  it.each(BOSSES)('same seed reproduces the identical fight: %s at 2, 5, 8 players', (bossType) => {
+    for (const n of SIM_PARTY_SIZES) {
+      const classes = BALANCED_PARTIES[n];
+      const a = runFight({ bossType, classes, seed: 1 });
+      const b = runFight({ bossType, classes, seed: 1 });
+      expect(b).toEqual(a);
+      expect(a.bossType).toBe(bossType);
+    }
+  }, T);
+
+  it('different seeds give different event logs', () => {
+    const classes = BALANCED_PARTIES[8];
+    const a = runFight({ bossType: BOSSES[0], classes, seed: 1 });
+    const b = runFight({ bossType: BOSSES[0], classes, seed: 2 });
+    expect(a.eventLogHash).not.toBe(b.eventLogHash);
+  }, T);
+
+  it.each(BOSSES)('completes with unseeded randomness forbidden: %s', (bossType) => {
+    vi.spyOn(Math, 'random').mockImplementation(() => {
+      throw new Error('unseeded Math.random in fight path');
+    });
+    const result = runFight({ bossType, classes: BALANCED_PARTIES[8], seed: 3 });
+    expect(['win', 'wipe', 'timeout']).toContain(result.outcome);
+  }, T);
+
+  it('reports sane results', () => {
+    for (const bossType of BOSSES) {
+      const n = 5;
+      const maxDurationMs = 600_000;
+      const r = runFight({ bossType, classes: BALANCED_PARTIES[n], seed: 9, maxDurationMs });
+      const mult = BOSS_BEHAVIORS[bossType].hpMultiplier ?? 1;
+      expect(r.bossMaxHp).toBe(Math.floor(1000 * n * mult));
+      expect(r.durationMs).toBeLessThanOrEqual(maxDurationMs);
+      if (r.outcome === 'win') expect(r.bossHpRemaining).toBe(0);
+      else expect(r.bossHpRemaining).toBeGreaterThan(0);
+    }
+  }, T);
+
+  it("effects: 'inert' disables crits and dodges", () => {
+    const classes = BALANCED_PARTIES[8];
+    const r = runFight({ bossType: BOSSES[0], classes, seed: 4, effects: 'inert' });
+    expect(classes).toContain('ranger');
+    expect(classes).toContain('rogue');
+    expect(r.effects).toBe('inert');
+    expect(r.crits).toBe(0);
+    expect(r.dodges).toBe(0);
+  }, T);
+
+  it('restores real timers after a run', async () => {
+    const before = Date.now();
+    runFight({ bossType: BOSSES[0], classes: BALANCED_PARTIES[2], seed: 5 });
+    const fired = await new Promise<boolean>((resolve) => {
+      setTimeout(() => resolve(true), 0);
+    });
+    expect(fired).toBe(true);
+    expect(Date.now()).toBeGreaterThan(1_000_000_000_000);
+    expect(Date.now()).toBeGreaterThanOrEqual(before);
+  }, T);
+});
