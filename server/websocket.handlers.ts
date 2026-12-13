@@ -430,7 +430,7 @@ export function handleReviveStart(
 
 export interface EstimationHandlerDeps {
   gameState: Pick<GameStateManager, 'startBattle'>;
-  estimationManager: Pick<EstimationManager, 'revealRound' | 'forceReveal' | 'beginRound' | 'castVote'>;
+  estimationManager: Pick<EstimationManager, 'revealRound' | 'forceReveal' | 'beginRound' | 'castVote' | 'handlePhaseChanged'>;
   sessionManager: Pick<SessionManager, 'getPlayerLobby' | 'getLobby' | 'recordPlayerActivity'>;
   eventBus: Pick<ScopedEventBus, 'emit'>;
   emitFineGrained: (lobbyId: string, event: keyof ServerToClientEvents, data: Record<string, unknown>) => void;
@@ -495,7 +495,19 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
       // combat for ticket 0 (without it the boss never attacks and attack_boss
       // throws CombatNotActiveError). Runs before battle_started so the lobby on
       // the wire carries currentTimer and the combat-sized boss HP.
-      deps.estimationManager.beginRound(updatedLobby.id, 0);
+      let roundStarted = false;
+      try {
+        roundStarted = deps.estimationManager.beginRound(updatedLobby.id, 0);
+      } catch (err) {
+        gameLogger.error({ err, lobbyId: updatedLobby.id }, 'beginRound failed on start_battle');
+      }
+      if (!roundStarted) {
+        // No armed round means no voting timeout: do not leave a battle nobody can finish.
+        deps.estimationManager.handlePhaseChanged({ lobbyId: updatedLobby.id, newPhase: 'lobby' });
+        updatedLobby.gamePhase = 'lobby';
+        socket.emit('game_error', { message: "Couldn't start the battle. Please try again." });
+        return;
+      }
 
       // Start the battle (synchronous - relies on socket.io event ordering)
       deps.io.to(updatedLobby.id).emit('battle_started', { lobby: updatedLobby, boss: updatedLobby.boss });
@@ -556,7 +568,19 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
     // ultimate scales with how fast the ticket was voted on), arms the guarded
     // voting timeout and re-initialises combat, re-sizing the boss HP to the
     // combat boss's before session:game_reset sends it to clients.
-    deps.estimationManager.beginRound(lobbyId, ticketIndex);
+    let roundStarted = false;
+    try {
+      roundStarted = deps.estimationManager.beginRound(lobbyId, ticketIndex);
+    } catch (err) {
+      gameLogger.error({ err, lobbyId }, 'beginRound failed on proceed_next_level');
+    }
+    if (!roundStarted) {
+      // No armed round means no voting timeout: put the lobby back so the host can retry.
+      deps.estimationManager.handlePhaseChanged({ lobbyId, newPhase: 'next_level' });
+      lobby.gamePhase = 'next_level';
+      socket.emit('game_error', { message: "Couldn't start the next ticket. Please try again." });
+      return;
+    }
 
     deps.eventBus.emit('session:phase_changed', {
       lobbyId,

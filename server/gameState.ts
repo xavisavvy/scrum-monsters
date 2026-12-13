@@ -268,6 +268,12 @@ export class GameStateManager {
 
     if (tickets.length === 0) return null;
 
+    // start_battle is a lobby action: mid-game it would reset ticketIndex and recreate the
+    // boss while keeping completedTickets.
+    if (lobby.gamePhase !== 'lobby') {
+      return { error: 'The battle can only be started from the lobby.' };
+    }
+
     // Check if there's at least one developer OR one QA team member
     const hasActivePlayers = lobby.players.some(p => p.team === 'developers') || 
                            lobby.players.some(p => p.team === 'qa');

@@ -478,6 +478,7 @@ describe('estimation round handlers (53-01)', () => {
       revealRound: vi.fn(),
       forceReveal: vi.fn(() => ({ ok: true })),
       beginRound: vi.fn(() => true),
+      handlePhaseChanged: vi.fn(),
       castVote: vi.fn(),
     };
     const sm = {
@@ -578,6 +579,34 @@ describe('estimation round handlers (53-01)', () => {
       expect(s.roomEmit).toHaveBeenCalledWith('battle_started', { lobby, boss });
       expect(order(s.gs.startBattle)).toBeLessThan(order(s.em.beginRound));
       expect(order(s.em.beginRound)).toBeLessThan(order(s.roomEmit));
+    });
+  });
+
+  describe('beginRound failure (WR-04)', () => {
+    it('start_battle: no armed round puts the lobby back and sends game_error, no battle_started', () => {
+      const lobby = makeLobby();
+      const s = makeDeps(lobby);
+      s.em.beginRound.mockReturnValue(false);
+      s.gs.startBattle.mockReturnValue({ lobby });
+      const m = sockFor('host');
+      handleStartBattle(m.socket as never, s.deps);
+      expect(lobby.gamePhase).toBe('lobby');
+      expect(s.em.handlePhaseChanged).toHaveBeenCalledWith({ lobbyId: 'L1', newPhase: 'lobby' });
+      expect(m.emitted.map(e => e.event)).toContain('game_error');
+      expect(s.roomEmit).not.toHaveBeenCalled();
+    });
+
+    it('proceed_next_level: a throwing beginRound reverts to next_level and announces nothing', () => {
+      const lobby = makeLobby({ gamePhase: 'next_level', completedTickets: [{ id: 't1' }] });
+      const s = makeDeps(lobby);
+      s.em.beginRound.mockImplementation(() => { throw new Error('seam'); });
+      const m = sockFor('host', 'L1');
+      handleProceedNextLevel(m.socket as never, s.deps);
+      expect(lobby.gamePhase).toBe('next_level');
+      expect(s.em.handlePhaseChanged).toHaveBeenCalledWith({ lobbyId: 'L1', newPhase: 'next_level' });
+      expect(m.emitted.map(e => e.event)).toContain('game_error');
+      expect(s.bus).not.toHaveBeenCalled();
+      expect(s.fine).not.toHaveBeenCalled();
     });
   });
 
