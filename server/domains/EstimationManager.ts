@@ -398,7 +398,9 @@ export class EstimationManager {
       lobby.consensusCountdown.remainingSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
       if (remainingMs <= 0) {
         this.clearCountdownHandle(current);
-        this.closeTicket(lobbyId);
+        // Agreement may have been lost between ticks; drop the dead countdown so
+        // evaluateDiscussion can start a fresh one.
+        if (!this.closeTicket(lobbyId)) this.clearCountdown(lobbyId);
       }
     }, 100);
   }

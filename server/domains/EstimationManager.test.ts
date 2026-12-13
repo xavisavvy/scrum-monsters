@@ -1190,4 +1190,25 @@ describe('phase 53 review fixes', () => {
     expect(lobby.completedTickets).toHaveLength(0);
     expect(lobby.gamePhase).toBe('discussion');
   });
+
+  it('WR-03: a countdown that reaches 0 without a closable ticket does not stay stuck active', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    const lobby = discussionLobby();
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+
+    // Agreement is lost between ticks (a voter left; nothing re-evaluates).
+    lobby.players.find(p => p.id === 'dev1')!.currentScore = 8;
+    vi.advanceTimersByTime(6_000);
+    expect(lobby.gamePhase).toBe('discussion');
+    expect(lobby.consensusCountdown).toBeUndefined();
+
+    // Agreement returns: the countdown can restart.
+    lobby.players.find(p => p.id === 'dev1')!.currentScore = 5;
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    manager.cleanupLobby('LOBBY1');
+  });
 });
