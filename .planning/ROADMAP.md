@@ -87,7 +87,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 ### Phases
 
 - [x] **Phase 53: Estimation Extraction & Per-Ticket Timeout** - One server-side estimation owner, timeout on every ticket, dead duplicate paths deleted (completed 2026-12-12)
-- [ ] **Phase 54: Ability-Effect Consumers & Fight Simulator** - Crit, dodge, cooldown reduction, attack slow and shield stacking become real, tuned with a seeded simulator
+- [x] **Phase 54: Ability-Effect Consumers & Fight Simulator** - Crit, dodge, cooldown reduction, attack slow and shield stacking become real, tuned with a seeded simulator (completed 2026-12-13)
 - [ ] **Phase 55: Victory & Phase Screens** - Victory, next-level and game-over become shared standalone screens
 - [ ] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat
 - [ ] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready
@@ -204,7 +204,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 54-14-PLAN.md — Tune bosses/effects into the band, CI band test, committed after report
+- [x] 54-14-PLAN.md — Tune bosses/effects into the band, CI band test, committed after report
 **UI hint**: yes
 
 ### Phase 55: Victory & Phase Screens
@@ -370,7 +370,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
-| 54. Ability-Effect Consumers & Fight Simulator | 13/14 | In Progress|  |
+| 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete   | 2026-12-13 |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
