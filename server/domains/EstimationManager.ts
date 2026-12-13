@@ -286,6 +286,17 @@ export class EstimationManager {
     const ticketId = completedTicket.id;
     lobby.completedTickets.push(completedTicket);
 
+    // Commit the phase before any side effect: if a listener or the battle seam throws,
+    // a retry hits the 'discussion' guard instead of pushing a duplicate ticket and
+    // re-awarding rewards (exactly-once close).
+    const hasNext = lobby.completedTickets.length < lobby.tickets.length;
+    if (hasNext) {
+      lobby.gamePhase = 'next_level';
+      lobby.currentTicket = lobby.tickets[lobby.completedTickets.length];
+    } else {
+      lobby.gamePhase = 'victory';
+    }
+
     const reason = finalEstimate !== undefined ? 'host_finalized' : 'consensus';
     // Listeners run synchronously: one that throws must not stop the ticket closing.
     try {
@@ -294,21 +305,22 @@ export class EstimationManager {
       gameLogger.error({ err, lobbyId }, 'ticket-close reward listener failed');
     }
 
-    const hasNext = lobby.completedTickets.length < lobby.tickets.length;
-    this.deps.battle.onTicketClosed(lobby, { hasNext });
-    if (hasNext) {
-      lobby.gamePhase = 'next_level';
-      lobby.currentTicket = lobby.tickets[lobby.completedTickets.length];
-    } else {
-      lobby.gamePhase = 'victory';
+    try {
+      this.deps.battle.onTicketClosed(lobby, { hasNext });
+    } catch (err) {
+      gameLogger.error({ err, lobbyId, ticketId }, 'onTicketClosed failed; ticket stays closed');
     }
 
-    this.deps.eventBus.emit('session:phase_changed', {
-      lobbyId,
-      oldPhase: 'discussion',
-      newPhase: lobby.gamePhase,
-      completedTickets: lobby.completedTickets,
-    });
+    try {
+      this.deps.eventBus.emit('session:phase_changed', {
+        lobbyId,
+        oldPhase: 'discussion',
+        newPhase: lobby.gamePhase,
+        completedTickets: lobby.completedTickets,
+      });
+    } catch (err) {
+      gameLogger.error({ err, lobbyId }, 'phase_changed listener failed after ticket close');
+    }
     gameLogger.info({ lobbyId, ticketId, storyPoints, reason }, 'Ticket closed');
     return true;
   }

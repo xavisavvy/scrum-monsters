@@ -1191,6 +1191,21 @@ describe('phase 53 review fixes', () => {
     expect(lobby.gamePhase).toBe('discussion');
   });
 
+  it('WR-01: a throwing battle seam cannot make a retry duplicate the ticket or its rewards', () => {
+    const lobby = discussionLobby();
+    const h = makeDeps(lobby);
+    h.deps.battle.onTicketClosed.mockImplementation(() => { throw new Error('boss factory'); });
+
+    expect(h.manager.closeTicket('LOBBY1')).toBe(true);
+    expect(h.manager.closeTicket('LOBBY1')).toBe(false);
+    expect(h.manager.hostFinalize('LOBBY1', 'qa', 5)).toEqual({ ok: false, reason: 'not_in_discussion' });
+
+    expect(lobby.completedTickets).toHaveLength(1);
+    expect(lobby.gamePhase).toBe('next_level');
+    expect(h.emitSpy.mock.calls.filter(c => c[0] === 'estimation:discussion_ended')).toHaveLength(1);
+    expect(h.emitSpy.mock.calls.filter(c => c[0] === 'session:phase_changed')).toHaveLength(1);
+  });
+
   it('WR-03: a countdown that reaches 0 without a closable ticket does not stay stuck active', () => {
     vi.useFakeTimers();
     vi.setSystemTime(10_000);
