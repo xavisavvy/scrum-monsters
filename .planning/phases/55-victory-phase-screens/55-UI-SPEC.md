@@ -1,7 +1,8 @@
 ---
 phase: 55
 slug: victory-phase-screens
-status: draft
+status: approved
+reviewed_at: 2026-12-13
 shadcn_initialized: false
 preset: none
 created: 2026-12-13
@@ -45,9 +46,12 @@ Declared values (multiples of 4), matching `--jrpg-space-*` and Tailwind units a
 Exceptions:
 - Action-bar buttons and the "Show all N tickets" toggle keep the `GameButton` minimum touch target of 44px height (`min-h-[44px]`).
 - Sticky bar respects safe-area insets: `padding-bottom: max(8px, env(safe-area-inset-bottom))`, left and right `max(16px, env(safe-area-inset-left/right))`.
+- The victory ticket list keeps today's 12px row gap (`grid gap-3`) so Battle mode looks unchanged; it is the only 12px spacing on these screens.
 - Scroll container bottom padding = sticky bar height + 24px, so no content hides behind the bar (replaces today's `pb-32`).
 
 ### Layout contract
+
+- Focal point per screen: victory, the "All Objectives Complete!" headline; ticket complete, the completed ticket's title; game over, the Battle headline (or "Session ended" when no slot is passed).
 
 - Screen root: `relative min-h-screen` (use `min-h-dvh` where supported) with `overflow-y-auto`; the whole page scrolls. No `.battle-screen`, no `h-screen overflow-hidden`.
 - Layer order: `CinematicBackground` (z-0, fixed) < scroll content (z-20) < sticky action bar (z-30) < `MusicControls` (z-40) < `AbandonQuestModal`.
@@ -71,10 +75,11 @@ Exactly four sizes and two weights (existing Tailwind sizes, rounded to the scal
 
 Rules:
 - Card titles ("Objective Complete!", "Victory!", "Session ended", "Battle Report") come from `GamePanel`'s own title style; do not restyle.
-- Display (24px) is used for: "All Objectives Complete!" (with `retro-text-glow`), the story-point numbers in totals, "Session ended". Today's game-over `text-5xl` title is replaced by the shared-shell "Session ended" at 24px; the defeat art in the slot carries the visual weight. This is a deliberate reduction to keep to four sizes.
+- Display (24px) is used for: "All Objectives Complete!" (with `retro-text-glow`), the story-point numbers in totals, "Session ended". The shared shell's own "Session ended" line is Display. The Battle game-over headline slot keeps today's 48px title (see the exception below), so Battle mode looks unchanged.
 - Heading (20px): "Boss Defeated!" (green), the ticket-complete Dev/QA numbers, per-ticket story points in rows, "Total Story Points Completed".
 - Body (14px): ticket descriptions, "Up next: ...", "Progress: N / M", button text. Button text follows `GameButton` (`text-sm` uppercase `font-jrpg font-bold`) and counts as Body at weight 700.
 - Label (12px): "Story Points" captions, "Team Estimates:", row index `#N`, helper text, "Waiting for host…".
+- **Exception (Battle slot only):** the game-over headline "💀 Total Party Kill 💀" stays at 48px (`text-5xl`, 700, `retro-text-glow`, `text-red-500`, uppercase), exactly as today. It lives in the Battle slot, not the shared shell, so the shell itself stays within the four sizes.
 - Long ticket titles and descriptions wrap (`break-words`); never truncate without a title attribute.
 
 ---
@@ -87,8 +92,8 @@ Pulled from `tokens.css` and the colours used in the extracted blocks. 60/30/10:
 |------|-------|-------|
 | Dominant (60%) | `CinematicBackground` over dark navy page; scrim keeps text AA | Page background |
 | Secondary (30%) | `--jrpg-panel-bg` `#16213e` panels with `--jrpg-panel-border` `#333366`; row surfaces `bg-gray-800` (#1f2937) with `border-gray-600` | `RetroCard`s, ticket rows, sticky bar |
-| Accent (10%) | `--jrpg-text-accent` `#ffd700` (Tailwind `yellow-400` in the existing markup) | Story-point numbers only |
-| Destructive | `--jrpg-btn-danger-bg` `#e94560` (variant `accent`/`danger`) | **Abandon** button only; game-over title tint `text-red-400/500` for the defeat state |
+| Accent (10%) | `--jrpg-text-accent` `#ffd700` (Tailwind `yellow-400` in the existing markup) | Story-point numbers and the ticket-complete title (full list below) |
+| Destructive | `--jrpg-btn-danger-bg` `#e94560` (variant `accent`/`danger`) | **Abandon Quest** button only; game-over title tint `text-red-400/500` for the defeat state |
 
 Accent reserved for: story-point values (per-ticket and total, "Final Score" number, the "Total Story Points Completed" figure) and the completed-ticket title on the ticket-complete screen. Not for buttons, links or borders.
 
@@ -99,11 +104,12 @@ Semantic colours kept exactly as today (not part of the accent budget; they iden
 - Success heading "Boss Defeated!": `text-green-400`. Completed tick `✅`: `text-green-400`.
 - Secondary text `text-gray-400` (#9ca3af, 5+:1 on panel) or `--jrpg-text-secondary`; never use `--retro-glow-light` for text.
 - Jira link: `text-white hover:text-blue-300 hover:underline`.
+- Ticket index `#N` (compact rows and Current Objective): `text-blue-400` mono, as today.
 
 Buttons:
 - Primary action on each screen (Back to Lobby, Next Ticket): `RetroButton variant="primary"`, size md.
 - Copy Results / Copy All Results / Show all N tickets / Leave Game: `variant="secondary"`.
-- Abandon: `variant="accent"` (danger), always rightmost, visually separated by a `ml-auto` gap on wide bars.
+- Abandon Quest: `variant="accent"` (danger, matching today's red HUD button; "secondary" in D-06 means secondary in priority), always rightmost, visually separated by a `ml-auto` gap on wide bars.
 
 ---
 
@@ -129,7 +135,7 @@ Order top to bottom, inside one `RetroCard title="Objective Complete!"`:
 5. "Up next: {next ticket title}" (Body, gray-400, label "Up next:" in Body weight 700). Shown only when a next ticket exists; title wraps, max 2 lines then wraps freely (no truncation).
 
 Sticky bar:
-- Host: **Next Ticket** (primary), **Copy Results** (secondary), **Abandon** (danger). Abandon opens existing `AbandonQuestModal`.
+- Host: **Next Ticket** (primary), **Copy Results** (secondary), **Abandon Quest** (danger). Abandon opens existing `AbandonQuestModal`.
 - Non-host: centered text "Waiting for host…" (Label, gray-400), no buttons.
 - No auto-advance timer (D-14).
 
@@ -150,10 +156,10 @@ Sticky bar:
 ### GameOverScreen (`game_over`)
 
 Order:
-1. `RetroCard title="Session ended"` with: defeat art slot (keep the existing boss-mapped image, pulsing animation disabled under reduced motion), headline slot ("Your party has fallen!" and related Battle text, red-400, Heading), supporting line slot (gray-300 Body). The shared shell itself provides only the title "Session ended" and an optional neutral line, so Simple mode can pass "The host ended the session".
+1. `RetroCard title="Session ended"` with: defeat art slot (keep the existing boss-mapped image, pulsing animation disabled under reduced motion), headline slot with today's Battle copy unchanged: "💀 Total Party Kill 💀" (48px exception, red-500), "All Team Members Down!" (Display, red-400) and "{boss name} has proven too powerful..." (Body, gray-300; falls back to "The boss has proven too powerful..."). The shared shell itself provides only the title "Session ended" and an optional neutral line, so Simple mode can pass "The host ended the session".
 2. `RetroCard title="Current Objective"`: ticket number `#N` (Label, blue-400 mono), title (Heading, Jira link when configured), description (Body, gray-400). Shown only when a current ticket exists.
 3. Session stats: `SessionStatsCard` when a summary exists.
-4. The "Submit Your Estimate" form and "Even in defeat, your estimation matters" copy are removed (D-15).
+4. The "Submit Your Estimate" form, its "Even in defeat, your estimation matters" copy and today's "You can still vote on the story points estimate!" line are removed (D-15).
 
 Sticky bar:
 - Host: **Back to Lobby** (primary).
@@ -169,7 +175,7 @@ Sticky bar:
 
 ## Interaction and Accessibility
 
-- Keyboard: Tab order = scroll content (toggle, Jira links) then action bar left to right. The bar is a `<nav aria-label="Actions">` or `role="toolbar"`; Escape closes `AbandonQuestModal`. Focus returns to **Abandon** after the modal closes.
+- Keyboard: Tab order = scroll content (toggle, Jira links) then action bar left to right. The bar is a `<nav aria-label="Actions">` or `role="toolbar"`; Escape closes `AbandonQuestModal`. Focus returns to **Abandon Quest** after the modal closes.
 - Each screen root has `<main>` semantics and one `<h1>` (the card title or the headline); screen readers announce the screen on mount via `aria-live="polite"` on the headline region.
 - Touch targets at least 44px (inherited from `GameButton`). Hover scale (1.03) and tap scale (0.92) come from `GameButton`; unchanged.
 - Colour is never the only signal: Dev/QA chips carry the emoji plus the text label; N/A is spelled out.
@@ -189,7 +195,7 @@ Sticky bar:
 | Non-host exit | **Leave Game** |
 | Copy (ticket complete) | **Copy Results**, then "✅ Copied!" for 2s |
 | Copy (victory) | **Copy All Results**, then "✅ Copied!" for 2s |
-| Secondary danger (ticket complete, host) | **Abandon** |
+| Secondary danger (ticket complete, host) | **Abandon Quest** |
 | Non-host waiting state | Waiting for host… |
 | Ticket list toggle | Show all N tickets / Hide tickets |
 | Ticket-complete title | Objective Complete! |
@@ -209,7 +215,7 @@ Sticky bar:
 | Empty state body | The session ended before any ticket was estimated. Head back to the lobby to start a new one. (Hide the Show-all toggle and Copy All Results.) |
 | Error state (copy failed) | Couldn't copy results. Select the text manually or try again. Button reverts to its normal label; also `console.error` as today. |
 | Error state (screen crashed, ErrorBoundary) | Something went wrong showing this screen. Reload the page to rejoin the game. |
-| Destructive confirmation: Abandon | Reuse the existing `AbandonQuestModal` copy unchanged; its confirm button stays the danger variant. |
+| Destructive confirmation: Abandon Quest | Reuse the existing `AbandonQuestModal` copy unchanged; its confirm button stays the danger variant. |
 | Leave Game | No confirmation (nothing is lost). |
 | Copied clipboard text | Unchanged (D-08): `{title} - Developers voted X QA voted Y, with a combined sprint value of Z`; victory appends a blank line then `Total Story Points: N`. |
 
