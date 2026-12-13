@@ -190,9 +190,9 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 54-09-PLAN.md — Production wiring of EffectStore reads + canCrit, end-to-end consumer tests
-- [ ] 54-10-PLAN.md — DODGE popup and buff icon row on avatars, boss CRIT! popup and Slowed chip
-- [ ] 54-11-PLAN.md — Simulator core: seeded rng, parties, sim players, runFight + determinism tests
+- [x] 54-09-PLAN.md — Production wiring of EffectStore reads + canCrit, end-to-end consumer tests
+- [x] 54-10-PLAN.md — DODGE popup and buff icon row on avatars, boss CRIT! popup and Slowed chip
+- [x] 54-11-PLAN.md — Simulator core: seeded rng, parties, sim players, runFight + determinism tests
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -370,7 +370,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
-| 54. Ability-Effect Consumers & Fight Simulator | 8/14 | In Progress|  |
+| 54. Ability-Effect Consumers & Fight Simulator | 11/14 | In Progress|  |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
