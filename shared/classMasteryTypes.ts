@@ -7,6 +7,7 @@
 
 import { AvatarClass } from './gameEvents';
 import type { XPSource } from './progressionTypes';
+import { CLASS_ABILITY_CONFIGS } from './abilityTypes';
 
 /**
  * Mastery tier levels for each class
@@ -71,151 +72,24 @@ export interface ClassAbilityDef {
   tier: MasteryTier;
 }
 
+function pickAbilityDef({ id, name, description, tier }: ClassAbilityDef): ClassAbilityDef {
+  return { id, name, description, tier };
+}
+
 /**
- * Class-specific abilities unlocked at Expert and Master tiers
+ * Class-specific abilities unlocked at Expert and Master tiers.
+ * Derived from CLASS_ABILITY_CONFIGS so the two registries can never disagree (Phase 54 D-15).
  */
-export const CLASS_ABILITIES: Record<AvatarClass, { ability_1: ClassAbilityDef; ability_2: ClassAbilityDef }> = {
-  ranger: {
-    ability_1: {
-      id: 'ranger_volley',
-      name: 'Volley',
-      description: 'Multi-target shot that damages multiple enemies',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'ranger_eagle_eye',
-      name: 'Eagle Eye',
-      description: 'Critical hit bonus for increased damage',
-      tier: 'Master',
-    },
-  },
-  rogue: {
-    ability_1: {
-      id: 'rogue_backstab',
-      name: 'Backstab',
-      description: 'Bonus damage from stealth positioning',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'rogue_shadow_step',
-      name: 'Shadow Step',
-      description: 'Dodge incoming attacks with quick movement',
-      tier: 'Master',
-    },
-  },
-  bard: {
-    ability_1: {
-      id: 'bard_inspire',
-      name: 'Inspire',
-      description: 'Team damage buff to boost party DPS',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'bard_ballad_of_heroes',
-      name: 'Ballad of Heroes',
-      description: 'Team heal over time effect',
-      tier: 'Master',
-    },
-  },
-  sorcerer: {
-    ability_1: {
-      id: 'sorcerer_fireball',
-      name: 'Fireball',
-      description: 'Area of effect damage spell',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'sorcerer_meteor_strike',
-      name: 'Meteor Strike',
-      description: 'Massive single-target damage',
-      tier: 'Master',
-    },
-  },
-  wizard: {
-    ability_1: {
-      id: 'wizard_arcane_missile',
-      name: 'Arcane Missile',
-      description: 'Guaranteed hit with reliable damage',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'wizard_time_warp',
-      name: 'Time Warp',
-      description: 'Cooldown reduction for faster ability usage',
-      tier: 'Master',
-    },
-  },
-  warrior: {
-    ability_1: {
-      id: 'warrior_shield_bash',
-      name: 'Shield Bash',
-      description: 'Stun and damage combination attack',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'warrior_berserker_rage',
-      name: 'Berserker Rage',
-      description: 'Massive damage boost for limited time',
-      tier: 'Master',
-    },
-  },
-  paladin: {
-    ability_1: {
-      id: 'paladin_holy_shield',
-      name: 'Holy Shield',
-      description: 'Damage reduction for increased survivability',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'paladin_divine_intervention',
-      name: 'Divine Intervention',
-      description: 'Party invulnerability shield',
-      tier: 'Master',
-    },
-  },
-  cleric: {
-    ability_1: {
-      id: 'cleric_greater_heal',
-      name: 'Greater Heal',
-      description: 'Enhanced healing with increased power',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'cleric_resurrection',
-      name: 'Resurrection',
-      description: 'Instant revive without channeling',
-      tier: 'Master',
-    },
-  },
-  oathbreaker: {
-    ability_1: {
-      id: 'oathbreaker_dark_smite',
-      name: 'Dark Smite',
-      description: 'Life steal attack that heals self',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'oathbreaker_aura_of_dread',
-      name: 'Aura of Dread',
-      description: 'Enemy debuff that weakens opponents',
-      tier: 'Master',
-    },
-  },
-  monk: {
-    ability_1: {
-      id: 'monk_flurry_of_blows',
-      name: 'Flurry of Blows',
-      description: 'Rapid sequence of attacks',
-      tier: 'Expert',
-    },
-    ability_2: {
-      id: 'monk_inner_peace',
-      name: 'Inner Peace',
-      description: 'Self-heal combined with damage boost',
-      tier: 'Master',
-    },
-  },
-};
+export const CLASS_ABILITIES: Record<AvatarClass, { ability_1: ClassAbilityDef; ability_2: ClassAbilityDef }> =
+  Object.fromEntries(
+    Object.entries(CLASS_ABILITY_CONFIGS).map(([cls, defs]) => [
+      cls,
+      {
+        ability_1: pickAbilityDef(defs.ability_1),
+        ability_2: pickAbilityDef(defs.ability_2),
+      },
+    ]),
+  ) as Record<AvatarClass, { ability_1: ClassAbilityDef; ability_2: ClassAbilityDef }>;
 
 /**
  * ClassMasteryXPCurve handles tier calculations based on class XP

@@ -429,7 +429,7 @@ describe('AbilityManager - Effect Application', () => {
     expect(payload.effectType).toBe('shield');
     expect(payload.buffType).toBeUndefined();
     expect(payload.debuffType).toBeUndefined();
-    expect(payload.durationMs).toBeUndefined();
+    expect(payload.durationMs).toBe(15000); // D-08: shields carry their own 15s duration
   });
 });
 
