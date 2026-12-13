@@ -11,6 +11,7 @@
  *   already called it.
  */
 
+import { EffectStore } from './EffectStore';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { wireDomains } from './index';
 import { ScopedEventBus } from '../events';
@@ -52,6 +53,7 @@ function makeMockDeps(testBus: ScopedEventBus) {
       handlePlayerDisconnected: vi.fn(),
       handleTeamChanged: vi.fn(),
     } as unknown as import('./EstimationManager').EstimationManager,
+    effectStore: new EffectStore(),
   };
 }
 

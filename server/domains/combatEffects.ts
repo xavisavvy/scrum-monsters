@@ -1,0 +1,223 @@
+/**
+ * Combat effect hooks and the damage interceptor, extracted from server/domains/index.ts in
+ * Phase 54 so the fight simulator can reuse them without importing production singletons (D-16).
+ */
+
+import type { ScopedEventBus, DomainEventMap } from '../events';
+import type { CombatManager, CombatManagerDeps } from './CombatManager';
+import type { EffectStore } from './EffectStore';
+import {
+  DEFAULT_BUFF_DURATION_MS,
+  DEFAULT_SHIELD_DURATION_MS,
+  ITEM_SHIELD_SOURCE,
+} from '../../shared/abilityTypes';
+
+// =============================================================================
+// Damage interceptor (D-04, D-08)
+// =============================================================================
+
+export interface DamageInterceptorDeps {
+  eventBus: ScopedEventBus;
+  /** Defaults to Math.random (D-17). */
+  rng?: () => number;
+  /** Percent; the simulator passes () => 0 in baseline mode. */
+  getDodgeChance: (lobbyId: string, playerId: string) => number;
+  shields: Pick<EffectStore, 'absorbShield'>;
+}
+
+/**
+ * Every damage source funnels through here. Order: dodge -> shield layers -> HP (D-04, D-08).
+ */
+export function createDamageInterceptor(
+  deps: DamageInterceptorDeps,
+): NonNullable<CombatManagerDeps['damageInterceptor']> {
+  const rng = deps.rng ?? Math.random;
+  return (lobbyId, playerId, damage, applyFn) => {
+    // D-04: dodge is rolled first; a dodged hit leaves HP and shields untouched.
+    if (damage > 0) {
+      const chance = deps.getDodgeChance(lobbyId, playerId);
+      if (chance > 0 && rng() * 100 < chance) {
+        deps.eventBus.emit('combat:player_dodged', { lobbyId, playerId });
+        return;
+      }
+    }
+
+    const { absorbed, remaining, shieldRemaining } = deps.shields.absorbShield(lobbyId, playerId, damage);
+    if (absorbed > 0) {
+      deps.eventBus.emit('combat:shield_absorbed', { lobbyId, playerId, absorbed, shieldRemaining });
+    }
+    if (remaining <= 0) return;
+    applyFn(lobbyId, playerId, remaining);
+  };
+}
+
+// =============================================================================
+// Combat effect hooks
+// =============================================================================
+
+export interface CombatEffectsContext {
+  eventBus: ScopedEventBus;
+  combatManager: Pick<CombatManager, 'applyAbilityDamageToBoss' | 'getCombatState' | 'getBossAI'>;
+  effectStore: EffectStore;
+}
+
+/**
+ * Shared heal loop: applies HP-clamped healing to each target and emits
+ * combat:player_healed for targets with actualHeal > 0.
+ */
+export function applyHealEffect(
+  ctx: Pick<CombatEffectsContext, 'eventBus' | 'combatManager'>,
+  lobbyId: string,
+  targetIds: string[],
+  value: number,
+  healerId: string,
+): void {
+  for (const targetId of targetIds) {
+    const combatState = ctx.combatManager.getCombatState(lobbyId);
+    if (!combatState) break;
+    const targetState = combatState.players.get(targetId);
+    if (targetState && targetState.combatState === 'fighting') {
+      const oldHp = targetState.hp;
+      targetState.hp = Math.min(targetState.maxHp, targetState.hp + value);
+      const actualHeal = targetState.hp - oldHp;
+      if (actualHeal > 0) {
+        ctx.eventBus.emit('combat:player_healed', {
+          lobbyId,
+          playerId: targetId,
+          healerId,
+          healAmount: actualHeal,
+          newHealth: targetState.hp,
+        });
+      }
+    }
+  }
+}
+
+/** Registers hooks #7 (item effects), #8 (damage-boost bonus), #9 (ability effects). */
+export function wireCombatEffects(ctx: CombatEffectsContext): { dispose(): void } {
+  const bus = ctx.eventBus;
+  const store = ctx.effectStore;
+
+  // 7. Apply item effects (mirrors ability:effect_applied pattern)
+  const onItemEffectApplied = (payload: DomainEventMap['item:effect_applied']) => {
+    if (payload.effectType === 'heal') {
+      applyHealEffect(ctx, payload.lobbyId, payload.targetIds, payload.value, payload.playerId);
+    } else if (payload.effectType === 'buff') {
+      // Items currently only grant damage_boost; value is already a multiplier (1.5x).
+      store.addBuff(
+        payload.lobbyId,
+        payload.playerId,
+        'damage_boost',
+        payload.value,
+        payload.durationMs ?? DEFAULT_BUFF_DURATION_MS,
+      );
+    } else if (payload.effectType === 'shield') {
+      // Item shield is its own layer (D-09).
+      store.addShield(
+        payload.lobbyId,
+        payload.playerId,
+        ITEM_SHIELD_SOURCE,
+        payload.value,
+        payload.durationMs ?? DEFAULT_SHIELD_DURATION_MS,
+      );
+    }
+  };
+  bus.on('item:effect_applied', onItemEffectApplied);
+
+  // 8. Hook damage_boost into boss damage (apply bonus damage on hit).
+  // The bonus hit itself emits combat:boss_damaged (synchronously), so guard against
+  // boosting the bonus: without it a x1.5 buff compounded and a large multiplier recursed.
+  let applyingBuffBonus = false;
+  const onBossDamagedBuff = (payload: DomainEventMap['combat:boss_damaged']) => {
+    if (applyingBuffBonus) return;
+    // Skip combo damage (prefixed with 'combo:')
+    if (payload.playerId.startsWith('combo:')) return;
+    const multiplier = store.getDamageMultiplier(payload.lobbyId, payload.playerId);
+    if (multiplier > 1.0) {
+      const bonusDamage = Math.floor(payload.damage * (multiplier - 1.0));
+      if (bonusDamage > 0) {
+        applyingBuffBonus = true;
+        try {
+          ctx.combatManager.applyAbilityDamageToBoss(payload.lobbyId, payload.playerId, bonusDamage);
+        } finally {
+          applyingBuffBonus = false;
+        }
+      }
+    }
+  };
+  bus.on('combat:boss_damaged', onBossDamagedBuff);
+
+  // 9. Apply effects from abilities
+  const onAbilityEffectApplied = (payload: DomainEventMap['ability:effect_applied']) => {
+    if (payload.effectType === 'damage') {
+      ctx.combatManager.applyAbilityDamageToBoss(payload.lobbyId, payload.playerId, payload.value);
+    }
+
+    if (payload.effectType === 'heal') {
+      applyHealEffect(ctx, payload.lobbyId, payload.targetIds, payload.value, payload.playerId);
+    }
+
+    if (payload.effectType === 'buff') {
+      // Consumers: damage_boost -> hook #8 above; crit_boost -> CombatManager.rollCrit;
+      // dodge -> createDamageInterceptor; cooldown_reduction -> AbilityManager.
+      //
+      // An ability's power is a percentage (Inspire: 30 = +30% damage), but a damage_boost
+      // buff stores a multiplier (items send 1.5), so convert. Party buffs go to every target.
+      const buffType = payload.buffType ?? 'damage_boost';
+      const value = buffType === 'damage_boost' ? 1 + payload.value / 100 : payload.value;
+      const buffTargets = payload.targetIds?.length ? payload.targetIds : [payload.playerId];
+      for (const targetId of buffTargets) {
+        store.addBuff(
+          payload.lobbyId,
+          targetId,
+          buffType,
+          value,
+          payload.durationMs ?? DEFAULT_BUFF_DURATION_MS,
+        );
+      }
+    }
+
+    if (payload.effectType === 'shield') {
+      // One layer per ability (D-09); party shields go to every target.
+      const shieldTargets = payload.targetIds?.length ? payload.targetIds : [payload.playerId];
+      for (const targetId of shieldTargets) {
+        store.addShield(
+          payload.lobbyId,
+          targetId,
+          payload.abilityId,
+          payload.value,
+          payload.durationMs ?? DEFAULT_SHIELD_DURATION_MS,
+        );
+      }
+    }
+
+    if (payload.effectType === 'debuff') {
+      // attack_slow consumer: CombatManager.scheduleNextAttack
+      store.addDebuff(
+        payload.lobbyId,
+        payload.playerId,
+        payload.debuffType ?? 'attack_slow',
+        payload.value,
+        payload.durationMs ?? DEFAULT_BUFF_DURATION_MS,
+      );
+    }
+
+    if (payload.effectType === 'taunt') {
+      // Massive threat boost (use 'damage' type for threat calculation)
+      const bossAI = ctx.combatManager.getBossAI(payload.lobbyId);
+      const combatState = ctx.combatManager.getCombatState(payload.lobbyId);
+      if (bossAI && combatState?.boss?.threatTable) {
+        bossAI.recordThreat(combatState.boss.threatTable, payload.playerId, 'damage', 500);
+      }
+    }
+  };
+  bus.on('ability:effect_applied', onAbilityEffectApplied);
+
+  return {
+    dispose() {
+      bus.off('item:effect_applied', onItemEffectApplied);
+      bus.off('combat:boss_damaged', onBossDamagedBuff);
+      bus.off('ability:effect_applied', onAbilityEffectApplied);
+    },
+  };
+}

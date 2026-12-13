@@ -6,11 +6,11 @@
  */
 
 import { ScopedEventBus } from '../events';
-import type { DomainEventMap } from '../events';
 import { LobbyEventSequencer, createClientEventEmitter, ClientEventEmitter } from '../events';
-import { BuffType } from '../../shared/abilityTypes';
 import { SessionManager } from './SessionManager';
 import { CombatManager } from './CombatManager';
+import { EffectStore } from './EffectStore';
+import { createDamageInterceptor, wireCombatEffects } from './combatEffects';
 import { ProgressionManager } from './ProgressionManager';
 import { ClassMasteryManager } from './ClassMasteryManager';
 import { AbilityManager } from './AbilityManager';
@@ -85,6 +85,9 @@ const classMasteryManager = new ClassMasteryManager({
     return playerUserIdMap.get(playerId);
   },
 });
+// Active buffs, layered shields and boss debuffs. Built before CombatManager: the damage
+// interceptor receives it eagerly.
+const effectStore = new EffectStore({ eventBus });
 const combatManager = new CombatManager({
   eventBus,
   // Provide team lookup callback
@@ -118,31 +121,12 @@ const combatManager = new CombatManager({
       return progressionManager.getPlayerLevel(lobbyId, playerId);
     },
   },
-  // Shield absorption interceptor (replaces the former module-scope monkey-patch).
-  // Routes all damage through reduceShield so buff-granted shields are honoured.
-  damageInterceptor: (lobbyId: string, playerId: string, damage: number, applyFn) => {
-    const remainingDamage = reduceShield(lobbyId, playerId, damage);
-    if (remainingDamage <= 0) {
-      // Shield fully absorbed the damage
-      eventBus.emit('combat:shield_absorbed', {
-        lobbyId,
-        playerId,
-        absorbed: damage,
-        shieldRemaining: getShieldAbsorption(lobbyId, playerId),
-      });
-      return;
-    }
-    if (remainingDamage < damage) {
-      // Partial absorption
-      eventBus.emit('combat:shield_absorbed', {
-        lobbyId,
-        playerId,
-        absorbed: damage - remainingDamage,
-        shieldRemaining: getShieldAbsorption(lobbyId, playerId),
-      });
-    }
-    applyFn(lobbyId, playerId, remainingDamage);
-  },
+  // Dodge -> layered shields -> HP (D-04, D-08); see combatEffects.ts.
+  damageInterceptor: createDamageInterceptor({
+    eventBus,
+    getDodgeChance: (lobbyId, playerId) => effectStore.getDodgeChance(lobbyId, playerId),
+    shields: effectStore,
+  }),
 });
 const progressionManager = new ProgressionManager({
   eventBus,
@@ -260,193 +244,13 @@ const statsTracker = new StatsTracker({
 });
 
 // =============================================================================
-// Active Buff Tracking (damage_boost, shield, + stored-only: crit_boost, dodge, cooldown_reduction)
-// and Active Debuff Tracking (attack_slow — stored; no consumer yet, see deferred-ideas)
-// =============================================================================
-
-interface ActiveBuff {
-  playerId: string;
-  lobbyId: string;
-  buffType: BuffType | 'shield'; // widened: crit_boost/dodge/cooldown_reduction stored but no consumer yet
-  value: number; // damage_boost: multiplier value, shield: remaining absorption HP
-  expiresAt: number; // Date.now() + durationMs
-  timeoutHandle: NodeJS.Timeout;
-}
-
-// Module-level state
-const activeBuffs = new Map<string, ActiveBuff[]>(); // key: `${lobbyId}:${playerId}`
-
-function getBuffKey(lobbyId: string, playerId: string) {
-  return `${lobbyId}:${playerId}`;
-}
-
-function addBuff(lobbyId: string, playerId: string, buff: Omit<ActiveBuff, 'timeoutHandle'>) {
-  const key = getBuffKey(lobbyId, playerId);
-  const buffs = activeBuffs.get(key) ?? [];
-  // Shields keep whichever is bigger: a weaker shield (Divine Intervention's 30 on top of a
-  // fresh Holy Shield's 40) must not shrink the one already up. Equal or bigger replaces it.
-  if (buff.buffType === 'shield') {
-    const current = buffs.find(b => b.buffType === 'shield' && b.expiresAt > Date.now());
-    if (current && current.value > buff.value) return;
-  }
-  // Remove existing buff of same type (refresh, don't stack). Clear its expiry timer too,
-  // or it would remove the refreshed buff when the old one was due to end.
-  const filtered = buffs.filter(b => {
-    if (b.buffType !== buff.buffType) return true;
-    clearTimeout(b.timeoutHandle);
-    return false;
-  });
-  const handle = setTimeout(() => removeBuff(lobbyId, playerId, buff.buffType), buff.expiresAt - Date.now());
-  filtered.push({ ...buff, timeoutHandle: handle });
-  activeBuffs.set(key, filtered);
-}
-
-function removeBuff(lobbyId: string, playerId: string, buffType: string) {
-  const key = getBuffKey(lobbyId, playerId);
-  const buffs = activeBuffs.get(key);
-  if (!buffs) return;
-  const remaining = buffs.filter(b => {
-    if (b.buffType === buffType) {
-      clearTimeout(b.timeoutHandle);
-      return false;
-    }
-    return true;
-  });
-  if (remaining.length === 0) activeBuffs.delete(key);
-  else activeBuffs.set(key, remaining);
-}
-
-function getDamageMultiplier(lobbyId: string, playerId: string): number {
-  const key = getBuffKey(lobbyId, playerId);
-  const buffs = activeBuffs.get(key);
-  if (!buffs) return 1.0;
-  const boost = buffs.find(b => b.buffType === 'damage_boost' && b.expiresAt > Date.now());
-  return boost ? boost.value : 1.0;
-}
-
-function getShieldAbsorption(lobbyId: string, playerId: string): number {
-  const key = getBuffKey(lobbyId, playerId);
-  const buffs = activeBuffs.get(key);
-  if (!buffs) return 0;
-  const shield = buffs.find(b => b.buffType === 'shield' && b.expiresAt > Date.now());
-  return shield ? shield.value : 0;
-}
-
-function reduceShield(lobbyId: string, playerId: string, damage: number): number {
-  const key = getBuffKey(lobbyId, playerId);
-  const buffs = activeBuffs.get(key);
-  if (!buffs) return damage;
-  const shield = buffs.find(b => b.buffType === 'shield' && b.expiresAt > Date.now());
-  if (!shield) return damage;
-  const absorbed = Math.min(shield.value, damage);
-  shield.value -= absorbed;
-  if (shield.value <= 0) removeBuff(lobbyId, playerId, 'shield');
-  return damage - absorbed; // remaining damage after absorption
-}
-
-function cleanupBuffs(lobbyId: string) {
-  for (const [key, buffs] of activeBuffs) {
-    if (key.startsWith(lobbyId + ':')) {
-      for (const b of buffs) clearTimeout(b.timeoutHandle);
-      activeBuffs.delete(key);
-    }
-  }
-}
-
-// =============================================================================
-// Active Debuff Tracking (boss-targeted; separate from player buffs to avoid
-// polluting the narrowly-typed ActiveBuff.buffType with debuff categories)
-// =============================================================================
-
-interface ActiveDebuff {
-  lobbyId: string;
-  playerId: string; // caster
-  debuffType: string;
-  value: number;
-  expiresAt: number;
-  timeoutHandle: NodeJS.Timeout;
-}
-
-// key: `${lobbyId}` — boss debuffs are lobby-scoped (one boss per lobby)
-const activeDebuffs = new Map<string, ActiveDebuff[]>();
-
-function addDebuff(
-  lobbyId: string,
-  playerId: string,
-  debuffType: string,
-  value: number,
-  durationMs: number,
-) {
-  const existing = activeDebuffs.get(lobbyId) ?? [];
-  // Remove existing debuff of same type (refresh, don't stack)
-  const filtered = existing.filter(d => d.debuffType !== debuffType);
-  const expiresAt = Date.now() + durationMs;
-  const handle = setTimeout(() => {
-    const debuffs = activeDebuffs.get(lobbyId);
-    if (!debuffs) return;
-    const remaining = debuffs.filter(d => d.debuffType !== debuffType);
-    if (remaining.length === 0) activeDebuffs.delete(lobbyId);
-    else activeDebuffs.set(lobbyId, remaining);
-  }, durationMs);
-  filtered.push({ lobbyId, playerId, debuffType, value, expiresAt, timeoutHandle: handle });
-  activeDebuffs.set(lobbyId, filtered);
-}
-
-function cleanupDebuffs(lobbyId: string) {
-  const debuffs = activeDebuffs.get(lobbyId);
-  if (debuffs) {
-    for (const d of debuffs) clearTimeout(d.timeoutHandle);
-    activeDebuffs.delete(lobbyId);
-  }
-}
-
-// =============================================================================
-// Shared heal helper
-// =============================================================================
-
-/**
- * Shared heal loop — applies HP-clamped healing to each target and emits
- * combat:player_healed for targets with actualHeal > 0.
- * Called by both item:effect_applied and ability:effect_applied heal branches
- * so the logic is never duplicated.
- */
-function applyHealEffect(
-  lobbyId: string,
-  targetIds: string[],
-  value: number,
-  healerId: string,
-) {
-  for (const targetId of targetIds) {
-    const combatState = combatManager.getCombatState(lobbyId);
-    if (!combatState) break;
-    const targetState = combatState.players.get(targetId);
-    if (targetState && targetState.combatState === 'fighting') {
-      const oldHp = targetState.hp;
-      targetState.hp = Math.min(targetState.maxHp, targetState.hp + value);
-      const actualHeal = targetState.hp - oldHp;
-      if (actualHeal > 0) {
-        eventBus.emit('combat:player_healed', {
-          lobbyId,
-          playerId: targetId,
-          healerId,
-          healAmount: actualHeal,
-          newHealth: targetState.hp,
-        });
-      }
-    }
-  }
-}
-
-// =============================================================================
 // wireDomains factory (MAINT-03)
 //
 // Extracts the 9 module-scope eventBus.on(...) registrations into a factory
 // that returns { dispose() } for teardown-safe test usage.
 //
-// IMPORTANT: defined INSIDE domains/index.ts so it closes over the
-// module-private helpers (activeBuffs, activeDebuffs, reduceShield, addBuff,
-// addDebuff, cleanupBuffs, cleanupDebuffs, getDamageMultiplier,
-// getShieldAbsorption, applyHealEffect).
+// Combat effect state lives in the EffectStore passed via the context; the item,
+// damage-boost and ability effect hooks are registered by wireCombatEffects.
 // =============================================================================
 
 export interface WireDomainsContext {
@@ -458,6 +262,7 @@ export interface WireDomainsContext {
   statsTracker: StatsTracker;
   sessionManager: SessionManager;
   estimationManager: EstimationManager;
+  effectStore: EffectStore;
 }
 
 export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
@@ -494,8 +299,7 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
   // 5. Cleanup item state when lobby is destroyed
   const onLobbyDestroyedItems = (payload: { lobbyId: string }) => {
     ctx.itemManager.cleanupLobby(payload.lobbyId);
-    cleanupBuffs(payload.lobbyId);
-    cleanupDebuffs(payload.lobbyId);
+    ctx.effectStore.cleanupLobby(payload.lobbyId);
     ctx.statsTracker.cleanupLobby(payload.lobbyId);
   };
   bus.on('session:lobby_destroyed', onLobbyDestroyedItems);
@@ -535,133 +339,8 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
   };
   bus.on('estimation:discussion_ended', onDiscussionEndedItems);
 
-  // 7. Apply item effects (mirrors ability:effect_applied pattern)
-  const onItemEffectApplied = (payload: DomainEventMap['item:effect_applied']) => {
-    if (payload.effectType === 'heal') {
-      // Heal the player who used the item — delegate to shared helper
-      applyHealEffect(payload.lobbyId, payload.targetIds, payload.value, payload.playerId);
-    } else if (payload.effectType === 'buff') {
-      // damage_boost: timed damage multiplier — items currently only grant damage_boost (correct for current item set)
-      addBuff(payload.lobbyId, payload.playerId, {
-        playerId: payload.playerId,
-        lobbyId: payload.lobbyId,
-        buffType: 'damage_boost',
-        value: payload.value, // 1.5x multiplier
-        expiresAt: Date.now() + (payload.durationMs ?? 10000),
-      });
-    } else if (payload.effectType === 'shield') {
-      // shield: timed damage absorption buffer
-      addBuff(payload.lobbyId, payload.playerId, {
-        playerId: payload.playerId,
-        lobbyId: payload.lobbyId,
-        buffType: 'shield',
-        value: payload.value, // 50 HP absorption
-        expiresAt: Date.now() + (payload.durationMs ?? 15000),
-      });
-    }
-  };
-  bus.on('item:effect_applied', onItemEffectApplied);
-
-  // 8. Hook damage_boost into boss damage (apply bonus damage on hit)
-  // The bonus hit itself emits combat:boss_damaged (synchronously), so guard against
-  // boosting the bonus: without it a x1.5 buff compounded (12 -> 12+6+3+1) and a large
-  // multiplier recursed until the stack overflowed.
-  let applyingBuffBonus = false;
-  const onBossDamagedBuff = (payload: DomainEventMap['combat:boss_damaged']) => {
-    if (applyingBuffBonus) return;
-    // Skip combo damage (prefixed with 'combo:')
-    if (payload.playerId.startsWith('combo:')) return;
-    const multiplier = getDamageMultiplier(payload.lobbyId, payload.playerId);
-    if (multiplier > 1.0) {
-      const bonusDamage = Math.floor(payload.damage * (multiplier - 1.0));
-      if (bonusDamage > 0) {
-        applyingBuffBonus = true;
-        try {
-          ctx.combatManager.applyAbilityDamageToBoss(payload.lobbyId, payload.playerId, bonusDamage);
-        } finally {
-          applyingBuffBonus = false;
-        }
-      }
-    }
-  };
-  bus.on('combat:boss_damaged', onBossDamagedBuff);
-
-  // 9. Apply damage effects from abilities to boss HP
-  const onAbilityEffectApplied = (payload: DomainEventMap['ability:effect_applied']) => {
-    if (payload.effectType === 'damage') {
-      // Apply damage to boss via CombatManager
-      ctx.combatManager.applyAbilityDamageToBoss(payload.lobbyId, payload.playerId, payload.value);
-    }
-
-    if (payload.effectType === 'heal') {
-      // Apply healing through shared helper (same logic as item:effect_applied heal branch)
-      applyHealEffect(payload.lobbyId, payload.targetIds, payload.value, payload.playerId);
-    }
-
-    if (payload.effectType === 'buff') {
-      // Apply a timed buff. Reads buffType from payload (NOT hardcoded — abilities can grant
-      // different buff kinds unlike items which always grant damage_boost).
-      //
-      // damage_boost → consumer exists (getDamageMultiplier → combat:boss_damaged hook)
-      // crit_boost   → TODO: consumer in future phase (stored only)
-      // dodge        → TODO: consumer in future phase (stored only)
-      // cooldown_reduction → TODO: consumer in future phase (stored only)
-      //
-      // An ability's power is a percentage (Inspire: 30 = +30% damage), but a damage_boost
-      // buff stores a multiplier (items send 1.5), so convert. Party buffs go to every target.
-      const buffType = payload.buffType ?? 'damage_boost';
-      const value = buffType === 'damage_boost' ? 1 + payload.value / 100 : payload.value;
-      const buffTargets = payload.targetIds?.length ? payload.targetIds : [payload.playerId];
-      for (const targetId of buffTargets) {
-        addBuff(payload.lobbyId, targetId, {
-          playerId: targetId,
-          lobbyId: payload.lobbyId,
-          buffType,
-          value,
-          expiresAt: Date.now() + (payload.durationMs ?? 10000),
-        });
-      }
-    }
-
-    if (payload.effectType === 'shield') {
-      // Apply a timed shield (mirroring item:effect_applied shield branch).
-      // consumer exists: reduceShield → combatManager.damageInterceptor (MAINT-02)
-      // Party shields (Divine Intervention) go to every target, not just the caster.
-      const shieldTargets = payload.targetIds?.length ? payload.targetIds : [payload.playerId];
-      for (const targetId of shieldTargets) {
-        addBuff(payload.lobbyId, targetId, {
-          playerId: targetId,
-          lobbyId: payload.lobbyId,
-          buffType: 'shield',
-          value: payload.value,
-          expiresAt: Date.now() + (payload.durationMs ?? 15000),
-        });
-      }
-    }
-
-    if (payload.effectType === 'debuff') {
-      // Store boss-targeted debuff in a dedicated map (not activeBuffs) to avoid
-      // polluting the player-buff map with boss-scoped state.
-      // attack_slow → TODO: consumer in future phase (stored only)
-      addDebuff(
-        payload.lobbyId,
-        payload.playerId,
-        payload.debuffType ?? 'attack_slow',
-        payload.value,
-        payload.durationMs ?? 10000,
-      );
-    }
-
-    if (payload.effectType === 'taunt') {
-      // Massive threat boost (use 'damage' type for threat calculation)
-      const bossAI = ctx.combatManager.getBossAI(payload.lobbyId);
-      const combatState = ctx.combatManager.getCombatState(payload.lobbyId);
-      if (bossAI && combatState?.boss?.threatTable) {
-        bossAI.recordThreat(combatState.boss.threatTable, payload.playerId, 'damage', 500);
-      }
-    }
-  };
-  bus.on('ability:effect_applied', onAbilityEffectApplied);
+  // 7-9. Item effects, damage-boost bonus and ability effects live in combatEffects.ts (D-16)
+  const combatEffects = wireCombatEffects({ eventBus: bus, combatManager: ctx.combatManager, effectStore: ctx.effectStore });
 
   return {
     dispose() {
@@ -676,9 +355,7 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
       bus.off('session:team_changed', onTeamChangedEstimation);
       bus.off('session:player_disconnected', onPlayerDisconnectedEstimation);
       bus.off('estimation:discussion_ended', onDiscussionEndedItems);
-      bus.off('item:effect_applied', onItemEffectApplied);
-      bus.off('combat:boss_damaged', onBossDamagedBuff);
-      bus.off('ability:effect_applied', onAbilityEffectApplied);
+      combatEffects.dispose();
     },
   };
 }
@@ -687,10 +364,10 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
 // Module-bottom production wiring call (return value discarded — same runtime
 // behavior as the 9 inline eventBus.on(...) calls that were here before MAINT-03).
 // =============================================================================
-wireDomains({ eventBus, abilityManager, comboManager, itemManager, combatManager, statsTracker, sessionManager, estimationManager });
+wireDomains({ eventBus, abilityManager, comboManager, itemManager, combatManager, statsTracker, sessionManager, estimationManager, effectStore });
 
 // Export instances
-export { eventBus, sessionManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker, estimationManager };
+export { eventBus, sessionManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker, estimationManager, effectStore };
 
 // Export player-user ID mapping helpers
 export function registerPlayerUserId(playerId: string, userId: number): void {
@@ -714,6 +391,7 @@ export type { ComboManager, ComboManagerDeps } from './ComboManager';
 export type { ItemManager, ItemManagerDeps } from './ItemManager';
 export type { StatsTracker, StatsTrackerDeps } from './StatsTracker';
 export type { EstimationManager, EstimationManagerDeps } from './EstimationManager';
+export type { EffectStore, EffectStoreDeps } from './EffectStore';
 
 // Re-export errors
 export * from '../errors/SessionErrors';
