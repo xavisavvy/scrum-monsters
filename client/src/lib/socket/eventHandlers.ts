@@ -369,6 +369,20 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     if (currentLobby?.boss && newHealth !== undefined) {
       setLobby({ ...currentLobby, boss: { ...currentLobby.boss, currentHealth: newHealth } });
     }
+    // Your own hits float the real damage over the boss (and drive its flash and sound).
+    const { currentPlayer, addAttackAnimation } = useGameState.getState();
+    if (currentPlayer && data.playerId === currentPlayer.id && data.damage > 0) {
+      addAttackAnimation({
+        id: `hit-${data.playerId}-${data.seq ?? Date.now()}`,
+        playerId: data.playerId,
+        damage: data.damage,
+        timestamp: Date.now(),
+        x: Math.round(Math.random() * 120 - 60),
+        y: Math.round(Math.random() * 40),
+        kind: 'boss_hit',
+        isCrit: !!data.isCrit,
+      });
+    }
     // Phase 54 D-11: every client (not only the attacker) sees boss crits.
     if (data.isCrit) {
       useGameState.getState().showBossCrit({

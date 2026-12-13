@@ -19,10 +19,10 @@ describe('FloatingDamage variants', () => {
     expect(renderVariant('heal', 12).textContent).toBe('+12');
   });
 
-  it('blocked renders BLOCKED N at the small size', () => {
+  it('blocked renders BLOCKED N at 1rem', () => {
     const el = renderVariant('blocked', 12);
     expect(el.textContent).toBe('BLOCKED 12');
-    expect(el.style.fontSize).toBe('0.75rem');
+    expect(el.style.fontSize).toBe('1rem');
   });
 
   it('crit renders CRIT! N in gold with a larger font', () => {
@@ -37,7 +37,7 @@ describe('FloatingDamage variants', () => {
       const el = renderVariant('dodge', amount);
       expect(el.textContent).toBe('DODGE');
       expect(el.textContent).not.toMatch(/\d/);
-      expect(el.style.fontSize).toBe('0.75rem');
+      expect(el.style.fontSize).toBe('1rem');
     }
   });
 

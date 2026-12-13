@@ -18,6 +18,13 @@ export interface AttackAnimation {
   timestamp: number;
   x: number;
   y: number;
+  /**
+   * 'boss_hit': your own hit on the boss, from combat:boss_damaged with the damage the
+   * server applied. x/y are pixel offsets from the top centre of the boss sprite.
+   */
+  kind?: 'boss_hit';
+  /** boss_hit only: the hit was a crit, so the CRIT! popup shows it instead of a number. */
+  isCrit?: boolean;
 }
 
 export interface SoundEffect {

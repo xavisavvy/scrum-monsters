@@ -48,6 +48,8 @@ export interface ShieldBlockEvent {
 
 /** Key under which boss effects live in `activeEffects`. */
 export const BOSS_EFFECT_KEY = 'boss';
+/** Backstop expiry for damage/heal numbers whose avatar never shows them. */
+const PENDING_DAMAGE_TTL_MS = 3000;
 
 /** Phase 54 D-12: latest dodge popup on one player; `id` changes per dodge. */
 export interface DodgeEvent {
@@ -266,8 +268,12 @@ export const useGameState = create<GameState>()(
       }, 3000);
     },
 
-    addPendingDamage: (evt) =>
-      set((s) => ({ pendingDamageEvents: [...s.pendingDamageEvents, evt] })),
+    addPendingDamage: (evt) => {
+      set((s) => ({ pendingDamageEvents: [...s.pendingDamageEvents, evt] }));
+      // The avatar clears its own numbers when they finish floating; this backstop drops
+      // events for a player whose avatar is not on screen.
+      setTimeout(() => get().clearPendingDamage(evt.id), PENDING_DAMAGE_TTL_MS);
+    },
 
     clearPendingDamage: (id) =>
       set((s) => ({ pendingDamageEvents: s.pendingDamageEvents.filter((e) => e.id !== id) })),

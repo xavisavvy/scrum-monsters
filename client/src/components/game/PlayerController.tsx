@@ -887,21 +887,12 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
                      projectile.targetY <= bossAreaY + bossAreaHeight;
       
       if (hitBoss && currentLobby?.gamePhase === 'battle') {
-        // Calculate damage (story points scale)
-        const damage = Math.floor(Math.random() * 3) + 1; // 1-3 damage
+        // The server decides the damage (gameState.attackBoss ignores this value);
+        // the number shown over the boss comes from combat:boss_damaged.
+        const damage = Math.floor(Math.random() * 3) + 1;
         
         // Play hit sound
         playHit();
-        
-        // Add attack animation
-        addAttackAnimation({
-          id: projectile.id,
-          playerId: currentPlayer.id,
-          damage,
-          timestamp: Date.now(),
-          x: projectile.targetX,
-          y: projectile.targetY
-        });
         
         // Emit attack to server
         emit('attack_boss', { damage });

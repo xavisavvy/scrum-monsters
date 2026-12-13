@@ -16,9 +16,9 @@ export type FloatingDamageType = 'damage' | 'heal' | 'blocked' | 'crit' | 'dodge
 const VARIANTS: Record<FloatingDamageType, { color: string; fontSize: string; label: (amount: number) => string }> = {
   damage: { color: DAMAGE_COLOR, fontSize: '1.4rem', label: (n) => `-${n}` },
   heal: { color: HEAL_COLOR, fontSize: '1.4rem', label: (n) => `+${n}` },
-  blocked: { color: BLOCKED_COLOR, fontSize: '0.75rem', label: (n) => `BLOCKED ${n}` },
+  blocked: { color: BLOCKED_COLOR, fontSize: '1rem', label: (n) => `BLOCKED ${n}` },
   crit: { color: CRIT_COLOR, fontSize: '1.8rem', label: (n) => `CRIT! ${n}` },
-  dodge: { color: DODGE_COLOR, fontSize: '0.75rem', label: () => 'DODGE' },
+  dodge: { color: DODGE_COLOR, fontSize: '1rem', label: () => 'DODGE' },
 };
 
 export interface FloatingDamageProps {
@@ -28,9 +28,9 @@ export interface FloatingDamageProps {
   duration?: number;
   /**
    * Phase 45-04: 'damage' (default) renders red `-N`; 'heal' renders green `+N`;
-   * 'blocked' renders a smaller blue `BLOCKED N` for shield-absorbed damage.
+   * 'blocked' renders a blue `BLOCKED N` for shield-absorbed damage.
    * Phase 54: 'crit' (D-11) renders a larger gold `CRIT! N`; 'dodge' (D-12)
-   * renders a small silver `DODGE` with no number.
+   * renders a silver `DODGE` with no number.
    */
   type?: FloatingDamageType;
   /** Center the text horizontally on startPosition.x instead of starting there. */

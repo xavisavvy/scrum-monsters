@@ -1057,6 +1057,20 @@ describe('Phase 54 effect events', () => {
     expect(useGameState.getState().bossCrit).toBeNull();
   });
 
+  it('floats the real damage for your own hit, and not for other players', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentBoss: seedBoss(), currentPlayer: { id: 'ranger-1' } as any, attackAnimations: [] });
+
+    handlers.get('combat:boss_damaged')!({ playerId: 'wizard-2', damage: 12, newHp: 988, seq: 1, timestamp: 0 });
+    expect(useGameState.getState().attackAnimations).toHaveLength(0);
+
+    handlers.get('combat:boss_damaged')!({ playerId: 'ranger-1', damage: 33, newHp: 955, seq: 2, timestamp: 0 });
+    expect(useGameState.getState().attackAnimations).toEqual([
+      expect.objectContaining({ id: 'hit-ranger-1-2', damage: 33, kind: 'boss_hit', isCrit: false }),
+    ]);
+  });
+
   it('records a dodge popup for the dodging player', () => {
     const { socket, handlers } = makeMockSocket();
     setupEventHandlers(socket);

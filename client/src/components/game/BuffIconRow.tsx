@@ -31,6 +31,9 @@ const RING_COLORS: Record<PlayerBuffType, string> = {
 };
 
 const TICK_MS = 250;
+// 24px icon / 12px glyph: legible under the 60px avatar (18/9 was about 14 screen px).
+const ICON_PX = 24;
+const GLYPH_PX = 12;
 const EMPTY: ActiveEffectState[] = [];
 
 /** Small row of per-buff icons with a draining ring, shown under an avatar. */
@@ -73,15 +76,15 @@ export function BuffIconRow({ targetKey }: { targetKey: string }) {
             title={`${LABELS[type]}, ${secs}s left`}
             className="rounded-full bg-black/70 flex items-center justify-center"
             style={{
-              width: 18,
-              height: 18,
+              width: ICON_PX,
+              height: ICON_PX,
               background: `conic-gradient(${color} ${remainingPct}%, transparent ${remainingPct}%), rgba(0,0,0,0.7)`,
               padding: 2,
             }}
           >
             <span
               className="rounded-full bg-black flex items-center justify-center"
-              style={{ width: '100%', height: '100%', fontSize: 9, lineHeight: 1 }}
+              style={{ width: '100%', height: '100%', fontSize: GLYPH_PX, lineHeight: 1 }}
             >
               {GLYPHS[type]}
             </span>

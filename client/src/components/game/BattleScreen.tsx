@@ -25,7 +25,6 @@ import { useAudio } from '@/lib/stores/useAudio';
 import { usePhaseVictoryImage } from '@/lib/victoryImages';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { FloatingXPManager } from '@/components/game/FloatingXPManager';
-import { FloatingDamageManager } from '@/components/game/FloatingDamageManager';
 import { LevelUpCelebration } from '@/components/game/LevelUpCelebration';
 import { useProgression } from '@/lib/stores/useProgression';
 import { RotateDeviceOverlay } from './RotateDeviceOverlay';
@@ -36,7 +35,7 @@ import { ComboNotification } from './ComboNotification';
 import { ItemBar } from './combat/ItemBar';
 
 export function BattleScreen() {
-  const { currentLobby, addAttackAnimation, currentPlayer } = useGameState();
+  const { currentLobby, currentPlayer } = useGameState();
   const { emit, socket } = useWebSocket();
   const { playHit, playSuccess, fadeInBossMusic, stopBossMusic } = useAudio();
   const victoryImage = usePhaseVictoryImage(currentLobby?.gamePhase);
@@ -276,19 +275,9 @@ export function BattleScreen() {
   }, [currentLobby?.gamePhase, fadeInBossMusic, stopBossMusic]);
 
   const handleBossAttack = () => {
+    // The server decides basic-attack damage (gameState.attackBoss ignores this value);
+    // the number shown over the boss comes from combat:boss_damaged.
     const damage = Math.floor(Math.random() * 50) + 10;
-    
-    // Add visual attack animation with consistent coordinate system (percentages)
-    addAttackAnimation({
-      id: Math.random().toString(36).substring(2, 15),
-      playerId: 'current',
-      damage,
-      timestamp: Date.now(),
-      x: Math.random() * 80 + 10, // 10-90% of viewport width
-      y: Math.random() * 80 + 10  // 10-90% of viewport height
-    });
-    
-    // Emit attack to server
     emit('attack_boss', { damage });
     
     // Play sound effect
@@ -357,8 +346,7 @@ export function BattleScreen() {
             {/* XP System UI - Floating numbers */}
             <FloatingXPManager />
 
-            {/* Damage feedback - Floating red damage numbers (Phase 42-01 / FIX-04) */}
-            <FloatingDamageManager />
+            {/* Damage and heal numbers float over each avatar (PlayerCharacter) */}
 
             {/* XP Bar is rendered inside PlayerHUD */}
 

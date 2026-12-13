@@ -77,6 +77,56 @@ describe.each([
     expect(queryByTestId('boss-slowed-chip')).toBeNull();
   });
 
+  it('announces the slow once, not every second', () => {
+    useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: [slow(6000)] } });
+    const { getByTestId, container } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
+    expect(getByTestId('boss-slowed-chip').getAttribute('role')).toBe('img');
+    const live = container.ownerDocument.querySelector('[aria-live="polite"]');
+    expect(live?.textContent).toBe('Boss slowed for 10 seconds');
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(live?.textContent).toBe('Boss slowed for 10 seconds');
+    act(() => {
+      vi.advanceTimersByTime(4500);
+    });
+    expect(live?.textContent).toBe('');
+  });
+
+  it('floats your own server-confirmed hit with its real damage', () => {
+    const { queryByText } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
+    act(() => {
+      useGameState.setState({
+        attackAnimations: [
+          { id: 'h1', playerId: 'p1', damage: 37, timestamp: Date.now(), x: 0, y: 10, kind: 'boss_hit' },
+        ],
+      });
+    });
+    expect(queryByText('-37')).toBeTruthy();
+  });
+
+  it('ignores the boss hitting players (no boss_hit kind)', () => {
+    const { queryByText } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
+    act(() => {
+      useGameState.setState({
+        attackAnimations: [{ id: 'b1', playerId: 'boss', damage: 3, timestamp: Date.now(), x: 50, y: 50 }],
+      });
+    });
+    expect(queryByText('-3')).toBeNull();
+  });
+
+  it('does not number a crit hit twice (the CRIT! popup shows it)', () => {
+    const { queryByText } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
+    act(() => {
+      useGameState.setState({
+        attackAnimations: [
+          { id: 'h2', playerId: 'p1', damage: 48, timestamp: Date.now(), x: 0, y: 0, kind: 'boss_hit', isCrit: true },
+        ],
+      });
+    });
+    expect(queryByText('-48')).toBeNull();
+  });
+
   it('shows no chip without attack_slow', () => {
     const { queryByTestId } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
     expect(queryByTestId('boss-slowed-chip')).toBeNull();

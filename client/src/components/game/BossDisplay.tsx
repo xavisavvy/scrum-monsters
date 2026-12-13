@@ -1,4 +1,5 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useGameState, BOSS_EFFECT_KEY } from '@/lib/stores/useGameState';
 import { FloatingDamage } from './FloatingDamage';
 import { useAudio } from '@/lib/stores/useAudio';
@@ -72,18 +73,26 @@ function SlowedChip() {
     return () => clearInterval(id);
   }, [slow]);
 
-  if (!slow || slow.expiresAt <= now) return null;
-  const secs = Math.ceil((slow.expiresAt - now) / 1000);
+  const live = !!slow && slow.expiresAt > now;
+  const secs = live ? Math.ceil((slow.expiresAt - now) / 1000) : 0;
   return (
-    <span
-      data-testid="boss-slowed-chip"
-      role="status"
-      aria-label={`Boss slowed, ${secs}s left`}
-      className="inline-block whitespace-nowrap bg-black bg-opacity-70 border-2 border-indigo-400 rounded px-2 py-1 text-indigo-200"
-      style={{ fontFamily: '"Press Start 2P", monospace', fontSize: '0.6rem' }}
-    >
-      {'\u{1F40C}'} Slowed {secs}s
-    </span>
+    <>
+      {/* Announced once when the slow starts and once when it ends, not every second. */}
+      <span className="sr-only" aria-live="polite">
+        {live ? `Boss slowed for ${Math.ceil(slow.durationMs / 1000)} seconds` : ''}
+      </span>
+      {live && (
+        <span
+          data-testid="boss-slowed-chip"
+          role="img"
+          aria-label={`Boss slowed, ${secs}s left`}
+          className="inline-block whitespace-nowrap bg-black bg-opacity-70 border-2 border-indigo-300 rounded px-2 py-1 text-indigo-100"
+          style={{ fontFamily: '"Press Start 2P", monospace', fontSize: '0.75rem' }}
+        >
+          {'\u{1F40C}'} Slowed {secs}s
+        </span>
+      )}
+    </>
   );
 }
 
@@ -118,17 +127,70 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   const handleCritDone = useCallback(() => {
     setActiveCrit(cur => (cur?.id === activeCritId ? null : cur));
   }, [activeCritId]);
-  const critPopup = activeCrit && (
+  // Your own hits on the boss, with the damage the server applied (crits use the popup above).
+  const bossHits = attackAnimations.filter(a => a.kind === 'boss_hit');
+  const hitNumbers = bossHits.filter(a => !a.isCrit);
+  const popupContent = (
+    <>
+      {activeCrit && (
+        <FloatingDamage
+          key={activeCrit.id}
+          amount={activeCrit.amount}
+          type="crit"
+          centered
+          startPosition={{ x: 0, y: -40 }}
+          duration={CRIT_POPUP_MS}
+          onComplete={handleCritDone}
+        />
+      )}
+      {hitNumbers.map(hit => (
+        <div
+          key={hit.id}
+          className="damage-animation"
+          style={{
+            left: hit.x,
+            top: hit.y,
+            translate: '-50% 0',
+            fontSize: '1.25rem',
+            fontFamily: '"Press Start 2P", monospace',
+            whiteSpace: 'nowrap',
+            textShadow: '2px 2px 4px #000',
+          }}
+        >
+          -{hit.damage}
+        </div>
+      ))}
+    </>
+  );
+  const hasPopups = !!activeCrit || hitNumbers.length > 0;
+
+  // Fullscreen: the boss layer is pinned at z-index 0, so the battle sidebar (z-50) covered
+  // popups near its edge. They render in a body portal instead, anchored to the top centre
+  // of the boss sprite and stacked just above the sidebar.
+  const spriteAnchorRef = useRef<HTMLDivElement | null>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const latestPopupId = activeCrit?.id ?? hitNumbers[hitNumbers.length - 1]?.id;
+  useLayoutEffect(() => {
+    if (!fullscreen || !latestPopupId) return;
+    const rect = spriteAnchorRef.current?.getBoundingClientRect();
+    if (rect) setAnchor({ x: rect.left + rect.width / 2, y: rect.top });
+  }, [fullscreen, latestPopupId]);
+  const fullscreenPopups =
+    fullscreen && hasPopups && anchor
+      ? createPortal(
+          <div
+            data-testid="boss-popup-layer"
+            className="pointer-events-none"
+            style={{ position: 'fixed', left: anchor.x, top: anchor.y, width: 0, height: 0, zIndex: 55 }}
+          >
+            {popupContent}
+          </div>,
+          document.body,
+        )
+      : null;
+  const inlinePopups = hasPopups && (
     <div className="absolute left-1/2 top-0 w-0 h-0 pointer-events-none" style={{ zIndex: 60 }}>
-      <FloatingDamage
-        key={activeCrit.id}
-        amount={activeCrit.amount}
-        type="crit"
-        centered
-        startPosition={{ x: 0, y: -40 }}
-        duration={CRIT_POPUP_MS}
-        onComplete={handleCritDone}
-      />
+      {popupContent}
     </div>
   );
 
@@ -180,10 +242,12 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
     }
   }, [boss.defeated, deathAnimationStarted, playExplosion, fadeOutBossMusicSlowly]);
 
-  // Watch for NEW attack animations to trigger damage flash effects
+  // Flash and explode on each of your server-confirmed hits (boss_hit animations only:
+  // the boss's own projectile hits on players also live in attackAnimations).
   useEffect(() => {
-    if (attackAnimations.length > 0) {
-      const latestAttack = attackAnimations[attackAnimations.length - 1];
+    const hits = attackAnimations.filter(a => a.kind === 'boss_hit');
+    if (hits.length > 0) {
+      const latestAttack = hits[hits.length - 1];
       
       // Only trigger flicker for new attacks, not repeated renders
       if (latestAttack.id !== lastProcessedAttackId.current) {
@@ -249,8 +313,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
           
           {/* Boss Sprite positioned in center */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="relative">
-              {critPopup}
+            <div className="relative" ref={spriteAnchorRef}>
               {/* Explosion Animation Overlay */}
               {isDeathAnimationActive && (
                 <ExplosionAnimation 
@@ -329,30 +392,14 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
             </div>
           </div>
           
-          {/* Attack Animations for fullscreen */}
-          {attackAnimations.map(animation => (
-            <div
-              key={animation.id}
-              className="damage-animation absolute text-4xl font-bold pointer-events-none"
-              style={{
-                left: `${animation.x}%`,
-                top: `${animation.y}%`,
-                animation: 'float-up 2s ease-out forwards',
-                color: '#ff6600',
-                textShadow: '2px 2px 4px #000',
-                zIndex: 15
-              }}
-            >
-              -{animation.damage}
-            </div>
-          ))}
+          {fullscreenPopups}
         </div>
       );
     }
     
     return (
       <div className="relative flex justify-center items-center" style={{ width: '300px', height: '300px' }}>
-        {critPopup}
+        {inlinePopups}
         {/* Explosion Animation Overlay for non-fullscreen */}
         {isDeathAnimationActive && (
           <ExplosionAnimation 
@@ -478,22 +525,6 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
       {/* Boss Sprite */}
       <div className="flex justify-center mb-4 relative">
         {renderBossSprite()}
-        
-        {/* Attack Animations (only renders in non-fullscreen branch
-            — the fullscreen branch returns early above, around line 181,
-            so the !fullscreen guard here was redundant). */}
-        {attackAnimations.map(animation => (
-          <div
-            key={animation.id}
-            className="damage-animation"
-            style={{
-              left: `${animation.x}%`,
-              top: `${animation.y}%`
-            }}
-          >
-            -{animation.damage}
-          </div>
-        ))}
       </div>
 
       {/* Health Bar */}

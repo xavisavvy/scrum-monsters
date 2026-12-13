@@ -53,6 +53,46 @@ describe('PlayerCharacter damage flash (Phase 42-01 / FIX-04)', () => {
     expect(container.querySelector('[data-damaged="true"]')).toBeTruthy();
   });
 
+  it('floats this player\'s damage numbers over the avatar, not other players\'', () => {
+    useGameState.setState({ pendingDamageEvents: [] } as any);
+    const { queryByText } = render(<PlayerCharacter {...baseProps} />);
+    act(() => {
+      useGameState.getState().addPendingDamage({ id: 'd1', playerId: 'p1', amount: 4, position: { x: 0, y: 0 } });
+      useGameState.getState().addPendingDamage({ id: 'd2', playerId: 'p2', amount: 9, position: { x: 0, y: 0 } });
+    });
+    expect(queryByText('-4')).toBeTruthy();
+    expect(queryByText('-9')).toBeNull();
+  });
+
+  it('clears the damage number from the store when it finishes floating', () => {
+    vi.useFakeTimers();
+    try {
+      useGameState.setState({ pendingDamageEvents: [] } as any);
+      const { queryByText } = render(<PlayerCharacter {...baseProps} />);
+      act(() => {
+        useGameState.getState().addPendingDamage({ id: 'd3', playerId: 'p1', amount: 5, position: { x: 0, y: 0 }, type: 'heal' });
+      });
+      expect(queryByText('+5')).toBeTruthy();
+      act(() => {
+        vi.advanceTimersByTime(1100);
+      });
+      expect(queryByText('+5')).toBeNull();
+      expect(useGameState.getState().pendingDamageEvents).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not flash your avatar for your own hit on the boss', () => {
+    const { container } = render(<PlayerCharacter {...baseProps} />);
+    act(() => {
+      useGameState.setState({
+        attackAnimations: [{ id: 'h1', playerId: 'p1', damage: 30, timestamp: Date.now(), x: 0, y: 0, kind: 'boss_hit' }],
+      });
+    });
+    expect(container.querySelector('[data-damaged="false"]')).toBeTruthy();
+  });
+
   it('clears data-damaged after 400ms timeout', async () => {
     vi.useFakeTimers();
     try {

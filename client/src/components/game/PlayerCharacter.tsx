@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import { AvatarClass, AVATAR_CLASSES } from '@/lib/gameTypes';
-import { useGameState } from '@/lib/stores/useGameState';
+import { useGameState, type PendingDamageEvent } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
 import { SpriteRenderer } from './SpriteRenderer';
 import { FloatingDamage } from './FloatingDamage';
@@ -44,6 +44,23 @@ interface PlayerCharacterProps {
 
 const SHIELD_GLOW_COLOR = '#5DADE2';
 const SHIELD_BLOCK_MS = 1000;
+const NO_PENDING: PendingDamageEvent[] = [];
+
+/** One damage or heal number over an avatar; clears its store entry when the float ends. */
+function AvatarDamageNumber({ evt, x }: { evt: PendingDamageEvent; x: number }) {
+  const clearPendingDamage = useGameState(s => s.clearPendingDamage);
+  // Stable per event: FloatingDamage restarts its timer when onComplete changes.
+  const handleDone = useCallback(() => clearPendingDamage(evt.id), [clearPendingDamage, evt.id]);
+  return (
+    <FloatingDamage
+      amount={evt.amount}
+      type={evt.type === 'heal' ? 'heal' : 'damage'}
+      centered
+      startPosition={{ x, y: -84 }}
+      onComplete={handleDone}
+    />
+  );
+}
 
 export const PlayerCharacter = memo(function PlayerCharacter({
   avatarClass,
@@ -102,6 +119,10 @@ export const PlayerCharacter = memo(function PlayerCharacter({
   }, [activeDodgeId]);
   // useShallow for array identity — prevents re-render when unrelated lobby fields change
   const { attackAnimations } = useGameState(useShallow(s => ({ attackAnimations: s.attackAnimations })));
+  // combat:player_damaged / combat:player_healed numbers for this player.
+  const pendingDamage = useGameState(
+    useShallow(s => (playerId ? s.pendingDamageEvents.filter(e => e.playerId === playerId) : NO_PENDING)),
+  );
 
   const character = AVATAR_CLASSES[avatarClass];
   const characterSize = 60; // Size of character sprite (24px * 2.5 scale)
@@ -150,8 +171,10 @@ export const PlayerCharacter = memo(function PlayerCharacter({
       // Only trigger flash for attacks targeting this player that are new
       if (latestAttack.id !== lastProcessedAttackId.current) {
         // Check if this attack is targeting this player (boss attacks or spectator attacks)
-        const isTargetedAtThisPlayer = latestAttack.playerId === 'boss' || // Boss attacks affect everyone
-                                     latestAttack.playerId === playerId; // Direct player attacks
+        // Your own hits on the boss (boss_hit) are not attacks on you.
+        const isTargetedAtThisPlayer = latestAttack.kind !== 'boss_hit' &&
+                                     (latestAttack.playerId === 'boss' || // Boss attacks affect everyone
+                                      latestAttack.playerId === playerId); // Direct player attacks
         
         if (isTargetedAtThisPlayer) {
           lastProcessedAttackId.current = latestAttack.id;
@@ -232,6 +255,11 @@ export const PlayerCharacter = memo(function PlayerCharacter({
           onComplete={handleShieldBlockDone}
         />
       )}
+
+      {/* Damage and heal numbers for this player, floating up over the avatar */}
+      {pendingDamage.map(evt => (
+        <AvatarDamageNumber key={evt.id} evt={evt} x={characterSize / 2} />
+      ))}
 
       {/* Phase 54 D-12: "DODGE" popup (no number) */}
       {activeDodge && (
