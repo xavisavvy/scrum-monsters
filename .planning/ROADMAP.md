@@ -171,7 +171,40 @@ Plans:
   5. Divine Intervention never replaces a stronger Holy Shield, and damage is blocked correctly with both active
   6. A seeded simulator run reproduces the same fight at 2, 5 and 8 players for every boss and prints a balance report
 
-**Plans**: TBD
+**Plans**: 14 plans in 6 waves
+
+Plans:
+**Wave 1**
+
+- [ ] 54-01-PLAN.md — Injectable rng in CombatManager/BossAI/PatternSequencer, per-boss hpMultiplier, defeat check on ability kills
+- [ ] 54-02-PLAN.md — Effect contracts (wire + internal events, constants) and the extracted EffectStore with layered shields and snapshot
+- [ ] 54-03-PLAN.md — Time Warp cooldown reduction in AbilityManager (compute-once) + client countdown test
+- [ ] 54-04-PLAN.md — Install @sinonjs/fake-timers behind a human legitimacy checkpoint
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 54-05-PLAN.md — Crit roll (x2, isCrit) and Aura of Dread attack slow in CombatManager
+- [ ] 54-06-PLAN.md — combatEffects.ts (dodge-before-shield interceptor, effect hooks) and index.ts rewired onto EffectStore
+- [ ] 54-07-PLAN.md — ClientEventEmitter bridges for crit/dodge/effects and the late-join effect snapshot
+- [ ] 54-08-PLAN.md — Client FloatingDamage crit/dodge variants, store slices and socket handlers
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 54-09-PLAN.md — Production wiring of EffectStore reads + canCrit, end-to-end consumer tests
+- [ ] 54-10-PLAN.md — DODGE popup and buff icon row on avatars, boss CRIT! popup and Slowed chip
+- [ ] 54-11-PLAN.md — Simulator core: seeded rng, parties, sim players, runFight + determinism tests
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 54-12-PLAN.md — Balance report, npm run sim CLI, committed baseline report
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 54-13-PLAN.md — describeAbility for all 20 abilities, new effect powers, registry parity
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 54-14-PLAN.md — Tune bosses/effects into the band, CI band test, committed after report
 **UI hint**: yes
 
 ### Phase 55: Victory & Phase Screens
@@ -337,7 +370,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
-| 54. Ability-Effect Consumers & Fight Simulator | 0/TBD | Not started | - |
+| 54. Ability-Effect Consumers & Fight Simulator | 0/14 | Planned | - |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |

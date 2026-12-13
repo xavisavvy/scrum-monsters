@@ -324,14 +324,20 @@ try {
 | A4 | Client UI anchor for the boss popup exists in BattleScreen (not located) | Wire contract | Extra task to find/introduce an anchor |
 | A5 | Client `useAbilities.startCooldown` uses server `durationMs`/`expiresAt` and not `CLASS_ABILITY_CONFIGS.cooldownMs` for the countdown (hook code showed it passes server values; `AbilityButton` progress path not fully read) | ABIL-07 | On-screen countdown would not match; verify with a client test |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Does Time Warp shorten its own cooldown?** Recommendation: no (read the reduction before applying the effect). Confirm with user or accept as Claude's discretion and document in the plan.
+   RESOLVED: No. Plan 54-03 reads the reduction before the effect lands; plan 54-09 tests "no self-discount".
 2. **Per-boss HP tuning mechanism (D-21).** HP is one global constant. Recommendation: add optional `hpMultiplier` (default 1) to `BossBehavior`, applied in `initializeCombat`. Alternatively retune only damage/global HP.
+   RESOLVED: Optional `BossBehavior.hpMultiplier` (default 1), added in plan 54-01 and tuned in plan 54-14.
 3. **Baseline report timing.** Recommendation: land the harness before any effect power change and capture the "before" report with today's powers (Shadow Step, Time Warp, Aura at 0 behave as no-ops once consumers exist, so "before" equals the shipped game if consumers are not yet merged). Plan order: RNG/clock injection and EffectStore, harness and baseline, consumers, UI, tuning, after-report.
+   RESOLVED: Plan 54-12 commits `54-BALANCE-BEFORE.md` in inert mode (`--baseline`) before plan 54-13 changes powers; plan 54-14 commits `54-BALANCE-AFTER.md`.
 4. **Statistical sizing.** The wipe-rate gate (<10%) is meaningless with one run per cell. Plan N seeds per boss x size x party (suggest 30; runs are millisecond-scale in virtual time) and keep CI wall time well below 30s.
+   RESOLVED: 30 seeds per cell for the report (plan 54-12); CI band test uses `SIM_CI_SEEDS` with a 20-seed fallback under a 60s budget (plan 54-14).
 5. **Where does the boss damage popup anchor?** Locate in `BattleScreen`/boss renderer during planning.
+   RESOLVED: Plan 54-10 anchors the CRIT! popup and Slowed chip in `BossDisplay`; plan 54-08 widens `PendingDamageEvent`/`ActiveDamage` types.
 6. **Description registries are duplicated** (`CLASS_ABILITIES` in `shared/classMasteryTypes.ts` and `CLASS_ABILITY_CONFIGS` in `shared/abilityTypes.ts`; `AbilityButton` titles use `ability.description`). Pick one generator output and make both registries (or one derived from the other) agree; add a test over all 20 abilities.
+   RESOLVED: Plan 54-13 adds `describeAbility`, derives `CLASS_ABILITIES` from the configs, and adds a parity test over all 20 abilities.
 
 ## Environment Availability
 
