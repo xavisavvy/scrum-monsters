@@ -370,7 +370,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
-| 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete   | 2026-12-13 |
+| 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |

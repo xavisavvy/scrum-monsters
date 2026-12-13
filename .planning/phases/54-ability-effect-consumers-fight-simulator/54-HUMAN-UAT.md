@@ -1,5 +1,5 @@
 ---
-status: partial
+status: complete
 phase: 54-ability-effect-consumers-fight-simulator
 source: [54-VERIFICATION.md]
 started: 2026-12-13T07:16:41Z
@@ -8,7 +8,7 @@ updated: 2026-12-13T19:10:00Z
 
 ## Current Test
 
-Walkthrough done 2026-12-13 (`54-WALKTHROUGH.md`); fixes committed; awaiting the user's sign-off.
+Walkthrough done 2026-12-13 (`54-WALKTHROUGH.md`); fixes committed; signed off by the user 2026-12-13.
 
 ## Tests
 

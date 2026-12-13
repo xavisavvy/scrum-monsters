@@ -1,7 +1,8 @@
 ---
 phase: 54-ability-effect-consumers-fight-simulator
 verified: 2026-12-13T08:30:00Z
-status: human_needed
+status: passed
+human_verified: 2026-12-13 (browser walkthrough, 54-WALKTHROUGH.md; boss-HP-versus-consensus deferred by the user)
 score: 6/6 must-haves verified
 overrides_applied: 0
 human_verification:

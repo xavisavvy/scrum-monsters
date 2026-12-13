@@ -18,11 +18,11 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 
 ### Ability Effects
 
-- [ ] **ABIL-05**: A player under a crit boost sometimes lands critical hits, and other players see the crit
-- [ ] **ABIL-06**: A player under a dodge buff sometimes avoids a boss hit
-- [ ] **ABIL-07**: Cooldown reduction shortens a player's ability cooldowns, and the on-screen cooldown matches the server
-- [ ] **ABIL-08**: Aura of Dread visibly slows the boss's attack rate
-- [ ] **ABIL-09**: Divine Intervention never replaces a stronger Holy Shield, and damage is blocked correctly with both active
+- [x] **ABIL-05**: A player under a crit boost sometimes lands critical hits, and other players see the crit
+- [x] **ABIL-06**: A player under a dodge buff sometimes avoids a boss hit
+- [x] **ABIL-07**: Cooldown reduction shortens a player's ability cooldowns, and the on-screen cooldown matches the server
+- [x] **ABIL-08**: Aura of Dread visibly slows the boss's attack rate
+- [x] **ABIL-09**: Divine Intervention never replaces a stronger Holy Shield, and damage is blocked correctly with both active
 
 ### Phase Screens
 
@@ -80,7 +80,7 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 
 ### Balance
 
-- [ ] **BAL-02**: A seeded fight simulator runs deterministic fights at 2, 5 and 8 players for every boss and reports balance, and is used to tune the new effects, bosses and class
+- [x] **BAL-02**: A seeded fight simulator runs deterministic fights at 2, 5 and 8 players for every boss and reports balance, and is used to tune the new effects, bosses and class
 
 ### Live Bug Verification
 
@@ -135,12 +135,12 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | ESTM-04 | Phase 53 | Complete |
 | ESTM-05 | Phase 53 | Complete |
 | ESTM-06 | Phase 53 | Complete |
-| ABIL-05 | Phase 54 | Pending |
-| ABIL-06 | Phase 54 | Pending |
-| ABIL-07 | Phase 54 | Pending |
-| ABIL-08 | Phase 54 | Pending |
-| ABIL-09 | Phase 54 | Pending |
-| BAL-02 | Phase 54 | Pending |
+| ABIL-05 | Phase 54 | Complete |
+| ABIL-06 | Phase 54 | Complete |
+| ABIL-07 | Phase 54 | Complete |
+| ABIL-08 | Phase 54 | Complete |
+| ABIL-09 | Phase 54 | Complete |
+| BAL-02 | Phase 54 | Complete |
 | FLOW-08 | Phase 55 | Pending |
 | FLOW-09 | Phase 55 | Pending |
 | SIMPLE-01 | Phase 56 | Pending |
