@@ -6,6 +6,20 @@ const DAMAGE_COLOR = '#E74C3C';
 const HEAL_COLOR = '#2ECC71';
 // Shield blue — absorbed damage shown over the shielded avatar.
 const BLOCKED_COLOR = '#5DADE2';
+// Phase 54 D-11: crit gold/amber.
+const CRIT_COLOR = '#F5B041';
+// Phase 54 D-12: dodge white/silver.
+const DODGE_COLOR = '#E5E8E8';
+
+export type FloatingDamageType = 'damage' | 'heal' | 'blocked' | 'crit' | 'dodge';
+
+const VARIANTS: Record<FloatingDamageType, { color: string; fontSize: string; label: (amount: number) => string }> = {
+  damage: { color: DAMAGE_COLOR, fontSize: '1.4rem', label: (n) => `-${n}` },
+  heal: { color: HEAL_COLOR, fontSize: '1.4rem', label: (n) => `+${n}` },
+  blocked: { color: BLOCKED_COLOR, fontSize: '0.75rem', label: (n) => `BLOCKED ${n}` },
+  crit: { color: CRIT_COLOR, fontSize: '1.8rem', label: (n) => `CRIT! ${n}` },
+  dodge: { color: DODGE_COLOR, fontSize: '0.75rem', label: () => 'DODGE' },
+};
 
 export interface FloatingDamageProps {
   amount: number;
@@ -15,8 +29,10 @@ export interface FloatingDamageProps {
   /**
    * Phase 45-04: 'damage' (default) renders red `-N`; 'heal' renders green `+N`;
    * 'blocked' renders a smaller blue `BLOCKED N` for shield-absorbed damage.
+   * Phase 54: 'crit' (D-11) renders a larger gold `CRIT! N`; 'dodge' (D-12)
+   * renders a small silver `DODGE` with no number.
    */
-  type?: 'damage' | 'heal' | 'blocked';
+  type?: FloatingDamageType;
   /** Center the text horizontally on startPosition.x instead of starting there. */
   centered?: boolean;
 }
@@ -41,8 +57,9 @@ export function FloatingDamage({
 
   if (!visible) return null;
 
-  const color = type === 'heal' ? HEAL_COLOR : type === 'blocked' ? BLOCKED_COLOR : DAMAGE_COLOR;
-  const label = type === 'heal' ? `+${amount}` : type === 'blocked' ? `BLOCKED ${amount}` : `-${amount}`;
+  const variant = VARIANTS[type];
+  const color = variant.color;
+  const label = variant.label(amount);
 
   return (
     <div
@@ -52,7 +69,7 @@ export function FloatingDamage({
         left: startPosition.x,
         top: startPosition.y,
         color,
-        fontSize: type === 'blocked' ? '0.75rem' : '1.4rem',
+        fontSize: variant.fontSize,
         // `translate` composes with the floatUp keyframes' `transform`.
         translate: centered ? '-50% 0' : undefined,
         fontWeight: 'bold',

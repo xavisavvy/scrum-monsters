@@ -1,13 +1,13 @@
 import { useEffect, useRef, useCallback, useState } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
-import { FloatingDamage } from './FloatingDamage';
+import { FloatingDamage, type FloatingDamageType } from './FloatingDamage';
 
 interface ActiveDamage {
   id: string;
   amount: number;
   position: { x: number; y: number };
   /** Phase 45-04: forward the damage/heal discriminator to FloatingDamage. */
-  type?: 'damage' | 'heal';
+  type?: FloatingDamageType;
 }
 
 export function FloatingDamageManager() {
