@@ -1020,3 +1020,94 @@ describe('Phase 53-08: timer re-arm and D-19 vote clear', () => {
     expect(p.currentScore).toBe(5);
   });
 });
+
+describe('Phase 54 effect events', () => {
+  beforeEach(() => {
+    useEventSync.getState().reset();
+    teardownSyncedHandlers({ off: () => {} } as any);
+    useGameState.setState({
+      currentLobby: seedLobby(seedBoss()),
+      currentBoss: null,
+      currentPlayer: { id: 'cleric-2' } as any,
+      dodges: {},
+      bossCrit: null,
+      activeEffects: {},
+    });
+  });
+
+  it('records a boss crit for a viewer who is not the attacker and still mirrors HP', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentBoss: seedBoss() });
+
+    handlers.get('combat:boss_damaged')!({ playerId: 'ranger-1', damage: 40, newHp: 960, isCrit: true, seq: 1, timestamp: 0 });
+
+    const state = useGameState.getState();
+    expect(state.bossCrit).toEqual({ id: 'crit-ranger-1-1', amount: 40 });
+    expect(state.currentBoss!.currentHealth).toBe(960);
+  });
+
+  it('leaves bossCrit alone when isCrit is absent', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentBoss: seedBoss() });
+
+    handlers.get('combat:boss_damaged')!({ playerId: 'ranger-1', damage: 40, newHp: 960, seq: 1, timestamp: 0 });
+
+    expect(useGameState.getState().bossCrit).toBeNull();
+  });
+
+  it('records a dodge popup for the dodging player', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+
+    handlers.get('combat:player_dodged')!({ playerId: 'rogue-1', seq: 1, timestamp: 0 });
+
+    expect(useGameState.getState().dodges['rogue-1']).toEqual({ id: 'dodge-rogue-1-1' });
+  });
+
+  it('applies and expires player and boss effects', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+
+    handlers.get('combat:effect_applied')!({
+      targetKind: 'player', playerId: 'ranger-1', effectType: 'crit_boost',
+      value: 20, remainingMs: 10000, durationMs: 10000, seq: 1, timestamp: 0,
+    });
+    handlers.get('combat:effect_applied')!({
+      targetKind: 'boss', effectType: 'attack_slow',
+      value: 30, remainingMs: 5000, durationMs: 8000, seq: 2, timestamp: 0,
+    });
+
+    let fx = useGameState.getState().activeEffects;
+    expect(fx['ranger-1']).toHaveLength(1);
+    expect(fx['ranger-1'][0].effectType).toBe('crit_boost');
+    expect(fx.boss[0].effectType).toBe('attack_slow');
+
+    handlers.get('combat:effect_expired')!({
+      targetKind: 'player', playerId: 'ranger-1', effectType: 'crit_boost', seq: 3, timestamp: 0,
+    });
+    fx = useGameState.getState().activeEffects;
+    expect(fx['ranger-1'] ?? []).toHaveLength(0);
+    expect(fx.boss).toHaveLength(1);
+  });
+
+  it('hydrates from the unsequenced snapshot and tears the listener down', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.getState().applyEffect('stale', { effectType: 'dodge', value: 1, durationMs: 1000, remainingMs: 500 });
+
+    handlers.get('combat:effects_snapshot')!({
+      effects: [
+        { targetKind: 'player', playerId: 'p2', effectType: 'shield', value: 20, remainingMs: 2000, durationMs: 5000 },
+      ],
+    });
+
+    const fx = useGameState.getState().activeEffects;
+    expect(Object.keys(fx)).toEqual(['p2']);
+
+    const off = { off: vi.fn(), offAny: vi.fn() } as any;
+    teardownEventHandlers(off);
+    expect(off.off).toHaveBeenCalledWith('combat:effects_snapshot');
+  });
+});

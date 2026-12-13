@@ -2,7 +2,8 @@ import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { Lobby, Player, Boss, AttackAnimation } from '../gameTypes';
 import { withTeamsDerived } from '../withTeamsDerived';
-import type { ServerToClientEvents } from '@shared/gameEvents';
+import type { ServerToClientEvents, ActiveEffectSnapshot } from '@shared/gameEvents';
+import type { ActiveEffectType } from '@shared/abilityTypes';
 
 /** Per-player session stats from stats:session_summary, keyed by playerId. */
 export type SessionSummaries = Parameters<ServerToClientEvents['stats:session_summary']>[0]['summaries'];
@@ -36,13 +37,55 @@ export interface PendingDamageEvent {
   amount: number;
   position: { x: number; y: number };
   /** Phase 45-04: 'damage' (default) renders red `-N`; 'heal' renders green `+N`. */
-  type?: 'damage' | 'heal';
+  type?: 'damage' | 'heal' | 'crit' | 'dodge';
 }
 
 /** Latest shield absorption on one player; `id` changes per hit so repeats re-trigger. */
 export interface ShieldBlockEvent {
   id: string;
   amount: number;
+}
+
+/** Key under which boss effects live in `activeEffects`. */
+export const BOSS_EFFECT_KEY = 'boss';
+
+/** Phase 54 D-12: latest dodge popup on one player; `id` changes per dodge. */
+export interface DodgeEvent {
+  id: string;
+}
+
+/** Phase 54 D-11: latest boss crit popup. */
+export interface BossCritEvent {
+  id: string;
+  amount: number;
+}
+
+/** Phase 54 D-13/D-14: one active effect, timed on the client clock. */
+export interface ActiveEffectState {
+  effectType: ActiveEffectType;
+  value: number;
+  durationMs: number;
+  /** Client clock: Date.now() - (durationMs - remainingMs). */
+  startedAt: number;
+  /** Client clock: Date.now() + remainingMs. */
+  expiresAt: number;
+}
+
+interface EffectInput {
+  effectType: ActiveEffectType;
+  value: number;
+  durationMs: number;
+  remainingMs: number;
+}
+
+function toEffectState(e: EffectInput, now: number): ActiveEffectState {
+  return {
+    effectType: e.effectType,
+    value: e.value,
+    durationMs: e.durationMs,
+    startedAt: now - (e.durationMs - e.remainingMs),
+    expiresAt: now + e.remainingMs,
+  };
 }
 
 /** Phase 45-04: peer-visible revival channel state, keyed by targetId. */
@@ -74,6 +117,12 @@ interface GameState {
   pendingDamageEvents: PendingDamageEvent[];
   /** Latest shield block per playerId, shown on that player's avatar (combat:shield_absorbed). */
   shieldBlocks: Record<string, ShieldBlockEvent>;
+  /** Phase 54 D-12: latest dodge popup per playerId. */
+  dodges: Record<string, DodgeEvent>;
+  /** Phase 54 D-11: latest boss crit popup. */
+  bossCrit: BossCritEvent | null;
+  /** Phase 54 D-13/D-14: active effects keyed by playerId or BOSS_EFFECT_KEY. */
+  activeEffects: Record<string, ActiveEffectState[]>;
   /** Phase 45-04: active revival channels keyed by targetId. */
   revivalSessions: Record<string, RevivalSessionState>;
   // Phase 42-02b Task 2: BattleScreen remount control. Ownership migrated out
@@ -106,6 +155,13 @@ interface GameState {
   addPendingDamage: (evt: PendingDamageEvent) => void;
   clearPendingDamage: (id: string) => void;
   showShieldBlock: (playerId: string, evt: ShieldBlockEvent) => void;
+  showDodge: (playerId: string, evt: DodgeEvent) => void;
+  showBossCrit: (evt: BossCritEvent) => void;
+  /** Replaces any same-effectType entry under the key (D-07 refresh mirrored). */
+  applyEffect: (key: string, effect: EffectInput) => void;
+  expireEffect: (key: string, effectType: ActiveEffectType) => void;
+  /** Replaces the whole map (late join / reconnect snapshot). */
+  hydrateEffects: (effects: ActiveEffectSnapshot[]) => void;
   // Phase 45-04: revival session control.
   upsertRevivalSession: (session: RevivalSessionState) => void;
   updateRevivalProgress: (targetId: string, percent: number) => void;
@@ -135,6 +191,9 @@ export const useGameState = create<GameState>()(
     bossEnrageMessage: null,
     pendingDamageEvents: [],
     shieldBlocks: {},
+    dodges: {},
+    bossCrit: null,
+    activeEffects: {},
     revivalSessions: {},
     battleRemountKey: 0,
     isBattleUnmounting: false,
@@ -216,6 +275,41 @@ export const useGameState = create<GameState>()(
     showShieldBlock: (playerId, evt) =>
       set((s) => ({ shieldBlocks: { ...s.shieldBlocks, [playerId]: evt } })),
 
+    showDodge: (playerId, evt) =>
+      set((s) => ({ dodges: { ...s.dodges, [playerId]: evt } })),
+
+    showBossCrit: (evt) => set({ bossCrit: evt }),
+
+    applyEffect: (key, effect) =>
+      set((s) => {
+        const rest = (s.activeEffects[key] ?? []).filter((e) => e.effectType !== effect.effectType);
+        return {
+          activeEffects: { ...s.activeEffects, [key]: [...rest, toEffectState(effect, Date.now())] },
+        };
+      }),
+
+    expireEffect: (key, effectType) =>
+      set((s) => {
+        const list = s.activeEffects[key];
+        if (!list) return {};
+        const next = { ...s.activeEffects };
+        const kept = list.filter((e) => e.effectType !== effectType);
+        if (kept.length === 0) delete next[key];
+        else next[key] = kept;
+        return { activeEffects: next };
+      }),
+
+    hydrateEffects: (effects) => {
+      const now = Date.now();
+      const next: Record<string, ActiveEffectState[]> = {};
+      for (const e of effects) {
+        const key = e.targetKind === 'boss' ? BOSS_EFFECT_KEY : e.playerId;
+        if (!key) continue;
+        (next[key] ??= []).push(toEffectState(e, now));
+      }
+      set({ activeEffects: next });
+    },
+
     upsertRevivalSession: (session) =>
       set((s) => ({ revivalSessions: { ...s.revivalSessions, [session.targetId]: session } })),
 
@@ -262,6 +356,9 @@ export const useGameState = create<GameState>()(
       bossEnrageMessage: null,
       pendingDamageEvents: [],
       shieldBlocks: {},
+      dodges: {},
+      bossCrit: null,
+      activeEffects: {},
       revivalSessions: {},
       battleRemountKey: 0,
       isBattleUnmounting: false,
