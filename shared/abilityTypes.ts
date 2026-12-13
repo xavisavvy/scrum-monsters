@@ -44,7 +44,7 @@ export type AbilityEffectType =
   | 'buff'     // Increase ally stats temporarily
   | 'debuff'   // Decrease enemy stats temporarily
   | 'taunt'    // Force boss targeting
-  | 'shield';  // Damage reduction/invulnerability
+  | 'shield';  // Flat HP absorb layer with its own timer
 
 /**
  * Target type defines who/what the ability affects
@@ -63,26 +63,86 @@ export interface AbilityDefinition extends ClassAbilityDef {
   cooldownMs: number;           // Cooldown duration in milliseconds
   effectType: AbilityEffectType; // What the ability does
   targetType: AbilityTargetType; // Who/what it affects
-  power: number;                 // Damage/heal amount or buff strength
+  /**
+   * Strength of the effect. Units depend on effectType/buffType/debuffType:
+   * - damage / heal / shield: HP
+   * - damage_boost: percent extra damage
+   * - crit_boost: percent crit chance (a crit deals CRIT_DAMAGE_MULTIPLIER x damage)
+   * - dodge: percent chance to dodge each incoming hit
+   * - cooldown_reduction: percent shorter for cooldowns started while active
+   * - attack_slow: percent added to the boss attack interval (D-06)
+   */
+  power: number;
   buffType?: BuffType;           // Buff kind (narrowed from bare string)
   debuffType?: DebuffType;       // Debuff kind (narrowed from bare string)
   durationMs?: number;           // Active duration of the buff/debuff in ms (distinct from cooldownMs)
 }
 
+/** An ability definition before its description is generated (D-15). */
+export type AbilityDefinitionInput = Omit<AbilityDefinition, 'description'>;
+
+function formatSeconds(ms: number): string {
+  return `${(Math.round(ms / 100) / 10).toString().replace(/\.0$/, '')}s`;
+}
+
+/** D-15: the player-facing effect text, built only from the definition's numbers. */
+export function describeAbility(def: AbilityDefinitionInput): string {
+  const { power, targetType } = def;
+  switch (def.effectType) {
+    case 'damage':
+      return `Deals ${power} damage to the boss`;
+    case 'heal':
+      if (targetType === 'party') return `Heals every fighting ally for ${power} HP`;
+      if (targetType === 'self') return `Heals you for ${power} HP`;
+      return `Heals the lowest-HP fighting ally for ${power} HP`;
+    case 'buff': {
+      const s = formatSeconds(def.durationMs ?? DEFAULT_BUFF_DURATION_MS);
+      const party = targetType === 'party';
+      switch (def.buffType) {
+        case 'damage_boost':
+          return party
+            ? `+${power}% damage for every fighting ally for ${s}`
+            : `+${power}% damage for ${s}`;
+        case 'crit_boost':
+          return `${power}% chance per hit to crit for ${CRIT_DAMAGE_MULTIPLIER}x damage for ${s}`;
+        case 'dodge':
+          return `${power}% chance to dodge each hit for ${s}`;
+        case 'cooldown_reduction':
+          return party
+            ? `Cooldowns started in the next ${s} are ${power}% shorter for every fighting ally`
+            : `Cooldowns started in the next ${s} are ${power}% shorter`;
+        default:
+          return `Buff of ${power} for ${s}`;
+      }
+    }
+    case 'shield': {
+      const s = formatSeconds(def.durationMs ?? DEFAULT_SHIELD_DURATION_MS);
+      return targetType === 'party'
+        ? `Gives every fighting ally a shield that absorbs ${power} damage for ${s}, stacks with other shields`
+        : `Absorbs ${power} damage for ${s}, stacks with other shields`;
+    }
+    case 'debuff': {
+      const s = formatSeconds(def.durationMs ?? DEFAULT_BUFF_DURATION_MS);
+      return `Boss waits ${power}% longer between attacks for ${s}`;
+    }
+    case 'taunt':
+      return 'Makes the boss focus on you';
+  }
+}
+
 /**
- * Complete ability configurations for all 10 classes
+ * Raw ability numbers for all 10 classes (descriptions are generated from them).
  * Each class has exactly 2 abilities (ability_1, ability_2)
  */
-export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
-  ability_1: AbilityDefinition;
-  ability_2: AbilityDefinition;
+const ABILITY_DEFINITIONS: Record<AvatarClass, {
+  ability_1: AbilityDefinitionInput;
+  ability_2: AbilityDefinitionInput;
 }> = {
   // ========== TANK CLASSES ==========
   warrior: {
     ability_1: {
       id: 'warrior_shield_bash',
       name: 'Shield Bash',
-      description: 'Stun and damage combination attack',
       tier: 'Expert',
       cooldownMs: 15000,           // 15 seconds
       effectType: 'damage',
@@ -92,7 +152,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_2: {
       id: 'warrior_berserker_rage',
       name: 'Berserker Rage',
-      description: 'Massive damage boost for limited time',
       tier: 'Master',
       cooldownMs: 30000,           // 30 seconds
       effectType: 'buff',
@@ -107,22 +166,22 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_1: {
       id: 'paladin_holy_shield',
       name: 'Holy Shield',
-      description: 'Damage reduction for increased survivability',
       tier: 'Expert',
       cooldownMs: 20000,           // 20 seconds
       effectType: 'shield',
       targetType: 'self',
       power: 40,                   // flat 40 HP absorb shield on self (not a % reduction)
+      durationMs: DEFAULT_SHIELD_DURATION_MS, // each shield layer's own timer (D-08)
     },
     ability_2: {
       id: 'paladin_divine_intervention',
       name: 'Divine Intervention',
-      description: 'Party invulnerability shield',
       tier: 'Master',
       cooldownMs: 45000,           // 45 seconds (very powerful)
       effectType: 'shield',
       targetType: 'party',
       power: 30,                   // flat 30 HP absorb shield on each party member (not a %)
+      durationMs: DEFAULT_SHIELD_DURATION_MS, // each shield layer's own timer (D-08)
     },
   },
 
@@ -130,7 +189,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_1: {
       id: 'oathbreaker_dark_smite',
       name: 'Dark Smite',
-      description: 'Life steal attack that heals self',
       tier: 'Expert',
       cooldownMs: 12000,           // 12 seconds
       effectType: 'damage',        // Damage with self-heal (handled specially)
@@ -140,12 +198,11 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_2: {
       id: 'oathbreaker_aura_of_dread',
       name: 'Aura of Dread',
-      description: 'Enemy debuff that weakens opponents',
       tier: 'Master',
       cooldownMs: 25000,           // 25 seconds
       effectType: 'debuff',
       targetType: 'boss',
-      power: 0,
+      power: 40,                   // +40% added to the boss attack interval (D-06)
       debuffType: 'attack_slow',   // Reduces boss attack speed
       durationMs: 8000,            // 8 second active debuff duration
     },
@@ -156,7 +213,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_1: {
       id: 'cleric_greater_heal',
       name: 'Greater Heal',
-      description: 'Enhanced healing with increased power',
       tier: 'Expert',
       cooldownMs: 12000,           // 12 seconds
       effectType: 'heal',
@@ -166,7 +222,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_2: {
       id: 'cleric_resurrection',
       name: 'Resurrection',
-      description: 'Instant revive without channeling',
       tier: 'Master',
       cooldownMs: 45000,           // 45 seconds (powerful utility)
       effectType: 'heal',
@@ -179,7 +234,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_1: {
       id: 'bard_inspire',
       name: 'Inspire',
-      description: 'Team damage buff to boost party DPS',
       tier: 'Expert',
       cooldownMs: 20000,           // 20 seconds
       effectType: 'buff',
@@ -191,7 +245,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_2: {
       id: 'bard_ballad_of_heroes',
       name: 'Ballad of Heroes',
-      description: 'Team heal over time effect',
       tier: 'Master',
       cooldownMs: 30000,           // 30 seconds
       effectType: 'heal',
@@ -205,7 +258,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_1: {
       id: 'ranger_volley',
       name: 'Volley',
-      description: 'Multi-target shot that damages multiple enemies',
       tier: 'Expert',
       cooldownMs: 10000,           // 10 seconds
       effectType: 'damage',
@@ -215,7 +267,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_2: {
       id: 'ranger_eagle_eye',
       name: 'Eagle Eye',
-      description: 'Critical hit bonus for increased damage',
       tier: 'Master',
       cooldownMs: 20000,           // 20 seconds
       effectType: 'buff',
@@ -230,7 +281,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_1: {
       id: 'rogue_backstab',
       name: 'Backstab',
-      description: 'Bonus damage from stealth positioning',
       tier: 'Expert',
       cooldownMs: 8000,            // 8 seconds (quick for sustained DPS)
       effectType: 'damage',
@@ -240,12 +290,11 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_2: {
       id: 'rogue_shadow_step',
       name: 'Shadow Step',
-      description: 'Dodge incoming attacks with quick movement',
       tier: 'Master',
       cooldownMs: 25000,           // 25 seconds
       effectType: 'buff',
       targetType: 'self',
-      power: 0,                    // Dodge buff (no numeric value)
+      power: 50,                   // 50% chance to dodge each incoming hit (D-03)
       buffType: 'dodge',
       durationMs: 10000,           // 10 second active buff duration
     },
@@ -255,7 +304,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_1: {
       id: 'sorcerer_fireball',
       name: 'Fireball',
-      description: 'Area of effect damage spell',
       tier: 'Expert',
       cooldownMs: 10000,           // 10 seconds
       effectType: 'damage',
@@ -265,7 +313,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_2: {
       id: 'sorcerer_meteor_strike',
       name: 'Meteor Strike',
-      description: 'Massive single-target damage',
       tier: 'Master',
       cooldownMs: 25000,           // 25 seconds
       effectType: 'damage',
@@ -278,7 +325,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_1: {
       id: 'wizard_arcane_missile',
       name: 'Arcane Missile',
-      description: 'Guaranteed hit with reliable damage',
       tier: 'Expert',
       cooldownMs: 8000,            // 8 seconds
       effectType: 'damage',
@@ -288,12 +334,11 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_2: {
       id: 'wizard_time_warp',
       name: 'Time Warp',
-      description: 'Cooldown reduction for faster ability usage',
       tier: 'Master',
       cooldownMs: 35000,           // 35 seconds (powerful utility)
       effectType: 'buff',
       targetType: 'party',
-      power: 0,                    // Cooldown reduction (special effect)
+      power: 30,                   // cooldowns started while active are 30% shorter (D-05)
       buffType: 'cooldown_reduction',
       durationMs: 10000,           // 10 second active buff duration
     },
@@ -303,7 +348,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_1: {
       id: 'monk_flurry_of_blows',
       name: 'Flurry of Blows',
-      description: 'Rapid sequence of attacks',
       tier: 'Expert',
       cooldownMs: 10000,           // 10 seconds
       effectType: 'damage',
@@ -313,7 +357,6 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     ability_2: {
       id: 'monk_inner_peace',
       name: 'Inner Peace',
-      description: 'Self-heal combined with damage boost',
       tier: 'Master',
       cooldownMs: 20000,           // 20 seconds
       effectType: 'heal',          // Hybrid ability
@@ -322,6 +365,20 @@ export const CLASS_ABILITY_CONFIGS: Record<AvatarClass, {
     },
   },
 };
+
+/**
+ * Complete ability configurations for all 10 classes, with descriptions
+ * generated from each definition's numbers (D-15).
+ */
+export const CLASS_ABILITY_CONFIGS = Object.fromEntries(
+  Object.entries(ABILITY_DEFINITIONS).map(([cls, defs]) => [
+    cls,
+    {
+      ability_1: { ...defs.ability_1, description: describeAbility(defs.ability_1) },
+      ability_2: { ...defs.ability_2, description: describeAbility(defs.ability_2) },
+    },
+  ]),
+) as Record<AvatarClass, { ability_1: AbilityDefinition; ability_2: AbilityDefinition }>;
 
 /**
  * Helper function to get ability config by class and ability ID

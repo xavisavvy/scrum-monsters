@@ -5,9 +5,11 @@
  * Plan 47-01 Task 1
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   CLASS_ABILITY_CONFIGS,
+  DEFAULT_SHIELD_DURATION_MS,
+  describeAbility,
   type BuffType,
   type DebuffType,
   type AbilityEffectAppliedPayload,
@@ -94,16 +96,16 @@ describe('AbilityDefinition durationMs', () => {
     expect(ability.durationMs).toBeGreaterThan(0);
   });
 
-  it('paladin_holy_shield does NOT have durationMs', () => {
+  it('paladin_holy_shield has its own 15s durationMs (D-08)', () => {
     const ability = CLASS_ABILITY_CONFIGS.paladin.ability_1;
     expect(ability.id).toBe('paladin_holy_shield');
-    expect(ability.durationMs).toBeUndefined();
+    expect(ability.durationMs).toBe(DEFAULT_SHIELD_DURATION_MS);
   });
 
-  it('paladin_divine_intervention does NOT have durationMs', () => {
+  it('paladin_divine_intervention has its own 15s durationMs (D-08)', () => {
     const ability = CLASS_ABILITY_CONFIGS.paladin.ability_2;
     expect(ability.id).toBe('paladin_divine_intervention');
-    expect(ability.durationMs).toBeUndefined();
+    expect(ability.durationMs).toBe(DEFAULT_SHIELD_DURATION_MS);
   });
 });
 
@@ -152,5 +154,89 @@ describe('AbilityEffectAppliedPayload extended fields', () => {
     expect(payload.buffType).toBeUndefined();
     expect(payload.debuffType).toBeUndefined();
     expect(payload.durationMs).toBeUndefined();
+  });
+});
+
+const allAbilities = Object.values(CLASS_ABILITY_CONFIGS).flatMap((c) => [c.ability_1, c.ability_2]);
+
+describe('describeAbility (D-15)', () => {
+  it('covers all 20 abilities with generated, number-bearing descriptions', () => {
+    expect(allAbilities).toHaveLength(20);
+    for (const def of allAbilities) {
+      expect(def.description).toBe(describeAbility(def));
+      expect(def.description.length).toBeGreaterThan(0);
+      expect(def.description).toContain(String(def.power));
+    }
+  });
+
+  it('states the real effect for key abilities', () => {
+    const c = CLASS_ABILITY_CONFIGS;
+    expect(c.rogue.ability_2.description).toBe('50% chance to dodge each hit for 10s');
+    expect(c.paladin.ability_1.description).toBe('Absorbs 40 damage for 15s, stacks with other shields');
+    expect(c.paladin.ability_2.description).toBe(
+      'Gives every fighting ally a shield that absorbs 30 damage for 15s, stacks with other shields',
+    );
+    expect(c.wizard.ability_2.description).toBe(
+      'Cooldowns started in the next 10s are 30% shorter for every fighting ally',
+    );
+    expect(c.oathbreaker.ability_2.description).toBe('Boss waits 40% longer between attacks for 8s');
+    expect(c.ranger.ability_2.description).toBe('40% chance per hit to crit for 2x damage for 10s');
+    expect(c.cleric.ability_2.description).toBe('Heals the lowest-HP fighting ally for 50 HP');
+    expect(c.monk.ability_2.description).toBe('Heals you for 40 HP');
+    expect(c.warrior.ability_1.description).toBe('Deals 80 damage to the boss');
+  });
+
+  it('retuning a number changes the text', () => {
+    const { description: shipped, ...shadow } = CLASS_ABILITY_CONFIGS.rogue.ability_2;
+    const retuned = describeAbility({ ...shadow, power: 65 });
+    expect(retuned).toContain('65%');
+    expect(retuned).not.toBe(shipped);
+    const { description: _d, ...shield } = CLASS_ABILITY_CONFIGS.paladin.ability_1;
+    expect(describeAbility({ ...shield, durationMs: 20000 })).toContain('20s');
+  });
+
+  it('has no old vague strings', () => {
+    for (const def of allAbilities) {
+      expect(def.description).not.toMatch(
+        /Damage reduction|Enemy debuff that weakens|Cooldown reduction for faster/,
+      );
+    }
+  });
+});
+
+describe('Phase 54 effect values', () => {
+  it('sets D-03, D-05, D-06 powers', () => {
+    expect(CLASS_ABILITY_CONFIGS.rogue.ability_2.power).toBe(50);
+    expect(CLASS_ABILITY_CONFIGS.wizard.ability_2.power).toBe(30);
+    expect(CLASS_ABILITY_CONFIGS.oathbreaker.ability_2.power).toBe(40);
+  });
+});
+
+describe('ability registry parity (D-15)', () => {
+  it('CLASS_ABILITIES matches CLASS_ABILITY_CONFIGS for all 20 abilities', async () => {
+    const { CLASS_ABILITIES } = await import('./classMasteryTypes');
+    for (const [cls, defs] of Object.entries(CLASS_ABILITY_CONFIGS)) {
+      for (const slot of ['ability_1', 'ability_2'] as const) {
+        const reg = CLASS_ABILITIES[cls as keyof typeof CLASS_ABILITIES][slot];
+        const cfg = defs[slot];
+        expect(Object.keys(reg).sort()).toEqual(['description', 'id', 'name', 'tier']);
+        expect(reg).toEqual({
+          id: cfg.id,
+          name: cfg.name,
+          description: cfg.description,
+          tier: cfg.tier,
+        });
+        expect(reg.description).toBe(describeAbility(cfg));
+      }
+    }
+  });
+
+  it('classMasteryTypes imported first in a fresh graph is fully populated', async () => {
+    vi.resetModules();
+    const mastery = await import('./classMasteryTypes');
+    for (const defs of Object.values(mastery.CLASS_ABILITIES)) {
+      expect(defs.ability_1.description.length).toBeGreaterThan(0);
+      expect(defs.ability_2.description.length).toBeGreaterThan(0);
+    }
   });
 });
