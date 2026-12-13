@@ -29,7 +29,7 @@ import {
   RevivalNotAllowedError,
   NotHealerClassError,
 } from '../errors/CombatErrors';
-import { BossAI, getBossTypeFromSprite } from './boss-ai';
+import { BossAI, getBossTypeFromSprite, getBossBehavior } from './boss-ai';
 import type { BossType, BossPhaseNumber, ThreatEntry as BossAIThreatEntry } from './boss-ai';
 
 /**
@@ -52,6 +52,8 @@ export interface CombatManagerDeps {
     damage: number,
     applyFn: (lobbyId: string, playerId: string, damage: number) => void
   ) => void;
+  /** Injected random source for fight-path rolls (D-17). Defaults to Math.random; the simulator passes a seeded one. */
+  rng?: () => number;
 }
 
 // =============================================================================
@@ -202,9 +204,11 @@ export class CombatManager {
   private readonly classMasteryManager: CombatManagerDeps['classMasteryManager'];
   private readonly progressionManager: CombatManagerDeps['progressionManager'];
   private readonly damageInterceptor: NonNullable<CombatManagerDeps['damageInterceptor']>;
+  private readonly rng: () => number;
 
   constructor(deps: CombatManagerDeps) {
     this.eventBus = deps.eventBus;
+    this.rng = deps.rng ?? Math.random;
     this.getPlayerTeam = deps.getPlayerTeam;
     this.getPlayerClass = deps.getPlayerClass;
     this.classMasteryManager = deps.classMasteryManager;
@@ -434,7 +438,7 @@ export class CombatManager {
     }
 
     // Create BossAI instance
-    const bossAI = new BossAI(bossType);
+    const bossAI = new BossAI(bossType, this.rng);
     this.bossAIs.set(lobbyId, bossAI);
 
     // Calculate average team level for difficulty scaling
@@ -448,7 +452,8 @@ export class CombatManager {
 
     // Calculate boss HP with ticket scaling and level scaling
     const ticketMultiplier = 1 + (ticketIndex * 0.2);
-    const bossMaxHp = Math.floor(this.BASE_HP_PER_PLAYER * activePlayerCount * ticketMultiplier * levelMultiplier);
+    const hpMultiplier = getBossBehavior(bossType).hpMultiplier ?? 1;
+    const bossMaxHp = Math.floor(this.BASE_HP_PER_PLAYER * activePlayerCount * ticketMultiplier * levelMultiplier * hpMultiplier);
 
     // Create boss combat state
     const bossId = `boss-${lobbyId}-${Date.now()}`;
@@ -853,7 +858,7 @@ export class CombatManager {
     if (!minion || !minion.isAlive) return;
 
     // Action weights: 50% attack, 30% heal boss, 20% debuff
-    const roll = Math.random();
+    const roll = this.rng();
 
     if (roll < 0.5) {
       // Attack random fighting player
@@ -861,7 +866,7 @@ export class CombatManager {
         .filter(p => p.combatState === 'fighting');
       if (fightingPlayers.length > 0) {
         const target = fightingPlayers[
-          Math.floor(Math.random() * fightingPlayers.length)
+          Math.floor(this.rng() * fightingPlayers.length)
         ];
         this.applyDamageToPlayer(lobbyId, target.playerId, this.MINION_ATTACK_DAMAGE);
         this.eventBus.emit('combat:minion_attack', {
@@ -893,7 +898,7 @@ export class CombatManager {
         .filter(p => p.combatState === 'fighting');
       if (fightingPlayers.length > 0) {
         const target = fightingPlayers[
-          Math.floor(Math.random() * fightingPlayers.length)
+          Math.floor(this.rng() * fightingPlayers.length)
         ];
         this.eventBus.emit('combat:minion_attack', {
           lobbyId,
@@ -964,7 +969,7 @@ export class CombatManager {
     if (!minion) return;
 
     const respawnDelay = this.MINION_RESPAWN_MIN_MS +
-      Math.random() * (this.MINION_RESPAWN_MAX_MS - this.MINION_RESPAWN_MIN_MS);
+      this.rng() * (this.MINION_RESPAWN_MAX_MS - this.MINION_RESPAWN_MIN_MS);
 
     minion.isAlive = false;
     minion.hp = 0;
@@ -1304,7 +1309,7 @@ export class CombatManager {
     }
 
     // Apply variance: ±30%
-    const variance = (Math.random() * 2 - 1) * this.BOSS_ATTACK_VARIANCE; // Range: -0.3 to +0.3
+    const variance = (this.rng() * 2 - 1) * this.BOSS_ATTACK_VARIANCE; // Range: -0.3 to +0.3
     const interval = Math.floor(baseInterval * (1 + variance));
 
     // Schedule next attack
@@ -1853,6 +1858,7 @@ export class CombatManager {
     const combatState = this.combatStates.get(lobbyId);
     if (!combatState?.boss) return;
 
+    const prevHp = combatState.boss.hp;
     combatState.boss.hp = Math.max(0, combatState.boss.hp - damage);
 
     this.eventBus.emit('combat:boss_damaged', {
@@ -1878,6 +1884,18 @@ export class CombatManager {
           bossType: combatState.boss.bossType,
         });
       }
+    }
+
+    // Defeat check (prevHp > 0 guard: a bonus hit on an already-dead boss must not re-emit)
+    if (prevHp > 0 && combatState.boss.hp <= 0) {
+      if (combatState.boss.attackTimerHandle) {
+        clearTimeout(combatState.boss.attackTimerHandle);
+        combatState.boss.attackTimerHandle = undefined;
+      }
+      this.eventBus.emit('combat:boss_defeated', {
+        lobbyId,
+        bossId: combatState.boss.bossId,
+      });
     }
   }
 

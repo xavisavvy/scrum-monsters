@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CombatManager } from './CombatManager';
 import { ScopedEventBus } from '../events';
+import { BOSS_BEHAVIORS } from './boss-ai/boss-definitions';
 import { TeamType, AvatarClass } from '../../shared/gameEvents';
 import {
   CombatNotActiveError,
@@ -2459,6 +2460,77 @@ describe('CombatManager.stopAttackLoops', () => {
       expect(() => combatManager.stopAttackLoops('nope')).not.toThrow();
       combatManager.stopAttackLoops('lobby1');
       expect(() => combatManager.stopAttackLoops('lobby1')).not.toThrow();
+    });
+  });
+  describe('Phase 54: injectable rng, hpMultiplier, ability defeat', () => {
+    const eventBus = new ScopedEventBus();
+    const getPlayerTeam = (): TeamType => 'developers';
+    const getPlayerClass = (): AvatarClass => 'ranger';
+    const duo = [
+      { id: 'warrior1', team: 'developers' as TeamType },
+      { id: 'ranger1', team: 'developers' as TeamType },
+    ];
+
+    it('rng 0.5 gives zero variance: next attack exactly BOSS_ATTACK_BASE_INTERVAL_MS later', () => {
+      vi.useFakeTimers();
+      try {
+        const cm = new CombatManager({ eventBus, getPlayerTeam, getPlayerClass, rng: () => 0.5 });
+        const attackSpy = vi.spyOn(cm as unknown as { performBossAttack: (l: string) => void }, 'performBossAttack');
+        cm.initializeCombat('lobbyR', duo, 0);
+        eventBus.emit('estimation:vote_cast', { lobbyId: 'lobbyR', playerId: 'warrior1', vote: 5, team: 'developers' });
+        // First attack fires after the initial grace delay
+        let guard = 0;
+        while (attackSpy.mock.calls.length === 0 && guard++ < 100) vi.advanceTimersByTime(100);
+        expect(attackSpy).toHaveBeenCalledTimes(1);
+        // Zero variance: next attack exactly 5000ms after the first
+        vi.advanceTimersByTime(4999);
+        expect(attackSpy).toHaveBeenCalledTimes(1);
+        vi.advanceTimersByTime(1);
+        expect(attackSpy).toHaveBeenCalledTimes(2);
+        cm.stopAttackLoops('lobbyR');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('applies the per-boss hpMultiplier to maxHp (default 1)', () => {
+      const cm = new CombatManager({ eventBus, getPlayerTeam, getPlayerClass });
+      cm.initializeCombat('lobbyH1', duo, 0);
+      const baseHp = cm.getCombatState('lobbyH1')!.boss!.maxHp;
+      expect(baseHp).toBe(2000);
+
+      const originals = Object.values(BOSS_BEHAVIORS).map(b => b.hpMultiplier);
+      Object.values(BOSS_BEHAVIORS).forEach(b => { b.hpMultiplier = 2; });
+      try {
+        cm.initializeCombat('lobbyH2', duo, 0);
+        expect(cm.getCombatState('lobbyH2')!.boss!.maxHp).toBe(4000);
+      } finally {
+        Object.values(BOSS_BEHAVIORS).forEach((b, i) => { b.hpMultiplier = originals[i]; });
+      }
+    });
+
+    it('ability kill emits combat:boss_defeated exactly once and clears the attack timer', () => {
+      vi.useFakeTimers();
+      try {
+        const cm = new CombatManager({ eventBus, getPlayerTeam, getPlayerClass });
+        const defeated = vi.fn();
+        eventBus.on('combat:boss_defeated', defeated);
+        cm.initializeCombat('lobbyD', duo, 0);
+        eventBus.emit('estimation:vote_cast', { lobbyId: 'lobbyD', playerId: 'warrior1', vote: 5, team: 'developers' });
+        const boss = cm.getCombatState('lobbyD')!.boss!;
+        expect(boss.attackTimerHandle).toBeDefined();
+
+        cm.applyAbilityDamageToBoss('lobbyD', 'warrior1', boss.maxHp + 100);
+        expect(boss.hp).toBe(0);
+        expect(defeated).toHaveBeenCalledTimes(1);
+        expect(defeated).toHaveBeenCalledWith({ lobbyId: 'lobbyD', bossId: boss.bossId });
+        expect(boss.attackTimerHandle).toBeUndefined();
+
+        cm.applyAbilityDamageToBoss('lobbyD', 'warrior1', 50);
+        expect(defeated).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });
