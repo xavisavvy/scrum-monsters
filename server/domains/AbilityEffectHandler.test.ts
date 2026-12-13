@@ -403,7 +403,7 @@ describe('AbilityEffectHandler — shield branch', () => {
     }
   });
 
-  // Shields keep whichever is bigger: a weaker shield must not shrink a stronger one.
+  // D-08: shields stack as layers; the layer expiring first drains first.
   function castShield(abilityId: string, value: number) {
     eventBus.emit('ability:effect_applied', {
       lobbyId: LOBBY,
@@ -425,29 +425,43 @@ describe('AbilityEffectHandler — shield branch', () => {
     return absorbed;
   }
 
-  it('a weaker shield does not replace a bigger one', () => {
+  it('shields stack as layers (D-08): Holy 40 then Divine 30 absorbs 38 leaving 32', () => {
     castShield('paladin_holy_shield', 40);
     castShield('paladin_divine_intervention', 30);
     expect(absorbedBy(38)).toEqual([
-      expect.objectContaining({ absorbed: 38, shieldRemaining: 2 }),
+      expect.objectContaining({ absorbed: 38, shieldRemaining: 32 }),
     ]);
   });
 
-  it('a bigger shield replaces a weaker one', () => {
+  it('shields stack as layers (D-08): Divine 30 then Holy 40 gives the same total', () => {
     castShield('paladin_divine_intervention', 30);
     castShield('paladin_holy_shield', 40);
     expect(absorbedBy(38)).toEqual([
-      expect.objectContaining({ absorbed: 38, shieldRemaining: 2 }),
+      expect.objectContaining({ absorbed: 38, shieldRemaining: 32 }),
     ]);
   });
 
-  it('a fresh shield replaces a worn-down one that is now smaller', () => {
+  it('a fresh layer adds to a worn-down one (D-08)', () => {
     castShield('paladin_holy_shield', 40);
     absorbedBy(25); // 15 left
     castShield('paladin_divine_intervention', 30);
     expect(absorbedBy(28)).toEqual([
-      expect.objectContaining({ absorbed: 28, shieldRemaining: 2 }),
+      expect.objectContaining({ absorbed: 28, shieldRemaining: 17 }),
     ]);
+  });
+
+  it('a hit larger than all layers passes the rest through (D-08)', () => {
+    castShield('paladin_holy_shield', 40);
+    castShield('paladin_divine_intervention', 30);
+    const emitSpy = vi.spyOn(eventBus, 'emit');
+    combatManager.applyDamageToPlayer(LOBBY, 'paladin-player', 100);
+    const calls = emitSpy.mock.calls as unknown as [string, Record<string, unknown>][];
+    emitSpy.mockRestore();
+    expect(calls.find((c) => c[0] === 'combat:shield_absorbed')?.[1]).toMatchObject({
+      absorbed: 70,
+      shieldRemaining: 0,
+    });
+    expect(calls.find((c) => c[0] === 'combat:player_damaged')?.[1]).toMatchObject({ damage: 30 });
   });
 
   it('paladin_divine_intervention raises shield absorption above 0', () => {
