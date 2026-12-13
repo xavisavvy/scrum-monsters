@@ -31,7 +31,7 @@ export interface DamageInterceptorDeps {
 export function createDamageInterceptor(
   deps: DamageInterceptorDeps,
 ): NonNullable<CombatManagerDeps['damageInterceptor']> {
-  const rng = deps.rng ?? Math.random;
+  const rng = deps.rng ?? (() => Math.random());
   return (lobbyId, playerId, damage, applyFn) => {
     // D-04: dodge is rolled first; a dodged hit leaves HP and shields untouched.
     if (damage > 0) {

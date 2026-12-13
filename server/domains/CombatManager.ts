@@ -214,7 +214,7 @@ export class CombatManager {
 
   constructor(deps: CombatManagerDeps) {
     this.eventBus = deps.eventBus;
-    this.rng = deps.rng ?? Math.random;
+    this.rng = deps.rng ?? (() => Math.random());
     this.getCritChance = deps.getCritChance;
     this.getAttackSlowPercent = deps.getAttackSlowPercent;
     this.getPlayerTeam = deps.getPlayerTeam;
