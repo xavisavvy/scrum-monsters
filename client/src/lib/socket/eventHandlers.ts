@@ -1,6 +1,6 @@
 import { Socket } from 'socket.io-client';
 import { useEventSync } from '../stores/useEventSync';
-import { useGameState } from '../stores/useGameState';
+import { useGameState, BOSS_EFFECT_KEY } from '../stores/useGameState';
 import { useAudio } from '../stores/useAudio';
 import { Lobby, Player, Boss, TeamType, AvatarClass, GamePhase, JiraTicket, TimerSettings, JiraSettings, EstimationSettings, ServerToClientEvents, ClientToServerEvents } from '@shared/gameEvents';
 import { registerSyncedLobbyHandler, registerSyncedHandler, teardownSyncedHandlers } from './eventHandlerUtils';
@@ -369,6 +369,13 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     if (currentLobby?.boss && newHealth !== undefined) {
       setLobby({ ...currentLobby, boss: { ...currentLobby.boss, currentHealth: newHealth } });
     }
+    // Phase 54 D-11: every client (not only the attacker) sees boss crits.
+    if (data.isCrit) {
+      useGameState.getState().showBossCrit({
+        id: `crit-${data.playerId}-${data.seq ?? Date.now()}`,
+        amount: data.damage,
+      });
+    }
   });
 
   // MIXED: setBoss + setLobby
@@ -500,6 +507,32 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
       id: `shield-${data.playerId}-${data.seq ?? Date.now()}`,
       amount: data.absorbed,
     });
+  });
+
+  // Phase 54 D-12: dodge popup over the dodging player, rendered by every client.
+  registerSyncedHandler(socket, 'combat:player_dodged', (data) => {
+    useGameState.getState().showDodge(data.playerId, {
+      id: `dodge-${data.playerId}-${data.seq ?? Date.now()}`,
+    });
+  });
+
+  // Phase 54 D-13: effect applied (a repeat of the same type refreshes it, D-07).
+  registerSyncedHandler(socket, 'combat:effect_applied', (data) => {
+    const key = data.targetKind === 'boss' ? BOSS_EFFECT_KEY : data.playerId;
+    if (!key) return;
+    useGameState.getState().applyEffect(key, {
+      effectType: data.effectType,
+      value: data.value,
+      durationMs: data.durationMs,
+      remainingMs: data.remainingMs,
+    });
+  });
+
+  // Phase 54 D-13: effect expired.
+  registerSyncedHandler(socket, 'combat:effect_expired', (data) => {
+    const key = data.targetKind === 'boss' ? BOSS_EFFECT_KEY : data.playerId;
+    if (!key) return;
+    useGameState.getState().expireEffect(key, data.effectType);
   });
 
   // Phase 45-04: floating heal popup — MIXED: setLobby + addPendingDamage
@@ -749,6 +782,12 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     setLobby(data.lobby);
   });
 
+  // NON-STANDARD (Phase 54 D-14): unsequenced snapshot for late join / reconnect;
+  // replaces all active effects wholesale.
+  socket.on('combat:effects_snapshot', (data) => {
+    useGameState.getState().hydrateEffects(data.effects);
+  });
+
   // NON-STANDARD: handleMissedEventsReplay
   socket.on('system:missed_events', (data) => {
     const { handleMissedEventsReplay } = useEventSync.getState();
@@ -807,6 +846,7 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('youtube_play_synced');
   socket.off('youtube_stop_synced');
   socket.off('system:full_state');
+  socket.off('combat:effects_snapshot');
   socket.off('system:missed_events');
 
   if (seqBookkeeper) {
