@@ -33,7 +33,8 @@ export class PatternSequencer {
   public static selectPattern(
     patterns: AttackPattern[],
     phase: BossPhaseNumber,
-    lastPatternId?: string
+    lastPatternId?: string,
+    rng: () => number = Math.random
   ): AttackPattern | null {
     // Filter to available patterns
     let available = PatternSequencer.getAvailablePatterns(patterns, phase);
@@ -49,7 +50,7 @@ export class PatternSequencer {
 
     // Weighted random selection
     const totalWeight = available.reduce((sum, p) => sum + p.weight, 0);
-    let random = Math.random() * totalWeight;
+    let random = rng() * totalWeight;
 
     for (const pattern of available) {
       random -= pattern.weight;
