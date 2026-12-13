@@ -1206,6 +1206,53 @@ describe('phase 53 review fixes', () => {
     expect(h.emitSpy.mock.calls.filter(c => c[0] === 'session:phase_changed')).toHaveLength(1);
   });
 
+  it('CR-01: a throwing listener cannot stop the reveal from reaching clients', () => {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5, phase: 'battle' });
+    const h = makeDeps(lobby);
+    h.deps.eventBus.on('estimation:full_consensus_reached', () => { throw new Error('listener'); });
+    expect(() => h.manager.revealRound('LOBBY1', 'all_voted')).not.toThrow();
+    expect(lobby.gamePhase).toBe('discussion');
+    expect(h.deps.emitToLobby).toHaveBeenCalledWith('LOBBY1', 'estimation:votes_revealed', expect.anything());
+    expect(h.emitSpy.mock.calls.some(c => c[0] === 'session:phase_changed')).toBe(true);
+  });
+
+  it('CR-01: a throw in the voting timeout does not escape the timer', () => {
+    vi.useFakeTimers();
+    const lobby = makeLobby({ dev1: 5, phase: 'battle' });
+    const h = makeDeps(lobby, { now: () => Date.now() });
+    vi.spyOn(h.manager, 'revealRound').mockImplementation(() => { throw new Error('boom'); });
+    h.manager.beginRound('LOBBY1', 0);
+    lobby.players.find(p => p.id === 'dev1')!.hasSubmittedScore = true;
+    expect(() => vi.advanceTimersByTime(180_000)).not.toThrow();
+    h.manager.cleanupLobby('LOBBY1');
+  });
+
+  it('CR-01: a throw in the countdown tick does not escape the interval', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+    const lobby = discussionLobby();
+    const h = makeDeps(lobby, { now: () => Date.now() });
+    vi.spyOn(h.manager, 'closeTicket').mockImplementation(() => { throw new Error('boom'); });
+    h.manager.evaluateDiscussion('LOBBY1');
+    expect(() => vi.advanceTimersByTime(6_000)).not.toThrow();
+    h.manager.cleanupLobby('LOBBY1');
+  });
+
+  it('CR-01: a throw in the completion recheck microtask does not escape', async () => {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5, phase: 'battle' });
+    const h = makeDeps(lobby, { now: () => Date.now() });
+    h.manager.beginRound('LOBBY1', 0);
+    for (const p of lobby.players) if (p.team !== 'spectators') { p.hasSubmittedScore = true; p.currentScore = 5; }
+    vi.spyOn(h.manager, 'revealRound').mockImplementation(() => { throw new Error('boom'); });
+    const uncaught = vi.fn();
+    process.once('uncaughtException', uncaught);
+    h.manager.scheduleCompletionRecheck('LOBBY1');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    process.off('uncaughtException', uncaught);
+    expect(uncaught).not.toHaveBeenCalled();
+    h.manager.cleanupLobby('LOBBY1');
+  });
+
   it('WR-03: a countdown that reaches 0 without a closable ticket does not stay stuck active', () => {
     vi.useFakeTimers();
     vi.setSystemTime(10_000);

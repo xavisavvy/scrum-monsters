@@ -326,6 +326,18 @@ export class EstimationManager {
   }
 
 
+  /**
+   * Timer/interval/microtask entry points run outside any caller, and server/index.ts exits
+   * on uncaught exceptions: one lobby's failure must not take every lobby down.
+   */
+  private guard(lobbyId: string, what: string, fn: () => void): void {
+    try {
+      fn();
+    } catch (err) {
+      gameLogger.error({ err, lobbyId }, `${what} failed`);
+    }
+  }
+
   private clearCountdownHandle(state: RoundState): void {
     if (state.consensusCountdown) clearInterval(state.consensusCountdown);
     state.consensusCountdown = undefined;
@@ -397,7 +409,7 @@ export class EstimationManager {
     this.clearCountdownHandle(state);
     const { roundId } = state;
 
-    state.consensusCountdown = setInterval(() => {
+    state.consensusCountdown = setInterval(() => this.guard(lobbyId, 'consensus countdown tick', () => {
       const current = this.rounds.get(lobbyId);
       const lobby = this.deps.getLobby(lobbyId);
       if (!current || current.roundId !== roundId || !lobby || lobby.gamePhase !== 'discussion'
@@ -414,7 +426,7 @@ export class EstimationManager {
         // evaluateDiscussion can start a fresh one.
         if (!this.closeTicket(lobbyId)) this.clearCountdown(lobbyId);
       }
-    }, 100);
+    }), 100);
   }
 
   /** Advance Now (ported from GameState.manualAdvancePhase): only with an agreed estimate. */
@@ -457,7 +469,10 @@ export class EstimationManager {
   private armVotingTimeout(lobby: Lobby, state: RoundState): number {
     const ms = getVotingTimeoutMs(lobby.timerSettings);
     const { roundId, ticketId } = state;
-    state.votingTimeout = setTimeout(() => this.onVotingTimeout(lobby.id, roundId, ticketId), ms);
+    state.votingTimeout = setTimeout(
+      () => this.guard(lobby.id, 'voting timeout', () => this.onVotingTimeout(lobby.id, roundId, ticketId)),
+      ms,
+    );
     // D-11: the countdown is shown only when the host enabled the timer.
     lobby.currentTimer = lobby.timerSettings?.enabled
       ? { startedAt: this.now(), durationMs: ms, isActive: true }
@@ -553,12 +568,16 @@ export class EstimationManager {
     this.rounds.set(lobbyId, revealState);
 
     if (roundConsensus && lobby.currentTicket) {
-      this.deps.eventBus.emit('estimation:full_consensus_reached', {
-        lobbyId,
-        ticketId: lobby.currentTicket.id,
-        voterIds,
-        ...(lobby.votingStartedAt ? { votingStartedAt: lobby.votingStartedAt } : {}),
-      });
+      try {
+        this.deps.eventBus.emit('estimation:full_consensus_reached', {
+          lobbyId,
+          ticketId: lobby.currentTicket.id,
+          voterIds,
+          ...(lobby.votingStartedAt ? { votingStartedAt: lobby.votingStartedAt } : {}),
+        });
+      } catch (err) {
+        gameLogger.error({ err, lobbyId }, 'full_consensus_reached listener failed');
+      }
     }
 
     const emitTeam = (team: 'developers' | 'qa') => {
@@ -575,11 +594,15 @@ export class EstimationManager {
     emitTeam('developers');
     emitTeam('qa');
 
-    this.deps.eventBus.emit('session:phase_changed', {
-      lobbyId,
-      oldPhase: 'battle',
-      newPhase: 'discussion',
-    });
+    try {
+      this.deps.eventBus.emit('session:phase_changed', {
+        lobbyId,
+        oldPhase: 'battle',
+        newPhase: 'discussion',
+      });
+    } catch (err) {
+      gameLogger.error({ err, lobbyId }, 'phase_changed listener failed after reveal');
+    }
 
     const total = lobby.players.filter(p => p.team !== 'spectators').length;
     gameLogger.info(
@@ -687,7 +710,7 @@ export class EstimationManager {
     const state = this.rounds.get(lobbyId);
     if (!state || state.recheckQueued) return;
     state.recheckQueued = true;
-    queueMicrotask(() => {
+    queueMicrotask(() => this.guard(lobbyId, 'completion recheck', () => {
       const current = this.rounds.get(lobbyId);
       if (!current) return;
       current.recheckQueued = false;
@@ -702,7 +725,7 @@ export class EstimationManager {
         recordVotingComplete(this.now() - lobby.votingStartedAt);
       }
       this.revealRound(lobbyId, 'recheck');
-    });
+    }));
   }
 
   handlePlayerLeft(payload: { lobbyId: string; playerId: string }): void {
