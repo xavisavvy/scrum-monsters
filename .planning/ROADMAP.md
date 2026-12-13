@@ -176,10 +176,10 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 54-01-PLAN.md — Injectable rng in CombatManager/BossAI/PatternSequencer, per-boss hpMultiplier, defeat check on ability kills
-- [ ] 54-02-PLAN.md — Effect contracts (wire + internal events, constants) and the extracted EffectStore with layered shields and snapshot
-- [ ] 54-03-PLAN.md — Time Warp cooldown reduction in AbilityManager (compute-once) + client countdown test
-- [ ] 54-04-PLAN.md — Install @sinonjs/fake-timers behind a human legitimacy checkpoint
+- [x] 54-01-PLAN.md — Injectable rng in CombatManager/BossAI/PatternSequencer, per-boss hpMultiplier, defeat check on ability kills
+- [x] 54-02-PLAN.md — Effect contracts (wire + internal events, constants) and the extracted EffectStore with layered shields and snapshot
+- [x] 54-03-PLAN.md — Time Warp cooldown reduction in AbilityManager (compute-once) + client countdown test
+- [x] 54-04-PLAN.md — Install @sinonjs/fake-timers behind a human legitimacy checkpoint
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -370,7 +370,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
-| 54. Ability-Effect Consumers & Fight Simulator | 0/14 | Planned | - |
+| 54. Ability-Effect Consumers & Fight Simulator | 4/14 | In Progress|  |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
