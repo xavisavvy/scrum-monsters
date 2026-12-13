@@ -124,6 +124,7 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 - ✓ Field-scoped Zustand selectors with render-count guardrails — v6.0
 - ✓ Lobby.tsx and PlayerController split along verified seams; tested buff reducer — v6.0
 - ✓ Consensus XP, class XP and combo ultimate fire in live play — v6.0
+- ✓ One server-side estimation owner (EstimationManager); every ticket gets its voting timeout, sized by the host's timer setting; dead duplicate paths deleted; mid-battle joins never move a lobby to discussion (ESTM-01..06) — v6.1 Phase 53
 
 ### Active
 
@@ -132,6 +133,7 @@ v6.1 requirements are defined in `.planning/REQUIREMENTS.md`. Themes:
 - New combat content: 2 bosses, 1 class, abilities/items, spectator boss reanimation
 - Gameplay debt from the v6.0 audit
 - Live-play bug sweep, UAT oddities, small test/UI debt
+- Per-team consensus: Developers and QA each agree within their own team and both values are recorded per ticket (Phase 63, from the Phase 53 walkthrough)
 
 ## Current Milestone: v6.1 Simple Mode & Content Expansion
 

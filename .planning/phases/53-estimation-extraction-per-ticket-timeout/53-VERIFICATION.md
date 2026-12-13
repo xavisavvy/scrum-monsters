@@ -1,8 +1,8 @@
 ---
 phase: 53-estimation-extraction-per-ticket-timeout
 verified: 2026-12-12T12:10:00Z
-status: human_needed
-score: 5/5 roadmap truths verified (automated); 3 items need human confirmation
+status: passed
+score: 5/5 roadmap truths verified (automated); 3/3 human items passed in UAT (2026-12-12)
 human_verification:
   - test: "Start a game with the estimation timer enabled, finish ticket 1, move to ticket 2"
     expected: "Countdown is visible on ticket 2 and hidden when the timer setting is off; it disappears after reveal"
@@ -39,7 +39,7 @@ human_verification:
 | ESTM-03 | SATISFIED | Truth 2. |
 | ESTM-04 | SATISFIED | Truth 5, plus the CI grep gate. |
 | ESTM-05 | SATISFIED | Truth 3. |
-| ESTM-06 | SATISFIED by tests, pending user confirmation | REQUIREMENTS.md still shows the checkbox unchecked and "Pending" in the traceability table. Update both after the user confirms. |
+| ESTM-06 | SATISFIED (tests, plus the live UAT walkthrough; closed by the user 2026-12-12) | REQUIREMENTS.md updated: checkbox checked, traceability Complete. |
 
 All six IDs appear in the PLAN frontmatter (plans 01 to 12). There are no orphaned requirements.
 
