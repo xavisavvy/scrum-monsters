@@ -12,6 +12,11 @@ export const SIM_BEHAVIOR = {
   abilityCheckIntervalMs: 250,
   firstActionDelayMs: 1500,
   masteryTier: 'Master' as const,
+  /**
+   * D-18 amendment: share of telegraphed boss hits each targeted player is assumed to avoid by
+   * reacting to the telegraph. Untelegraphed hits are never avoided. Not a tuning knob.
+   */
+  telegraphAvoidChance: 0.5,
   source:
     'PlayerController.tsx enforces no cooldown on basic shots (only the Q special has a 5s one), ' +
     'so one deliberate attack per second is assumed; abilities fire as soon as they are ready.',

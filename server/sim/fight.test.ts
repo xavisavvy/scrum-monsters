@@ -70,4 +70,24 @@ describe('fight simulator determinism (BAL-02, D-20)', () => {
     expect(Date.now()).toBeGreaterThan(1_000_000_000_000);
     expect(Date.now()).toBeGreaterThanOrEqual(before);
   }, T);
+
+  it('telegraph avoidance is off at 0 and total at 1 (D-18 amendment)', () => {
+    const classes = BALANCED_PARTIES[5];
+    for (const bossType of BOSSES) {
+      const none = runFight({ bossType, classes, seed: 6, telegraphAvoidChance: 0 });
+      expect(none.avoidedHits).toBe(0);
+      const all = runFight({ bossType, classes, seed: 6, telegraphAvoidChance: 1 });
+      const base = runFight({ bossType, classes, seed: 6 });
+      expect(all.avoidedHits).toBeGreaterThan(0);
+      expect(base.avoidedHits).toBeGreaterThan(0);
+      // Avoiding every telegraphed hit can only lower incoming damage.
+      expect(all.damageTaken).toBeLessThanOrEqual(none.damageTaken);
+    }
+  }, T);
+
+  it('avoidance at 0 reproduces the same fight as a second run (stream is separate)', () => {
+    const a = runFight({ bossType: BOSSES[0], classes: BALANCED_PARTIES[8], seed: 7, telegraphAvoidChance: 0 });
+    const b = runFight({ bossType: BOSSES[0], classes: BALANCED_PARTIES[8], seed: 7, telegraphAvoidChance: 0 });
+    expect(b).toEqual(a);
+  }, T);
 });

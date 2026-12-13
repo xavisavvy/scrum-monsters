@@ -19,6 +19,7 @@ const base: Omit<CellResult, 'inBand'> = {
   critsPerFight: 3,
   dodgesPerFight: 1,
   shieldAbsorbedPerFight: 0,
+  avoidedHitsPerFight: 2,
 };
 
 describe('isCellInBand (D-19)', () => {
@@ -63,9 +64,10 @@ describe('runMatrix and formatReport', () => {
     expect(md).toContain(SIM_BEHAVIOR.source);
     expect(md).toContain('Master');
     expect(md).toContain('paladin, ranger');
+    expect(md).toContain('Telegraph avoid chance: 50%');
     expect(md).toContain('Excluded from the simulation');
     expect(md).toContain(
-      '| Boss | Size | Party | Runs | Win | Wipe % | Timeouts | TTK median | TTK p10-p90 | Crits/fight | Dodges/fight | Band |',
+      '| Boss | Size | Party | Runs | Win | Wipe % | Timeouts | TTK median | TTK p10-p90 | Crits/fight | Dodges/fight | Avoided/fight | Band |',
     );
     expect(md).toContain('| Bug Hydra | 2 | balanced |');
     expect(md).toMatch(/\d+\/2 cells in band/);
