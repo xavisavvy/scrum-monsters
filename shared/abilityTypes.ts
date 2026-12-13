@@ -35,6 +35,9 @@ export const DEFAULT_SHIELD_DURATION_MS = 15000;
 /** D-09: shield-layer source key for the Shield item (one layer per source). */
 export const ITEM_SHIELD_SOURCE = 'item:shield';
 
+/** Buff source key for item buffs (one entry per source, strongest applies; review WR-04). */
+export const ITEM_BUFF_SOURCE = 'item:buff';
+
 /**
  * Effect type categorizes what an ability does mechanically
  */

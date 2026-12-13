@@ -10,6 +10,7 @@ import {
   DEFAULT_BUFF_DURATION_MS,
   DEFAULT_SHIELD_DURATION_MS,
   ITEM_SHIELD_SOURCE,
+  ITEM_BUFF_SOURCE,
 } from '../../shared/abilityTypes';
 
 // =============================================================================
@@ -110,6 +111,7 @@ export function wireCombatEffects(ctx: CombatEffectsContext): { dispose(): void 
         'damage_boost',
         payload.value,
         payload.durationMs ?? DEFAULT_BUFF_DURATION_MS,
+        ITEM_BUFF_SOURCE,
       );
     } else if (payload.effectType === 'shield') {
       // Item shield is its own layer (D-09).
@@ -174,6 +176,7 @@ export function wireCombatEffects(ctx: CombatEffectsContext): { dispose(): void 
           buffType,
           value,
           payload.durationMs ?? DEFAULT_BUFF_DURATION_MS,
+          payload.abilityId, // one entry per ability; the strongest live one applies (WR-04)
         );
       }
     }
@@ -214,11 +217,25 @@ export function wireCombatEffects(ctx: CombatEffectsContext): { dispose(): void 
   };
   bus.on('ability:effect_applied', onAbilityEffectApplied);
 
+  // 10. Effects never cross fight boundaries (review WR-03): a new ticket's combat starts with
+  // no buffs, shields or boss debuffs, and a player who leaves takes theirs along. Both emit
+  // effect_expired so clients drop the icons.
+  const onBattleInitializedEffects = (payload: DomainEventMap['combat:battle_initialized']) => {
+    store.clearLobbyEffects(payload.lobbyId);
+  };
+  bus.on('combat:battle_initialized', onBattleInitializedEffects);
+  const onPlayerLeftEffects = (payload: DomainEventMap['session:player_left']) => {
+    store.clearPlayerEffects(payload.lobbyId, payload.playerId);
+  };
+  bus.on('session:player_left', onPlayerLeftEffects);
+
   return {
     dispose() {
       bus.off('item:effect_applied', onItemEffectApplied);
       bus.off('combat:boss_damaged', onBossDamagedBuff);
       bus.off('ability:effect_applied', onAbilityEffectApplied);
+      bus.off('combat:battle_initialized', onBattleInitializedEffects);
+      bus.off('session:player_left', onPlayerLeftEffects);
     },
   };
 }

@@ -76,5 +76,7 @@ export function initializeCombatForTicket(
   if (lobby.boss && combatBoss) {
     lobby.boss.maxHealth = combatBoss.maxHp;
     lobby.boss.currentHealth = combatBoss.hp;
+    // Fresh combat, live boss: clear any stale defeat flag on the projection.
+    lobby.boss.defeated = combatBoss.hp <= 0;
   }
 }

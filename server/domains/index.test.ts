@@ -71,12 +71,13 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
     const handle = wireDomains(makeMockDeps(testBus));
     dispose = handle.dispose;
 
-    // combat:battle_initialized has 2 listeners (ability + combo reset)
-    expect(testBus.listenerCount('combat:battle_initialized')).toBe(2);
+    // combat:battle_initialized has 3 listeners (ability + combo reset, effect clear)
+    expect(testBus.listenerCount('combat:battle_initialized')).toBe(3);
     // session:lobby_destroyed has 4 listeners (ability + combo + items + estimation cleanup)
     expect(testBus.listenerCount('session:lobby_destroyed')).toBe(4);
     // Estimation round rechecks (D-18/D-19)
-    expect(testBus.listenerCount('session:player_left')).toBe(1);
+    // estimation recheck + effect clear for the leaving player
+    expect(testBus.listenerCount('session:player_left')).toBe(2);
     expect(testBus.listenerCount('session:team_changed')).toBe(1);
     expect(testBus.listenerCount('session:player_disconnected')).toBe(1);
     // The remaining 4 events have 1 listener each
@@ -135,8 +136,8 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
     const handle1 = wireDomains(makeMockDeps(bus1));
     const handle2 = wireDomains(makeMockDeps(bus2));
 
-    expect(bus1.listenerCount('combat:battle_initialized')).toBe(2);
-    expect(bus2.listenerCount('combat:battle_initialized')).toBe(2);
+    expect(bus1.listenerCount('combat:battle_initialized')).toBe(3);
+    expect(bus2.listenerCount('combat:battle_initialized')).toBe(3);
 
     handle1.dispose();
     handle2.dispose();

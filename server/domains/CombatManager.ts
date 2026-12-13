@@ -104,6 +104,8 @@ interface BossCombat {
   attackTimerHandle?: NodeJS.Timeout;
   lastAttackAt: number;
   threatTable: Map<string, ThreatEntry>;
+  /** Set once by markBossDefeated so combat:boss_defeated is emitted exactly once per boss. */
+  defeatEmitted?: boolean;
 }
 
 /**
@@ -587,6 +589,12 @@ export class CombatManager {
       throw new CombatNotActiveError(lobbyId);
     }
 
+    // A boss already killed (e.g. by an ability) takes no more damage and is not defeated again.
+    // Callers read newHp 0 to sync their projection.
+    if (combatState.boss.hp <= 0) {
+      return { damage: 0, newHp: 0 };
+    }
+
     // Check player is in combat and fighting
     const playerState = combatState.players.get(playerId);
     if (!playerState || playerState.combatState !== 'fighting') {
@@ -649,19 +657,8 @@ export class CombatManager {
       }
     }
 
-    // Check for boss defeat
-    if (boss.hp <= 0) {
-      // Clear attack timer if running
-      if (boss.attackTimerHandle) {
-        clearTimeout(boss.attackTimerHandle);
-        boss.attackTimerHandle = undefined;
-      }
-
-      this.eventBus.emit('combat:boss_defeated', {
-        lobbyId,
-        bossId: boss.bossId,
-      });
-    }
+    // Check for boss defeat (one-shot: a damage-boost bonus hit may already have announced it)
+    this.markBossDefeated(lobbyId, combatState);
 
     return { damage, newHp: boss.hp };
   }
@@ -699,34 +696,45 @@ export class CombatManager {
     // Apply multiplier and battle modifier
     const totalDamage = Math.floor(baseDamage * multiplier * combatState.battleModifier);
 
-    // Apply damage to boss
-    combatState.boss.hp = Math.max(0, combatState.boss.hp - totalDamage);
+    // A boss already dead takes no team-attack damage, but the battle still completes below.
+    if (combatState.boss.hp > 0) {
+      // Apply damage to boss
+      combatState.boss.hp = Math.max(0, combatState.boss.hp - totalDamage);
 
-    // Emit team attack event
-    this.eventBus.emit('combat:team_attack', {
-      lobbyId,
-      damage: totalDamage,
-      multiplier,
-      targetBossId: combatState.boss.bossId,
-      newBossHp: combatState.boss.hp,
-    });
-
-    // Check for boss defeat
-    if (combatState.boss.hp <= 0) {
-      // Clear attack timer
-      if (combatState.boss.attackTimerHandle) {
-        clearTimeout(combatState.boss.attackTimerHandle);
-        combatState.boss.attackTimerHandle = undefined;
-      }
-
-      this.eventBus.emit('combat:boss_defeated', {
+      // Emit team attack event
+      this.eventBus.emit('combat:team_attack', {
         lobbyId,
-        bossId: combatState.boss.bossId,
+        damage: totalDamage,
+        multiplier,
+        targetBossId: combatState.boss.bossId,
+        newBossHp: combatState.boss.hp,
       });
+
+      // Check for boss defeat
+      this.markBossDefeated(lobbyId, combatState);
     }
 
     // Battle complete - emit event to transition to discussion phase
     this.handleBattleComplete(lobbyId);
+  }
+
+  /**
+   * The single place combat:boss_defeated is emitted. One-shot per boss: a damage-boost
+   * bonus hit runs inside the original hit's combat:boss_damaged emit, so both the nested
+   * and the outer damage path reach their defeat check (review CR-01). Also stops the boss
+   * attack loops so an already-telegraphed hit cannot land after the kill (WR-01).
+   */
+  private markBossDefeated(lobbyId: string, combatState: LobbyCombatState): void {
+    const boss = combatState.boss;
+    if (!boss || boss.hp > 0 || boss.defeatEmitted) return;
+    boss.defeatEmitted = true;
+    if (this.combatStates.get(lobbyId) === combatState) {
+      this.stopAttackLoops(lobbyId);
+    }
+    this.eventBus.emit('combat:boss_defeated', {
+      lobbyId,
+      bossId: boss.bossId,
+    });
   }
 
   /**
@@ -1103,7 +1111,7 @@ export class CombatManager {
 
       // Apply damage after telegraph delay
       setTimeout(() => {
-        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped) return;
+        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped || !combatState.boss || combatState.boss.hp <= 0) return;
         for (const targetId of targetPlayerIds) {
           this.applyDamageToPlayer(lobbyId, targetId, scaledDamage);
         }
@@ -1221,7 +1229,7 @@ export class CombatManager {
 
       // Apply damage after delay
       setTimeout(() => {
-        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped) return;
+        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped || !combatState.boss || combatState.boss.hp <= 0) return;
         const damage = this.getAttackDamage(attackType, combatState.boss!.isEnraged);
 
         fightingPlayers.forEach(player => {
@@ -1263,7 +1271,7 @@ export class CombatManager {
 
       // Apply damage after delay
       setTimeout(() => {
-        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped) return;
+        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped || !combatState.boss || combatState.boss.hp <= 0) return;
         this.applyDamageToPlayer(lobbyId, targetId, damage);
       }, 1000);
     } else {
@@ -1885,12 +1893,12 @@ export class CombatManager {
     opts?: { canCrit?: boolean }
   ): void {
     const combatState = this.combatStates.get(lobbyId);
-    if (!combatState?.boss) return;
+    // A dead boss takes no ability damage: no crit roll, no damage event, no threat (WR-02).
+    if (!combatState?.boss || combatState.boss.hp <= 0) return;
 
     const isCrit = opts?.canCrit === true && this.rollCrit(lobbyId, playerId);
     const damage = isCrit ? baseDamage * CRIT_DAMAGE_MULTIPLIER : baseDamage;
 
-    const prevHp = combatState.boss.hp;
     combatState.boss.hp = Math.max(0, combatState.boss.hp - damage);
 
     this.eventBus.emit('combat:boss_damaged', {
@@ -1919,17 +1927,8 @@ export class CombatManager {
       }
     }
 
-    // Defeat check (prevHp > 0 guard: a bonus hit on an already-dead boss must not re-emit)
-    if (prevHp > 0 && combatState.boss.hp <= 0) {
-      if (combatState.boss.attackTimerHandle) {
-        clearTimeout(combatState.boss.attackTimerHandle);
-        combatState.boss.attackTimerHandle = undefined;
-      }
-      this.eventBus.emit('combat:boss_defeated', {
-        lobbyId,
-        bossId: combatState.boss.bossId,
-      });
-    }
+    // Defeat check (one-shot; see markBossDefeated)
+    this.markBossDefeated(lobbyId, combatState);
   }
 
   /**
@@ -1940,7 +1939,7 @@ export class CombatManager {
    */
   public applyComboMultiplier(lobbyId: string, comboId: string, damage: number): void {
     const combatState = this.combatStates.get(lobbyId);
-    if (!combatState?.boss) return;
+    if (!combatState?.boss || combatState.boss.hp <= 0) return;
 
     // Apply combo damage to boss
     combatState.boss.hp = Math.max(0, combatState.boss.hp - damage);
@@ -1971,12 +1970,7 @@ export class CombatManager {
     }
 
     // Check if boss defeated
-    if (combatState.boss.hp <= 0) {
-      this.eventBus.emit('combat:boss_defeated', {
-        lobbyId,
-        bossId: combatState.boss.bossId,
-      });
-    }
+    this.markBossDefeated(lobbyId, combatState);
   }
 
   /**

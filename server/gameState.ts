@@ -703,6 +703,16 @@ eventBus.on('combat:player_revived', ({ lobbyId, playerId }) => {
 eventBus.on('combat:player_downed', ({ lobbyId, playerId, countdownSeconds }) => {
   gameState.handleCombatPlayerDowned(lobbyId, playerId, countdownSeconds);
 });
+// Any kill (ability, combo, bonus hit), not only a basic attack, marks the lobby.boss
+// projection defeated, so attackBoss's dead-boss guard sees it (review CR-02).
+eventBus.on('combat:boss_defeated', ({ lobbyId }) => {
+  const lobby = gameState.getLobby(lobbyId);
+  // Battle phase only: after ticket close lobby.boss may already be the next ticket's boss.
+  if (lobby?.boss && lobby.gamePhase === 'battle') {
+    lobby.boss.currentHealth = 0;
+    lobby.boss.defeated = true;
+  }
+});
 
 // Ticket close (EstimationManager.closeTicket) announces discussion_ended; this keeps
 // the team competition stats update it used to trigger inline. Provable no-op today:

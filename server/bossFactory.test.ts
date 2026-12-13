@@ -103,4 +103,11 @@ describe('initializeCombatForTicket: one boss-HP model', () => {
     expect(lobby.boss!.maxHealth).toBe(50);
     expect(lobby.boss!.currentHealth).toBe(40);
   });
+
+  it('clears a stale defeated flag on the projection when the new combat boss is alive', () => {
+    lobby = build();
+    lobby.boss!.defeated = true;
+    initializeCombatForTicket(lobby, 0, combatManager);
+    expect(lobby.boss!.defeated).toBe(false);
+  });
 });

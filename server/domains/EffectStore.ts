@@ -4,6 +4,8 @@
  * Extracted from server/domains/index.ts (Phase 54) so CombatManager, AbilityManager and the
  * fight simulator can read effects. Decisions:
  * - D-07: a non-shield buff or boss debuff cast twice refreshes (timer reset, value replaced).
+ *   Buffs keep one entry per source (ability id, item) like shields, and reads/events use the
+ *   strongest live one, so a weaker party buff never overwrites a stronger one (review WR-04).
  * - D-08: shields are layers; a hit drains the layer that expires first, then the next.
  * - D-09: one layer per source, no global cap; recasting a source refreshes that layer only.
  * - D-10: layers stay internal; events and reads expose one summed shield total.
@@ -40,7 +42,7 @@ interface Entry {
 
 export class EffectStore {
   private readonly deps: EffectStoreDeps;
-  private readonly buffs = new Map<string, Map<BuffType, Entry>>(); // `${lobbyId}:${playerId}`
+  private readonly buffs = new Map<string, Map<BuffType, Map<string, Entry>>>(); // `${lobbyId}:${playerId}` -> type -> source
   private readonly shields = new Map<string, Map<string, Entry>>(); // `${lobbyId}:${playerId}` -> source
   private readonly debuffs = new Map<string, Map<DebuffType, Entry>>(); // lobbyId
 
@@ -97,35 +99,76 @@ export class EffectStore {
   // Player buffs (D-07 refresh)
   // ---------------------------------------------------------------------------
 
-  addBuff(lobbyId: string, playerId: string, buffType: BuffType, value: number, durationMs: number): void {
+  /**
+   * Add or refresh a buff. `source` (ability id or item) keys the entry: recasting the same
+   * source refreshes it (D-07); a different source gets its own entry and the strongest live
+   * entry wins on read. Defaults to the buff type, i.e. one source.
+   */
+  addBuff(
+    lobbyId: string,
+    playerId: string,
+    buffType: BuffType,
+    value: number,
+    durationMs: number,
+    source: string = buffType,
+  ): void {
     const k = this.key(lobbyId, playerId);
-    let map = this.buffs.get(k);
-    if (!map) {
-      map = new Map();
-      this.buffs.set(k, map);
+    let byType = this.buffs.get(k);
+    if (!byType) {
+      byType = new Map();
+      this.buffs.set(k, byType);
     }
-    const old = map.get(buffType);
+    let bySource = byType.get(buffType);
+    if (!bySource) {
+      bySource = new Map();
+      byType.set(buffType, bySource);
+    }
+    const old = bySource.get(source);
     if (old) clearTimeout(old.timer);
     const entry: Entry = {
       value,
       durationMs,
       expiresAt: this.now() + durationMs,
       timer: setTimeout(() => {
-        const m = this.buffs.get(k);
-        if (m?.get(buffType) === entry) {
-          m.delete(buffType);
-          if (m.size === 0) this.buffs.delete(k);
-          this.emitExpired(lobbyId, 'player', playerId, buffType);
+        const sources = this.buffs.get(k)?.get(buffType);
+        if (sources?.get(source) === entry) {
+          sources.delete(source);
+          this.pruneBuffMaps(k, buffType);
+          this.emitBuffSummary(lobbyId, playerId, buffType);
         }
       }, durationMs),
     };
-    map.set(buffType, entry);
-    this.emitApplied(lobbyId, 'player', playerId, buffType, value, entry);
+    bySource.set(source, entry);
+    this.emitBuffSummary(lobbyId, playerId, buffType);
+  }
+
+  private pruneBuffMaps(k: string, buffType: BuffType): void {
+    const byType = this.buffs.get(k);
+    if (!byType) return;
+    if (byType.get(buffType)?.size === 0) byType.delete(buffType);
+    if (byType.size === 0) this.buffs.delete(k);
+  }
+
+  /** Strongest live entry of one buff type (ties: the one lasting longer). */
+  private buffSummary(lobbyId: string, playerId: string, buffType: BuffType): Entry | undefined {
+    const sources = this.buffs.get(this.key(lobbyId, playerId))?.get(buffType);
+    if (!sources) return undefined;
+    let best: Entry | undefined;
+    for (const e of sources.values()) {
+      if (!this.live(e)) continue;
+      if (!best || e.value > best.value || (e.value === best.value && e.expiresAt > best.expiresAt)) best = e;
+    }
+    return best;
+  }
+
+  private emitBuffSummary(lobbyId: string, playerId: string, buffType: BuffType): void {
+    const summary = this.buffSummary(lobbyId, playerId, buffType);
+    if (summary) this.emitApplied(lobbyId, 'player', playerId, buffType, summary.value, summary);
+    else this.emitExpired(lobbyId, 'player', playerId, buffType);
   }
 
   private readBuff(lobbyId: string, playerId: string, buffType: BuffType): number | undefined {
-    const entry = this.buffs.get(this.key(lobbyId, playerId))?.get(buffType);
-    return this.live(entry) ? entry.value : undefined;
+    return this.buffSummary(lobbyId, playerId, buffType)?.value;
   }
 
   getDamageMultiplier(lobbyId: string, playerId: string): number {
@@ -291,10 +334,13 @@ export class EffectStore {
       durationMs: e.durationMs,
     });
 
-    for (const [k, map] of this.buffs) {
+    for (const [k, byType] of this.buffs) {
       if (!k.startsWith(prefix)) continue;
       const playerId = k.slice(prefix.length);
-      for (const [type, e] of map) if (this.live(e)) out.push(toSnap('player', playerId, type, e));
+      for (const type of byType.keys()) {
+        const summary = this.buffSummary(lobbyId, playerId, type);
+        if (summary) out.push(toSnap('player', playerId, type, summary));
+      }
     }
     for (const k of this.shields.keys()) {
       if (!k.startsWith(prefix)) continue;
@@ -307,15 +353,64 @@ export class EffectStore {
     return out;
   }
 
-  /** Clear every timer for the lobby. Emits nothing. */
+  /**
+   * Remove one player's buffs and shield layers, emitting effect_expired for each live one
+   * so clients drop the icons. Used when a player leaves the lobby (review WR-03).
+   */
+  clearPlayerEffects(lobbyId: string, playerId: string): void {
+    const k = this.key(lobbyId, playerId);
+    const byType = this.buffs.get(k);
+    if (byType) {
+      for (const [type, sources] of byType) {
+        const wasLive = this.buffSummary(lobbyId, playerId, type) !== undefined;
+        for (const e of sources.values()) clearTimeout(e.timer);
+        sources.clear();
+        if (wasLive) this.emitExpired(lobbyId, 'player', playerId, type);
+      }
+      this.buffs.delete(k);
+    }
+    const shieldMap = this.shields.get(k);
+    if (shieldMap) {
+      const wasLive = this.getShieldTotal(lobbyId, playerId) > 0;
+      for (const e of shieldMap.values()) clearTimeout(e.timer);
+      this.shields.delete(k);
+      if (wasLive) this.emitExpired(lobbyId, 'player', playerId, 'shield');
+    }
+  }
+
+  /**
+   * End every effect in the lobby, emitting effect_expired for each live one so clients match.
+   * Used when combat starts for a new ticket: effects never cross into the next fight (WR-03).
+   */
+  clearLobbyEffects(lobbyId: string): void {
+    const prefix = `${lobbyId}:`;
+    const playerIds = new Set<string>();
+    for (const store of [this.buffs, this.shields]) {
+      for (const k of store.keys()) if (k.startsWith(prefix)) playerIds.add(k.slice(prefix.length));
+    }
+    for (const playerId of playerIds) this.clearPlayerEffects(lobbyId, playerId);
+    const bossMap = this.debuffs.get(lobbyId);
+    if (bossMap) {
+      for (const [type, e] of bossMap) {
+        clearTimeout(e.timer);
+        if (this.live(e)) this.emitExpired(lobbyId, 'boss', undefined, type);
+      }
+      this.debuffs.delete(lobbyId);
+    }
+  }
+
+  /** Clear every timer for the lobby. Emits nothing (the lobby is gone). */
   cleanupLobby(lobbyId: string): void {
     const prefix = `${lobbyId}:`;
-    for (const store of [this.buffs, this.shields]) {
-      for (const [k, map] of store) {
-        if (!k.startsWith(prefix)) continue;
-        for (const e of map.values()) clearTimeout(e.timer);
-        store.delete(k);
-      }
+    for (const [k, byType] of this.buffs) {
+      if (!k.startsWith(prefix)) continue;
+      for (const sources of byType.values()) for (const e of sources.values()) clearTimeout(e.timer);
+      this.buffs.delete(k);
+    }
+    for (const [k, map] of this.shields) {
+      if (!k.startsWith(prefix)) continue;
+      for (const e of map.values()) clearTimeout(e.timer);
+      this.shields.delete(k);
     }
     const bossMap = this.debuffs.get(lobbyId);
     if (bossMap) {

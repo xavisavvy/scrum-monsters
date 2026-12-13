@@ -237,3 +237,99 @@ describe('D-14 effect snapshot', () => {
     for (const e of snap) expect(e.remainingMs).toBeGreaterThan(0);
   });
 });
+
+describe('Phase 54 review fixes: one boss defeat per kill (CR-01, CR-02, WR-01, WR-02)', () => {
+  beforeEach(() => {
+    setupFightingPlayer();
+    vi.spyOn(Math, 'random').mockReturnValue(0.99); // no crits, no dodges
+  });
+
+  const boss = () => combatManager.getCombatState(LOBBY)!.boss!;
+
+  it('CR-01: a basic hit plus a killing damage-boost bonus announces the defeat once', () => {
+    applyEffect({ buffType: 'damage_boost', value: 50, durationMs: 10000 });
+    boss().hp = 25; // basic 20 leaves 5, bonus 10 kills
+    combatManager.applyBasicDamageToBoss(LOBBY, P);
+    expect(boss().hp).toBe(0);
+    expect(emitsOf(emitSpy, 'combat:boss_damaged')).toHaveLength(2);
+    expect(emitsOf(emitSpy, 'combat:boss_defeated')).toHaveLength(1);
+  });
+
+  it('CR-01: an ability hit plus a killing damage-boost bonus announces the defeat once', () => {
+    applyEffect({ buffType: 'damage_boost', value: 50, durationMs: 10000 });
+    boss().hp = 25;
+    applyEffect({ effectType: 'damage', value: 20 });
+    expect(boss().hp).toBe(0);
+    expect(emitsOf(emitSpy, 'combat:boss_defeated')).toHaveLength(1);
+  });
+
+  it('CR-02: a basic attack after an ability kill neither damages nor re-defeats the boss', () => {
+    boss().hp = 10;
+    applyEffect({ effectType: 'damage', value: 20 });
+    expect(emitsOf(emitSpy, 'combat:boss_defeated')).toHaveLength(1);
+    const damagedBefore = emitsOf(emitSpy, 'combat:boss_damaged').length;
+
+    expect(combatManager.applyBasicDamageToBoss(LOBBY, P)).toEqual({ damage: 0, newHp: 0 });
+    combatManager.applyComboMultiplier(LOBBY, 'combo-x', 100);
+
+    expect(emitsOf(emitSpy, 'combat:boss_damaged')).toHaveLength(damagedBefore);
+    expect(emitsOf(emitSpy, 'combat:boss_defeated')).toHaveLength(1);
+  });
+
+  it('WR-01: the kill stops the boss attack loops', () => {
+    boss().hp = 10;
+    combatManager.applyBasicDamageToBoss(LOBBY, P);
+    expect(combatManager.getCombatState(LOBBY)!.loopsStopped).toBe(true);
+    expect(boss().attackTimerHandle).toBeUndefined();
+  });
+
+  it('WR-02: an ability on a dead boss rolls no crit and emits no damage', () => {
+    applyEffect({ buffType: 'crit_boost', value: 100, durationMs: 10000 });
+    boss().hp = 0;
+    applyEffect({ effectType: 'damage', value: 20 });
+    expect(emitsOf(emitSpy, 'combat:boss_damaged')).toHaveLength(0);
+    expect(emitsOf(emitSpy, 'combat:boss_defeated')).toHaveLength(0);
+  });
+});
+
+describe('Phase 54 review fixes: effect lifetime and stacking (WR-03, WR-04)', () => {
+  beforeEach(() => setupFightingPlayer());
+
+  it('WR-03: a new ticket battle clears buffs, shields and the boss slow, and tells clients', () => {
+    applyEffect({ buffType: 'dodge', value: 50, durationMs: 10000 });
+    applyEffect({ abilityId: 'holy_shield', effectType: 'shield', value: 40, durationMs: 15000 });
+    applyEffect({ abilityId: 'aura_of_dread', effectType: 'debuff', debuffType: 'attack_slow', value: 40, durationMs: 8000 });
+    expect(effectStore.snapshot(LOBBY)).toHaveLength(3);
+
+    combatManager.initializeCombat(LOBBY, [{ id: P, team: 'developers' as TeamType }], 1);
+
+    expect(effectStore.snapshot(LOBBY)).toHaveLength(0);
+    expect(effectStore.getAttackSlowPercent(LOBBY)).toBe(0);
+    const expired = emitsOf(emitSpy, 'combat:effect_expired').map((e) => e.effectType);
+    expect(expired).toEqual(expect.arrayContaining(['dodge', 'shield', 'attack_slow']));
+  });
+
+  it('WR-03: a player who leaves takes their effects along; others keep theirs', () => {
+    applyEffect({ buffType: 'dodge', value: 50, durationMs: 10000, targetIds: [P, 'other'] });
+    eventBus.emit('session:player_left', { lobbyId: LOBBY, playerId: P });
+    expect(effectStore.getDodgeChance(LOBBY, P)).toBe(0);
+    expect(effectStore.getDodgeChance(LOBBY, 'other')).toBe(50);
+    expect(emitsOf(emitSpy, 'combat:effect_expired')).toContainEqual(
+      expect.objectContaining({ playerId: P, effectType: 'dodge' }),
+    );
+  });
+
+  it('WR-04: a weaker party buff does not overwrite a stronger one, and takes over when it ends', () => {
+    vi.useFakeTimers();
+    applyEffect({ abilityId: 'berserker_rage', buffType: 'damage_boost', value: 50, durationMs: 5000 });
+    applyEffect({ abilityId: 'inspire', buffType: 'damage_boost', value: 30, durationMs: 10000 });
+    expect(effectStore.getDamageMultiplier(LOBBY, P)).toBeCloseTo(1.5);
+
+    vi.advanceTimersByTime(5001);
+    expect(effectStore.getDamageMultiplier(LOBBY, P)).toBeCloseTo(1.3);
+    expect(emitsOf(emitSpy, 'combat:effect_applied').at(-1)).toMatchObject({ effectType: 'damage_boost', value: 1.3 });
+
+    vi.advanceTimersByTime(5000);
+    expect(effectStore.getDamageMultiplier(LOBBY, P)).toBe(1);
+  });
+});
