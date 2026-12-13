@@ -183,10 +183,10 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 54-05-PLAN.md — Crit roll (x2, isCrit) and Aura of Dread attack slow in CombatManager
-- [ ] 54-06-PLAN.md — combatEffects.ts (dodge-before-shield interceptor, effect hooks) and index.ts rewired onto EffectStore
-- [ ] 54-07-PLAN.md — ClientEventEmitter bridges for crit/dodge/effects and the late-join effect snapshot
-- [ ] 54-08-PLAN.md — Client FloatingDamage crit/dodge variants, store slices and socket handlers
+- [x] 54-05-PLAN.md — Crit roll (x2, isCrit) and Aura of Dread attack slow in CombatManager
+- [x] 54-06-PLAN.md — combatEffects.ts (dodge-before-shield interceptor, effect hooks) and index.ts rewired onto EffectStore
+- [x] 54-07-PLAN.md — ClientEventEmitter bridges for crit/dodge/effects and the late-join effect snapshot
+- [x] 54-08-PLAN.md — Client FloatingDamage crit/dodge variants, store slices and socket handlers
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -370,7 +370,7 @@ Plans:
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
-| 54. Ability-Effect Consumers & Fight Simulator | 4/14 | In Progress|  |
+| 54. Ability-Effect Consumers & Fight Simulator | 8/14 | In Progress|  |
 | 55. Victory & Phase Screens | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
