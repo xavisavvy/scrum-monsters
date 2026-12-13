@@ -1,6 +1,7 @@
 // Shared types and events for the multiplayer scrum poker game
 
 import type { ItemType } from './itemTypes';
+import type { ActiveEffectType } from './abilityTypes';
 
 /**
  * Envelope added by ClientEventEmitter.emitToLobby to every fine-grained event.
@@ -10,6 +11,16 @@ import type { ItemType } from './itemTypes';
  * reconnect_attempt (these 4 have no seq/timestamp in their payload).
  */
 export type Sequenced<T> = T & { seq: number; timestamp: number };
+
+/** D-14: one active effect as seen by clients; relative remainingMs avoids clock skew. */
+export interface ActiveEffectSnapshot {
+  targetKind: 'player' | 'boss';
+  playerId?: string; // set when targetKind === 'player'
+  effectType: ActiveEffectType; // 'shield' entries carry the SUMMED value of all layers (D-10)
+  value: number; // damage_boost: multiplier; crit_boost/dodge/cooldown_reduction/attack_slow: percent; shield: total HP
+  remainingMs: number;
+  durationMs: number;
+}
 
 export interface Position {
   x: number;
@@ -454,7 +465,7 @@ export interface ServerToClientEvents {
   'estimation:discussion_vote_updated': (data: Sequenced<{ playerId: string; score: number | string }>) => void;
 
   // Fine-grained combat events
-  'combat:boss_damaged': (data: Sequenced<{ playerId: string; damage: number; newHp: number }>) => void;
+  'combat:boss_damaged': (data: Sequenced<{ playerId: string; damage: number; newHp: number; isCrit?: boolean }>) => void;
   'combat:boss_healed': (data: Sequenced<{ healAmount: number; newHp: number }>) => void;
   'combat:boss_enraged': (data: Sequenced<{ message: string }>) => void;
   'combat:boss_telegraph': (data: Sequenced<{ targetId?: string; attackType?: string; message: string; delayMs: number; visualEffect?: string; bossType?: string }>) => void;
@@ -469,6 +480,12 @@ export interface ServerToClientEvents {
   'combat:player_healed': (data: Sequenced<{ playerId: string; healerId: string; healAmount: number; newHp: number }>) => void;
   // A shield (Holy Shield, Divine Intervention, item shield) soaked `absorbed` HP of a hit on playerId.
   'combat:shield_absorbed': (data: Sequenced<{ playerId: string; absorbed: number; shieldRemaining: number }>) => void;
+  // D-12: Shadow Step dodged a hit on playerId; no damage was applied and no shield was drained.
+  'combat:player_dodged': (data: Sequenced<{ playerId: string }>) => void;
+  // D-14: an effect (player buff, summed shield total, boss debuff) was applied or refreshed.
+  'combat:effect_applied': (data: Sequenced<ActiveEffectSnapshot>) => void;
+  // D-14: an effect ended (timer expiry or last shield layer drained).
+  'combat:effect_expired': (data: Sequenced<{ targetKind: 'player' | 'boss'; playerId?: string; effectType: ActiveEffectType }>) => void;
   'combat:player_entered_battle': (data: Sequenced<{ playerId: string }>) => void;
   'combat:modifier_updated': (data: Sequenced<{ modifier: number }>) => void;
   'combat:countdown_started': (data: Sequenced<{ durationSeconds: number; startedAt: number }>) => void;
@@ -592,6 +609,8 @@ export interface ServerToClientEvents {
   }>) => void;
 
   // System events
+  // D-14: active effects for a joining/reconnecting socket; unsequenced, one socket only.
+  'combat:effects_snapshot': (data: { effects: ActiveEffectSnapshot[] }) => void;
   'system:full_state': (data: Sequenced<{ lobby: Lobby }>) => void;
   'system:missed_events': (data: { events: Array<{ event: string; data: unknown }> }) => void;
 

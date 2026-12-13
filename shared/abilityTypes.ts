@@ -5,8 +5,8 @@
  * Extends ClassAbilityDef from classMasteryTypes.ts with gameplay mechanics.
  */
 
-import { AvatarClass } from './gameEvents';
-import { ClassAbilityDef } from './classMasteryTypes';
+import type { AvatarClass } from './gameEvents';
+import type { ClassAbilityDef } from './classMasteryTypes';
 
 /**
  * Buff type narrows the kind of buff an ability applies.
@@ -19,6 +19,21 @@ export type BuffType = 'damage_boost' | 'crit_boost' | 'dodge' | 'cooldown_reduc
  * Derived from the actual debuffType values in CLASS_ABILITY_CONFIGS.
  */
 export type DebuffType = 'attack_slow';
+
+/** Every kind of active effect the EffectStore tracks (player buffs, summed shield, boss debuffs). */
+export type ActiveEffectType = BuffType | 'shield' | DebuffType;
+
+/** D-01: a critical hit deals this multiple of the normal damage. */
+export const CRIT_DAMAGE_MULTIPLIER = 2;
+
+/** Fallback duration for a buff/debuff that defines no durationMs (today's literal in domains/index.ts). */
+export const DEFAULT_BUFF_DURATION_MS = 10000;
+
+/** D-08: each shield layer carries its own 15s timer. */
+export const DEFAULT_SHIELD_DURATION_MS = 15000;
+
+/** D-09: shield-layer source key for the Shield item (one layer per source). */
+export const ITEM_SHIELD_SOURCE = 'item:shield';
 
 /**
  * Effect type categorizes what an ability does mechanically

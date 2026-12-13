@@ -38,6 +38,8 @@ import type {
 import type {
   StatsSessionCompletePayload,
 } from '../../shared/statsTypes';
+import type { ActiveEffectType } from '../../shared/abilityTypes';
+import type { ActiveEffectSnapshot } from '../../shared/gameEvents';
 
 // Re-export ability types for server event usage
 export type AbilityUsedPayload = AbilityUsedPayloadImport;
@@ -167,6 +169,8 @@ export interface CombatBossDamagedPayload {
   playerId: string;
   damage: number;
   bossHealth: number;
+  /** D-11: set only when the hit was a critical (x CRIT_DAMAGE_MULTIPLIER already applied to damage) */
+  isCrit?: boolean;
 }
 
 /** Emitted when the boss heals (e.g., due to disagreement or timeout) */
@@ -405,6 +409,25 @@ export interface CombatShieldAbsorbedPayload {
   shieldRemaining: number;
 }
 
+/** Emitted when a dodge buff negates a hit (D-12) */
+export interface CombatPlayerDodgedPayload {
+  lobbyId: string;
+  playerId: string;
+}
+
+/** Emitted when an effect is applied or refreshed (D-14) */
+export interface CombatEffectAppliedPayload extends ActiveEffectSnapshot {
+  lobbyId: string;
+}
+
+/** Emitted when an effect ends (D-14) */
+export interface CombatEffectExpiredPayload {
+  lobbyId: string;
+  targetKind: 'player' | 'boss';
+  playerId?: string;
+  effectType: ActiveEffectType;
+}
+
 // =============================================================================
 // System Events
 // =============================================================================
@@ -473,6 +496,9 @@ export interface DomainEventMap {
   'combat:battle_complete': CombatBattleCompletePayload;
   'combat:boss_phase_transition': CombatBossPhaseTransitionPayload;
   'combat:shield_absorbed': CombatShieldAbsorbedPayload;
+  'combat:player_dodged': CombatPlayerDodgedPayload;
+  'combat:effect_applied': CombatEffectAppliedPayload;
+  'combat:effect_expired': CombatEffectExpiredPayload;
 
   // Progression events
   'progression:xp_awarded': ProgressionXPAwardedPayload;
