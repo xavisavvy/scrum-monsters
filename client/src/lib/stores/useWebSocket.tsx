@@ -50,6 +50,17 @@ interface WebSocketState {
   reconnectToLobby: (expectedLobbyId?: string) => boolean; // Returns true if reconnect attempt was made
 }
 
+/**
+ * True when the page at `pathname` is the stored lobby's game page (/game/<lobbyId>).
+ * Gates the automatic reconnect-on-connect: localStorage is shared by every tab of the
+ * browser, so without it a second tab opened on the menu reconnected as the first tab's
+ * player and the two tabs swapped identities.
+ */
+export function shouldAutoReconnect(lobbyId: string, pathname: string): boolean {
+  const match = /^\/game\/([^/]+)\/?$/i.exec(pathname);
+  return !!match && decodeURIComponent(match[1]).toUpperCase() === lobbyId.toUpperCase();
+}
+
 // Token-only read helper kept for back-compat (getReconnectToken consumers).
 // All session writes go through saveSession (atomic three-key write); the legacy
 // per-key helpers were removed in Phase 41-01.
@@ -157,8 +168,13 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
       // The snapshot is hydrated from localStorage on cold load (no longer
       // null), and we route through reconnectToLobby with the snapshot's
       // lobbyId as the guard so the token cannot mis-target.
+      // Only from that lobby's own page: another tab of this browser shares the stored
+      // session, and a fresh tab on the menu must not take over the first tab's player.
       const { lastLobbySnapshot } = get();
-      if (lastLobbySnapshot) {
+      if (
+        lastLobbySnapshot &&
+        shouldAutoReconnect(lastLobbySnapshot.lobby.id, window.location.pathname)
+      ) {
         get().reconnectToLobby(lastLobbySnapshot.lobby.id);
       }
     });

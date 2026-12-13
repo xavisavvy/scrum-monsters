@@ -117,6 +117,16 @@ describe('useWebSocket reconnection wiring', () => {
     expect(localStorage.getItem(RECONNECT_TOKEN_KEY)).toBeNull();
   });
 
+  it('auto-reconnects on connect only from the stored lobby\'s game page', async () => {
+    const { shouldAutoReconnect } = await import('@/lib/stores/useWebSocket');
+    expect(shouldAutoReconnect('AAAAAA', '/game/AAAAAA')).toBe(true);
+    expect(shouldAutoReconnect('AAAAAA', '/game/aaaaaa/')).toBe(true);
+    expect(shouldAutoReconnect('AAAAAA', '/play')).toBe(false);
+    expect(shouldAutoReconnect('AAAAAA', '/')).toBe(false);
+    expect(shouldAutoReconnect('AAAAAA', '/game/BBBBBB')).toBe(false);
+    expect(shouldAutoReconnect('AAAAAA', '/game/AAAAAA/extra')).toBe(false);
+  });
+
   it('reconnectToLobby aborts and clears session on lobbyId mismatch', async () => {
     saveSession({
       lobbyId: 'AAAAAA',
