@@ -525,3 +525,98 @@ describe('AbilityManager - Cooldown Reset', () => {
     expect(cooldowns.find(c => c.abilityId === 'warrior_berserker_rage')).toBeDefined();
   });
 });
+
+describe('Phase 54: cooldown reduction (D-05)', () => {
+  let eventBus: ScopedEventBus;
+  let deps: AbilityManagerDeps;
+  let reduction: ReturnType<typeof vi.fn>;
+  let manager: AbilityManager;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    eventBus = new ScopedEventBus();
+    reduction = vi.fn(() => 30);
+    deps = {
+      eventBus,
+      combatManager: {
+        getCombatState: vi.fn(
+          () =>
+            ({
+              lobbyId: 'lobby-1',
+              boss: { bossId: 'boss-1', hp: 1000, maxHp: 1000 },
+              players: new Map([
+                ['player-1', { playerId: 'player-1', hp: 100, maxHp: 100, combatState: 'fighting' }],
+              ]),
+            }) as any
+        ),
+        canUseClassAbility: vi.fn(() => true),
+      },
+      getPlayerClass: vi.fn(() => 'wizard' as AvatarClass),
+      getCooldownReductionPercent: reduction as any,
+    };
+    manager = new AbilityManager(deps);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('uses the full cooldown when no dep is supplied', () => {
+    const plain = new AbilityManager({ ...deps, getCooldownReductionPercent: undefined });
+    const started: any[] = [];
+    eventBus.on('ability:cooldown_started', (p: any) => { started.push(p); });
+    plain.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile');
+    expect(started[0].durationMs).toBe(8000);
+    expect(plain.getActiveCooldowns('lobby-1', 'player-1')[0].durationMs).toBe(8000);
+  });
+
+  it('shortens stored cooldown and emit identically (30% of 8000 = 5600)', () => {
+    const started: any[] = [];
+    eventBus.on('ability:cooldown_started', (p: any) => { started.push(p); });
+    manager.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile');
+    const stored = manager.getActiveCooldowns('lobby-1', 'player-1')[0];
+    expect(stored.durationMs).toBe(5600);
+    expect(started[0].durationMs).toBe(5600);
+    expect(started[0].expiresAt).toBe(stored.expiresAt);
+    expect(stored.expiresAt).toBe(1_000_000 + 5600);
+  });
+
+  it('honours the reduced value in isOnCooldown', () => {
+    manager.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile');
+    vi.setSystemTime(1_000_000 + 5599);
+    expect(manager.isOnCooldown('lobby-1', 'player-1', 'wizard_arcane_missile')).toBe(true);
+    vi.setSystemTime(1_000_000 + 5600);
+    expect(manager.isOnCooldown('lobby-1', 'player-1', 'wizard_arcane_missile')).toBe(false);
+  });
+
+  it('leaves cooldowns started before the reduction unchanged', () => {
+    reduction.mockReturnValueOnce(0).mockReturnValue(30);
+    manager.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile');
+    manager.useAbility('lobby-1', 'player-1', 'wizard_time_warp');
+    const missile = manager
+      .getActiveCooldowns('lobby-1', 'player-1')
+      .find(c => c.abilityId === 'wizard_arcane_missile')!;
+    expect(missile.expiresAt).toBe(1_000_000 + 8000);
+  });
+
+  it('reads the reduction before ability:effect_applied is emitted', () => {
+    const listener = vi.fn();
+    eventBus.on('ability:effect_applied', listener);
+    manager.useAbility('lobby-1', 'player-1', 'wizard_time_warp');
+    expect(listener).toHaveBeenCalled();
+    expect(reduction.mock.invocationCallOrder[0]).toBeLessThan(
+      listener.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('clamps percent to [0, 100]', () => {
+    reduction.mockReturnValue(150);
+    manager.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile');
+    expect(manager.getActiveCooldowns('lobby-1', 'player-1')).toHaveLength(0);
+    manager.resetCooldowns('lobby-1');
+    reduction.mockReturnValue(-20);
+    manager.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile');
+    expect(manager.getActiveCooldowns('lobby-1', 'player-1')[0].durationMs).toBe(8000);
+  });
+});

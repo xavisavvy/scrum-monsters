@@ -31,6 +31,8 @@ export interface AbilityManagerDeps {
     canUseClassAbility: (lobbyId: string, playerId: string, abilityId: string) => boolean;
   };
   getPlayerClass: (lobbyId: string, playerId: string) => AvatarClass | null;
+  /** D-05: percent (0-100) by which cooldowns started now are shortened (Time Warp). Default 0. */
+  getCooldownReductionPercent?: (lobbyId: string, playerId: string) => number;
 }
 
 /**
@@ -112,11 +114,19 @@ export class AbilityManager {
       return { success: false, error: `On cooldown (${remaining}s remaining)` };
     }
 
+    // Read before the effect is applied so Time Warp never discounts its own
+    // cooldown (Phase 54, RESEARCH Pitfall 3).
+    const reductionPct = Math.min(
+      100,
+      Math.max(0, this.deps.getCooldownReductionPercent?.(lobbyId, playerId) ?? 0)
+    );
+    const effectiveCooldownMs = Math.round(abilityDef.cooldownMs * (1 - reductionPct / 100));
+
     // 6. Apply ability effect
     this.applyAbilityEffect(lobbyId, playerId, playerClass, abilityDef);
 
     // 7. Start cooldown
-    this.startCooldown(lobbyId, playerId, abilityId, abilityDef.cooldownMs);
+    const cooldown = this.startCooldown(lobbyId, playerId, abilityId, effectiveCooldownMs);
 
     // 8. Emit events
     this.eventBus.emit('ability:used', {
@@ -132,8 +142,8 @@ export class AbilityManager {
       lobbyId,
       playerId,
       abilityId,
-      durationMs: abilityDef.cooldownMs,
-      expiresAt: Date.now() + abilityDef.cooldownMs,
+      durationMs: cooldown.durationMs,
+      expiresAt: cooldown.expiresAt,
     });
 
     return { success: true };
@@ -207,7 +217,7 @@ export class AbilityManager {
     playerId: string,
     abilityId: string,
     durationMs: number
-  ): void {
+  ): CooldownState {
     if (!this.cooldowns.has(lobbyId)) {
       this.cooldowns.set(lobbyId, new Map());
     }
@@ -218,12 +228,15 @@ export class AbilityManager {
     }
     const playerCooldowns = lobbyCooldowns.get(playerId)!;
 
-    playerCooldowns.set(abilityId, {
+    const now = Date.now();
+    const state: CooldownState = {
       abilityId,
-      startedAt: Date.now(),
+      startedAt: now,
       durationMs,
-      expiresAt: Date.now() + durationMs,
-    });
+      expiresAt: now + durationMs,
+    };
+    playerCooldowns.set(abilityId, state);
+    return state;
   }
 
   /**
