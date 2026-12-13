@@ -99,6 +99,11 @@ export interface BossBehavior {
   description: string;
   patterns: AttackPattern[];
   phaseTransitionMessages: Record<BossPhaseNumber, string>;
+  /**
+   * Per-boss HP scale applied by CombatManager.initializeCombat (default 1).
+   * Tuned by the Phase 54 simulator (D-21).
+   */
+  hpMultiplier?: number;
 }
 
 // =============================================================================

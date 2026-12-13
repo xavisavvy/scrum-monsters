@@ -199,3 +199,30 @@ describe('PatternSequencer', () => {
     });
   });
 });
+
+describe('seeded rng (Phase 54 D-17)', () => {
+  const patterns: AttackPattern[] = ['a', 'b', 'c'].map(id => ({
+    id,
+    name: id,
+    phases: [1, 2, 3],
+    weight: 10,
+    telegraphMessage: '',
+    telegraphDurationMs: 0,
+    visualEffect: 'none',
+    attackType: 'light',
+    targetMode: 'random',
+    baseDamage: 10,
+  })) as AttackPattern[];
+
+  it('rng returning 0 picks the first available pattern', () => {
+    expect(PatternSequencer.selectPattern(patterns, 1, undefined, () => 0)?.id).toBe('a');
+  });
+
+  it('rng returning ~1 picks the last available pattern', () => {
+    expect(PatternSequencer.selectPattern(patterns, 1, undefined, () => 0.999999)?.id).toBe('c');
+  });
+
+  it('anti-repeat filtering still applies with an injected rng', () => {
+    expect(PatternSequencer.selectPattern(patterns, 1, 'a', () => 0)?.id).toBe('b');
+  });
+});

@@ -33,13 +33,16 @@ export class BossAI {
   private readonly stateMachine: BossStateMachine;
   private lastPatternId: string | null = null;
   private lastPhase: BossPhaseNumber = 1;
+  private readonly rng: () => number;
 
   /**
    * Create a new BossAI instance
    * @param bossType Type of boss to create AI for
+   * @param rng Injectable random source in [0, 1) (Phase 54 D-17); tests and the simulator pass a seeded one
    */
-  constructor(bossType: BossType) {
+  constructor(bossType: BossType, rng: () => number = Math.random) {
     this.bossType = bossType;
+    this.rng = rng;
     this.behavior = getBossBehavior(bossType);
     this.stateMachine = new BossStateMachine();
   }
@@ -78,7 +81,8 @@ export class BossAI {
     const pattern = PatternSequencer.selectPattern(
       this.behavior.patterns,
       currentPhase,
-      this.lastPatternId || undefined
+      this.lastPatternId || undefined,
+      this.rng
     );
 
     if (!pattern) {
@@ -117,7 +121,7 @@ export class BossAI {
           return [aliveThreats[0].playerId];
         }
         // Fallback to random if no threat data
-        return [alivePlayers[Math.floor(Math.random() * alivePlayers.length)]];
+        return [alivePlayers[Math.floor(this.rng() * alivePlayers.length)]];
       }
 
       case 'lowest_hp': {
@@ -125,11 +129,11 @@ export class BossAI {
         // Note: This requires HP data in context, which we'll need to add
         // For now, use random as a placeholder
         // TODO: Add player HP tracking to BattleContext
-        return [alivePlayers[Math.floor(Math.random() * alivePlayers.length)]];
+        return [alivePlayers[Math.floor(this.rng() * alivePlayers.length)]];
       }
 
       case 'random': {
-        const randomIndex = Math.floor(Math.random() * alivePlayers.length);
+        const randomIndex = Math.floor(this.rng() * alivePlayers.length);
         return [alivePlayers[randomIndex]];
       }
 
@@ -139,7 +143,12 @@ export class BossAI {
 
       case 'multi': {
         const count = Math.min(pattern.targetCount || 2, alivePlayers.length);
-        const shuffled = [...alivePlayers].sort(() => Math.random() - 0.5);
+        // Fisher-Yates over a copy; also removes the bias of a comparator-based shuffle
+        const shuffled = [...alivePlayers];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(this.rng() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
         return shuffled.slice(0, count);
       }
 

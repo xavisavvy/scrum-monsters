@@ -316,3 +316,49 @@ describe('BossAI', () => {
     });
   });
 });
+
+describe('seeded rng (Phase 54 D-17)', () => {
+  const makeRng = () => {
+    const seq = [0.1, 0.7, 0.3, 0.9, 0.5, 0.2, 0.8];
+    let i = 0;
+    return () => seq[i++ % seq.length];
+  };
+  const context: BattleContext = {
+    bossHp: 1000,
+    bossMaxHp: 1000,
+    currentPhase: 1,
+    playerCount: 4,
+    fightingPlayerCount: 4,
+    timeSinceBattleStart: 0,
+  };
+  const players = ['p1', 'p2', 'p3', 'p4'];
+
+  it('two BossAI instances with the same rng sequence produce identical actions', () => {
+    const a = new BossAI('bug-hydra', makeRng());
+    const b = new BossAI('bug-hydra', makeRng());
+    for (let n = 0; n < 20; n++) {
+      const ra = a.selectNextAction(context, new Map(), players);
+      const rb = b.selectNextAction(context, new Map(), players);
+      expect(ra?.pattern.id).toBe(rb?.pattern.id);
+      expect(ra?.targetPlayerIds).toEqual(rb?.targetPlayerIds);
+    }
+  });
+
+  it('multi target mode returns distinct ids and is reproducible', () => {
+    const pick = () => {
+      const ai = new BossAI('bug-hydra', makeRng());
+      const pattern = { targetMode: 'multi', targetCount: 2 };
+      return (ai as unknown as {
+        selectTargets: (p: unknown, t: Map<string, ThreatEntry>, a: string[], c: BattleContext) => string[];
+      }).selectTargets(pattern, new Map(), players, context);
+    };
+    const first = pick();
+    expect(first).toHaveLength(2);
+    expect(new Set(first).size).toBe(2);
+    expect(pick()).toEqual(first);
+  });
+
+  it('constructs with no rng (default random source)', () => {
+    expect(() => new BossAI('bug-hydra')).not.toThrow();
+  });
+});
