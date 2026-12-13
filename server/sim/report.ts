@@ -164,7 +164,7 @@ export function formatReport(result: MatrixResult): string {
   );
   for (const c of result.cells) {
     lines.push(
-      `| ${c.bossName} | ${c.size} | ${c.party} | ${c.runs} | ${c.wins} | ${(c.wipeRate * 100).toFixed(0)}% | ${c.timeouts} | ${sec(c.ttkMedianMs)} | ${sec(c.ttkP10Ms)}-${sec(c.ttkP90Ms)} | ${c.critsPerFight.toFixed(1)} | ${c.dodgesPerFight.toFixed(1)} | ${c.inBand ? 'in' : 'OUT'} |`,
+      `| ${c.bossName} | ${c.size} | ${c.party} | ${c.runs} | ${c.wins} | ${(c.wipeRate * 100).toFixed(0)}% | ${c.timeouts} | ${sec(c.ttkMedianMs)} | ${c.ttkP10Ms === null || c.ttkP90Ms === null ? '-' : `${sec(c.ttkP10Ms)}-${sec(c.ttkP90Ms)}`} | ${c.critsPerFight.toFixed(1)} | ${c.dodgesPerFight.toFixed(1)} | ${c.inBand ? 'in' : 'OUT'} |`,
     );
   }
   const inBand = result.cells.filter((c) => c.inBand).length;
