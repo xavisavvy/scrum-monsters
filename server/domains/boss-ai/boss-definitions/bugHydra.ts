@@ -21,7 +21,7 @@ const patterns: AttackPattern[] = [
     attackType: 'light',
     targetMode: 'multi',
     targetCount: 2,
-    baseDamage: 15,
+    baseDamage: 2,
   },
   {
     id: 'bug-hydra-venomous-snap',
@@ -33,7 +33,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'light',
     targetMode: 'highest_threat',
-    baseDamage: 18,
+    baseDamage: 2,
   },
   {
     id: 'bug-hydra-spawn-buglings',
@@ -45,7 +45,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'particles',
     attackType: 'special',
     targetMode: 'random',
-    baseDamage: 12,
+    baseDamage: 1,
   },
 
   // Phase 2 patterns (66-34% HP)
@@ -60,7 +60,7 @@ const patterns: AttackPattern[] = [
     attackType: 'heavy',
     targetMode: 'multi',
     targetCount: 3,
-    baseDamage: 28,
+    baseDamage: 3,
   },
   {
     id: 'bug-hydra-toxic-spray',
@@ -72,7 +72,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'glow',
     attackType: 'aoe',
     targetMode: 'all',
-    baseDamage: 22,
+    baseDamage: 3,
   },
   {
     id: 'bug-hydra-regrow-head',
@@ -84,7 +84,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'particles',
     attackType: 'special',
     targetMode: 'random',
-    baseDamage: 16,
+    baseDamage: 2,
   },
 
   // Phase 3 patterns (33-0% HP)
@@ -98,7 +98,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'particles',
     attackType: 'aoe',
     targetMode: 'all',
-    baseDamage: 35,
+    baseDamage: 4,
   },
   {
     id: 'bug-hydra-death-bite',
@@ -110,7 +110,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'special',
     targetMode: 'lowest_hp',
-    baseDamage: 40,
+    baseDamage: 5,
   },
   {
     id: 'bug-hydra-endless-swarm',
@@ -123,7 +123,7 @@ const patterns: AttackPattern[] = [
     attackType: 'heavy',
     targetMode: 'multi',
     targetCount: 4,
-    baseDamage: 32,
+    baseDamage: 4,
   },
 ];
 
@@ -132,6 +132,7 @@ export const BUG_HYDRA_BEHAVIOR: BossBehavior = {
   name: 'Bug Hydra',
   sprite: 'bug-hydra.png',
   description: 'Legendary Beast of Endless Bugs',
+  hpMultiplier: 5.8,
   patterns,
   phaseTransitionMessages: {
     1: '',

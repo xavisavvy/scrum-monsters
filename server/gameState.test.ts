@@ -5,6 +5,7 @@ import { ScopedEventBus } from './events';
 import type { Lobby } from '@shared/gameEvents';
 import { combatManager, estimationManager, sessionManager } from './domains';
 import { createBossFromTickets, initializeCombatForTicket } from './bossFactory';
+import { BOSS_BEHAVIORS } from './domains/boss-ai';
 
 /**
  * Phase 42-02a / FIX-05 — auto-advance toggle gate.
@@ -196,6 +197,19 @@ describe('GameStateManager.syncPlayerToLobby — alias registration', () => {
  * boss HP, and initializeCombatForTicket copies it onto lobby.boss.
  */
 describe('initializeCombatForTicket: one boss-HP model (attack path)', () => {
+
+  // Phase 54-14 tuning gave every boss an hpMultiplier; these tests check the base HP formula,
+  // so run them with a neutral multiplier.
+  const savedHpMultipliers = new Map<string, number | undefined>();
+  beforeEach(() => {
+    for (const [k, b] of Object.entries(BOSS_BEHAVIORS)) {
+      savedHpMultipliers.set(k, b.hpMultiplier);
+      b.hpMultiplier = 1;
+    }
+  });
+  afterEach(() => {
+    for (const [k, b] of Object.entries(BOSS_BEHAVIORS)) b.hpMultiplier = savedHpMultipliers.get(k);
+  });
   let lobbyId: string;
 
   beforeEach(() => {

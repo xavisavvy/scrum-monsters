@@ -20,7 +20,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'shake',
     attackType: 'heavy',
     targetMode: 'highest_threat',
-    baseDamage: 28,
+    baseDamage: 3,
   },
   {
     id: 'tech-debt-golem-code-rot',
@@ -32,7 +32,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'light',
     targetMode: 'random',
-    baseDamage: 16,
+    baseDamage: 2,
   },
   {
     id: 'tech-debt-golem-dependency-tangle',
@@ -45,7 +45,7 @@ const patterns: AttackPattern[] = [
     attackType: 'light',
     targetMode: 'multi',
     targetCount: 2,
-    baseDamage: 14,
+    baseDamage: 2,
   },
 
   // Phase 2 patterns (66-34% HP)
@@ -59,7 +59,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'particles',
     attackType: 'aoe',
     targetMode: 'all',
-    baseDamage: 26,
+    baseDamage: 3,
   },
   {
     id: 'tech-debt-golem-regression-wave',
@@ -72,7 +72,7 @@ const patterns: AttackPattern[] = [
     attackType: 'heavy',
     targetMode: 'multi',
     targetCount: 3,
-    baseDamage: 30,
+    baseDamage: 4,
   },
   {
     id: 'tech-debt-golem-technical-burden',
@@ -84,7 +84,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'charge',
     attackType: 'special',
     targetMode: 'highest_threat',
-    baseDamage: 34,
+    baseDamage: 4,
   },
 
   // Phase 3 patterns (33-0% HP)
@@ -98,7 +98,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'shake',
     attackType: 'aoe',
     targetMode: 'all',
-    baseDamage: 38,
+    baseDamage: 5,
   },
   {
     id: 'tech-debt-golem-critical-failure',
@@ -110,7 +110,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'glow',
     attackType: 'special',
     targetMode: 'lowest_hp',
-    baseDamage: 44,
+    baseDamage: 5,
   },
   {
     id: 'tech-debt-golem-entropy-cascade',
@@ -123,7 +123,7 @@ const patterns: AttackPattern[] = [
     attackType: 'heavy',
     targetMode: 'multi',
     targetCount: 4,
-    baseDamage: 33,
+    baseDamage: 4,
   },
 ];
 
@@ -132,6 +132,7 @@ export const TECH_DEBT_GOLEM_BEHAVIOR: BossBehavior = {
   name: 'Technical Debt Golem',
   sprite: 'technical-debt-golem.png',
   description: 'Crushing Burden of Legacy Code',
+  hpMultiplier: 5.8,
   patterns,
   phaseTransitionMessages: {
     1: '',

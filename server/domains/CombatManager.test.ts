@@ -52,6 +52,19 @@ describe('CombatManager', () => {
   });
 
   describe('initializeCombat', () => {
+
+  // Phase 54-14 tuning gave every boss an hpMultiplier; these tests check the base HP formula,
+  // so run them with a neutral multiplier.
+  const savedHpMultipliers = new Map<string, number | undefined>();
+  beforeEach(() => {
+    for (const [k, b] of Object.entries(BOSS_BEHAVIORS)) {
+      savedHpMultipliers.set(k, b.hpMultiplier);
+      b.hpMultiplier = 1;
+    }
+  });
+  afterEach(() => {
+    for (const [k, b] of Object.entries(BOSS_BEHAVIORS)) b.hpMultiplier = savedHpMultipliers.get(k);
+  });
     it('should initialize combat state with proper boss HP for 3 players', () => {
       const players = [
         { id: 'player1', team: 'developers' as TeamType },
@@ -2639,6 +2652,19 @@ describe('CombatManager.stopAttackLoops', () => {
     });
   });
   describe('Phase 54: injectable rng, hpMultiplier, ability defeat', () => {
+
+  // Phase 54-14 tuning gave every boss an hpMultiplier; these tests check the base HP formula,
+  // so run them with a neutral multiplier.
+  const savedHpMultipliers = new Map<string, number | undefined>();
+  beforeEach(() => {
+    for (const [k, b] of Object.entries(BOSS_BEHAVIORS)) {
+      savedHpMultipliers.set(k, b.hpMultiplier);
+      b.hpMultiplier = 1;
+    }
+  });
+  afterEach(() => {
+    for (const [k, b] of Object.entries(BOSS_BEHAVIORS)) b.hpMultiplier = savedHpMultipliers.get(k);
+  });
     const eventBus = new ScopedEventBus();
     const getPlayerTeam = (): TeamType => 'developers';
     const getPlayerClass = (): AvatarClass => 'ranger';

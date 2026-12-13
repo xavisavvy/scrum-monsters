@@ -20,7 +20,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'light',
     targetMode: 'random',
-    baseDamage: 14,
+    baseDamage: 2,
   },
   {
     id: 'sprint-demon-rushing-strike',
@@ -32,7 +32,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'none',
     attackType: 'light',
     targetMode: 'highest_threat',
-    baseDamage: 16,
+    baseDamage: 2,
   },
   {
     id: 'sprint-demon-sprint-burst',
@@ -44,7 +44,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'charge',
     attackType: 'heavy',
     targetMode: 'random',
-    baseDamage: 24,
+    baseDamage: 3,
   },
 
   // Phase 2 patterns (66-34% HP)
@@ -59,7 +59,7 @@ const patterns: AttackPattern[] = [
     attackType: 'light',
     targetMode: 'multi',
     targetCount: 2,
-    baseDamage: 18,
+    baseDamage: 2,
   },
   {
     id: 'sprint-demon-time-pressure',
@@ -71,7 +71,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'glow',
     attackType: 'heavy',
     targetMode: 'highest_threat',
-    baseDamage: 30,
+    baseDamage: 4,
   },
   {
     id: 'sprint-demon-velocity-crash',
@@ -83,7 +83,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'charge',
     attackType: 'special',
     targetMode: 'random',
-    baseDamage: 26,
+    baseDamage: 3,
   },
 
   // Phase 3 patterns (33-0% HP)
@@ -97,7 +97,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'shake',
     attackType: 'aoe',
     targetMode: 'all',
-    baseDamage: 32,
+    baseDamage: 4,
   },
   {
     id: 'sprint-demon-final-sprint',
@@ -109,7 +109,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'glow',
     attackType: 'special',
     targetMode: 'highest_threat',
-    baseDamage: 42,
+    baseDamage: 5,
   },
   {
     id: 'sprint-demon-burnout-blast',
@@ -121,7 +121,7 @@ const patterns: AttackPattern[] = [
     visualEffect: 'charge',
     attackType: 'heavy',
     targetMode: 'lowest_hp',
-    baseDamage: 36,
+    baseDamage: 4,
   },
 ];
 
@@ -130,6 +130,7 @@ export const SPRINT_DEMON_BEHAVIOR: BossBehavior = {
   name: 'Sprint Demon',
   sprite: 'sprint-demon.png',
   description: 'Infernal Master of Rushed Deadlines',
+  hpMultiplier: 5.8,
   patterns,
   phaseTransitionMessages: {
     1: '',
