@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
-import { useAbilities } from './useAbilities';
+import { useAbilities, formatCooldown } from './useAbilities';
 import { CLASS_ABILITY_CONFIGS } from '@shared/abilityTypes';
 
 const T0 = 1_000_000;
@@ -41,6 +41,22 @@ describe('useAbilities countdown follows server durationMs/expiresAt (ABIL-07)',
     useAbilities.getState().startCooldown('wizard_arcane_missile', 5600, T0 + 5600);
     expect(useAbilities.getState().getRemainingSeconds('wizard_arcane_missile')).toBe(6);
     expect(Math.ceil(defMs / 1000)).toBe(8);
+  });
+
+  it('labels a 30%-reduced Arcane Missile cooldown as 5.6s, not 6s', () => {
+    useAbilities.getState().startCooldown('wizard_arcane_missile', 5600, T0 + 5600);
+    expect(formatCooldown(useAbilities.getState().getRemainingMs('wizard_arcane_missile'))).toBe('5.6s');
+    vi.setSystemTime(T0 + 5550);
+    expect(formatCooldown(useAbilities.getState().getRemainingMs('wizard_arcane_missile'))).toBe('0.1s');
+  });
+
+  it('formatCooldown uses one decimal under 10s and whole seconds above', () => {
+    expect(formatCooldown(35000)).toBe('35s');
+    expect(formatCooldown(10000)).toBe('10s');
+    expect(formatCooldown(9999)).toBe('10s');
+    expect(formatCooldown(9900)).toBe('9.9s');
+    expect(formatCooldown(4210)).toBe('4.3s');
+    expect(formatCooldown(1)).toBe('0.1s');
   });
 
   it('AbilityButton.tsx does not reference the definition cooldownMs', () => {

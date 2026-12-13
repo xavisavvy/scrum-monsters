@@ -26,9 +26,22 @@ interface AbilitiesState {
   isOnCooldown: (abilityId: string) => boolean;
   getCooldownProgress: (abilityId: string) => number; // 0-100 (0 = just started, 100 = ready)
   getRemainingSeconds: (abilityId: string) => number;
+  /** Milliseconds left on the cooldown (0 when ready). */
+  getRemainingMs: (abilityId: string) => number;
   clearCooldowns: () => void;
   setPendingAbility: (abilityId: string | null) => void;
   activateAbility: (abilityId: string) => void; // Sets pending + emits socket event
+}
+
+/**
+ * Cooldown label: one decimal under 10s ("5.6s", rounded up so it never reads 0.0s while
+ * cooling), whole seconds above ("12s"). Shows cooldown reductions such as Time Warp's 30%
+ * that whole seconds hide (5.6s used to read "6s" then "5s").
+ */
+export function formatCooldown(remainingMs: number): string {
+  const tenths = Math.ceil(remainingMs / 100);
+  if (tenths >= 100) return `${Math.ceil(remainingMs / 1000)}s`;
+  return `${(tenths / 10).toFixed(1)}s`;
 }
 
 /**
@@ -78,13 +91,13 @@ export const useAbilities = create<AbilitiesState>((set, get) => ({
   },
 
   getRemainingSeconds: (abilityId: string) => {
-    const { cooldowns } = get();
-    const cooldown = cooldowns.get(abilityId);
+    return Math.ceil(get().getRemainingMs(abilityId) / 1000);
+  },
 
+  getRemainingMs: (abilityId: string) => {
+    const cooldown = get().cooldowns.get(abilityId);
     if (!cooldown) return 0;
-
-    const remaining = cooldown.expiresAt - Date.now();
-    return Math.max(0, Math.ceil(remaining / 1000));
+    return Math.max(0, cooldown.expiresAt - Date.now());
   },
 
   clearCooldowns: () => {

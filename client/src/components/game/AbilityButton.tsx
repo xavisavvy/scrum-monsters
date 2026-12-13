@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { AbilityDefinition } from '@shared/abilityTypes';
 import { MasteryTier } from '@shared/classMasteryTypes';
-import { useAbilities } from '@/lib/stores/useAbilities';
+import { useAbilities, formatCooldown } from '@/lib/stores/useAbilities';
 
 interface AbilityButtonProps {
   ability: AbilityDefinition;
@@ -19,12 +19,12 @@ export function AbilityButton({
   onActivate,
   disabled = false,
 }: AbilityButtonProps) {
-  const { isOnCooldown, getCooldownProgress, getRemainingSeconds } = useAbilities();
+  const { isOnCooldown, getCooldownProgress, getRemainingMs } = useAbilities();
   const prefersReducedMotion = useReducedMotion();
 
   const [justActivated, setJustActivated] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [remainingSeconds, setRemainingSeconds] = useState(0);
+  const [remainingMs, setRemainingMs] = useState(0);
   const animationFrameRef = useRef<number | null>(null);
   const isCooling = isOnCooldown(ability.id);
 
@@ -32,7 +32,7 @@ export function AbilityButton({
   useEffect(() => {
     if (!isCooling) {
       setProgress(100);
-      setRemainingSeconds(0);
+      setRemainingMs(0);
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
         animationFrameRef.current = null;
@@ -43,10 +43,10 @@ export function AbilityButton({
     const animate = () => {
       // Read directly from store to avoid re-renders
       const currentProgress = getCooldownProgress(ability.id);
-      const currentRemaining = getRemainingSeconds(ability.id);
+      const currentRemaining = getRemainingMs(ability.id);
 
       setProgress(currentProgress);
-      setRemainingSeconds(currentRemaining);
+      setRemainingMs(currentRemaining);
 
       // Continue animation if still on cooldown
       if (currentProgress < 100) {
@@ -61,7 +61,7 @@ export function AbilityButton({
         cancelAnimationFrame(animationFrameRef.current);
       }
     };
-  }, [isCooling, ability.id, getCooldownProgress, getRemainingSeconds]);
+  }, [isCooling, ability.id, getCooldownProgress, getRemainingMs]);
 
   // Determine border color based on role (effectType of ability)
   const getBorderColor = () => {
@@ -116,10 +116,13 @@ export function AbilityButton({
       )}
 
       {/* Cooldown timer text */}
-      {isCooling && remainingSeconds > 0 && (
+      {isCooling && remainingMs > 0 && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-lg font-bold text-white drop-shadow-[0_0_4px_rgba(0,0,0,1)]">
-            {remainingSeconds}s
+          {/* text-sm for "9.6s": at text-lg the 4-glyph pixel-font label overflows the button. */}
+          <span
+            className={`${remainingMs < 10000 ? 'text-sm' : 'text-lg'} font-bold text-white drop-shadow-[0_0_4px_rgba(0,0,0,1)]`}
+          >
+            {formatCooldown(remainingMs)}
           </span>
         </div>
       )}
