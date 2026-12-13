@@ -187,6 +187,11 @@ describe('wireCombatEffects', () => {
     expect(store.getAttackSlowPercent(L)).toBe(0);
   });
 
+  it('ability damage passes canCrit: true (D-02)', () => {
+    ability({ effectType: 'damage', value: 90 });
+    expect(cm.applyAbilityDamageToBoss).toHaveBeenCalledWith(L, P, 90, { canCrit: true });
+  });
+
   it('damage_boost bonus: one 3-arg bonus call, combo skipped, no recursion', () => {
     ability({ buffType: 'damage_boost', value: 50 });
     cm.applyAbilityDamageToBoss.mockImplementation((l: string, p: string) => {
@@ -196,6 +201,7 @@ describe('wireCombatEffects', () => {
     bus.emit('combat:boss_damaged', { lobbyId: L, playerId: P, damage: 20 } as never);
     expect(cm.applyAbilityDamageToBoss).toHaveBeenCalledTimes(1);
     expect(cm.applyAbilityDamageToBoss.mock.calls[0]).toEqual([L, P, 10]);
+    expect(cm.applyAbilityDamageToBoss.mock.calls[0]).toHaveLength(3);
 
     cm.applyAbilityDamageToBoss.mockClear();
     bus.emit('combat:boss_damaged', { lobbyId: L, playerId: 'combo:x', damage: 20 } as never);

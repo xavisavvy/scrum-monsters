@@ -44,7 +44,8 @@ export function initializeClientEventEmitter(io: Server): ClientEventEmitter {
   clientEventEmitter = createClientEventEmitter({
     io,
     eventBus,
-    sequencer: lobbyEventSequencer
+    sequencer: lobbyEventSequencer,
+    getEffectsSnapshot: (lobbyId) => effectStore.snapshot(lobbyId),
   });
 
   return clientEventEmitter;
@@ -121,6 +122,9 @@ const combatManager = new CombatManager({
       return progressionManager.getPlayerLevel(lobbyId, playerId);
     },
   },
+  // Production keeps Math.random for gameplay rolls (no rng injected).
+  getCritChance: (lobbyId, playerId) => effectStore.getCritChance(lobbyId, playerId),
+  getAttackSlowPercent: (lobbyId) => effectStore.getAttackSlowPercent(lobbyId),
   // Dodge -> layered shields -> HP (D-04, D-08); see combatEffects.ts.
   damageInterceptor: createDamageInterceptor({
     eventBus,
@@ -192,6 +196,7 @@ const estimationManager = new EstimationManager({
 
 const abilityManager = new AbilityManager({
   eventBus,
+  getCooldownReductionPercent: (lobbyId, playerId) => effectStore.getCooldownReductionPercent(lobbyId, playerId),
   combatManager: {
     getCombatState: (lobbyId: string) => combatManager.getCombatState(lobbyId),
     canUseClassAbility: (lobbyId: string, playerId: string, abilityId: string) =>

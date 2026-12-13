@@ -31,7 +31,7 @@ export interface DamageInterceptorDeps {
 export function createDamageInterceptor(
   deps: DamageInterceptorDeps,
 ): NonNullable<CombatManagerDeps['damageInterceptor']> {
-  const rng = deps.rng ?? Math.random;
+  const rng = deps.rng ?? (() => Math.random());
   return (lobbyId, playerId, damage, applyFn) => {
     // D-04: dodge is rolled first; a dodged hit leaves HP and shields untouched.
     if (damage > 0) {
@@ -150,7 +150,8 @@ export function wireCombatEffects(ctx: CombatEffectsContext): { dispose(): void 
   // 9. Apply effects from abilities
   const onAbilityEffectApplied = (payload: DomainEventMap['ability:effect_applied']) => {
     if (payload.effectType === 'damage') {
-      ctx.combatManager.applyAbilityDamageToBoss(payload.lobbyId, payload.playerId, payload.value);
+      // D-02: an ability's own hit can crit; the damage-boost bonus (hook #8) never does.
+      ctx.combatManager.applyAbilityDamageToBoss(payload.lobbyId, payload.playerId, payload.value, { canCrit: true });
     }
 
     if (payload.effectType === 'heal') {
