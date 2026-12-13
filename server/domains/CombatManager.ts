@@ -22,7 +22,7 @@ import type {
   MinionState,
 } from '../events';
 import { TeamType, AvatarClass, AVATAR_CLASSES } from '../../shared/gameEvents';
-import { CLASS_ABILITY_CONFIGS } from '../../shared/abilityTypes';
+import { CLASS_ABILITY_CONFIGS, CRIT_DAMAGE_MULTIPLIER } from '../../shared/abilityTypes';
 import {
   CombatNotActiveError,
   PlayerNotInCombatError,
@@ -54,6 +54,10 @@ export interface CombatManagerDeps {
   ) => void;
   /** Injected random source for fight-path rolls (D-17). Defaults to Math.random; the simulator passes a seeded one. */
   rng?: () => number;
+  /** D-01: crit chance percent (0-100) for this player right now (Eagle Eye). Default 0 -> never crit. */
+  getCritChance?: (lobbyId: string, playerId: string) => number;
+  /** D-06: percent added to the boss attack interval right now (Aura of Dread). Default 0. */
+  getAttackSlowPercent?: (lobbyId: string) => number;
 }
 
 // =============================================================================
@@ -205,10 +209,14 @@ export class CombatManager {
   private readonly progressionManager: CombatManagerDeps['progressionManager'];
   private readonly damageInterceptor: NonNullable<CombatManagerDeps['damageInterceptor']>;
   private readonly rng: () => number;
+  private readonly getCritChance?: (lobbyId: string, playerId: string) => number;
+  private readonly getAttackSlowPercent?: (lobbyId: string) => number;
 
   constructor(deps: CombatManagerDeps) {
     this.eventBus = deps.eventBus;
     this.rng = deps.rng ?? Math.random;
+    this.getCritChance = deps.getCritChance;
+    this.getAttackSlowPercent = deps.getAttackSlowPercent;
     this.getPlayerTeam = deps.getPlayerTeam;
     this.getPlayerClass = deps.getPlayerClass;
     this.classMasteryManager = deps.classMasteryManager;
@@ -589,7 +597,10 @@ export class CombatManager {
     const playerClass = this.getPlayerClass?.(lobbyId, playerId) ?? null;
     const masteryMultiplier = this.classMasteryManager?.getMasteryMultiplier(lobbyId, playerId, playerClass) ?? 1.0;
     const baseDamage = this.getClassBaseDamage(playerClass, masteryMultiplier);
-    const damage = Math.floor(baseDamage * combatState.battleModifier);
+    const rawDamage = Math.floor(baseDamage * combatState.battleModifier);
+    // Phase 54 D-01/D-02: crit multiplies the base hit before the event is emitted
+    const isCrit = this.rollCrit(lobbyId, playerId);
+    const damage = isCrit ? rawDamage * CRIT_DAMAGE_MULTIPLIER : rawDamage;
 
     // Reduce boss HP
     const boss = combatState.boss;
@@ -601,6 +612,7 @@ export class CombatManager {
       playerId,
       damage,
       bossHealth: boss.hp,
+      ...(isCrit ? { isCrit: true } : {}),
     });
 
     // Check for HP phase transition and record threat via BossAI
@@ -1310,7 +1322,11 @@ export class CombatManager {
 
     // Apply variance: ±30%
     const variance = (this.rng() * 2 - 1) * this.BOSS_ATTACK_VARIANCE; // Range: -0.3 to +0.3
-    const interval = Math.floor(baseInterval * (1 + variance));
+    // Aura of Dread (D-06): power is the percent ADDED to the interval. Sampled when the next
+    // attack is scheduled, so a cast mid-wait applies from the following attack; the first attack
+    // after battle start (BOSS_INITIAL_ATTACK_DELAY_MS) is never slowed. Telegraph durations are untouched.
+    const slowPct = Math.max(0, this.getAttackSlowPercent?.(lobbyId) ?? 0);
+    const interval = Math.floor(baseInterval * (1 + slowPct / 100) * (1 + variance));
 
     // Schedule next attack
     const attackHandle = setTimeout(() => {
@@ -1847,16 +1863,32 @@ export class CombatManager {
     return this.bossAIs.get(lobbyId);
   }
 
+  /** D-01: roll a crit for this player. Does not touch the rng when chance is 0. */
+  private rollCrit(lobbyId: string, playerId: string): boolean {
+    const pct = this.getCritChance?.(lobbyId, playerId) ?? 0;
+    return pct > 0 && this.rng() * 100 < pct;
+  }
+
   /**
    * Apply damage from class ability to boss
    * Handles threat tracking, phase transitions, and defeat checks
    * @param lobbyId Lobby identifier
    * @param playerId Player identifier
-   * @param damage Damage amount
+   * @param baseDamage Damage amount
+   * @param opts canCrit: true only for an ability's own damage (hook #9); the damage-boost
+   *   bonus hit (hook #8) and combo damage never crit (Phase 54 D-02).
    */
-  public applyAbilityDamageToBoss(lobbyId: string, playerId: string, damage: number): void {
+  public applyAbilityDamageToBoss(
+    lobbyId: string,
+    playerId: string,
+    baseDamage: number,
+    opts?: { canCrit?: boolean }
+  ): void {
     const combatState = this.combatStates.get(lobbyId);
     if (!combatState?.boss) return;
+
+    const isCrit = opts?.canCrit === true && this.rollCrit(lobbyId, playerId);
+    const damage = isCrit ? baseDamage * CRIT_DAMAGE_MULTIPLIER : baseDamage;
 
     const prevHp = combatState.boss.hp;
     combatState.boss.hp = Math.max(0, combatState.boss.hp - damage);
@@ -1866,6 +1898,7 @@ export class CombatManager {
       playerId,
       damage,
       bossHealth: combatState.boss.hp,
+      ...(isCrit ? { isCrit: true } : {}),
     });
 
     const bossAI = this.bossAIs.get(lobbyId);
