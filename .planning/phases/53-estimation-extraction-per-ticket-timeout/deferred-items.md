@@ -4,6 +4,8 @@
 
 ### Per-team consensus: Developers and QA estimate separately
 
+**Status:** moved to its own phase, **Phase 63: Per-team Consensus** (user, 2026-12-12).
+
 **What the user wants:**
 - Consensus is per team. Developers agree among Developers, QA among QA. The two teams do **not** need the same
   value.

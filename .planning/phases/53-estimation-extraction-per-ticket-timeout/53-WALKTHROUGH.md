@@ -21,7 +21,7 @@
 |---|--------|----------------------|----------|---------|
 | 1 | Ticket 1 battle, timer on | Host creates lobby, enables timer (2 min), Begin Battle | None | Pass: TIMER box top-left counting down from 2:00 (01:46 at screenshot); server log `Round begun ... timeoutMs: 120000` |
 | 2 | Ticket 2 battle, countdown reset | UAT-1 revealed by timeout (Preston 3, Mira no vote), Mira updates to 3 in discussion, consensus auto-advance, Next Level | Downed carry-over is intended (user) | Pass: no timer during discussion; ticket 2 timer fresh at 01:58, roundId 2, timeoutMs 120000; yellow under 60 s |
-| 3 | Split-vote discussion, combat quiet | UAT-2: Preston 2, Mira 8, reveal `all_voted`; 30 s sampled; Preston changes to 8 | Consensus should be per team, not across teams (user) | Pass for the phase: boss HP 2217/2592 unchanged over 30 s, no combat log lines, no timer in discussion; ticket closed `reason: consensus`, 8 points. Feedback: Deferred ([deferred-items.md](deferred-items.md)) |
+| 3 | Split-vote discussion, combat quiet | UAT-2: Preston 2, Mira 8, reveal `all_voted`; 30 s sampled; Preston changes to 8 | Consensus should be per team, not across teams (user) | Pass for the phase: boss HP 2217/2592 unchanged over 30 s, no combat log lines, no timer in discussion; ticket closed `reason: consensus`, 8 points. Feedback: Deferred to Phase 63 ([deferred-items.md](deferred-items.md)) |
 | 4 | Timer off, no countdown | Host turns timer off, next ticket starts | | |
 | 5 | Mid-battle joiner (ESTM-06) | A third player joins while voting is open | | |
 

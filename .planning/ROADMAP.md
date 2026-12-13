@@ -78,7 +78,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 
 </details>
 
-## v6.1 Simple Mode & Content Expansion (Phases 53-62)
+## v6.1 Simple Mode & Content Expansion (Phases 53-63)
 
 **Milestone goal:** Add a no-combat Simple mode (round table, face-down cards, light item throwing) and expand combat content (ability effects, 2 bosses, 1 class, items, spectator reanimation), without breaking Battle mode.
 
@@ -96,6 +96,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
+- [ ] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket
 
 ### Phase Details
 
@@ -301,6 +302,22 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 63: Per-team Consensus
+
+**Goal**: Developers and QA each reach their own consensus and each team's value is recorded, so a ticket can carry a development estimate and a QA sub-task estimate
+**Depends on**: Phase 53 (EstimationManager owns the consensus rule); best done after Phase 55, which owns the result screens
+**Requirements**: TBD (spec: `.planning/phases/53-estimation-extraction-per-ticket-timeout/deferred-items.md`)
+**Origin**: Phase 53 walkthrough feedback (user, 2026-12-12)
+**Success Criteria** (what must be TRUE):
+
+  1. With both teams present, the discussion countdown starts when each team agrees internally, even if the two teams' values differ
+  2. Each closed ticket shows both teams' values, and the combined value follows a rule the user confirmed (sum is the leading option)
+  3. A lobby with only one team still works as one shared value, so teams that want one number can use one team
+  4. Copy Results text, team stats and the victory totals use the same rule
+
+**Plans**: TBD
+**UI hint**: yes
+
 ## Progress
 
 | Phases | Milestone | Plans Complete | Status | Completed |
@@ -329,6 +346,7 @@ Plans:
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
+| 63. Per-team Consensus | 0/TBD | Not started | - |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 

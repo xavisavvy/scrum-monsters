@@ -73,6 +73,10 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 - Phase 39: tutorial hint positioning on 3D/R3F elements and on mobile (D-pad overlap) was never device-tested
 - Phase 41: in-process reconnectTokens Map is wiped on server restart; Redis-backed persistence would shorten post-restart re-auth
 
+### Roadmap Evolution
+
+- Phase 63 added (2026-12-12): Per-team Consensus. Developers and QA estimate separately; from the Phase 53 walkthrough. Spec in `.planning/phases/53-estimation-extraction-per-ticket-timeout/deferred-items.md`.
+
 ## Deferred Items
 
 Items acknowledged and deferred at milestone close on 2026-12-11:
