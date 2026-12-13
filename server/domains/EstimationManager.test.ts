@@ -1169,3 +1169,25 @@ describe('EstimationManager discussion flow (53-10)', () => {
     });
   });
 });
+
+describe('phase 53 review fixes', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function discussionLobby(opts: LobbyOpts = { dev1: 5, dev2: 5, qa: 5 }, tickets = 2): Lobby {
+    const lobby = makeLobby({ ...opts, phase: 'discussion' });
+    lobby.tickets = Array.from({ length: tickets }, (_, i) => ({ id: `t${i + 1}`, title: `T${i + 1}`, description: '' }));
+    lobby.currentTicket = lobby.tickets[0];
+    lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: tickets, sprite: 's', defeated: false };
+    lobby.estimationSettings = { autoAdvance: true } as Lobby['estimationSettings'];
+    return lobby;
+  }
+
+  it('WR-02: hostFinalize reports failure when the ticket did not close', () => {
+    const lobby = discussionLobby();
+    lobby.boss = undefined; // closeTicket refuses a lobby without a boss
+    const { manager } = makeDeps(lobby);
+    expect(manager.hostFinalize('LOBBY1', 'qa', 5)).toEqual({ ok: false, reason: 'not_in_discussion' });
+    expect(lobby.completedTickets).toHaveLength(0);
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+});

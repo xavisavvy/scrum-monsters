@@ -435,7 +435,7 @@ export class EstimationManager {
     }
 
     this.clearCountdown(lobbyId);
-    this.closeTicket(lobbyId, estimate);
+    if (!this.closeTicket(lobbyId, estimate)) return { ok: false, reason: 'not_in_discussion' };
     return { ok: true };
   }
 
