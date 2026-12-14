@@ -224,9 +224,9 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 55-01-PLAN.md — Shared leaf pieces: results formatter (D-08), copy-feedback hook, shared TicketResultRow with safe Jira link (D-04)
-- [ ] 55-02-PLAN.md — EndScreenShell (scroll container, sticky Actions bar, background, music, fade) and useLeaveGame (D-07)
-- [ ] 55-03-PLAN.md — Battle slot nodes: victory/boss art, Boss Defeated, defeat art and party-fell text, Battle Report (D-03, D-05)
+- [x] 55-01-PLAN.md — Shared leaf pieces: results formatter (D-08), copy-feedback hook, shared TicketResultRow with safe Jira link (D-04)
+- [x] 55-02-PLAN.md — EndScreenShell (scroll container, sticky Actions bar, background, music, fade) and useLeaveGame (D-07)
+- [x] 55-03-PLAN.md — Battle slot nodes: victory/boss art, Boss Defeated, defeat art and party-fell text, Battle Report (D-03, D-05)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -394,7 +394,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
-| 55. Victory & Phase Screens | 0/TBD | Not started | - |
+| 55. Victory & Phase Screens | 3/8 | In Progress|  |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
