@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, Suspense, lazy } from 'react';
+import { useEffect, useRef, useState, Suspense, lazy, type ReactNode } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
@@ -14,11 +14,23 @@ import { PageMeta } from '@/components/seo/PageMeta';
 import { getGameMeta } from '@/components/seo/metaConfig';
 import { TutorialOverlay } from '@/components/tutorial/TutorialOverlay';
 import { YoutubeAudioPlayer } from '@/components/ui/YoutubeAudioPlayer';
+import {
+  BattleTicketArt,
+  BattleTicketHeadline,
+  BattleVictoryArt,
+  BattleVictorySubhead,
+  BattleReport,
+  BattleDefeatArt,
+  BattleDefeatHeadline,
+} from '@/components/game/endScreens/battleSlots';
 
 // Lazy load heavy game components
 const Lobby = lazy(() => import('@/components/game/Lobby').then(m => ({ default: m.Lobby })));
 const AvatarSelection = lazy(() => import('@/components/game/AvatarSelection').then(m => ({ default: m.AvatarSelection })));
 const BattleScreen = lazy(() => import('@/components/game/BattleScreen').then(m => ({ default: m.BattleScreen })));
+const TicketCompleteScreen = lazy(() => import('@/components/game/endScreens/TicketCompleteScreen').then(m => ({ default: m.TicketCompleteScreen })));
+const VictoryScreen = lazy(() => import('@/components/game/endScreens/VictoryScreen').then(m => ({ default: m.VictoryScreen })));
+const GameOverScreen = lazy(() => import('@/components/game/endScreens/GameOverScreen').then(m => ({ default: m.GameOverScreen })));
 
 function GameLoadingFallback() {
   return (
@@ -29,6 +41,25 @@ function GameLoadingFallback() {
         <p className="text-gray-400 text-sm mt-2">Preparing your quest...</p>
       </div>
     </div>
+  );
+}
+
+function renderEndScreen(node: ReactNode) {
+  return (
+    <Suspense fallback={<GameLoadingFallback />}>
+      <ErrorBoundary
+        fallback={
+          <div className="retro-container bg-gray-900 flex items-center justify-center h-screen">
+            <div className="text-center">
+              <div className="text-xl font-bold text-red-400 mb-4">Something went wrong showing this screen.</div>
+              <div className="text-sm text-gray-400">Reload the page to rejoin the game.</div>
+            </div>
+          </div>
+        }
+      >
+        {node}
+      </ErrorBoundary>
+    </Suspense>
   );
 }
 
@@ -327,7 +358,37 @@ export default function GamePage() {
       );
     }
 
-    if (['battle', 'scoring', 'reveal', 'discussion', 'victory', 'next_level', 'game_over'].includes(phase)) {
+    if (phase === 'next_level') {
+      return renderEndScreen(
+        <TicketCompleteScreen
+          key={`ticket-complete-${currentLobby.completedTickets?.length ?? 0}`}
+          art={<BattleTicketArt />}
+          headline={<BattleTicketHeadline />}
+        />
+      );
+    }
+
+    if (phase === 'victory') {
+      return renderEndScreen(
+        <VictoryScreen
+          art={<BattleVictoryArt />}
+          subhead={<BattleVictorySubhead />}
+          report={<BattleReport title="Battle Report" />}
+        />
+      );
+    }
+
+    if (phase === 'game_over') {
+      return renderEndScreen(
+        <GameOverScreen
+          art={<BattleDefeatArt />}
+          headline={<BattleDefeatHeadline />}
+          report={<BattleReport title="Session Stats" />}
+        />
+      );
+    }
+
+    if (['battle', 'scoring', 'reveal', 'discussion'].includes(phase)) {
       if (isBattleUnmounting) {
         return (
           <div className="retro-container bg-gray-900 flex items-center justify-center h-screen">
