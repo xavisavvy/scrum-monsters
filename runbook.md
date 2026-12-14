@@ -7,8 +7,10 @@ Covers: initial VPS setup, deploy procedure, and what deploy.sh does step by ste
 | Task | Command |
 |------|---------|
 | Deploy latest code | `./deploy.sh` |
-| SSH to VPS | `ssh -i ~/.ssh/lightsail_scrummonsters ubuntu@<static-ip>` |
-| View app logs | SSH in, then: `docker compose -f docker-compose.prod.yml logs -f app` |
+| SSH to VPS | `ssh -o IdentitiesOnly=yes -i ~/.ssh/lightsail_scrummonsters ubuntu@<static-ip>` (see [SSH tips](#ssh-tips)) |
+| Find the live app color | SSH in, then: `docker ps --filter name=app- --format '{{.Names}} {{.Status}}'` |
+| View live app logs | See [Watching production logs](#watching-production-logs) |
+| Scan for app errors | See [Watching production logs](#watching-production-logs) |
 | Restart stack | SSH in, then: `cd /opt/scrummonsters && sudo systemctl restart scrummonsters` |
 | NPM admin UI | SSH tunnel: `ssh -L 81:localhost:81 ubuntu@<ip>` then visit http://localhost:81 |
 | Check app health | `curl https://scrummonsters.com/api/health` |
@@ -17,6 +19,63 @@ Covers: initial VPS setup, deploy procedure, and what deploy.sh does step by ste
 | Rollback to prior version | SSH in, then: `APP_IMAGE_TAG=sha-XXXXXX docker compose -f docker-compose.prod.yml pull app && docker compose -f docker-compose.prod.yml up -d --no-deps app` |
 | Trigger manual backup | SSH in, then: `docker compose -f docker-compose.prod.yml exec postgres-backup sh -c '/backup.sh'` |
 | View backup logs | SSH in, then: `docker compose -f docker-compose.prod.yml logs -f postgres-backup` |
+
+### Watching production logs
+
+The app runs as `app-blue` or `app-green` (blue-green deploys), not as a
+plain `app` service. Check which color is live first:
+
+```bash
+ssh <host> "docker ps --filter name=app- --format '{{.Names}} {{.Status}}'"
+```
+
+Tail the live app's logs from your machine, without the health-check noise
+(swap in `app-green` if that is the live color):
+
+```bash
+ssh <host> "docker logs -f --since 5m app-blue 2>&1 | grep --line-buffered -v /api/health"
+```
+
+- `--line-buffered` is required. Without it, `grep` writing into the SSH pipe
+  holds output back in ~4KB chunks, so the stream looks stuck.
+- `--since 5m` prints recent lines straight away; a quiet game can otherwise
+  show nothing for minutes.
+- The server writes a `Connection statistics` line every 5 minutes. Joins,
+  leaves, lobby creation, tickets and reconnects are logged; in-game actions
+  (movement, attacks, votes) are not, so a quiet stream during play is normal.
+
+Logs are Pino JSON. Warnings are `"level":40`, errors `"level":50`, fatal
+`"level":60`. To count levels and list any warnings or errors from the last
+hour:
+
+```bash
+ssh <host> 'docker logs --since 60m app-blue 2>&1 | grep -o "\"level\":[0-9]*" | sort | uniq -c'
+ssh <host> 'docker logs --since 60m app-blue 2>&1 | grep -E "\"level\":(40|50|60)" | tail -40'
+```
+
+Restarts and OOM kills, plus a live health check:
+
+```bash
+ssh <host> 'docker inspect -f "{{.RestartCount}} OOM={{.State.OOMKilled}} started={{.State.StartedAt}}" app-blue'
+curl -s https://scrummonsters.com/api/health; curl -s https://scrummonsters.com/api/ws-health
+```
+
+### SSH tips
+
+If SSH fails with `Too many authentication failures`, your SSH agent is
+offering other keys first and the server gives up before reaching
+`lightsail_scrummonsters`. `-o IdentitiesOnly=yes` makes SSH offer only the
+key you name. To stop typing it, add a host alias to `~/.ssh/config`:
+
+```
+Host scrummonsters
+    HostName <static-ip>
+    User ubuntu
+    IdentityFile ~/.ssh/lightsail_scrummonsters
+    IdentitiesOnly yes
+```
+
+Then `ssh scrummonsters` works everywhere `<host>` appears above.
 
 ---
 
@@ -80,7 +139,7 @@ Remove all default rules and add only:
 ### 1.5 SSH Into the Instance
 
 ```bash
-ssh -i ~/.ssh/lightsail_scrummonsters ubuntu@<static-ip>
+ssh -o IdentitiesOnly=yes -i ~/.ssh/lightsail_scrummonsters ubuntu@<static-ip>
 ```
 
 ### 1.6 Install Docker
