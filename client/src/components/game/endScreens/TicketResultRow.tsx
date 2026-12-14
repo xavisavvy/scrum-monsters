@@ -1,9 +1,8 @@
 import type { CompletedTicket } from '@shared/gameEvents';
+import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 
 /** Only http(s) base URLs may become links (blocks a host-set javascript: URL). */
-export function isSafeJiraBaseUrl(url?: string): boolean {
-  return typeof url === 'string' && /^https?:\/\//i.test(url);
-}
+export { isSafeJiraBaseUrl };
 
 interface TicketTitleLinkProps {
   title: string;

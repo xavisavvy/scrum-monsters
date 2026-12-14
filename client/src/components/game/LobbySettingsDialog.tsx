@@ -9,6 +9,65 @@ import {
 import { RetroButton } from '@/components/ui/retro-button';
 import type { Lobby, Player, TimerSettings, JiraSettings, EstimationSettings, EstimationScaleType } from '@/lib/gameTypes';
 import { ESTIMATION_SCALES } from '@/lib/gameTypes';
+import { useState } from 'react';
+import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
+
+/**
+ * Jira base URL input (WR-03). The server only stores an empty value or an
+ * absolute http(s) URL, so the field keeps its own draft and sends a value
+ * only once it is empty or valid: typing "h", "ht", ... no longer round-trips
+ * through the server, which would drop each partial value and blank the
+ * field. The dialog content unmounts on close, so each open starts from the
+ * lobby's current value.
+ */
+export function JiraBaseUrlField({
+  value,
+  onJiraUpdate,
+}: {
+  value?: string;
+  onJiraUpdate: (settings: JiraSettings) => void;
+}) {
+  const [draft, setDraft] = useState(value ?? '');
+  const trimmed = draft.trim();
+  const invalid = trimmed !== '' && !isSafeJiraBaseUrl(trimmed);
+
+  return (
+    <div>
+      <label className="block text-sm font-medium text-gray-300 mb-2" htmlFor='jiraBaseUrl'>
+        JIRA Base URL
+      </label>
+      <input
+        id='jiraBaseUrl'
+        name='jiraBaseUrl'
+        type="url"
+        placeholder="https://yourcompany.atlassian.net/browse/"
+        className="retro-input w-full"
+        value={draft}
+        aria-invalid={invalid}
+        aria-describedby='jiraBaseUrlHelp'
+        onChange={(e) => {
+          const next = e.target.value;
+          setDraft(next);
+          const nextTrimmed = next.trim();
+          if (nextTrimmed === '') {
+            onJiraUpdate({ baseUrl: undefined });
+          } else if (isSafeJiraBaseUrl(nextTrimmed)) {
+            onJiraUpdate({ baseUrl: nextTrimmed });
+          }
+        }}
+      />
+      {invalid ? (
+        <p id='jiraBaseUrlHelp' className="text-xs text-red-400 mt-1">
+          Enter a full URL starting with http:// or https://
+        </p>
+      ) : (
+        <p id='jiraBaseUrlHelp' className="text-xs text-gray-400 mt-1">
+          🔗 When set, ticket names become clickable links to your JIRA instance
+        </p>
+      )}
+    </div>
+  );
+}
 
 interface LobbySettingsDialogProps {
   currentLobby: Lobby;
@@ -102,24 +161,10 @@ export function LobbySettingsDialog({
           <div className="border-t border-gray-700 pt-6">
             <h3 className="text-lg font-semibold text-gray-200 mb-4">JIRA Integration</h3>
             <div className="space-y-3">
-              <div>
-                <label className="block text-sm font-medium text-gray-300 mb-2" htmlFor='jiraBaseUrl'>
-                  JIRA Base URL
-                </label>
-                <input
-                  name='jiraBaseUrl'
-                  type="url"
-                  placeholder="https://yourcompany.atlassian.net/browse/"
-                  className="retro-input w-full"
-                  value={currentLobby.jiraSettings?.baseUrl || ''}
-                  onChange={(e) => onJiraUpdate({
-                    baseUrl: e.target.value.trim() || undefined
-                  })}
-                />
-                <p className="text-xs text-gray-400 mt-1">
-                  🔗 When set, ticket names become clickable links to your JIRA instance
-                </p>
-              </div>
+              <JiraBaseUrlField
+                value={currentLobby.jiraSettings?.baseUrl}
+                onJiraUpdate={onJiraUpdate}
+              />
             </div>
           </div>
 

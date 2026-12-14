@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { Player, isValidEstimationScore } from '@shared/gameEvents';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { countVotes, sortByVote } from '@/lib/utils/voteSummary';
+import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 
 type PlayerWithScore = Player & { score: number | '?' };
 
@@ -112,7 +113,7 @@ export function Discussion() {
       <RetroCard title="Current Objective">
         <div className="space-y-2">
           <h3 className="text-lg font-bold text-yellow-400">
-            {currentLobby.jiraSettings?.baseUrl ? (
+            {isSafeJiraBaseUrl(currentLobby.jiraSettings?.baseUrl) ? (
               <a
                 href={`${currentLobby.jiraSettings.baseUrl}${currentTicket.title}`}
                 target="_blank"

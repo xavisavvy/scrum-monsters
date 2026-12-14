@@ -26,6 +26,7 @@ import { useIsMobile } from '@/hooks/use-is-mobile';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PlayerListSkeleton } from '@/components/ui/LoadingSkeleton';
+import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 
 // CSS Animation for spectator pulsing effect
 const spectatorStyles = `
@@ -1257,7 +1258,7 @@ export function Lobby() {
                   >
                     <div className="flex-1 min-w-0">
                       <span className="font-mono text-sm text-blue-400">#{index + 1}</span>
-                      {currentLobby.jiraSettings?.baseUrl ? (
+                      {isSafeJiraBaseUrl(currentLobby.jiraSettings?.baseUrl) ? (
                         <a
                           href={`${currentLobby.jiraSettings.baseUrl}${ticket.title}`}
                           target="_blank"

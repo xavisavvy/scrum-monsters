@@ -165,3 +165,37 @@ describe('Discussion host finalize when nobody gave a number', () => {
     expect(labels).not.toContain('89');
   });
 });
+
+describe('Discussion Jira link guard (WR-03)', () => {
+  function renderWithBaseUrl(baseUrl: string) {
+    const me = { id: 'p1', name: 'Me', team: 'developers', avatar: 'wizard', isHost: true };
+    useGameState.setState({
+      currentPlayer: me as any,
+      currentLobby: {
+        id: 'lobby-1',
+        gamePhase: 'discussion',
+        hostId: 'p1',
+        players: [me],
+        teams: { developers: [me], qa: [], spectators: [] },
+        currentTicket: { id: 't1', title: 'TICKET-1', description: 'desc' },
+        jiraSettings: { baseUrl },
+      } as any,
+    });
+    render(<Discussion />);
+  }
+
+  it('links the ticket title for an https base URL', () => {
+    renderWithBaseUrl('https://jira.example.com/browse/');
+    const link = screen.getByRole('link', { name: 'TICKET-1' });
+    expect(link.getAttribute('href')).toBe('https://jira.example.com/browse/TICKET-1');
+  });
+
+  it.each(['javascript:alert(1)//', 'data:text/html,hi', 'jira.example.com/browse/'])(
+    'renders plain text for an unsafe base URL %s',
+    (baseUrl) => {
+      renderWithBaseUrl(baseUrl);
+      expect(screen.queryByRole('link', { name: 'TICKET-1' })).toBeNull();
+      expect(screen.getAllByText('TICKET-1').length).toBeGreaterThan(0);
+    },
+  );
+});

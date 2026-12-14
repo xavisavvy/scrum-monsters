@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { ClientEventSchemas, UpdateTimerSettingsPayloadSchema } from './socket-schemas';
+import { ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema } from './socket-schemas';
+import { isSafeJiraBaseUrl } from './jiraUrl';
 
 describe('ClientEventSchemas', () => {
   it('has exactly 46 entries (parity with ClientToServerEvents)', () => {
@@ -44,5 +45,54 @@ describe('timer duration clamp (D-12)', () => {
         ?.timerSettings;
       expect(t?.durationMinutes).toBe(3);
     }
+  });
+});
+
+describe('Jira base URL restriction (WR-03)', () => {
+  const parse = (baseUrl: unknown) =>
+    UpdateJiraSettingsPayloadSchema.parse({ jiraSettings: { baseUrl } }).jiraSettings.baseUrl;
+
+  it.each([
+    'https://yourcompany.atlassian.net/browse/',
+    'http://jira.internal:8080/browse/',
+    'HTTPS://Jira.Example.com/browse/',
+  ])('keeps %s', url => {
+    expect(parse(url)).toBe(url);
+  });
+
+  it('keeps an empty string and an absent value', () => {
+    expect(parse('')).toBe('');
+    expect(UpdateJiraSettingsPayloadSchema.parse({ jiraSettings: {} }).jiraSettings.baseUrl).toBeUndefined();
+  });
+
+  it.each([
+    'javascript:alert(1)//',
+    'JavaScript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'jira.example.com/browse/',
+    '//evil.example.com/',
+    'https://',
+    42,
+    `https://example.com/${'a'.repeat(2048)}`,
+  ])('drops %s to undefined', v => {
+    expect(parse(v)).toBeUndefined();
+  });
+
+  it('create_lobby with a stale unsafe saved base URL still parses, without the URL', () => {
+    const r = ClientEventSchemas.create_lobby.safeParse({
+      lobbyName: 'Lobby', hostName: 'Host',
+      initialSettings: { jiraSettings: { baseUrl: 'javascript:alert(1)' } },
+    });
+    expect(r.success).toBe(true);
+    if (r.success) {
+      const j = (r.data as { initialSettings?: { jiraSettings?: { baseUrl?: string } } }).initialSettings?.jiraSettings;
+      expect(j?.baseUrl).toBeUndefined();
+    }
+  });
+
+  it('isSafeJiraBaseUrl agrees with the schema', () => {
+    expect(isSafeJiraBaseUrl('https://jira.example.com/browse/')).toBe(true);
+    expect(isSafeJiraBaseUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafeJiraBaseUrl(undefined)).toBe(false);
   });
 });

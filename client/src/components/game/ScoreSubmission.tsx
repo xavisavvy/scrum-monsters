@@ -6,6 +6,7 @@ import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
+import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 
 const voteCardSpring = { type: 'spring' as const, stiffness: 300, damping: 20 };
 const selectedGlow = { scale: 1.05, boxShadow: '0 0 20px rgba(234, 179, 8, 0.6)' };
@@ -65,7 +66,7 @@ export function ScoreSubmission() {
       <RetroCard title="Current Objective">
         <div className="space-y-2">
           <h3 className="text-lg font-bold text-yellow-400">
-            {currentLobby.jiraSettings?.baseUrl ? (
+            {isSafeJiraBaseUrl(currentLobby.jiraSettings?.baseUrl) ? (
               <a
                 href={`${currentLobby.jiraSettings.baseUrl}${currentTicket.title}`}
                 target="_blank"

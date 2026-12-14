@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import { JiraBaseUrlField } from './LobbySettingsDialog';
 import type { Lobby, Player, TimerSettings, JiraSettings, EstimationSettings } from '@/lib/gameTypes';
 
 // ─── Guard behavior test (Pitfall 3 guard) ───────────────────────────────────
@@ -121,5 +123,45 @@ describe('LobbySettingsDialog — host+phase guard on estimation settings', () =
     const updateJira = makeUpdateJiraSettings(emitMock);
     updateJira({ baseUrl: undefined });
     expect(emitMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('JiraBaseUrlField — only sends empty or http(s) values (WR-03)', () => {
+  function setup(value?: string) {
+    const onJiraUpdate = vi.fn();
+    render(<JiraBaseUrlField value={value} onJiraUpdate={onJiraUpdate} />);
+    const input = screen.getByLabelText('JIRA Base URL') as HTMLInputElement;
+    return { onJiraUpdate, input };
+  }
+
+  it('keeps partial input as a local draft without sending it', () => {
+    const { onJiraUpdate, input } = setup();
+    for (const partial of ['h', 'ht', 'https', 'https:/', 'https://']) {
+      fireEvent.change(input, { target: { value: partial } });
+      expect(input.value).toBe(partial);
+    }
+    expect(onJiraUpdate).not.toHaveBeenCalled();
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText(/starting with http:\/\/ or https:\/\//)).toBeTruthy();
+  });
+
+  it('sends a valid https URL, trimmed', () => {
+    const { onJiraUpdate, input } = setup();
+    fireEvent.change(input, { target: { value: ' https://acme.atlassian.net/browse/ ' } });
+    expect(onJiraUpdate).toHaveBeenLastCalledWith({ baseUrl: 'https://acme.atlassian.net/browse/' });
+    expect(input.getAttribute('aria-invalid')).toBe('false');
+  });
+
+  it('never sends a javascript: URL', () => {
+    const { onJiraUpdate, input } = setup();
+    fireEvent.change(input, { target: { value: 'javascript:alert(1)' } });
+    expect(onJiraUpdate).not.toHaveBeenCalled();
+  });
+
+  it('clears the setting when the field is emptied', () => {
+    const { onJiraUpdate, input } = setup('https://acme.atlassian.net/browse/');
+    expect(input.value).toBe('https://acme.atlassian.net/browse/');
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onJiraUpdate).toHaveBeenLastCalledWith({ baseUrl: undefined });
   });
 });

@@ -23,6 +23,7 @@
 
 import { z } from 'zod';
 import type { ClientToServerEvents } from './gameEvents';
+import { isSafeJiraBaseUrl } from './jiraUrl';
 
 // ============================================
 // Core Type Schemas (matching gameEvents.ts)
@@ -113,10 +114,19 @@ export const TimerSettingsSchema = z.object({
 });
 
 /**
- * Jira integration settings
+ * Jira integration settings.
+ *
+ * WR-03: every player renders baseUrl as a link, so it must be empty or an
+ * absolute http(s) URL. Anything else (javascript:, data:, a bare host) is
+ * dropped to undefined rather than rejected, the same way the timer falls
+ * back: a stale value saved in a host's localStorage must never make
+ * create_lobby fail.
  */
 export const JiraSettingsSchema = z.object({
-  baseUrl: z.string().optional(),
+  baseUrl: z
+    .union([z.literal(''), z.string().max(2048).refine(isSafeJiraBaseUrl)])
+    .optional()
+    .catch(undefined),
 });
 
 /**
