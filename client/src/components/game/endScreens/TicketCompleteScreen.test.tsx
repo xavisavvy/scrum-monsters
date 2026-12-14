@@ -3,7 +3,7 @@ import { render, screen, within, fireEvent, waitFor, act } from '@testing-librar
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { formatTicketResult } from './formatResults';
-import { TicketCompleteScreen } from './TicketCompleteScreen';
+import { TicketCompleteScreen, NEXT_TICKET_RETRY_MS } from './TicketCompleteScreen';
 
 const mockEmit = vi.fn();
 vi.mock('@/lib/stores/useWebSocket', () => ({
@@ -138,6 +138,41 @@ describe('TicketCompleteScreen action bar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Next Ticket' }));
     expect(mockEmit).toHaveBeenCalledTimes(1);
     expect(mockEmit).toHaveBeenCalledWith('proceed_next_level');
+  });
+
+  it('a double click on Next Ticket emits once and disables the button (WR-04)', () => {
+    seed();
+    render(<TicketCompleteScreen />);
+    // The framer-motion mock remounts the button on every render, so re-query it.
+    const nextBtn = () => screen.getByRole('button', { name: 'Next Ticket' }) as HTMLButtonElement;
+    const btn = nextBtn();
+    // Same tick: both clicks land before React re-renders the disabled state.
+    act(() => {
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      btn.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    fireEvent.click(nextBtn());
+    expect(mockEmit.mock.calls.filter((c) => c[0] === 'proceed_next_level')).toHaveLength(1);
+    expect(nextBtn().disabled).toBe(true);
+  });
+
+  it('re-enables Next Ticket if the phase has not changed after the retry window (WR-04)', () => {
+    vi.useFakeTimers();
+    try {
+      seed();
+      render(<TicketCompleteScreen />);
+      const nextBtn = () => screen.getByRole('button', { name: 'Next Ticket' }) as HTMLButtonElement;
+      fireEvent.click(nextBtn());
+      expect(nextBtn().disabled).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(NEXT_TICKET_RETRY_MS);
+      });
+      expect(nextBtn().disabled).toBe(false);
+      fireEvent.click(nextBtn());
+      expect(mockEmit.mock.calls.filter((c) => c[0] === 'proceed_next_level')).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('Copy Results copies and shows feedback', async () => {

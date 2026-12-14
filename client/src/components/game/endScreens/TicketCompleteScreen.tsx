@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useViewport } from '@/lib/hooks/useViewport';
@@ -10,6 +10,13 @@ import { TicketResultRow } from './TicketResultRow';
 import { asTicketList, formatTicketResult } from './formatResults';
 import { useCopyFeedback, COPY_FAILED_MESSAGE } from './useCopyFeedback';
 
+/**
+ * How long Next Ticket stays disabled after a click (WR-04). A successful
+ * advance changes the phase and unmounts this screen well before then; if
+ * the server rejects it instead, the host can try again.
+ */
+export const NEXT_TICKET_RETRY_MS = 4000;
+
 /** next_level screen: "Objective Complete!" (D-01). Mode-neutral; Battle supplies slots (D-03). */
 export function TicketCompleteScreen(props: EndScreenSlotProps) {
   const { currentLobby, currentPlayer } = useGameState();
@@ -18,6 +25,29 @@ export function TicketCompleteScreen(props: EndScreenSlotProps) {
   const { copied, failed, copy } = useCopyFeedback();
   const [showAbandonModal, setShowAbandonModal] = useState(false);
   const abandonRef = useRef<HTMLButtonElement>(null);
+  // WR-04: one proceed_next_level per click burst. A second emit reaches the
+  // server after the phase moved to battle and comes back as a game_error
+  // toast on the host's battle screen. The ref blocks a same-tick double
+  // click; the state disables the button.
+  const [advancing, setAdvancing] = useState(false);
+  const advancingRef = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    },
+    []
+  );
+  const proceed = useCallback(() => {
+    if (advancingRef.current) return;
+    advancingRef.current = true;
+    setAdvancing(true);
+    emit('proceed_next_level');
+    retryTimerRef.current = setTimeout(() => {
+      advancingRef.current = false;
+      setAdvancing(false);
+    }, NEXT_TICKET_RETRY_MS);
+  }, [emit]);
   if (!currentLobby) return null;
 
   const completed = asTicketList(currentLobby.completedTickets);
@@ -34,7 +64,7 @@ export function TicketCompleteScreen(props: EndScreenSlotProps) {
 
   const actions = isHost ? (
     <>
-      <RetroButton variant="primary" size={size} onClick={() => emit('proceed_next_level')}>
+      <RetroButton variant="primary" size={size} disabled={advancing} onClick={proceed}>
         Next Ticket
       </RetroButton>
       {lastCompleted && (
