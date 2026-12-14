@@ -1,4 +1,4 @@
-import { test, expect, Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 
 /**
  * Battle flow E2E — drives the real redesigned UI end to end:
@@ -13,87 +13,7 @@ import { test, expect, Page } from "@playwright/test";
  * the same team; that specific assertion is marked test.skip with a reason.
  */
 
-/** Seed a saved player name so the create form prefills and storage is clean. */
-async function seedName(page: Page, name: string): Promise<void> {
-  await page.addInitScript((n) => {
-    window.localStorage.setItem("scrum-monsters-player-name", n);
-  }, name);
-}
-
-/**
- * Mark every tutorial walkthrough as already-completed so a fresh test
- * session (fresh localStorage, same as a real first-time player) doesn't
- * get the "Battle Advisor" onboarding spotlight/hint-bubble sequence.
- * Without this, the spotlight overlay's full-screen click-catcher blocks
- * interaction with anything but the current walkthrough step's target
- * until each step is dismissed — these tests aren't exercising the
- * tutorial, so skip it the same way seedName skips the name-entry step.
- */
-async function seedTutorialSeen(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    window.localStorage.setItem(
-      "scrum-monsters-tutorial",
-      JSON.stringify({
-        state: {
-          completedTutorials: {
-            "walkthrough:lobby": true,
-            "walkthrough:avatar_selection": true,
-            "walkthrough:battle": true,
-          },
-          completedHints: {},
-          version: 1,
-        },
-        version: 1,
-      })
-    );
-  });
-}
-
-/**
- * Create a lobby, confirm an avatar, add a ticket and begin the battle.
- * Returns once the BattleScreen voting UI is visible.
- */
-async function startSoloBattle(
-  page: Page,
-  hostName: string,
-  lobbyName: string
-): Promise<void> {
-  await seedTutorialSeen(page);
-  await page.goto("/play");
-  await page.getByRole("button", { name: "Create Battle Lobby" }).click();
-
-  await page.locator('input[name="hostName"]').fill(hostName);
-  await page.locator('input[name="lobbyName"]').fill(lobbyName);
-  await page.getByRole("button", { name: /create battle lobby/i }).click();
-
-  await page.waitForURL(/\/game\/[A-Z0-9]{6}/, { timeout: 15000 });
-
-  // Avatar selection → confirm.
-  await page.getByRole("button", { name: /confirm avatar/i }).click();
-
-  // Lobby waiting room. Ensure the host is on a voting team (Developers) —
-  // the server rejects start_battle with zero active voters, and the default
-  // team placement is not guaranteed, so click Developers explicitly.
-  const developersTeam = page.getByRole("button", { name: /^Developers/ });
-  await expect(developersTeam).toBeVisible({ timeout: 15000 });
-  await developersTeam.click();
-
-  // Add a ticket.
-  const ticketInput = page.getByPlaceholder(/add tickets/i);
-  await expect(ticketInput).toBeVisible();
-  await ticketInput.fill("TEST-1");
-  await page.getByRole("button", { name: /^Add$/ }).click();
-
-  // Begin Battle (button label includes the ticket count).
-  const beginButton = page.getByRole("button", { name: /begin battle/i });
-  await expect(beginButton).toBeVisible();
-  await beginButton.click();
-
-  // BattleScreen voting interface.
-  await expect(
-    page.getByRole("heading", { name: /submit your estimate/i })
-  ).toBeVisible({ timeout: 20000 });
-}
+import { seedName, startSoloBattle } from "./helpers/solo-battle";
 
 test.describe("Battle Flow", () => {
   test("displays voting options during the battle phase", async ({ page }) => {
