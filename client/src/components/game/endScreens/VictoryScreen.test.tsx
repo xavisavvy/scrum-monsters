@@ -1,0 +1,237 @@
+import React from 'react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { MemoryRouter } from 'react-router';
+import { useGameState } from '@/lib/stores/useGameState';
+import { COPY_FAILED_MESSAGE } from './useCopyFeedback';
+import { formatAllResults } from './formatResults';
+import { VictoryScreen } from './VictoryScreen';
+
+const { mockEmit, mockPlaySuccess, mockViewport } = vi.hoisted(() => ({
+  mockEmit: vi.fn(),
+  mockPlaySuccess: vi.fn(),
+  mockViewport: { viewportHeight: 900 },
+}));
+
+vi.mock('@/lib/stores/useWebSocket', () => ({
+  useWebSocket: Object.assign(() => ({ emit: mockEmit }), { setState: vi.fn() }),
+}));
+vi.mock('@/lib/stores/useAudio', () => ({
+  useAudio: Object.assign(() => ({ playSuccess: mockPlaySuccess }), {
+    getState: () => ({ playButtonSelect: vi.fn() }),
+  }),
+}));
+vi.mock('@/lib/hooks/useViewport', () => ({
+  useViewport: () => mockViewport,
+}));
+vi.mock('@/components/ui/MusicControls', () => ({ MusicControls: () => <div /> }));
+vi.mock('@/components/ui/CinematicBackground', () => ({ CinematicBackground: () => <div /> }));
+vi.mock('framer-motion', async (orig) => ({
+  ...(await orig<typeof import('framer-motion')>()),
+  useReducedMotion: () => true,
+  motion: {
+    button: ({ whileHover, whileTap, transition, ...rest }: any) => <button {...rest} />,
+    div: ({ initial, animate, exit, transition, ...rest }: any) => <div {...rest} />,
+  },
+}));
+
+const ticket = (i: number, sp: number, dev?: number, qa?: number) => ({
+  id: `t${i}`,
+  title: `TICKET-${i}`,
+  description: `desc ${i}`,
+  storyPoints: sp,
+  completedAt: '2026-01-01T00:00:00Z',
+  teamBreakdown: {
+    developers: { participated: dev !== undefined, consensusScore: dev },
+    qa: { participated: qa !== undefined, consensusScore: qa },
+  },
+});
+
+const three = [ticket(1, 5, 5, 3), ticket(2, 3, 3), ticket(3, 8, 8)];
+
+function seed(completed: any[], isHost = true, tickets: any[] = completed) {
+  useGameState.setState({
+    currentLobby: { id: 'L1', tickets, completedTickets: completed, gamePhase: 'victory' } as any,
+    currentPlayer: { id: 'p1', isHost } as any,
+  });
+}
+
+function renderScreen(props: React.ComponentProps<typeof VictoryScreen> = {}) {
+  return render(
+    <MemoryRouter>
+      <VictoryScreen {...props} />
+    </MemoryRouter>,
+  );
+}
+
+describe('VictoryScreen content', () => {
+  beforeEach(() => {
+    mockEmit.mockClear();
+    mockPlaySuccess.mockClear();
+    mockViewport.viewportHeight = 900;
+    seed(three);
+  });
+  afterEach(() => {
+    useGameState.setState({ currentLobby: null, currentPlayer: null } as any);
+  });
+
+  it('renders headline, totals and team split', () => {
+    renderScreen();
+    expect(screen.getByTestId('victory-screen')).toBeTruthy();
+    expect(screen.getAllByText('Victory!').length).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { level: 2, name: 'All Objectives Complete!' })).toBeTruthy();
+    expect(screen.getByText('Total Objectives: 3 • Total Story Points: 16')).toBeTruthy();
+    expect(screen.getByText('16', { selector: '.text-blue-300' })).toBeTruthy();
+    expect(screen.getByText('3', { selector: '.text-green-300' })).toBeTruthy();
+  });
+
+  it('orders headline, totals, report, then the toggle', () => {
+    renderScreen({ report: <div data-testid="report-slot" /> });
+    const head = screen.getByText('All Objectives Complete!');
+    const totals = screen.getByText(/Total Objectives: 3/);
+    const report = screen.getByTestId('report-slot');
+    const toggle = screen.getByRole('button', { name: 'Show all 3 tickets' });
+    const before = (a: Node, b: Node) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(head, totals)).toBe(true);
+    expect(before(totals, report)).toBe(true);
+    expect(before(report, toggle)).toBe(true);
+  });
+
+  it('collapses the list by default and expands inline without a nested scroll', () => {
+    const { container } = renderScreen();
+    const toggle = screen.getByRole('button', { name: 'Show all 3 tickets' });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryAllByTestId('ticket-result-row')).toHaveLength(0);
+
+    fireEvent.click(toggle);
+    const open = screen.getByRole('button', { name: 'Hide tickets' });
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    const rows = screen.getAllByTestId('ticket-result-row');
+    expect(rows).toHaveLength(3);
+    rows.forEach((r) => expect(r.getAttribute('data-variant')).toBe('compact'));
+    expect(screen.getByText('Battle Summary')).toBeTruthy();
+    expect(screen.getByText('Total Story Points Completed:')).toBeTruthy();
+    const list = container.querySelector(`[id="${open.getAttribute('aria-controls')}"]`)!;
+    expect(list).toBeTruthy();
+    expect(list.querySelector('[class*="max-h-"], [class*="overflow-y-auto"]')).toBeNull();
+    expect(list.className).not.toMatch(/max-h-|overflow-y-auto/);
+  });
+
+  it('shows the empty state with no toggle when nothing completed', () => {
+    seed([], true, []);
+    renderScreen();
+    expect(screen.queryByRole('button', { name: /Show all/ })).toBeNull();
+    expect(screen.getByText('No tickets completed')).toBeTruthy();
+    expect(
+      screen.getByText('The session ended before any ticket was estimated. Head back to the lobby to start a new one.'),
+    ).toBeTruthy();
+  });
+
+  it('plays the success sound exactly once, even after a rerender', () => {
+    const { rerender } = renderScreen();
+    expect(mockPlaySuccess).toHaveBeenCalledTimes(1);
+    act(() => {
+      useGameState.setState({
+        currentLobby: { id: 'L1', tickets: three, completedTickets: three, gamePhase: 'victory' } as any,
+      });
+    });
+    rerender(
+      <MemoryRouter>
+        <VictoryScreen />
+      </MemoryRouter>,
+    );
+    expect(mockPlaySuccess).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders no art or boss copy without slots', () => {
+    const { container } = renderScreen();
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.queryByText(/defeated all bosses/)).toBeNull();
+  });
+});
+
+describe('VictoryScreen actions', () => {
+  const writeText = vi.fn();
+  beforeEach(() => {
+    mockEmit.mockClear();
+    mockPlaySuccess.mockClear();
+    writeText.mockReset();
+    writeText.mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    mockViewport.viewportHeight = 900;
+  });
+  afterEach(() => {
+    useGameState.setState({ currentLobby: null, currentPlayer: null } as any);
+  });
+
+  it('host sees Back to Lobby then Copy All Results, no Leave Game', () => {
+    seed(three);
+    renderScreen();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    const buttons = Array.from(nav.querySelectorAll('button')).map((b) => b.textContent);
+    expect(buttons[0]).toBe('Back to Lobby');
+    expect(buttons[1]).toMatch(/Copy All Results/);
+    expect(screen.queryByRole('button', { name: 'Leave Game' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Lobby' }));
+    expect(mockEmit).toHaveBeenCalledTimes(1);
+    expect(mockEmit).toHaveBeenCalledWith('return_to_lobby');
+  });
+
+  it('copies all results and shows feedback', async () => {
+    seed(three);
+    renderScreen();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copy All Results/ }));
+    });
+    expect(writeText).toHaveBeenCalledWith(formatAllResults(three));
+    expect(writeText.mock.calls[0][0].endsWith('\n\nTotal Story Points: 16')).toBe(true);
+    expect(screen.getByText('✅ Copied!')).toBeTruthy();
+  });
+
+  it('shows an alert when the copy fails', async () => {
+    writeText.mockRejectedValue(new Error('nope'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    seed(three);
+    renderScreen();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Copy All Results/ }));
+    });
+    expect(screen.getByRole('alert').textContent).toBe(COPY_FAILED_MESSAGE);
+  });
+
+  it('host with no tickets has Back to Lobby but no copy button', () => {
+    seed([], true, []);
+    renderScreen();
+    expect(screen.getByRole('button', { name: 'Back to Lobby' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Copy All Results/ })).toBeNull();
+  });
+
+  it('non-host only gets Leave Game, which emits once and disables', () => {
+    seed(three, false);
+    renderScreen();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    expect(nav.querySelectorAll('button')).toHaveLength(1);
+    const leave = screen.getByRole('button', { name: 'Leave Game' }) as HTMLButtonElement;
+    fireEvent.click(leave);
+    fireEvent.click(leave);
+    expect(mockEmit.mock.calls.filter((c) => c[0] === 'leave_lobby')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Back to Lobby' })).toBeNull();
+  });
+
+  it('renders 25 tickets in a single scroll container with the Actions bar last', () => {
+    const many = Array.from({ length: 25 }, (_, i) => ticket(i + 1, 2, 2, 2));
+    seed(many);
+    const { container } = renderScreen();
+    const main = screen.getByTestId('victory-screen');
+    expect(main.className).toContain('h-screen');
+    expect(main.className).toContain('overflow-y-auto');
+    expect(container.querySelector('.battle-screen')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 25 tickets' }));
+    expect(screen.getAllByTestId('ticket-result-row')).toHaveLength(25);
+    const wrapper = screen.getByTestId('end-screen-content');
+    const last = wrapper.lastElementChild!;
+    expect(last.tagName).toBe('NAV');
+    expect(last.getAttribute('aria-label')).toBe('Actions');
+    expect(last.textContent).toContain('Back to Lobby');
+  });
+});
