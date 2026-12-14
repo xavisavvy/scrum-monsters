@@ -49,7 +49,12 @@ export function ConnectionIndicator() {
   const { icon, title, className, pulse } = getIndicatorProps();
 
   return (
-    <div className="fixed bottom-4 right-4 z-40">
+    <div
+      className="fixed right-4 z-40"
+      // Sits above an end screen's sticky action bar when one is up (the
+      // shell publishes its height); otherwise 1rem from the bottom.
+      style={{ bottom: 'calc(1rem + var(--end-screen-bar-h, 0px))' }}
+    >
       <div
         className={`
           flex items-center gap-2 px-2 py-1 rounded-md border text-xs font-medium

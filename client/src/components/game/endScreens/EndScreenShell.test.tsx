@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useReducedMotion } from 'framer-motion';
-import { EndScreenShell, getEndScreenFade } from './EndScreenShell';
+import { EndScreenShell, getEndScreenFade, END_SCREEN_BAR_VAR } from './EndScreenShell';
 
 vi.mock('@/components/ui/MusicControls', () => ({
   MusicControls: () => <div data-testid="music-controls" />,
@@ -62,6 +62,27 @@ describe('EndScreenShell', () => {
     expect(nav.className).toContain('sticky');
     expect(nav.className).toContain('bottom-0');
     expect(nav.textContent).toContain('Go');
+  });
+
+  it('keeps the action bar fully opaque so content never shows through', () => {
+    renderShell();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    expect(nav.style.backgroundColor).toMatch(/^(#16213e|rgb\(22, 33, 62\))$/);
+  });
+
+  it('lets the music controls scroll away instead of floating over content', () => {
+    renderShell();
+    const wrapper = screen.getByTestId('music-controls').parentElement!;
+    expect(wrapper.className).toContain('absolute');
+    expect(wrapper.className).not.toContain('fixed');
+  });
+
+  it('publishes the bar height for the connection pill and clears it on unmount', () => {
+    const root = document.documentElement;
+    const { unmount } = renderShell();
+    expect(root.style.getPropertyValue(END_SCREEN_BAR_VAR)).toMatch(/^\d+px$/);
+    unmount();
+    expect(root.style.getPropertyValue(END_SCREEN_BAR_VAR)).toBe('');
   });
 
   it('renders music controls and the cinematic background', () => {

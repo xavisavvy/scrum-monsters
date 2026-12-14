@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CinematicBackground } from '@/components/ui/CinematicBackground';
 import { MusicControls } from '@/components/ui/MusicControls';
@@ -10,6 +10,13 @@ export type EndScreenSlotProps = {
   subhead?: ReactNode;
   report?: ReactNode;
 };
+
+/**
+ * CSS variable holding the action bar's height while an end screen is up.
+ * The app-wide connection pill reads it to sit above the bar instead of
+ * covering its buttons.
+ */
+export const END_SCREEN_BAR_VAR = '--end-screen-bar-h';
 
 /** Fade-in props for the shell content (D-19). Instant when reduced motion is on. */
 export function getEndScreenFade(reduced: boolean) {
@@ -30,9 +37,25 @@ interface EndScreenShellProps {
 /**
  * Layout shell for every end screen: a real viewport-height scroll container
  * (D-02), a sticky bottom action bar (D-06), backdrop and music controls (D-17).
+ * The bar is opaque so scrolled content never shows through it.
  */
 export function EndScreenShell({ title, testId, actions, children }: EndScreenShellProps) {
   const reduced = useReducedMotion() ?? false;
+  const navRef = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const nav = navRef.current;
+    const root = document.documentElement;
+    if (!nav) return;
+    const publish = () => root.style.setProperty(END_SCREEN_BAR_VAR, `${nav.offsetHeight}px`);
+    publish();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(nav);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty(END_SCREEN_BAR_VAR);
+    };
+  }, []);
 
   return (
     <main
@@ -53,10 +76,11 @@ export function EndScreenShell({ title, testId, actions, children }: EndScreenSh
           {children}
         </div>
         <nav
+          ref={navRef}
           aria-label="Actions"
           className="sticky bottom-0 z-30 w-full border-t-2 border-[#333366]"
           style={{
-            backgroundColor: 'rgba(22, 33, 62, 0.95)',
+            backgroundColor: '#16213e',
             paddingTop: '8px',
             paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
             paddingLeft: 'max(16px, env(safe-area-inset-left))',
@@ -68,8 +92,10 @@ export function EndScreenShell({ title, testId, actions, children }: EndScreenSh
           </div>
         </nav>
       </motion.div>
+      {/* Absolute in the scroll root, so the controls scroll away with the
+          top of the page instead of floating over the ticket cards. */}
       <div
-        className="fixed z-40"
+        className="absolute z-40"
         style={{
           top: 'max(16px, env(safe-area-inset-top))',
           right: 'max(16px, env(safe-area-inset-right))',
