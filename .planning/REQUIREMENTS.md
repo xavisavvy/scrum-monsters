@@ -26,8 +26,8 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 
 ### Phase Screens
 
-- [ ] **FLOW-08**: Victory is its own phase and screen, and scrolls on short viewports with many tickets
-- [ ] **FLOW-09**: The victory, next-level and game-over screens are shared by Battle and Simple mode
+- [x] **FLOW-08**: Victory is its own phase and screen, and scrolls on short viewports with many tickets
+- [x] **FLOW-09**: The victory, next-level and game-over screens are shared by Battle and Simple mode
 
 ### Simple Mode
 
@@ -141,8 +141,8 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | ABIL-08 | Phase 54 | Complete |
 | ABIL-09 | Phase 54 | Complete |
 | BAL-02 | Phase 54 | Complete |
-| FLOW-08 | Phase 55 | Pending |
-| FLOW-09 | Phase 55 | Pending |
+| FLOW-08 | Phase 55 | Complete |
+| FLOW-09 | Phase 55 | Complete |
 | SIMPLE-01 | Phase 56 | Pending |
 | SIMPLE-02 | Phase 56 | Pending |
 | SIMPLE-08 | Phase 56 | Pending |

@@ -236,7 +236,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 55-07-PLAN.md — Route end phases from GamePage, delete BattleScreen end cases and phases/, strip end-phase HUD buttons
+- [x] 55-07-PLAN.md — Route end phases from GamePage, delete BattleScreen end cases and phases/, strip end-phase HUD buttons
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -394,7 +394,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
-| 55. Victory & Phase Screens | 6/8 | In Progress|  |
+| 55. Victory & Phase Screens | 7/8 | In Progress|  |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
