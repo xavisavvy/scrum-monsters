@@ -218,7 +218,17 @@ Plans:
   2. The victory screen scrolls on a short viewport with many tickets
   3. Next-level and game-over screens render from the same shared components Simple mode will use, with Battle mode unchanged
 
-**Plans**: TBD
+**Plans**: 8 plans in 4 waves
+
+Plans:
+- [ ] 55-01-PLAN.md — Shared leaf pieces: results formatter (D-08), copy-feedback hook, shared TicketResultRow with safe Jira link (D-04)
+- [ ] 55-02-PLAN.md — EndScreenShell (scroll container, sticky Actions bar, background, music, fade) and useLeaveGame (D-07)
+- [ ] 55-03-PLAN.md — Battle slot nodes: victory/boss art, Boss Defeated, defeat art and party-fell text, Battle Report (D-03, D-05)
+- [ ] 55-04-PLAN.md — TicketCompleteScreen ("Objective Complete!", Up next, host Next/Copy/Abandon bar)
+- [ ] 55-05-PLAN.md — VictoryScreen (D-09 order, collapsed ticket list, success sound, Back to Lobby / Copy All / Leave Game)
+- [ ] 55-06-PLAN.md — GameOverScreen ("Session ended", Current Objective, estimate form removed, Back to Lobby / Leave Game)
+- [ ] 55-07-PLAN.md — Route end phases from GamePage, delete BattleScreen end cases and phases/, strip end-phase HUD buttons
+- [ ] 55-08-PLAN.md — Playwright end-screen flow and victory scroll geometry at 800x600 / 844x390; close bug note
 **UI hint**: yes
 
 ### Phase 56: Game Mode Flag & Profile
