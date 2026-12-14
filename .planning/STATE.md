@@ -68,6 +68,7 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 
 ### Pending Todos
 
+- **[HIGH] 2026-12-14: Stop the game choking weaker machines (FPS cap, quality settings, projectile budget) (area: ui)** — `.planning/todos/pending/2026-12-14-performance-on-weak-machines.md`
 - 2026-12-14: Re-sync active spell effects when a player rejoins a lobby (area: game) — `.planning/todos/pending/2026-12-14-resync-active-effects-on-lobby-rejoin.md`
 - 2026-12-14: Smooth lobby movement when walking and jumping together (area: ui) — `.planning/todos/pending/2026-12-14-smooth-lobby-walk-plus-jump-movement.md`
 - 2026-12-14: Fix haste/slow afterimages that stay on screen after jumping or flying (area: ui) — `.planning/todos/pending/2026-12-14-afterimages-stuck-after-airborne-haste-slow.md`
