@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 55 UI-SPEC approved
+stopped_at: Phase 55 wave 3 complete (55-07)
 last_updated: "2026-12-14T01:32:55.829Z"
 last_activity: 2026-12-14
 progress:
@@ -26,8 +26,8 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 55 (Victory & Phase Screens) — EXECUTING
-Plan: 2 of 8
-Status: Ready to execute
+Plan: 7 of 8 complete (wave 4 next: 55-08)
+Status: Executing — waves 1-3 merged
 Progress: [██████████] 97%
 Last activity: 2026-12-14
 
@@ -64,7 +64,7 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 
 - [Phase 53-05]: revealRound moves to discussion before any wire emit and guards each emit; emitToLobbyIfReady no-ops without an emitter
 - [Phase 53]: [53-12] lint:estimation gate splits git output on CRLF; comment lines and estimation-gate-ok markers exempt
-- [Phase ?]: Phase 55-07: end screens routed top-level from GamePage; phases/ deleted
+- [Phase 55]: 55-07: end screens routed top-level from GamePage; phases/ deleted
 
 ### Pending Todos
 
