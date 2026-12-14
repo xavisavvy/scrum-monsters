@@ -3,7 +3,7 @@ title: Victory screen not scrollable — promote it out of battle phase into its
 discovered: 2026-06-24 (Phase 47–52 UAT)
 type: feature / refactor (UX)
 severity: medium (content/buttons can be unreachable on shorter viewports)
-status: PARTIALLY FIXED (branch fix/uat-v6-bugs) — made victory content a viewport-tall scroll container (real cause was .battle-screen height:100vh;overflow:hidden, NOT VictoryPhase.tsx which is dead/unrendered code). Full "promote to own phase" refactor + deleting orphan VictoryPhase.tsx deferred as follow-up. Needs manual scroll spot-check on a short viewport with many tickets.
+status: FIXED 2026-12 (Phase 55) — victory, next_level and game_over are standalone screens routed by GamePage (client/src/components/game/endScreens/), each a viewport-height scroll container with a sticky action bar; Back to Lobby / Leave Game always reachable; ticket list collapsed by default; orphan VictoryPhase.tsx was already gone and phases/ is deleted. Verified by e2e/endScreens.spec.ts at 800x600 and 844x390.
 area: client / VictoryPhase + BattleScreen phase structure
 reporter: Preston
 ---
@@ -62,3 +62,11 @@ Buttons present on the victory screen: `📋 Copy All Results (Host)`, `Return H
 - `client/src/components/game/phases/VictoryPhase.tsx` (the screen)
 - `client/src/components/game/BattleScreen.tsx` (current parent — fixed/overflow-hidden)
 - Phase routing in GamePage / wherever `gamePhase` selects the rendered screen
+
+## Resolution
+
+Phase 55 added `client/src/components/game/endScreens/` (EndScreenShell, TicketCompleteScreen, VictoryScreen, GameOverScreen, TicketResultRow, battleSlots, useLeaveGame, useCopyFeedback, formatResults) and routes the three end phases from `GamePage.tsx`. `BattleScreen` no longer renders end screens and `phases/` was deleted.
+
+Tests:
+- `client/src/components/game/endScreens/VictoryScreen.test.tsx` (25-ticket case)
+- `e2e/endScreens.spec.ts` (real solo flow; sticky bar and scroll geometry at 800x600 and 844x390; Back to Lobby)
