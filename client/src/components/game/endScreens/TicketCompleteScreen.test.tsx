@@ -68,12 +68,14 @@ describe('TicketCompleteScreen content', () => {
     expect(screen.getByText('Up next:').parentElement?.textContent).toContain('Title t2');
   });
 
-  it('omits Up next when currentTicket is missing or already completed', () => {
-    seed({ current: undefined });
-    const { unmount } = render(<TicketCompleteScreen />);
-    expect(screen.queryByText('Up next:')).toBeNull();
-    unmount();
+  it('derives Up next from the first uncompleted ticket, ignoring a stale currentTicket', () => {
     seed({ current: t('t1') });
+    render(<TicketCompleteScreen />);
+    expect(screen.getByText('Up next:').parentElement?.textContent).toContain('Title t2');
+  });
+
+  it('omits Up next when every ticket is completed', () => {
+    seed({ completed: [c1, { ...c1, ...t('t2') }, { ...c1, ...t('t3') }] });
     render(<TicketCompleteScreen />);
     expect(screen.queryByText('Up next:')).toBeNull();
   });

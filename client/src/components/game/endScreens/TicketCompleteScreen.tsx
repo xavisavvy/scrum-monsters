@@ -22,9 +22,11 @@ export function TicketCompleteScreen(props: EndScreenSlotProps) {
 
   const completed = asTicketList(currentLobby.completedTickets);
   const lastCompleted = completed[completed.length - 1] ?? null;
-  const current = currentLobby.currentTicket;
-  // The server already points currentTicket at the NEXT ticket during next_level.
-  const upNext = current && !completed.some((t) => t.id === current.id) ? current : null;
+  // Mirror the server's findNextLevelTicket: the first uncompleted ticket. The client's
+  // currentTicket is not updated on session:phase_changed, so it still points at the
+  // ticket just closed during next_level and cannot be used here.
+  const upNext =
+    (currentLobby.tickets ?? []).find((t) => !completed.some((c) => c.id === t.id)) ?? null;
 
   // Derived every render so a host transfer shows the buttons immediately.
   const isHost = !!currentPlayer?.isHost;
