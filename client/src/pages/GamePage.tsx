@@ -44,10 +44,14 @@ function GameLoadingFallback() {
   );
 }
 
-function renderEndScreen(node: ReactNode) {
+// The end-screen and battle boundaries sit at the same tree position, so React
+// reuses one ErrorBoundary instance across phases. Keying its reset on the
+// phase (WR-02) stops a crash in one screen from hiding every later one.
+function renderEndScreen(node: ReactNode, resetKey: string) {
   return (
     <Suspense fallback={<GameLoadingFallback />}>
       <ErrorBoundary
+        resetKey={resetKey}
         fallback={
           <div className="retro-container bg-gray-900 flex items-center justify-center h-screen">
             <div className="text-center">
@@ -379,7 +383,8 @@ export default function GamePage() {
           key={`ticket-complete-${currentLobby.completedTickets?.length ?? 0}`}
           art={<BattleTicketArt />}
           headline={<BattleTicketHeadline />}
-        />
+        />,
+        phase
       );
     }
 
@@ -389,7 +394,8 @@ export default function GamePage() {
           art={<BattleVictoryArt />}
           subhead={<BattleVictorySubhead />}
           report={<BattleReport title="Battle Report" />}
-        />
+        />,
+        phase
       );
     }
 
@@ -399,7 +405,8 @@ export default function GamePage() {
           art={<BattleDefeatArt />}
           headline={<BattleDefeatHeadline />}
           report={<BattleReport title="Session Stats" />}
-        />
+        />,
+        phase
       );
     }
 
@@ -418,6 +425,7 @@ export default function GamePage() {
       return (
         <Suspense fallback={<GameLoadingFallback />}>
           <ErrorBoundary
+            resetKey={phase}
             fallback={
               <div className="retro-container bg-gray-900 flex items-center justify-center h-screen">
                 <div className="text-center">
