@@ -1,0 +1,101 @@
+import React, { useEffect } from 'react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { MemoryRouter, Routes, Route } from 'react-router';
+import { useGameState } from '@/lib/stores/useGameState';
+import {
+  RECONNECT_TOKEN_KEY,
+  LOBBY_SNAPSHOT_KEY,
+  LAST_LOBBY_KEY,
+} from '@/lib/utils/sessionStorage';
+import { useLeaveGame, LEAVE_GAME_DESTINATION } from './useLeaveGame';
+
+const { mockEmit, mockSetState } = vi.hoisted(() => ({
+  mockEmit: vi.fn(),
+  mockSetState: vi.fn(),
+}));
+
+vi.mock('@/lib/stores/useWebSocket', () => ({
+  useWebSocket: Object.assign(() => ({ emit: mockEmit }), { setState: mockSetState }),
+}));
+
+function GameRoute() {
+  const { leave, leaving } = useLeaveGame();
+  const currentLobby = useGameState((s) => s.currentLobby);
+  // Mimics GamePage's auto-join effect.
+  useEffect(() => {
+    if (!currentLobby) mockEmit('join_lobby');
+  }, [currentLobby]);
+  return (
+    <button onClick={leave} data-leaving={leaving}>
+      Leave
+    </button>
+  );
+}
+
+function renderHarness() {
+  return render(
+    <MemoryRouter initialEntries={['/game/L1']}>
+      <Routes>
+        <Route path="/game/:lobbyId" element={<GameRoute />} />
+        <Route path="/" element={<div>home</div>} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+describe('useLeaveGame', () => {
+  beforeEach(() => {
+    mockEmit.mockClear();
+    mockSetState.mockClear();
+    localStorage.setItem(RECONNECT_TOKEN_KEY, 'tok');
+    localStorage.setItem(LOBBY_SNAPSHOT_KEY, '{}');
+    localStorage.setItem(LAST_LOBBY_KEY, 'L1');
+    useGameState.setState({
+      currentLobby: { id: 'L1' } as any,
+      currentPlayer: { id: 'p1', isHost: false } as any,
+    });
+  });
+
+  afterEach(() => {
+    localStorage.clear();
+    useGameState.setState({ currentLobby: null, currentPlayer: null } as any);
+  });
+
+  it('exposes home as the destination', () => {
+    expect(LEAVE_GAME_DESTINATION).toBe('/');
+  });
+
+  it('emits leave_lobby once even when called twice, and sets leaving', () => {
+    renderHarness();
+    const btn = screen.getByText('Leave');
+    act(() => {
+      fireEvent.click(btn);
+      fireEvent.click(btn);
+    });
+    expect(mockEmit.mock.calls.filter((c) => c[0] === 'leave_lobby')).toHaveLength(1);
+  });
+
+  it('clears session storage and the in-memory snapshot', () => {
+    renderHarness();
+    fireEvent.click(screen.getByText('Leave'));
+    expect(localStorage.getItem(RECONNECT_TOKEN_KEY)).toBeNull();
+    expect(localStorage.getItem(LOBBY_SNAPSHOT_KEY)).toBeNull();
+    expect(localStorage.getItem(LAST_LOBBY_KEY)).toBeNull();
+    expect(mockSetState).toHaveBeenCalledWith({ lastLobbySnapshot: null });
+  });
+
+  it('navigates home, clears the store after unmount, and never re-joins', () => {
+    renderHarness();
+    fireEvent.click(screen.getByText('Leave'));
+    expect(screen.getByText('home')).toBeTruthy();
+    expect(useGameState.getState().currentLobby).toBeNull();
+    expect(mockEmit).not.toHaveBeenCalledWith('join_lobby');
+  });
+
+  it('does not clear the store on unmount without leave()', () => {
+    const { unmount } = renderHarness();
+    unmount();
+    expect(useGameState.getState().currentLobby).not.toBeNull();
+  });
+});
