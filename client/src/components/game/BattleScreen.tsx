@@ -6,12 +6,8 @@ import { ScoreSubmission } from './ScoreSubmission';
 import { Discussion } from './Discussion';
 import { PlayerHUD } from './PlayerHUD';
 import { EmoteModal } from './EmoteModal';
-import { GameOverPhase } from './phases/GameOverPhase';
-import { SessionStatsCard } from './SessionStatsCard';
 import { RetroCard } from '@/components/ui/retro-card';
-import { RetroButton } from '@/components/ui/retro-button';
 import { MusicControls } from '@/components/ui/MusicControls';
-import { CinematicBackground } from '@/components/ui/CinematicBackground';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { PlayerController } from './PlayerController';
 // Team competition components for enhanced multiplayer experience
@@ -22,7 +18,6 @@ import { TimerDisplay } from './TimerDisplay';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
-import { usePhaseVictoryImage } from '@/lib/victoryImages';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { FloatingXPManager } from '@/components/game/FloatingXPManager';
 import { LevelUpCelebration } from '@/components/game/LevelUpCelebration';
@@ -37,24 +32,14 @@ import { ItemBar } from './combat/ItemBar';
 export function BattleScreen() {
   const { currentLobby, currentPlayer } = useGameState();
   const { emit, socket } = useWebSocket();
-  const { playHit, playSuccess, fadeInBossMusic, stopBossMusic } = useAudio();
-  const victoryImage = usePhaseVictoryImage(currentLobby?.gamePhase);
+  const { playHit, fadeInBossMusic, stopBossMusic } = useAudio();
   const { levelUp } = useProgression();
   const viewport = useViewport();
   // Class abilities live on this screen: the old phases/BattlePhase (where they used to
   // be wired) is not mounted by the live app.
   useAbilitySync();
-  // Session stats for the victory card; held in the store because
-  // stats:session_summary arrives before this phase renders (v6.0 audit INT-5).
-  const mySessionSummary = useGameState(state =>
-    currentPlayer ? state.sessionSummaries?.[currentPlayer.id] ?? null : null
-  );
-
   // Collapsible sidebar state
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
-  
-  // Copy button feedback states
-  const [copyFeedback, setCopyFeedback] = useState<Record<string, boolean>>({});
   
   // Refs for timeout cleanup and component mount tracking
   const timeoutRefs = useRef<Set<NodeJS.Timeout>>(new Set());
@@ -400,337 +385,10 @@ export function BattleScreen() {
           </div>
         );
 
-      case 'victory': {
-        const completedTickets = Array.isArray(currentLobby.completedTickets) ? currentLobby.completedTickets : [];
-        const totalStoryPoints = completedTickets.reduce((sum, ticket) => sum + ticket.storyPoints, 0);
-
-        // Calculate story points by team
-        const devStoryPoints = completedTickets.reduce((sum, ticket) =>
-          ticket.teamBreakdown?.developers?.participated ? sum + (ticket.teamBreakdown.developers.consensusScore ?? 0) : sum, 0
-        );
-        const qaStoryPoints = completedTickets.reduce((sum, ticket) =>
-          ticket.teamBreakdown?.qa?.participated ? sum + (ticket.teamBreakdown.qa.consensusScore ?? 0) : sum, 0
-        );
-
-        return (
-          <div key={phaseKey} className="relative">
-            {/* Cinematic Background - same as start screen */}
-            <CinematicBackground />
-            
-            {/* BUGFIX: .battle-screen is height:100vh; overflow:hidden, so tall
-                victory content (long Battle Summary) was clipped with no scroll.
-                Make this a viewport-tall scroll container; pb-32 clears the
-                fixed .player-hud (Return Home stays reachable at the bottom). */}
-            <div className="relative z-20 h-screen overflow-y-auto p-6 pb-32">
-            <div className="text-center mb-6">
-              <RetroCard title="Victory!">
-                <div className="space-y-4">
-                  <div className="flex justify-center mb-4">
-                    <img 
-                      src={victoryImage} 
-                      alt="Victory!"
-                      className="w-32 h-32 pixelated"
-                      style={{ imageRendering: 'pixelated' }}
-                    />
-                  </div>
-                  <h2 className="text-2xl font-bold retro-text-glow">
-                    All Objectives Complete!
-                  </h2>
-                  <p className="text-lg">
-                    The team has successfully defeated all bosses!
-                  </p>
-                  <div className="text-sm text-gray-400">
-                    Total Objectives: {currentLobby.tickets.length} • Total Story Points: {totalStoryPoints}
-                  </div>
-                  
-                  {/* Team Story Points Breakdown */}
-                  <div className="grid grid-cols-2 gap-4 mt-4">
-                    <div className="bg-blue-900/30 rounded-lg border border-blue-500/30 p-3">
-                      <div className="text-blue-400 font-bold text-sm">👨‍💻 Developers</div>
-                      <div className="text-xl font-bold text-blue-300">{devStoryPoints}</div>
-                      <div className="text-xs text-gray-400">Story Points</div>
-                    </div>
-                    <div className="bg-green-900/30 rounded-lg border border-green-500/30 p-3">
-                      <div className="text-green-400 font-bold text-sm">🧪 QA Engineers</div>
-                      <div className="text-xl font-bold text-green-300">{qaStoryPoints}</div>
-                      <div className="text-xs text-gray-400">Story Points</div>
-                    </div>
-                  </div>
-                </div>
-              </RetroCard>
-            </div>
-
-            {/* Per-player session stats (v6.0 audit INT-5) */}
-            {mySessionSummary && (
-              <SessionStatsCard summary={mySessionSummary} title="Battle Report" />
-            )}
-
-            {/* Battle Summary */}
-            <RetroCard title="Battle Summary" className="max-w-4xl mx-auto">
-              <div className="space-y-4">
-                <div className="grid gap-3">
-                  {completedTickets.map((ticket, index) => (
-                    <div 
-                      key={ticket.id}
-                      className="bg-gray-800 border border-gray-600 rounded p-4 flex justify-between items-center"
-                    >
-                      <div className="flex items-center gap-4">
-                        <span className="text-green-400 text-xl">✅</span>
-                        <div>
-                          <div className="font-mono text-sm text-blue-400">#{index + 1}</div>
-                          <div className="font-bold">
-                            {currentLobby.jiraSettings?.baseUrl ? (
-                              <a
-                                href={`${currentLobby.jiraSettings.baseUrl}${ticket.title}`}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="text-white hover:text-blue-300 hover:underline"
-                              >
-                                {ticket.title}
-                              </a>
-                            ) : (
-                              ticket.title
-                            )}
-                          </div>
-                          <div className="text-sm text-gray-400">{ticket.description}</div>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-2xl font-bold text-yellow-400">{ticket.storyPoints}</div>
-                        <div className="text-xs text-gray-400">Total Story Points</div>
-                        
-                        {/* Team Score Breakdown */}
-                        <div className="mt-2 space-y-1">
-                          <div className="text-xs text-gray-400">Team Estimates:</div>
-                          <div className="flex gap-2 justify-end">
-                            {ticket.teamBreakdown?.developers?.participated ? (
-                              <div className="bg-blue-900/50 border border-blue-500/30 rounded px-2 py-1">
-                                <div className="text-xs text-blue-400 font-bold">👨‍💻 Dev</div>
-                                <div className="text-sm font-bold text-blue-300">
-                                  {ticket.teamBreakdown.developers.consensusScore ?? '—'}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="bg-gray-800/50 border border-gray-600/30 rounded px-2 py-1">
-                                <div className="text-xs text-gray-500">👨‍💻 Dev</div>
-                                <div className="text-sm text-gray-500">N/A</div>
-                              </div>
-                            )}
-                            
-                            {ticket.teamBreakdown?.qa?.participated ? (
-                              <div className="bg-green-900/50 border border-green-500/30 rounded px-2 py-1">
-                                <div className="text-xs text-green-400 font-bold">🧪 QA</div>
-                                <div className="text-sm font-bold text-green-300">
-                                  {ticket.teamBreakdown.qa.consensusScore ?? '—'}
-                                </div>
-                              </div>
-                            ) : (
-                              <div className="bg-gray-800/50 border border-gray-600/30 rounded px-2 py-1">
-                                <div className="text-xs text-gray-500">🧪 QA</div>
-                                <div className="text-sm text-gray-500">N/A</div>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                
-                <div className="border-t border-gray-600 pt-4 text-center">
-                  <div className="text-lg font-bold">
-                    Total Story Points Completed: 
-                    <span className="text-yellow-400 ml-2">{totalStoryPoints}</span>
-                  </div>
-                  
-                  {/* Host Copy All Results Button */}
-                  {currentPlayer?.isHost && completedTickets.length > 0 && (
-                    <div className="mt-4">
-                      <RetroButton
-                        onClick={() => {
-                          const allResults = completedTickets.map(ticket => {
-                            const devScore = ticket.teamBreakdown?.developers?.consensusScore ?? 'N/A';
-                            const qaScore = ticket.teamBreakdown?.qa?.consensusScore ?? 'N/A';
-                            const combinedValue = ticket.storyPoints;
-                            return `${ticket.title} - Developers voted ${devScore} QA voted ${qaScore}, with a combined sprint value of ${combinedValue}`;
-                          }).join('\n');
-                          
-                          const summaryText = `${allResults}\n\nTotal Story Points: ${totalStoryPoints}`;
-                          
-                          navigator.clipboard.writeText(summaryText).then(() => {
-                            // Show temporary success feedback using React state
-                            setCopyFeedback(prev => ({ ...prev, victory: true }));
-                            const timeoutId = setTimeout(() => {
-                              // Only update state if component is still mounted
-                              if (isMountedRef.current) {
-                                setCopyFeedback(prev => ({ ...prev, victory: false }));
-                              }
-                              timeoutRefs.current.delete(timeoutId);
-                            }, 2000);
-                            timeoutRefs.current.add(timeoutId);
-                          }).catch(err => {
-                            console.error('❌ Failed to copy to clipboard:', err);
-                          });
-                        }}
-                        className="w-full"
-                        variant="secondary"
-                      >
-                        {copyFeedback.victory ? '✅ Copied!' : '📋 Copy All Results (Host)'}
-                      </RetroButton>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </RetroCard>
-            </div>
-          </div>
-        );
-      }
-
-      case 'next_level': {
-        const lastCompletedTicket = Array.isArray(currentLobby.completedTickets) && currentLobby.completedTickets.length > 0
-          ? currentLobby.completedTickets[currentLobby.completedTickets.length - 1]
-          : null;
-
-        return (
-          <div key={phaseKey} className="relative">
-            {/* Cinematic Background - same as start screen */}
-            <CinematicBackground />
-            
-            <div className="relative z-20 p-6">
-              <div className="text-center">
-                <RetroCard title="Objective Complete!">
-                  <div className="space-y-4">
-                <div className="flex justify-center mb-4">
-                  <img 
-                    src={victoryImage} 
-                    alt="Boss Defeated!"
-                    className="w-24 h-24 pixelated"
-                    style={{ imageRendering: 'pixelated' }}
-                  />
-                </div>
-                <h2 className="text-xl font-bold text-green-400">
-                  Boss Defeated!
-                </h2>
-                
-                {/* Show the completed ticket details */}
-                {lastCompletedTicket && (
-                  <div className="bg-gray-800 border border-gray-600 rounded p-4 my-4">
-                    <div className="font-bold text-yellow-400 mb-2">{lastCompletedTicket.title}</div>
-                    <div className="text-sm text-gray-400 mb-3">{lastCompletedTicket.description}</div>
-                    
-                    {/* Team Score Breakdown for this ticket */}
-                    <div className="flex gap-4 justify-center">
-                      {lastCompletedTicket.teamBreakdown?.developers?.participated ? (
-                        <div className="bg-blue-900/50 border border-blue-500/30 rounded px-3 py-2">
-                          <div className="text-sm text-blue-400 font-bold">👨‍💻 Developers</div>
-                          <div className="text-xl font-bold text-blue-300">
-                            {lastCompletedTicket.teamBreakdown.developers.consensusScore ?? '—'}
-                          </div>
-                          <div className="text-xs text-gray-400">Story Points</div>
-                        </div>
-                      ) : (
-                        <div className="bg-gray-800/50 border border-gray-600/30 rounded px-3 py-2">
-                          <div className="text-sm text-gray-500">👨‍💻 Developers</div>
-                          <div className="text-xl text-gray-500">N/A</div>
-                        </div>
-                      )}
-                      
-                      {lastCompletedTicket.teamBreakdown?.qa?.participated ? (
-                        <div className="bg-green-900/50 border border-green-500/30 rounded px-3 py-2">
-                          <div className="text-sm text-green-400 font-bold">🧪 QA Engineers</div>
-                          <div className="text-xl font-bold text-green-300">
-                            {lastCompletedTicket.teamBreakdown.qa.consensusScore ?? '—'}
-                          </div>
-                          <div className="text-xs text-gray-400">Story Points</div>
-                        </div>
-                      ) : (
-                        <div className="bg-gray-800/50 border border-gray-600/30 rounded px-3 py-2">
-                          <div className="text-sm text-gray-500">🧪 QA Engineers</div>
-                          <div className="text-xl text-gray-500">N/A</div>
-                        </div>
-                      )}
-                    </div>
-                    
-                    <div className="mt-3 text-lg">
-                      <span className="text-gray-400">Final Score: </span>
-                      <span className="text-yellow-400 font-bold">{lastCompletedTicket.storyPoints}</span>
-                      <span className="text-gray-400"> Story Points</span>
-                    </div>
-                  </div>
-                )}
-                
-                <p>
-                  Progress: {Array.isArray(currentLobby.completedTickets) ? currentLobby.completedTickets.length : 0} / {currentLobby.tickets.length}
-                </p>
-                <p className="text-sm text-gray-400">
-                  Waiting for host to proceed to next level...
-                </p>
-                
-                {/* Host Copy Results Button */}
-                {currentPlayer?.isHost && lastCompletedTicket && (
-                  <div className="mt-4 pt-4 border-t border-gray-600">
-                    <RetroButton
-                      onClick={() => {
-                        const devScore = lastCompletedTicket.teamBreakdown?.developers?.consensusScore ?? 'N/A';
-                        const qaScore = lastCompletedTicket.teamBreakdown?.qa?.consensusScore ?? 'N/A';
-                        const combinedValue = lastCompletedTicket.storyPoints;
-                        
-                        const resultsText = `${lastCompletedTicket.title} - Developers voted ${devScore} QA voted ${qaScore}, with a combined sprint value of ${combinedValue}`;
-                        
-                        navigator.clipboard.writeText(resultsText).then(() => {
-                          // Show temporary success feedback using React state
-                          setCopyFeedback(prev => ({ ...prev, nextLevel: true }));
-                          const timeoutId = setTimeout(() => {
-                            // Only update state if component is still mounted
-                            if (isMountedRef.current) {
-                              setCopyFeedback(prev => ({ ...prev, nextLevel: false }));
-                            }
-                            timeoutRefs.current.delete(timeoutId);
-                          }, 2000);
-                          timeoutRefs.current.add(timeoutId);
-                        }).catch(err => {
-                          console.error('❌ Failed to copy to clipboard:', err);
-                        });
-                      }}
-                      className="w-full"
-                      variant="secondary"
-                    >
-                      {copyFeedback.nextLevel ? '✅ Copied!' : '📋 Copy Results (Host)'}
-                    </RetroButton>
-                  </div>
-                )}
-                  </div>
-                </RetroCard>
-              </div>
-            </div>
-          </div>
-        );
-      }
-
-      case 'game_over':
-        return (
-          <GameOverPhase
-            key={phaseKey}
-            lobby={currentLobby}
-            currentPlayer={currentPlayer ?? undefined}
-            emit={emit}
-            sidebarCollapsed={false}
-            onToggleSidebar={() => {}}
-          />
-        );
-
       default:
         return null;
     }
   };
-
-  useEffect(() => {
-    // Play success sound on victory
-    if (currentLobby?.gamePhase === 'victory') {
-      playSuccess();
-    }
-  }, [currentLobby?.gamePhase, playSuccess]);
 
   return (
     <>

@@ -109,7 +109,7 @@ export class GameStateManager {
     lobby.gamePhase = 'game_over';
     gameLogger.info({ lobbyId: lobby.id }, 'Game over - all developers/QA are downed');
     // Phase 45-03: replaces the legacy `game_over` socket emit at websocket.ts.
-    // Client renders GameOverPhase off session:phase_changed.
+    // Client renders GameOverScreen off session:phase_changed.
     eventBus.emit('session:phase_changed', {
       lobbyId: lobby.id,
       oldPhase,
