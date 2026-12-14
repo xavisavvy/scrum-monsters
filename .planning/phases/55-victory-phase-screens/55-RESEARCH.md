@@ -268,17 +268,20 @@ Screens that call `useNavigate` need a router wrapper. Mock `useWebSocket` (`emi
 
 | # | Claim | Section | Risk if Wrong |
 |---|-------|---------|---------------|
-| A1 | Next-ticket title for "Up next" comes from `lobby.tickets` (first not completed), because `currentTicket` is still the finished ticket during `next_level` | Pitfall 4 | Wrong title shown; verify in `handleProceedNextLevel`/`ticketProgression.ts` before coding |
+| A1 | RESOLVED (wrong as first stated): `EstimationManager.ts` L292-296 sets `lobby.currentTicket = lobby.tickets[completedTickets.length]` before entering `next_level`, so "Up next" reads `currentTicket` | Pitfall 4 | Wrong title shown; verify in `handleProceedNextLevel`/`ticketProgression.ts` before coding |
 | A2 | Leave Game should navigate to `/` (per UI-SPEC) rather than `/play` | Pattern 3 | Players land on marketing page instead of menu; ask user if unsure |
 | A3 | Losing `ComboNotification`/`CountdownOverlay` on end screens is acceptable | Pitfall 3 | A consensus-ultimate callout at ticket close may vanish; mount in shell if user cares |
 | A4 | A solo-host Playwright flow can reach `victory` with one ticket (lone vote -> reveal -> discussion -> auto next) | Validation | If discussion needs a host finalize step, the e2e needs an extra click (`finalize_estimate`) |
 | A5 | Exact REQUIREMENTS.md wording of FLOW-08/09 matches the paraphrase above | Phase Requirements | Plan traceability text off; re-read file |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Where does "Leave Game" go: `/` or `/play`?** UI-SPEC says `/`. `/play` is the menu where they can rejoin or create. Recommend `/` as specified (it has a "Start a battle" CTA, `openPlayScreen` in e2e helpers) unless the user prefers `/play`.
+   RESOLVED: `/` (orchestrator, 2026-12-13, per UI-SPEC); plan 55-02 `LEAVE_GAME_DESTINATION`.
 2. **Callouts on end screens (A3).** Decide in plan: accept or mount `ComboNotification` in the shell.
+   RESOLVED: accept the loss; ComboNotification/CountdownOverlay are not mounted on end screens (same reasoning as D-18). Enforced by the plan 55-07 source guard.
 3. **Can e2e reach `next_level` and `game_over`?** `next_level` needs 2+ tickets and a host finalize/consensus path; `game_over` needs all voters downed (`boss_damage_player` is self-reported only, `websocket.ts:~883`, so a test would need the page's own socket). Recommend e2e only for the solo victory flow (and possibly next_level with 2 tickets) and component tests for game over.
+   RESOLVED: e2e uses the real solo flow only (victory and a 2-ticket next_level, plan 55-08); game over is covered by component tests; no test-only store hook.
 
 ## Environment Availability
 
