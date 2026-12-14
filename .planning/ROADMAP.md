@@ -230,9 +230,9 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 55-04-PLAN.md — TicketCompleteScreen ("Objective Complete!", Up next, host Next/Copy/Abandon bar)
-- [ ] 55-05-PLAN.md — VictoryScreen (D-09 order, collapsed ticket list, success sound, Back to Lobby / Copy All / Leave Game)
-- [ ] 55-06-PLAN.md — GameOverScreen ("Session ended", Current Objective, estimate form removed, Back to Lobby / Leave Game)
+- [x] 55-04-PLAN.md — TicketCompleteScreen ("Objective Complete!", Up next, host Next/Copy/Abandon bar)
+- [x] 55-05-PLAN.md — VictoryScreen (D-09 order, collapsed ticket list, success sound, Back to Lobby / Copy All / Leave Game)
+- [x] 55-06-PLAN.md — GameOverScreen ("Session ended", Current Objective, estimate form removed, Back to Lobby / Leave Game)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -394,7 +394,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
-| 55. Victory & Phase Screens | 3/8 | In Progress|  |
+| 55. Victory & Phase Screens | 6/8 | In Progress|  |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
