@@ -72,6 +72,11 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 - 2026-12-14: Smooth lobby movement when walking and jumping together (area: ui) — `.planning/todos/pending/2026-12-14-smooth-lobby-walk-plus-jump-movement.md`
 - 2026-12-14: Fix haste/slow afterimages that stay on screen after jumping or flying (area: ui) — `.planning/todos/pending/2026-12-14-afterimages-stuck-after-airborne-haste-slow.md`
 - 2026-12-14: Make it clear what the discussion Finalize buttons set (area: ui) — `.planning/todos/pending/2026-12-14-clarify-discussion-finalize-buttons.md`
+- 2026-12-14: Make boss HP visibly drop during battle (HP scale and heal balance) (area: game) — `.planning/todos/pending/2026-12-14-boss-hp-bar-barely-moves.md`
+- 2026-12-14: Rebalance spectator minion damage (many players downed) (area: game) — `.planning/todos/pending/2026-12-14-spectator-minion-damage-too-high.md`
+- 2026-12-14: Investigate WebGL context losses (13 unrecovered in one game) (area: ui) — `.planning/todos/pending/2026-12-14-webgl-context-loss-in-live-game.md`
+- 2026-12-14: Log the reason whenever the server sends game_error (area: api) — `.planning/todos/pending/2026-12-14-log-game-error-reasons.md`
+- 2026-12-14: Add a saved volume control and default it to 75% (area: ui) — `.planning/todos/pending/2026-12-14-volume-control-setting.md`
 
 ### Blockers/Concerns
 
