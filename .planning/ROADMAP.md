@@ -88,7 +88,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 
 - [x] **Phase 53: Estimation Extraction & Per-Ticket Timeout** - One server-side estimation owner, timeout on every ticket, dead duplicate paths deleted (completed 2026-12-12)
 - [x] **Phase 54: Ability-Effect Consumers & Fight Simulator** - Crit, dodge, cooldown reduction, attack slow and shield stacking become real, tuned with a seeded simulator (completed 2026-12-13)
-- [ ] **Phase 55: Victory & Phase Screens** - Victory, next-level and game-over become shared standalone screens
+- [x] **Phase 55: Victory & Phase Screens** - Victory, next-level and game-over become shared standalone screens (completed 2026-12-14)
 - [ ] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat
 - [ ] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready
 - [ ] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats
@@ -240,7 +240,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 55-08-PLAN.md — Playwright end-screen flow and victory scroll geometry at 800x600 / 844x390; close bug note
+- [x] 55-08-PLAN.md — Playwright end-screen flow and victory scroll geometry at 800x600 / 844x390; close bug note
 
 **UI hint**: yes
 
@@ -394,7 +394,7 @@ Plans:
 |-------|----------------|--------|-----------|
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
-| 55. Victory & Phase Screens | 7/8 | In Progress|  |
+| 55. Victory & Phase Screens | 8/8 | Complete   | 2026-12-14 |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
