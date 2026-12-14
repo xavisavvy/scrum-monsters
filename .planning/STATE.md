@@ -78,6 +78,7 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 - 2026-12-14: Investigate WebGL context losses (13 unrecovered in one game) (area: ui) — `.planning/todos/pending/2026-12-14-webgl-context-loss-in-live-game.md`
 - 2026-12-14: Log the reason whenever the server sends game_error (area: api) — `.planning/todos/pending/2026-12-14-log-game-error-reasons.md`
 - 2026-12-14: Add a saved volume control and default it to 75% (area: ui) — `.planning/todos/pending/2026-12-14-volume-control-setting.md`
+- 2026-12-14: Let hosts promote another player to host and add co-hosts (area: game) — `.planning/todos/pending/2026-12-14-host-transfer-and-co-hosts.md`
 
 ### Blockers/Concerns
 
