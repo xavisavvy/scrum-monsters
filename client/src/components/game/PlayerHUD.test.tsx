@@ -1,0 +1,61 @@
+import { render, screen, fireEvent } from '@testing-library/react';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { useGameState } from '@/lib/stores/useGameState';
+import { PlayerHUD } from './PlayerHUD';
+
+const mockEmit = vi.fn();
+vi.mock('@/lib/stores/useWebSocket', () => ({
+  useWebSocket: () => ({ emit: mockEmit }),
+}));
+vi.mock('@/components/tutorial/HelpMenu', () => ({ HelpMenu: () => null }));
+vi.mock('./XPBar', () => ({ XPBar: () => null }));
+
+function seed(gamePhase: string, isHost: boolean) {
+  const me = { id: 'p1', name: 'Me', avatar: 'wizard', team: 'developers', isHost };
+  useGameState.setState({
+    currentPlayer: me as any,
+    currentLobby: {
+      id: 'L1',
+      gamePhase,
+      tickets: [],
+      completedTickets: [],
+      playerCombatStates: {},
+      players: [me],
+    } as any,
+  });
+}
+
+describe('PlayerHUD host buttons', () => {
+  beforeEach(() => mockEmit.mockClear());
+
+  it.each(['battle', 'scoring', 'reveal', 'discussion'])('host sees Abandon Quest in %s', phase => {
+    seed(phase, true);
+    render(<PlayerHUD />);
+    expect(screen.getByText('Abandon Quest')).toBeTruthy();
+  });
+
+  it.each(['next_level', 'victory', 'game_over'])('host sees no end-phase buttons in %s', phase => {
+    seed(phase, true);
+    render(<PlayerHUD />);
+    expect(screen.queryByText('Abandon Quest')).toBeNull();
+    expect(screen.queryByText('Return Home')).toBeNull();
+    expect(screen.queryByText('Next Level')).toBeNull();
+  });
+
+  it('non-host sees no Abandon Quest', () => {
+    seed('battle', false);
+    render(<PlayerHUD />);
+    expect(screen.queryByText('Abandon Quest')).toBeNull();
+  });
+
+  it('confirming abandon emits abandon_quest', () => {
+    seed('battle', true);
+    render(<PlayerHUD />);
+    fireEvent.click(screen.getByText('Abandon Quest'));
+    // The modal's confirm button is also labelled "Abandon Quest" and renders after the HUD one.
+    const matches = screen.getAllByText('Abandon Quest');
+    expect(matches.length).toBe(2);
+    fireEvent.click(matches[1]);
+    expect(mockEmit).toHaveBeenCalledWith('abandon_quest');
+  });
+});

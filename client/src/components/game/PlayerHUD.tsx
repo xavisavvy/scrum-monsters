@@ -10,14 +10,13 @@ import { XPBar } from './XPBar';
 import { HealthBar } from '@/components/ui/HealthBar';
 import { HelpMenu } from '@/components/tutorial/HelpMenu';
 
+// Abandon Quest is only offered while a battle is in progress; the end screens own their own buttons.
+const ABANDON_PHASES = new Set(['battle', 'scoring', 'reveal', 'discussion']);
+
 export function PlayerHUD() {
   const { currentLobby, currentPlayer } = useGameState();
   const { emit } = useWebSocket();
   const [showAbandonModal, setShowAbandonModal] = useState(false);
-
-  const handleProceedNext = () => {
-    emit('proceed_next_level');
-  };
 
   const handleAbandonQuest = () => {
     setShowAbandonModal(true);
@@ -25,10 +24,6 @@ export function PlayerHUD() {
 
   const handleConfirmAbandon = () => {
     emit('abandon_quest');
-  };
-
-  const handleReturnHome = () => {
-    emit('return_to_lobby');
   };
 
   if (!currentLobby || !currentPlayer) return null;
@@ -41,9 +36,7 @@ export function PlayerHUD() {
   const maxHp = combatState?.maxHp ?? 100;
 
   const isHost = currentPlayer.isHost;
-  const showProceedButton = isHost && currentLobby.gamePhase === 'next_level';
-  const showAbandonButton = isHost && currentLobby.gamePhase !== 'lobby' && currentLobby.gamePhase !== 'victory';
-  const showReturnHomeButton = isHost && currentLobby.gamePhase === 'victory';
+  const showAbandonButton = isHost && ABANDON_PHASES.has(currentLobby.gamePhase);
 
   return (
     <div className="player-hud pb-safe" data-hint-target="player-hud">
@@ -115,26 +108,6 @@ export function PlayerHUD() {
               className="bg-red-600 hover:bg-red-700 border-red-500"
             >
               Abandon Quest
-            </RetroButton>
-          )}
-          
-          {showReturnHomeButton && (
-            <RetroButton
-              onClick={handleReturnHome}
-              variant="primary"
-              size="sm"
-              className="bg-green-600 hover:bg-green-700 border-green-500"
-            >
-              Return Home
-            </RetroButton>
-          )}
-          
-          {showProceedButton && (
-            <RetroButton
-              onClick={handleProceedNext}
-              variant="accent"
-            >
-              Next Level
             </RetroButton>
           )}
           
