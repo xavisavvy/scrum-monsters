@@ -305,6 +305,47 @@ describe('ClientEventEmitter', () => {
     });
   });
 
+  describe('sendFullState session summary resend', () => {
+    const summaries = { 'p1': { totalVotes: 3, consensusCount: 2 } };
+    function build(getSessionSummaries = vi.fn((_id: string) => summaries as Record<string, unknown>)) {
+      const e = new ClientEventEmitter({
+        io: mockIo,
+        eventBus: new ScopedEventBus(),
+        sequencer: new LobbyEventSequencer(),
+        getSessionSummaries,
+      });
+      return { e, getSessionSummaries };
+    }
+
+    it.each(['victory', 'game_over'])('re-sends stats:session_summary on %s with the full_state seq', (gamePhase) => {
+      const { e, getSessionSummaries } = build();
+      e.sendFullState('TEST-LOBBY', { id: 'TEST-LOBBY', players: [], gamePhase } as any, 'socket-1');
+
+      expect(emittedEvents.map((x) => [x.room, x.event])).toEqual([
+        ['socket-1', 'system:full_state'],
+        ['socket-1', 'stats:session_summary'],
+      ]);
+      expect(emittedEvents[1].data.summaries).toEqual(summaries);
+      expect(emittedEvents[1].data.seq).toBe(emittedEvents[0].data.seq);
+      expect(getSessionSummaries).toHaveBeenCalledWith('TEST-LOBBY');
+    });
+
+    it('does not send a summary outside the end phases', () => {
+      const { e, getSessionSummaries } = build();
+      e.sendFullState('TEST-LOBBY', { id: 'TEST-LOBBY', players: [], gamePhase: 'battle' } as any, 'socket-1');
+
+      expect(emittedEvents.map((x) => x.event)).toEqual(['system:full_state']);
+      expect(getSessionSummaries).not.toHaveBeenCalled();
+    });
+
+    it('does not send an empty summary', () => {
+      const { e } = build(vi.fn(() => ({})));
+      e.sendFullState('TEST-LOBBY', { id: 'TEST-LOBBY', players: [], gamePhase: 'victory' } as any, 'socket-1');
+
+      expect(emittedEvents.map((x) => x.event)).toEqual(['system:full_state']);
+    });
+  });
+
   describe('sendFullState effects snapshot (D-14)', () => {
     const mockLobby: any = { id: 'TEST-LOBBY', players: [], gamePhase: 'lobby' };
     const effects = [

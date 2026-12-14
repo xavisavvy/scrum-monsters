@@ -46,6 +46,7 @@ export function initializeClientEventEmitter(io: Server): ClientEventEmitter {
     eventBus,
     sequencer: lobbyEventSequencer,
     getEffectsSnapshot: (lobbyId) => effectStore.snapshot(lobbyId),
+    getSessionSummaries: (lobbyId) => statsTracker.getAllSessionSummaries(lobbyId),
   });
 
   return clientEventEmitter;

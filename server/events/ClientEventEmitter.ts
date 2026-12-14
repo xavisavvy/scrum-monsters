@@ -53,6 +53,12 @@ export interface ClientEventEmitterDeps {
   sequencer: LobbyEventSequencer;
   /** D-14: active effects for a lobby; when present, sendFullState follows system:full_state with combat:effects_snapshot. */
   getEffectsSnapshot?: (lobbyId: string) => ActiveEffectSnapshot[];
+  /**
+   * Per-player session stats for a lobby. When present, sendFullState re-sends
+   * stats:session_summary for a lobby already on victory / game_over, so a
+   * player who reloads or rejoins there still gets the Battle Report.
+   */
+  getSessionSummaries?: (lobbyId: string) => Record<string, unknown>;
 }
 
 /**
@@ -77,12 +83,14 @@ export class ClientEventEmitter {
   private eventBus: ScopedEventBus;
   private sequencer: LobbyEventSequencer;
   private getEffectsSnapshot?: (lobbyId: string) => ActiveEffectSnapshot[];
+  private getSessionSummaries?: (lobbyId: string) => Record<string, unknown>;
 
   constructor(deps: ClientEventEmitterDeps) {
     this.io = deps.io;
     this.eventBus = deps.eventBus;
     this.sequencer = deps.sequencer;
     this.getEffectsSnapshot = deps.getEffectsSnapshot;
+    this.getSessionSummaries = deps.getSessionSummaries;
 
     this.setupInternalEventListeners();
   }
@@ -617,6 +625,20 @@ export class ClientEventEmitter {
     if (this.getEffectsSnapshot) {
       const effects = this.getEffectsSnapshot(lobbyId);
       this.io.to(socketId ?? lobbyId).emit('combat:effects_snapshot', { effects });
+    }
+
+    // The summary is sent once, on the phase change to victory / game_over.
+    // Re-send it on a full-state sync there so a reload keeps the Battle
+    // Report. It carries the full_state seq: the client takes an event at or
+    // below its last seq as already seen and still applies it.
+    if (
+      this.getSessionSummaries &&
+      (lobby.gamePhase === 'victory' || lobby.gamePhase === 'game_over')
+    ) {
+      const summaries = this.getSessionSummaries(lobbyId);
+      if (Object.keys(summaries).length > 0) {
+        this.io.to(socketId ?? lobbyId).emit('stats:session_summary', { summaries, seq, timestamp });
+      }
     }
   }
 
