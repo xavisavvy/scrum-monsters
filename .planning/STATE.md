@@ -68,7 +68,7 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 
 ### Pending Todos
 
-(None)
+- 2026-12-14: Re-sync active spell effects when a player rejoins a lobby (area: game) — `.planning/todos/pending/2026-12-14-resync-active-effects-on-lobby-rejoin.md`
 
 ### Blockers/Concerns
 
