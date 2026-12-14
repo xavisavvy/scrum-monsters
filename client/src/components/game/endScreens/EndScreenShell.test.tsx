@@ -1,0 +1,93 @@
+import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useReducedMotion } from 'framer-motion';
+import { EndScreenShell, getEndScreenFade } from './EndScreenShell';
+
+vi.mock('@/components/ui/MusicControls', () => ({
+  MusicControls: () => <div data-testid="music-controls" />,
+}));
+vi.mock('@/components/ui/CinematicBackground', () => ({
+  CinematicBackground: () => <div data-testid="cinematic-bg" />,
+}));
+vi.mock('framer-motion', async (orig) => ({
+  ...(await orig<typeof import('framer-motion')>()),
+  useReducedMotion: vi.fn(),
+  // Plain div that shows the initial opacity; avoids happy-dom animation cancel errors.
+  motion: {
+    div: ({ initial, animate, transition, ...rest }: any) => (
+      <div {...rest} style={{ opacity: initial?.opacity }} />
+    ),
+  },
+}));
+
+function renderShell() {
+  return render(
+    <EndScreenShell title="Victory" testId="shell" actions={<button>Go</button>}>
+      <p>body</p>
+    </EndScreenShell>,
+  );
+}
+
+describe('EndScreenShell', () => {
+  beforeEach(() => {
+    vi.mocked(useReducedMotion).mockReturnValue(false);
+  });
+
+  it('is a viewport-height scroll container, not the battle screen', () => {
+    const { container } = renderShell();
+    const main = screen.getByTestId('shell');
+    expect(main.tagName).toBe('MAIN');
+    expect(main.className).toContain('h-screen');
+    expect(main.className).toContain('overflow-y-auto');
+    // happy-dom's CSS parser drops the dvh unit, so pin it in the source instead.
+    expect(readFileSync(resolve(__dirname, 'EndScreenShell.tsx'), 'utf8')).toContain("height: '100dvh'");
+    expect(container.querySelector('.battle-screen')).toBeNull();
+    expect(document.body.classList.contains('battle-mode-no-scroll')).toBe(false);
+  });
+
+  it('renders an sr-only live h1 with the title', () => {
+    renderShell();
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.className).toContain('sr-only');
+    expect(h1.getAttribute('aria-live')).toBe('polite');
+    expect(h1.textContent).toBe('Victory');
+  });
+
+  it('renders a sticky Actions nav containing the actions', () => {
+    renderShell();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    expect(nav.className).toContain('sticky');
+    expect(nav.className).toContain('bottom-0');
+    expect(nav.textContent).toContain('Go');
+  });
+
+  it('renders music controls and the cinematic background', () => {
+    renderShell();
+    expect(screen.getByTestId('music-controls')).toBeTruthy();
+    expect(screen.getByTestId('cinematic-bg')).toBeTruthy();
+  });
+
+  it('getEndScreenFade honours reduced motion', () => {
+    expect(getEndScreenFade(false)).toEqual({
+      initial: { opacity: 0 },
+      animate: { opacity: 1 },
+      transition: { duration: 0.25 },
+    });
+    const r = getEndScreenFade(true);
+    expect(r.initial.opacity).toBe(1);
+    expect(r.transition.duration).toBe(0);
+  });
+
+  it('starts at opacity 1 when reduced motion, 0 otherwise', () => {
+    vi.mocked(useReducedMotion).mockReturnValue(true);
+    const { unmount } = renderShell();
+    expect(screen.getByTestId('end-screen-content').style.opacity).toBe('1');
+    unmount();
+    vi.mocked(useReducedMotion).mockReturnValue(false);
+    renderShell();
+    expect(screen.getByTestId('end-screen-content').style.opacity).toBe('0');
+  });
+});
