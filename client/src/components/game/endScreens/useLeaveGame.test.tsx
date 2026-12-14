@@ -22,8 +22,9 @@ vi.mock('@/lib/stores/useWebSocket', () => ({
 function GameRoute() {
   const { leave, leaving } = useLeaveGame();
   const currentLobby = useGameState((s) => s.currentLobby);
-  // Mimics GamePage's auto-join effect.
+  // Mimics GamePage's auto-join effect, including its WR-01 leaving guard.
   useEffect(() => {
+    if (useGameState.getState().isLeavingLobby) return;
     if (!currentLobby) mockEmit('join_lobby');
   }, [currentLobby]);
   return (
@@ -59,7 +60,7 @@ describe('useLeaveGame', () => {
 
   afterEach(() => {
     localStorage.clear();
-    useGameState.setState({ currentLobby: null, currentPlayer: null } as any);
+    useGameState.getState().clearAll();
   });
 
   it('exposes home as the destination', () => {
@@ -85,17 +86,29 @@ describe('useLeaveGame', () => {
     expect(mockSetState).toHaveBeenCalledWith({ lastLobbySnapshot: null });
   });
 
-  it('navigates home, clears the store after unmount, and never re-joins', () => {
+  it('navigates home, flags the store as leaving, and never re-joins', () => {
     renderHarness();
     fireEvent.click(screen.getByText('Leave'));
     expect(screen.getByText('home')).toBeTruthy();
-    expect(useGameState.getState().currentLobby).toBeNull();
+    expect(useGameState.getState().isLeavingLobby).toBe(true);
     expect(mockEmit).not.toHaveBeenCalledWith('join_lobby');
   });
 
-  it('does not clear the store on unmount without leave()', () => {
+  it('sets the leaving flag before emitting, so a store reset mid-leave cannot re-join', () => {
+    let flagAtEmit: boolean | undefined;
+    mockEmit.mockImplementation((event: string) => {
+      if (event === 'leave_lobby') flagAtEmit = useGameState.getState().isLeavingLobby;
+    });
+    renderHarness();
+    fireEvent.click(screen.getByText('Leave'));
+    expect(flagAtEmit).toBe(true);
+    mockEmit.mockImplementation(() => {});
+  });
+
+  it('leaves the store alone on unmount without leave()', () => {
     const { unmount } = renderHarness();
     unmount();
     expect(useGameState.getState().currentLobby).not.toBeNull();
+    expect(useGameState.getState().isLeavingLobby).toBe(false);
   });
 });

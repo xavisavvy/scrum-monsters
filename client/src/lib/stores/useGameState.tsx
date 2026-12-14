@@ -138,6 +138,13 @@ interface GameState {
    * victory or game-over screen mounts a listener of its own (v6.0 audit INT-5).
    */
   sessionSummaries: SessionSummaries | null;
+  /**
+   * Set by the Leave Game flow before it navigates away. GamePage's auto-join
+   * effect checks it so a phase change or store reset that lands while the
+   * navigation is still pending can never re-join the lobby (WR-01). GamePage
+   * clears the store (and with it this flag) when it unmounts.
+   */
+  isLeavingLobby: boolean;
 
   // Actions
   setLobby: (lobby: Lobby) => void;
@@ -173,6 +180,7 @@ interface GameState {
   // disposes the old <BattleScreen> tree before the new key mounts).
   requestBattleRemount: () => void;
   setSessionSummaries: (summaries: SessionSummaries | null) => void;
+  setLeavingLobby: (leaving: boolean) => void;
   clearAll: () => void;
 }
 
@@ -200,6 +208,7 @@ export const useGameState = create<GameState>()(
     battleRemountKey: 0,
     isBattleUnmounting: false,
     sessionSummaries: null,
+    isLeavingLobby: false,
 
     setLobby: (lobby) => set({ currentLobby: withTeamsDerived(lobby) }),
     
@@ -346,6 +355,8 @@ export const useGameState = create<GameState>()(
 
     setSessionSummaries: (summaries) => set({ sessionSummaries: summaries }),
 
+    setLeavingLobby: (leaving) => set({ isLeavingLobby: leaving }),
+
     clearAll: () => set({
       currentLobby: null,
       currentPlayer: null,
@@ -369,6 +380,7 @@ export const useGameState = create<GameState>()(
       battleRemountKey: 0,
       isBattleUnmounting: false,
       sessionSummaries: null,
+      isLeavingLobby: false,
     })
   }))
 );

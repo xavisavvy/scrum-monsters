@@ -119,9 +119,24 @@ export default function GamePage() {
     currentPlayerRef.current = currentPlayer;
   }, [currentLobby, currentPlayer]);
 
+  // WR-01: the Leave Game flow sets isLeavingLobby and navigates away. The
+  // store is cleared here, when the game page itself unmounts, rather than
+  // when the end screen unmounts: a phase change can unmount the end screen
+  // while the data-router navigation is still pending, and an empty store
+  // would then make the auto-join effect below re-join the lobby.
+  useEffect(() => {
+    return () => {
+      const state = useGameState.getState();
+      if (state.isLeavingLobby) state.clearAll();
+    };
+  }, []);
+
   // Auto-join lobby when navigating to /game/:lobbyId
   useEffect(() => {
     if (!lobbyId || !socket) return;
+
+    // The player chose to leave; never re-join while that navigation is pending.
+    if (useGameState.getState().isLeavingLobby) return;
 
     // If already in this lobby, nothing to do
     if (currentLobby?.id === lobbyId.toUpperCase()) return;
