@@ -13,7 +13,15 @@ vi.mock('@/components/ui/MusicControls', () => ({ MusicControls: () => null }));
 vi.mock('@/components/ui/CinematicBackground', () => ({ CinematicBackground: () => null }));
 vi.mock('framer-motion', async (orig) => ({
   ...(await orig<typeof import('framer-motion')>()),
-  motion: { div: ({ initial, animate, transition, ...rest }: any) => <div {...rest} /> },
+  motion: new Proxy(
+    {},
+    {
+      get: (_t, tag: string) =>
+        React.forwardRef(({ initial, animate, transition, whileHover, whileTap, ...rest }: any, ref) =>
+          React.createElement(tag, { ...rest, ref }),
+        ),
+    },
+  ),
 }));
 
 const t = (id: string) => ({ id, title: `Title ${id}`, description: `Desc ${id}` });
@@ -103,5 +111,89 @@ describe('TicketCompleteScreen content', () => {
     useGameState.setState({ currentLobby: null as any });
     const { container } = render(<TicketCompleteScreen />);
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('TicketCompleteScreen action bar', () => {
+  beforeEach(() => {
+    mockEmit.mockClear();
+  });
+
+  it('host sees Next, Copy, Abandon in order', () => {
+    seed();
+    render(<TicketCompleteScreen />);
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    const names = within(nav).getAllByRole('button').map((b) => b.textContent);
+    expect(names[0]).toBe('Next Ticket');
+    expect(names[1]).toMatch(/Copy Results/);
+    expect(names[2]).toBe('Abandon Quest');
+    expect(within(nav).queryByText('Waiting for host…')).toBeNull();
+  });
+
+  it('Next Ticket emits proceed_next_level once', () => {
+    seed();
+    render(<TicketCompleteScreen />);
+    fireEvent.click(screen.getByRole('button', { name: 'Next Ticket' }));
+    expect(mockEmit).toHaveBeenCalledTimes(1);
+    expect(mockEmit).toHaveBeenCalledWith('proceed_next_level');
+  });
+
+  it('Copy Results copies and shows feedback', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    seed();
+    render(<TicketCompleteScreen />);
+    fireEvent.click(screen.getByRole('button', { name: /Copy Results/ }));
+    await waitFor(() => expect(screen.getByText('✅ Copied!')).toBeTruthy());
+    expect(writeText).toHaveBeenCalledWith(formatTicketResult(c1 as any));
+  });
+
+  it('shows an alert when copy fails', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: vi.fn().mockRejectedValue(new Error('no')) }, configurable: true });
+    seed();
+    render(<TicketCompleteScreen />);
+    fireEvent.click(screen.getByRole('button', { name: /Copy Results/ }));
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain("Couldn't copy results. Select the text manually or try again.");
+    spy.mockRestore();
+  });
+
+  it('hides Copy Results without a completed ticket', () => {
+    seed({ completed: [] });
+    render(<TicketCompleteScreen />);
+    expect(screen.queryByRole('button', { name: /Copy Results/ })).toBeNull();
+  });
+
+  it('Abandon Quest emits only after confirm', () => {
+    seed();
+    render(<TicketCompleteScreen />);
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon Quest' }));
+    expect(mockEmit).not.toHaveBeenCalledWith('abandon_quest');
+    expect(screen.getByText(/Are you sure you want to abandon/)).toBeTruthy();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    const confirm = screen
+      .getAllByRole('button', { name: 'Abandon Quest' })
+      .find((b) => !nav.contains(b));
+    fireEvent.click(confirm!);
+    expect(mockEmit).toHaveBeenCalledWith('abandon_quest');
+  });
+
+  it('non-host sees waiting text and no buttons', () => {
+    seed({ isHost: false });
+    render(<TicketCompleteScreen />);
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    expect(within(nav).getByText('Waiting for host…')).toBeTruthy();
+    expect(within(nav).queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('host buttons appear reactively on host transfer', () => {
+    seed({ isHost: false });
+    render(<TicketCompleteScreen />);
+    expect(screen.queryByRole('button', { name: 'Next Ticket' })).toBeNull();
+    act(() => {
+      useGameState.setState({ currentPlayer: { ...useGameState.getState().currentPlayer, isHost: true } as any });
+    });
+    expect(screen.getByRole('button', { name: 'Next Ticket' })).toBeTruthy();
   });
 });
