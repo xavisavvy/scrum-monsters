@@ -8,7 +8,10 @@ import { GameOverScreen } from './GameOverScreen';
 const { mockEmit } = vi.hoisted(() => ({ mockEmit: vi.fn() }));
 
 vi.mock('@/lib/stores/useWebSocket', () => ({
-  useWebSocket: Object.assign(() => ({ emit: mockEmit }), { setState: vi.fn() }),
+  useWebSocket: Object.assign(() => ({ emit: mockEmit }), {
+    setState: vi.fn(),
+    getState: () => ({ socket: { connected: true } }),
+  }),
 }));
 vi.mock('@/components/ui/MusicControls', () => ({ MusicControls: () => <div /> }));
 vi.mock('@/components/ui/CinematicBackground', () => ({ CinematicBackground: () => <div /> }));

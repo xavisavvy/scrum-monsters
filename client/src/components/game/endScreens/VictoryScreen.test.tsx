@@ -14,7 +14,10 @@ const { mockEmit, mockPlaySuccess, mockViewport } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/lib/stores/useWebSocket', () => ({
-  useWebSocket: Object.assign(() => ({ emit: mockEmit }), { setState: vi.fn() }),
+  useWebSocket: Object.assign(() => ({ emit: mockEmit }), {
+    setState: vi.fn(),
+    getState: () => ({ socket: { connected: true } }),
+  }),
 }));
 vi.mock('@/lib/stores/useAudio', () => ({
   useAudio: Object.assign(() => ({ playSuccess: mockPlaySuccess }), {
