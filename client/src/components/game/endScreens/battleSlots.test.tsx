@@ -7,7 +7,16 @@ import {
   BattleVictoryArt,
   BattleVictorySubhead,
   BattleReport,
+  BattleDefeatArt,
+  BattleDefeatHeadline,
+  getDefeatImage,
 } from './battleSlots';
+
+let reduced = false;
+vi.mock('framer-motion', async (orig) => ({
+  ...(await orig<any>()),
+  useReducedMotion: () => reduced,
+}));
 
 const phases: string[] = [];
 vi.mock('@/lib/victoryImages', () => ({
@@ -31,6 +40,8 @@ const summary = {
 afterEach(() => {
   useGameState.setState({ currentPlayer: null, sessionSummaries: null } as any);
   phases.length = 0;
+  reduced = false;
+  useGameState.setState({ currentLobby: null } as any);
 });
 
 describe('battle ticket / victory slots', () => {
@@ -83,5 +94,44 @@ describe('BattleReport', () => {
     useGameState.setState({ currentPlayer: null, sessionSummaries: { p1: summary } } as any);
     const { container } = render(<BattleReport title="Battle Report" />);
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('defeat slots', () => {
+  it('getDefeatImage maps and falls back', () => {
+    expect(getDefeatImage('bug-hydra.png')).toBe('/images/bosses/bug-hydra.png');
+    expect(getDefeatImage('unknown.png')).toBe('/images/defeat.png');
+    expect(getDefeatImage(undefined)).toBe('/images/defeat.png');
+    expect(getDefeatImage('constructor')).toBe('/images/defeat.png');
+  });
+
+  it('BattleDefeatArt uses boss sprite and pulses unless reduced motion', () => {
+    useGameState.setState({ currentLobby: { boss: { name: 'Bug Hydra', sprite: 'bug-hydra.png' } } } as any);
+    const { unmount } = render(<BattleDefeatArt />);
+    const img = screen.getByAltText('Boss');
+    expect(img.getAttribute('src')).toBe('/images/bosses/bug-hydra.png');
+    expect(img.className).toContain('w-64 h-64');
+    expect(img.className).toContain('animate-pulse');
+    unmount();
+    reduced = true;
+    render(<BattleDefeatArt />);
+    expect(screen.getByAltText('Boss').className).not.toContain('animate-pulse');
+  });
+
+  it('BattleDefeatHeadline copy', () => {
+    useGameState.setState({ currentLobby: { boss: { name: 'Bug Hydra', sprite: 'x' } } } as any);
+    render(<BattleDefeatHeadline />);
+    expect(screen.getByRole('heading', { level: 2 }).className).toContain(
+      'text-5xl font-bold retro-text-glow text-red-500 uppercase tracking-wider',
+    );
+    expect(screen.getByText('💀 Total Party Kill 💀')).toBeTruthy();
+    expect(screen.getByText('All Team Members Down!').className).toContain('text-2xl font-bold text-red-400');
+    expect(screen.getByText('Bug Hydra has proven too powerful...')).toBeTruthy();
+    expect(screen.queryByText(/You can still vote/)).toBeNull();
+  });
+
+  it('BattleDefeatHeadline fallback without boss', () => {
+    render(<BattleDefeatHeadline />);
+    expect(screen.getByText('The boss has proven too powerful...')).toBeTruthy();
   });
 });
