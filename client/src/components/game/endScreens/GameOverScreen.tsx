@@ -1,7 +1,11 @@
 import { RetroCard } from '@/components/ui/retro-card';
+import { RetroButton } from '@/components/ui/retro-button';
+import { useWebSocket } from '@/lib/stores/useWebSocket';
+import { useViewport } from '@/lib/hooks/useViewport';
 import { useGameState } from '@/lib/stores/useGameState';
 import { EndScreenShell, type EndScreenSlotProps } from './EndScreenShell';
 import { TicketTitleLink } from './TicketResultRow';
+import { useLeaveGame } from './useLeaveGame';
 
 /**
  * Shared, neutral game-over screen (D-05). Battle passes defeat art and text
@@ -9,13 +13,29 @@ import { TicketTitleLink } from './TicketResultRow';
  */
 export function GameOverScreen({ art, headline, subhead, report }: EndScreenSlotProps) {
   const currentLobby = useGameState((s) => s.currentLobby);
+  const isHost = useGameState((s) => !!s.currentPlayer?.isHost);
+  const { emit } = useWebSocket();
+  const { leave, leaving } = useLeaveGame();
+  const { viewportHeight } = useViewport();
+  const size = viewportHeight < 500 ? 'sm' : 'md';
   if (!currentLobby) return null;
 
   const currentTicket = currentLobby.currentTicket;
   const index = currentLobby.tickets.findIndex((t) => t.id === currentTicket?.id);
 
   return (
-    <EndScreenShell title="Session ended" testId="game-over-screen" actions={null}>
+    <EndScreenShell title="Session ended" testId="game-over-screen" actions={
+        isHost ? (
+          <RetroButton variant="primary" size={size} onClick={() => emit('return_to_lobby')}>
+            Back to Lobby
+          </RetroButton>
+        ) : (
+          <RetroButton variant="secondary" size={size} onClick={leave} disabled={leaving}>
+            Leave Game
+          </RetroButton>
+        )
+      }
+    >
       <RetroCard title="Session ended">
         <div className="text-center space-y-6">
           {art}

@@ -15,9 +15,15 @@ vi.mock('@/components/ui/CinematicBackground', () => ({ CinematicBackground: () 
 vi.mock('framer-motion', async (orig) => ({
   ...(await orig<typeof import('framer-motion')>()),
   useReducedMotion: () => false,
-  motion: {
-    div: ({ initial, animate, transition, ...rest }: any) => <div {...rest} />,
-  },
+  // Stable component per tag so re-renders do not remount.
+  motion: (() => {
+    const cache: Record<string, any> = {};
+    return new Proxy(cache, {
+      get: (_t, tag: string) =>
+        (cache[tag] ??= ({ initial, animate, transition, whileHover, whileTap, ...rest }: any) =>
+          React.createElement(tag, rest)),
+    });
+  })(),
 }));
 
 const tickets = [
@@ -107,5 +113,49 @@ describe('GameOverScreen content', () => {
     expect(screen.queryByText(/Even in defeat/)).toBeNull();
     expect(screen.queryByText(/You can still vote/)).toBeNull();
     expect(screen.queryByRole('button', { name: /Submit Score/ })).toBeNull();
+  });
+});
+
+describe('GameOverScreen action bar', () => {
+  beforeEach(() => {
+    mockEmit.mockClear();
+  });
+
+  it('host gets only Back to Lobby', () => {
+    setLobby({}, true);
+    renderScreen();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    const buttons = within(nav).getAllByRole('button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].textContent).toBe('Back to Lobby');
+    fireEvent.click(buttons[0]);
+    expect(mockEmit).toHaveBeenCalledTimes(1);
+    expect(mockEmit).toHaveBeenCalledWith('return_to_lobby');
+    expect(screen.queryByText(/Waiting for host/)).toBeNull();
+    expect(screen.queryByText(/Try Again/)).toBeNull();
+  });
+
+  it('non-host gets only Leave Game, which emits leave_lobby once and disables', () => {
+    setLobby({}, false);
+    renderScreen();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    const buttons = within(nav).getAllByRole('button');
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].textContent).toBe('Leave Game');
+    fireEvent.click(buttons[0]);
+    fireEvent.click(buttons[0]);
+    expect(mockEmit.mock.calls.filter((c) => c[0] === 'leave_lobby')).toHaveLength(1);
+  });
+
+  it('swaps buttons when host status flips after mount', () => {
+    setLobby({}, false);
+    renderScreen();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    expect(within(nav).getByText('Leave Game')).toBeTruthy();
+    act(() => {
+      useGameState.setState({ currentPlayer: { id: 'p1', isHost: true } as any });
+    });
+    expect(within(nav).getByText('Back to Lobby')).toBeTruthy();
+    expect(within(nav).queryByText('Leave Game')).toBeNull();
   });
 });
