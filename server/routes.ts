@@ -6,8 +6,9 @@ import profileRoutes from "./auth/profileRoutes.js";
 import { apiLimiter } from './middleware/rateLimiter.js';
 import { generateToken, csrfSynchronisedProtection } from './middleware/csrf.js';
 import { storage, PgStorage } from './storage.js';
-import { getMetrics, getMetricsContentType, isMetricsRequestAllowed, metricsMiddleware, webglContextLossTotal } from "./metrics.js";
+import { getMetrics, getMetricsContentType, isMetricsRequestAllowed, metricsMiddleware } from "./metrics.js";
 import { httpLogger } from "./logger.js";
+import { registerTelemetryRoutes } from "./telemetry.js";
 import { gameState } from "./gameState.js";
 import { createRequire } from "node:module";
 
@@ -61,13 +62,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // can see frequency in Grafana Cloud. Body must be JSON-parsed by
   // bodyParser further upstream in index.ts. Public, unauthenticated,
   // CSRF-exempt (telemetry pings shouldn't be tied to session state).
-  app.post('/api/telemetry/webgl-context-loss', (req, res) => {
-    const recovered = typeof req.body?.recovered === 'boolean'
-      ? String(req.body.recovered)
-      : 'unknown';
-    webglContextLossTotal.inc({ recovered });
-    res.status(204).end();
-  });
+  registerTelemetryRoutes(app);
 
   // Rate limiting catch-all for /api routes that don't belong to a
   // sub-router. /api/auth/* and /api/user/* are skipped here because

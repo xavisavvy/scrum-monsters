@@ -181,12 +181,13 @@ export const lobbiesCreated = new Counter({
  * canvas dropping its GL context (tab-backgrounded, GPU pressure, driver
  * TDR, extension interference, etc.). The `recovered` label is set to
  * `true` when the matching `webglcontextrestored` event fires within
- * the same tab before the page is reloaded.
+ * the same tab before the page is reloaded. `gpu_class` is one of the four
+ * GPU_CLASSES (integrated, discrete, apple, unknown), default 'unknown'.
  */
 export const webglContextLossTotal = new Counter({
   name: "scrummonsters_webgl_context_loss_total",
   help: "Total client-reported WebGL context-loss events",
-  labelNames: ["recovered"],
+  labelNames: ["recovered", "gpu_class"],
   registers: [metricsRegistry],
 });
 
