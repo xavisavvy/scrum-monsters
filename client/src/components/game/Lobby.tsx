@@ -21,6 +21,7 @@ import { TeamPreferenceStorage } from '@/lib/utils/teamPreferenceStorage';
 import { detectMagicWords, MagicEffectType } from '@/lib/utils/magicWords';
 import { buffReducer, initialBuffState } from '@/lib/reducers/buffReducer';
 import { applySpellEffects, replaySpellLog } from '@/lib/utils/applySpellEffects';
+import { subscribeSpellSnapshot } from '@/lib/lobby/spellSnapshotBuffer';
 import { useLobbyMovement } from '@/lib/hooks/useLobbyMovement';
 import { useRemoteAvatarMotion } from '@/lib/lobby/useRemoteAvatarMotion';
 import { useQuality } from '@/lib/settings/qualitySettings';
@@ -629,8 +630,9 @@ export function Lobby() {
     socket.on('lobby_player_pos', handleLobbyPlayerPos);
     socket.on('player_joined', handlePlayerJoined);
     socket.on('lobby_emote', handleLobbyEmote);
-    // S4: rejoin snapshot rebuilds buffs only (no bubbles, sounds or particles)
-    const handleSpellSnapshot = ({ entries }: { entries: LobbySpellSnapshotEntry[] }) => {
+    // S4: rejoin snapshot rebuilds buffs only (no bubbles, sounds or particles).
+    // The socket layer buffers it, because on a reload it arrives before Lobby mounts.
+    const handleSpellSnapshot = (entries: LobbySpellSnapshotEntry[]) => {
       replaySpellLog(
         entries,
         currentLobbyRef.current?.players ?? [],
@@ -638,7 +640,7 @@ export function Lobby() {
         { flying: flyingPlayersRef.current, invisible: invisiblePlayersRef.current },
       );
     };
-    socket.on('lobby:spell_snapshot', handleSpellSnapshot);
+    const unsubscribeSpellSnapshot = subscribeSpellSnapshot(handleSpellSnapshot);
     socket.on('lobby_player_jump', handleLobbyPlayerJump);
     socket.on('lobby_player_charge', handleLobbyPlayerCharge);
 
@@ -646,7 +648,7 @@ export function Lobby() {
       socket.off('lobby_player_pos', handleLobbyPlayerPos);
       socket.off('player_joined', handlePlayerJoined);
       socket.off('lobby_emote', handleLobbyEmote);
-      socket.off('lobby:spell_snapshot', handleSpellSnapshot);
+      unsubscribeSpellSnapshot();
       socket.off('lobby_player_jump', handleLobbyPlayerJump);
       socket.off('lobby_player_charge', handleLobbyPlayerCharge);
     };

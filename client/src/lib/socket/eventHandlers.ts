@@ -4,6 +4,7 @@ import { useGameState, BOSS_EFFECT_KEY } from '../stores/useGameState';
 import { useAudio } from '../stores/useAudio';
 import { Lobby, Player, Boss, TeamType, AvatarClass, GamePhase, JiraTicket, TimerSettings, JiraSettings, EstimationSettings, ServerToClientEvents, ClientToServerEvents } from '@shared/gameEvents';
 import { registerSyncedLobbyHandler, registerSyncedHandler, teardownSyncedHandlers } from './eventHandlerUtils';
+import { deliverSpellSnapshot } from '../lobby/spellSnapshotBuffer';
 
 // Phase 45-05: typed socket so payload shapes are inferred from the
 // ServerToClientEvents map; removes the per-file no-explicit-any override.
@@ -824,6 +825,13 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     useGameState.getState().hydrateEffects(data.effects);
   });
 
+  // NON-STANDARD (55.1 S4): unsequenced lobby spell snapshot, sent only to a
+  // rejoining socket in the same tick as system:full_state. Lobby has not
+  // mounted yet on a reload, so hold it in a buffer that Lobby subscribes to.
+  socket.on('lobby:spell_snapshot', (data) => {
+    deliverSpellSnapshot(data.entries);
+  });
+
   // NON-STANDARD: handleMissedEventsReplay
   socket.on('system:missed_events', (data) => {
     const { handleMissedEventsReplay } = useEventSync.getState();
@@ -883,6 +891,7 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('youtube_stop_synced');
   socket.off('system:full_state');
   socket.off('combat:effects_snapshot');
+  socket.off('lobby:spell_snapshot');
   socket.off('system:missed_events');
 
   if (seqBookkeeper) {

@@ -323,9 +323,9 @@ describe('replaySpellLog', () => {
 });
 
 describe('Lobby spell snapshot listener (static)', () => {
-  it('registers and removes lobby:spell_snapshot', () => {
+  it('subscribes to the buffered spell snapshot and unsubscribes on cleanup', () => {
     const src = readFileSync(resolve(__dirname, '../../components/game/Lobby.tsx'), 'utf-8');
-    expect(src).toContain("socket.on('lobby:spell_snapshot'");
-    expect(src).toContain("socket.off('lobby:spell_snapshot'");
+    expect(src).toContain('subscribeSpellSnapshot(handleSpellSnapshot)');
+    expect(src).toContain('unsubscribeSpellSnapshot()');
   });
 });
