@@ -6,6 +6,7 @@ import { SpriteRenderer } from './SpriteRenderer';
 import { FloatingDamage } from './FloatingDamage';
 import { BuffIconRow } from './BuffIconRow';
 import { avatarScreenBox } from './avatarPlacement';
+import { useQuality, QUALITY_BUDGETS } from '@/lib/settings/qualitySettings';
 import { SpriteAnimation, SpriteDirection } from '@/hooks/useSpriteAnimation';
 
 export interface PlayerPosition {
@@ -45,6 +46,11 @@ interface PlayerCharacterProps {
 const SHIELD_GLOW_COLOR = '#5DADE2';
 const SHIELD_BLOCK_MS = 1000;
 const NO_PENDING: PendingDamageEvent[] = [];
+
+/** Keeps only the newest `max` events (events arrive oldest first). */
+export function capDamageNumbers<T>(events: readonly T[], max: number): T[] {
+  return events.length > max ? events.slice(events.length - max) : events.slice();
+}
 
 /** One damage or heal number over an avatar; clears its store entry when the float ends. */
 function AvatarDamageNumber({ evt, x }: { evt: PendingDamageEvent; x: number }) {
@@ -123,6 +129,15 @@ export const PlayerCharacter = memo(function PlayerCharacter({
   const pendingDamage = useGameState(
     useShallow(s => (playerId ? s.pendingDamageEvents.filter(e => e.playerId === playerId) : NO_PENDING)),
   );
+
+  const maxDamageNumbers = useQuality(s => QUALITY_BUDGETS[s.effectiveLevel].maxDamageNumbers);
+  const visibleDamage = capDamageNumbers(pendingDamage, maxDamageNumbers);
+  const clearPendingDamageEvt = useGameState(s => s.clearPendingDamage);
+  // Numbers pushed out by the budget never render, so drop them from the store.
+  useEffect(() => {
+    const dropped = pendingDamage.length - visibleDamage.length;
+    for (let i = 0; i < dropped; i++) clearPendingDamageEvt(pendingDamage[i].id);
+  }, [pendingDamage, visibleDamage.length, clearPendingDamageEvt]);
 
   const character = AVATAR_CLASSES[avatarClass];
   const characterSize = 60; // Size of character sprite (24px * 2.5 scale)
@@ -257,7 +272,7 @@ export const PlayerCharacter = memo(function PlayerCharacter({
       )}
 
       {/* Damage and heal numbers for this player, floating up over the avatar */}
-      {pendingDamage.map(evt => (
+      {visibleDamage.map(evt => (
         <AvatarDamageNumber key={evt.id} evt={evt} x={characterSize / 2} />
       ))}
 

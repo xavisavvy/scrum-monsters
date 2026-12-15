@@ -2,7 +2,7 @@ import React, { useCallback, useState, Suspense } from 'react';
 import { Canvas, useFrame, useThree, type RootState } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import { toast } from 'sonner';
-import { attachWebglResilience, getSessionContextLossCount } from '@/lib/utils/webglResilience';
+import { attachWebglResilience, getSessionContextLossCount, type WebglResilienceHandle } from '@/lib/utils/webglResilience';
 import { QUALITY_BUDGETS, useQuality } from '@/lib/settings/qualitySettings';
 import { classifyRenderer, readRendererFromContext } from '@/lib/settings/gpuProbe';
 import { useGameState } from '@/lib/stores/useGameState';
@@ -101,6 +101,16 @@ export const TavernScene = React.memo(function TavernScene({ isMobile }: { isMob
 
   const maxHz = useQuality((s) => QUALITY_BUDGETS[s.effectiveLevel].maxHz);
   const rendererRef = React.useRef<string | null>(null);
+  const resilienceRef = React.useRef<WebglResilienceHandle | null>(null);
+
+  // Unmounting tears the GL context down on purpose; flag it before R3F does
+  // so that loss is not mistaken for a GPU failure (55.1-PERF-TRACE F9).
+  React.useLayoutEffect(
+    () => () => {
+      resilienceRef.current?.detach();
+    },
+    [],
+  );
 
   const handleCreated = useCallback((state: RootState) => {
     try {
@@ -109,7 +119,9 @@ export const TavernScene = React.memo(function TavernScene({ isMobile }: { isMob
     } catch {
       rendererRef.current = null;
     }
-    attachWebglResilience(state, {
+    // A remounted canvas replaces the old one: retire the old handle first.
+    resilienceRef.current?.detach();
+    resilienceRef.current = attachWebglResilience(state, {
       onRestoreTimeout: () => setCanvasGeneration((g) => g + 1),
       onLost: handleLost,
       getReportContext: () => {
