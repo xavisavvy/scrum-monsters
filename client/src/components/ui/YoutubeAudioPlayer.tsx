@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { useAudio } from '@/lib/stores/useAudio';
+import { toYoutubeVolume } from '@/lib/audio/masterVolume';
 
 // Minimal shape of the YouTube IFrame API we use.
 interface YTPlayer {
@@ -93,6 +94,7 @@ export function YoutubeAudioPlayer() {
         events: {
           onReady: (event: YTPlayerEvent) => {
             setYoutubePlayer(event.target);
+            event.target.setVolume(toYoutubeVolume(useAudio.getState().effectiveVolume()));
           },
           onStateChange: (event: YTStateChangeEvent) => {
             // When video ends (state 0), stop the audio

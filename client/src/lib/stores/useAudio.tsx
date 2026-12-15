@@ -1,4 +1,10 @@
 import { create } from "zustand";
+import {
+  scaled,
+  toYoutubeVolume,
+  loadAudioSettings,
+  saveAudioSettings,
+} from "../audio/masterVolume";
 
 // Minimal shape we actually use from the YouTube IFrame API player.
 interface YouTubePlayer {
@@ -32,8 +38,10 @@ interface AudioState {
   levelUpSound: HTMLAudioElement | null;
   musicTracks: MusicTrack[];
   currentTrackIndex: number;
-  isMuted: boolean;
-  isBossMusicMuted: boolean;
+  isMuted: boolean; // derived: effectiveVolume() === 0
+  isBossMusicMuted: boolean; // legacy session flag; removed in plan 18
+  masterVolume: number; // saved slider value (0-1)
+  devMuteOverride: boolean; // session-only dev-server auto-mute
   isMenuMusicPlaying: boolean;
   isBossMusicPlaying: boolean;
   isYoutubeAudioActive: boolean;
@@ -58,6 +66,8 @@ interface AudioState {
   setYoutubeUrl: (url: string) => void;
   
   // Control functions
+  effectiveVolume: () => number;
+  setMasterVolume: (v: number) => void;
   toggleMute: () => void;
   toggleBossMusicMute: () => void;
   playHit: () => void;
@@ -86,44 +96,28 @@ interface AudioState {
   getCurrentTrackName: () => string;
 }
 
-// LocalStorage keys for persisting mute settings
-const MUTE_SETTINGS_KEY = 'scrum-monsters-mute-settings';
-
-// Helper to load mute settings from localStorage
-const loadMuteSettings = (): { isMuted: boolean; isBossMusicMuted: boolean } => {
-  try {
-    const stored = localStorage.getItem(MUTE_SETTINGS_KEY);
-    if (stored) {
-      const settings = JSON.parse(stored);
-      return {
-        isMuted: settings.isMuted ?? false,
-        isBossMusicMuted: settings.isBossMusicMuted ?? false
-      };
-    }
-  } catch (error) {
-    console.warn('Failed to load mute settings:', error);
-  }
-  return { isMuted: false, isBossMusicMuted: false };
-};
-
-// Helper to save mute settings to localStorage
-const saveMuteSettings = (isMuted: boolean, isBossMusicMuted: boolean) => {
-  try {
-    localStorage.setItem(MUTE_SETTINGS_KEY, JSON.stringify({ isMuted, isBossMusicMuted }));
-  } catch (error) {
-    console.warn('Failed to save mute settings:', error);
-  }
-};
+// Base volumes (before the master volume is applied)
+const SFX_HIT = 0.3;
+const SFX_BUTTON = 0.5;
+const SFX_EXPLOSION = 0.6;
+const SFX_LEVEL_UP = 0.7;
+const WALK = 0.3;
+const MENU = 0.4;
+const LOBBY = 0.4;
+const BOSS = 0.6;
+const BACKGROUND = 0.3;
 
 // On the dev server every page load starts muted, so music never starts
-// playing in a background tab. Unmuting still works for the rest of that load.
+// playing in a background tab. This is a session-only override: it keeps the
+// effective volume at 0 without overwriting the saved slider value, and the
+// first setMasterVolume (or unmute) clears it.
 // Vitest also runs with DEV=true, so its 'test' mode is excluded.
 const isDevServer = import.meta.env.DEV && import.meta.env.MODE !== 'test';
 
-// Load initial mute settings from localStorage
-const initialMuteSettings = isDevServer
-  ? { isMuted: true, isBossMusicMuted: true }
-  : loadMuteSettings();
+const initialSettings = loadAudioSettings();
+
+// Last non-zero master volume, restored when toggleMute unmutes.
+let lastNonZeroVolume = initialSettings.masterVolume > 0 ? initialSettings.masterVolume : 0.75;
 
 export const useAudio = create<AudioState>((set, get) => ({
   backgroundMusic: null,
@@ -139,8 +133,10 @@ export const useAudio = create<AudioState>((set, get) => ({
   levelUpSound: null,
   musicTracks: [],
   currentTrackIndex: 0,
-  isMuted: initialMuteSettings.isMuted, // Load from localStorage
-  isBossMusicMuted: initialMuteSettings.isBossMusicMuted, // Load from localStorage
+  isMuted: isDevServer || initialSettings.masterVolume === 0,
+  isBossMusicMuted: false, // one mute for all music: old saved flag is ignored
+  masterVolume: initialSettings.masterVolume,
+  devMuteOverride: isDevServer,
   isMenuMusicPlaying: false,
   isBossMusicPlaying: false,
   isYoutubeAudioActive: false,
@@ -163,24 +159,51 @@ export const useAudio = create<AudioState>((set, get) => ({
   setMusicTracks: (tracks) => set({ musicTracks: tracks }),
   setYoutubeUrl: (url) => set({ youtubeUrl: url }),
   
-  toggleMute: () => {
-    const { isMuted, isBossMusicMuted, menuMusic, lobbyMusic, walkingSound, isWalkingSoundPlaying, fadeTimer } = get();
-    const newMutedState = !isMuted;
+  effectiveVolume: () => {
+    const { devMuteOverride, masterVolume } = get();
+    return devMuteOverride ? 0 : masterVolume;
+  },
 
-    // Clear any running fade timer
-    if (fadeTimer) {
-      clearInterval(fadeTimer);
-      set({ fadeTimer: null });
+  setMasterVolume: (v: number) => {
+    const prevEffective = get().effectiveVolume();
+    const volume = scaled(1, v); // clamp (NaN -> default)
+    set({ masterVolume: volume, devMuteOverride: false, isMuted: volume === 0 });
+    if (volume > 0) lastNonZeroVolume = volume;
+    saveAudioSettings({ masterVolume: volume });
+
+    const {
+      menuMusic, lobbyMusic, bossMusic, backgroundMusic, walkingSound,
+      isWalkingSoundPlaying, youtubePlayer, fadeTimer, isBossMusicPlaying, isYoutubeAudioActive,
+    } = get();
+
+    // Apply live to playing audio. Menu and boss music are skipped while a
+    // fade owns them; the fade ticks read the new target themselves.
+    if (!fadeTimer) {
+      if (menuMusic) menuMusic.volume = scaled(MENU, volume);
+      if (bossMusic) bossMusic.volume = scaled(BOSS, volume);
+    }
+    if (lobbyMusic) lobbyMusic.volume = scaled(LOBBY, volume);
+    if (backgroundMusic) backgroundMusic.volume = scaled(BACKGROUND, volume);
+    if (walkingSound) walkingSound.volume = scaled(WALK, volume);
+
+    if (youtubePlayer) {
+      youtubePlayer.setVolume(toYoutubeVolume(volume));
     }
 
-    // Pause or resume the menu music
-    if (menuMusic) {
-      if (newMutedState) {
-        // Muting - pause the audio
+    // Crossing the 0 boundary pauses or resumes, as the old mute toggle did
+    if (prevEffective > 0 && volume === 0) {
+      if (fadeTimer) {
+        clearInterval(fadeTimer);
+        set({ fadeTimer: null });
+      }
+      if (menuMusic) {
         menuMusic.pause();
         set({ isMenuMusicPlaying: false });
-      } else {
-        // Unmuting - resume the audio if it was playing
+      }
+      if (lobbyMusic) lobbyMusic.pause();
+      if (walkingSound && isWalkingSoundPlaying) walkingSound.pause();
+    } else if (prevEffective === 0 && volume > 0) {
+      if (menuMusic) {
         const wasPlaying = !menuMusic.paused || menuMusic.currentTime > 0;
         if (wasPlaying) {
           menuMusic.play().catch(() => {
@@ -189,15 +212,7 @@ export const useAudio = create<AudioState>((set, get) => ({
           set({ isMenuMusicPlaying: true });
         }
       }
-    }
-
-    // Pause or resume the lobby music
-    if (lobbyMusic) {
-      if (newMutedState) {
-        // Muting - pause the lobby music
-        lobbyMusic.pause();
-      } else {
-        // Unmuting - resume the lobby music if it was playing
+      if (lobbyMusic) {
         const wasPlaying = !lobbyMusic.paused || lobbyMusic.currentTime > 0;
         if (wasPlaying) {
           lobbyMusic.play().catch(() => {
@@ -205,39 +220,39 @@ export const useAudio = create<AudioState>((set, get) => ({
           });
         }
       }
-    }
-
-    // Handle walking sound mute state
-    if (walkingSound && isWalkingSoundPlaying) {
-      if (newMutedState) {
-        // Muting - pause the walking sound
-        walkingSound.pause();
-      } else {
-        // Unmuting - resume the walking sound
+      if (walkingSound && isWalkingSoundPlaying) {
         walkingSound.play().catch(() => {
           // Walking sound play prevented - non-critical, silently ignore
         });
       }
+      // Restart boss music if unmuting during a battle
+      const isInBattle = typeof document !== 'undefined' && document.querySelector('[data-game-phase="battle"]');
+      if (bossMusic && !isBossMusicPlaying && !isYoutubeAudioActive && isInBattle) {
+        get().fadeInBossMusic();
+      }
     }
-
-    // Update the muted state
-    set({ isMuted: newMutedState });
-
-    // Persist to localStorage
-    saveMuteSettings(newMutedState, isBossMusicMuted);
   },
-  
+
+  // THE mute for all music and sound (revised D-13): 0 <-> last non-zero volume
+  toggleMute: () => {
+    if (get().effectiveVolume() > 0) {
+      get().setMasterVolume(0);
+    } else {
+      get().setMasterVolume(lastNonZeroVolume);
+    }
+  },
+
   playHit: () => {
-    const { hitSound, isMuted } = get();
+    const { hitSound } = get();
     if (hitSound) {
       // If sound is muted, don't play anything
-      if (isMuted) {
+      if (get().effectiveVolume() === 0) {
         return;
       }
       
       // Clone the sound to allow overlapping playback
       const soundClone = hitSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 0.3;
+      soundClone.volume = scaled(SFX_HIT, get().effectiveVolume());
       soundClone.play().catch(() => {
         // Hit sound play prevented - non-critical, silently ignore
       });
@@ -245,10 +260,10 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
   
   playSuccess: () => {
-    const { successSound, isMuted } = get();
+    const { successSound } = get();
     if (successSound) {
       // If sound is muted, don't play anything
-      if (isMuted) {
+      if (get().effectiveVolume() === 0) {
         return;
       }
       
@@ -260,16 +275,16 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
   
   playButtonSelect: () => {
-    const { buttonSelectSound, isMuted } = get();
+    const { buttonSelectSound } = get();
     if (buttonSelectSound) {
       // If sound is muted, don't play anything
-      if (isMuted) {
+      if (get().effectiveVolume() === 0) {
         return;
       }
       
       // Clone the sound to allow overlapping playback
       const soundClone = buttonSelectSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 0.5;
+      soundClone.volume = scaled(SFX_BUTTON, get().effectiveVolume());
       soundClone.play().catch(() => {
         // Button select sound play prevented - non-critical, silently ignore
       });
@@ -277,16 +292,16 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
 
   playExplosion: () => {
-    const { explosionSound, isMuted } = get();
+    const { explosionSound } = get();
     if (explosionSound) {
       // If sound is muted, don't play anything
-      if (isMuted) {
+      if (get().effectiveVolume() === 0) {
         return;
       }
 
       // Clone the sound to allow overlapping playback
       const soundClone = explosionSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 0.6;
+      soundClone.volume = scaled(SFX_EXPLOSION, get().effectiveVolume());
       soundClone.play().catch(() => {
         // Explosion sound play prevented - non-critical, silently ignore
       });
@@ -294,16 +309,16 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
 
   playLevelUp: () => {
-    const { levelUpSound, isMuted } = get();
+    const { levelUpSound } = get();
     if (levelUpSound) {
       // If sound is muted, don't play anything
-      if (isMuted) {
+      if (get().effectiveVolume() === 0) {
         return;
       }
 
       // Clone the sound to allow overlapping playback
       const soundClone = levelUpSound.cloneNode() as HTMLAudioElement;
-      soundClone.volume = 0.7;
+      soundClone.volume = scaled(SFX_LEVEL_UP, get().effectiveVolume());
       soundClone.play().catch(() => {
         // Level-up sound play prevented - non-critical, silently ignore
       });
@@ -311,10 +326,10 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
 
   startWalkingSound: () => {
-    const { walkingSound, isMuted, isWalkingSoundPlaying } = get();
-    if (walkingSound && !isMuted && !isWalkingSoundPlaying) {
+    const { walkingSound, isWalkingSoundPlaying } = get();
+    if (walkingSound && get().effectiveVolume() > 0 && !isWalkingSoundPlaying) {
       walkingSound.loop = true;
-      walkingSound.volume = 0.3;
+      walkingSound.volume = scaled(WALK, get().effectiveVolume());
       walkingSound.currentTime = 0;
       walkingSound.play().then(() => {
         set({ isWalkingSoundPlaying: true });
@@ -334,10 +349,10 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
   
   playMenuMusic: () => {
-    const { menuMusic, isMuted } = get();
-    if (menuMusic && !isMuted) {
+    const { menuMusic } = get();
+    if (menuMusic && get().effectiveVolume() > 0) {
       menuMusic.loop = true;
-      menuMusic.volume = 0.4;
+      menuMusic.volume = scaled(MENU, get().effectiveVolume());
       menuMusic.play().catch(() => {
         // Menu music play prevented - non-critical, silently ignore
       });
@@ -346,8 +361,8 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
   
   fadeInMenuMusic: () => {
-    const { menuMusic, isMuted, fadeTimer } = get();
-    if (menuMusic && !isMuted) {
+    const { menuMusic, fadeTimer } = get();
+    if (menuMusic && get().effectiveVolume() > 0) {
       // Clear any existing fade timer
       if (fadeTimer) {
         clearInterval(fadeTimer);
@@ -363,9 +378,11 @@ export const useAudio = create<AudioState>((set, get) => ({
         // Fade in over 2 seconds (40 intervals * 50ms = 2000ms)
         // 0.4 target volume / 40 intervals = 0.01 increment per interval
         const fadeInterval = setInterval(() => {
-          if (menuMusic.volume < 0.4) {
-            menuMusic.volume = Math.min(0.4, menuMusic.volume + 0.01);
+          const target = scaled(MENU, get().effectiveVolume());
+          if (menuMusic.volume < target) {
+            menuMusic.volume = Math.min(target, menuMusic.volume + 0.01);
           } else {
+            menuMusic.volume = Math.min(menuMusic.volume, target);
             clearInterval(fadeInterval);
             set({ fadeTimer: null });
           }
@@ -419,7 +436,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
   
   switchToNextTrack: () => {
-    const { musicTracks, currentTrackIndex, isMenuMusicPlaying, isMuted, fadeTimer, isTransitioning } = get();
+    const { musicTracks, currentTrackIndex, isMenuMusicPlaying, fadeTimer, isTransitioning } = get();
     
     if (musicTracks.length === 0 || isTransitioning) return;
     
@@ -436,7 +453,7 @@ export const useAudio = create<AudioState>((set, get) => ({
     }
     
     // If music is playing, fade out current track first
-    if (currentMusic && isMenuMusicPlaying && !isMuted) {
+    if (currentMusic && isMenuMusicPlaying && get().effectiveVolume() > 0) {
       // Clear any existing fade timer
       if (fadeTimer) {
         clearInterval(fadeTimer);
@@ -470,9 +487,11 @@ export const useAudio = create<AudioState>((set, get) => ({
             set({ isMenuMusicPlaying: true });
             
             const fadeInInterval = setInterval(() => {
-              if (nextTrack.audio!.volume < 0.4) {
-                nextTrack.audio!.volume = Math.min(0.4, nextTrack.audio!.volume + 0.02);
+              const target = scaled(MENU, get().effectiveVolume());
+              if (nextTrack.audio!.volume < target) {
+                nextTrack.audio!.volume = Math.min(target, nextTrack.audio!.volume + 0.02);
               } else {
+                nextTrack.audio!.volume = Math.min(nextTrack.audio!.volume, target);
                 clearInterval(fadeInInterval);
                 set({ fadeTimer: null, isTransitioning: false });
               }
@@ -516,7 +535,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
 
   toggleBossMusicMute: () => {
-    const { isMuted, isBossMusicMuted, bossMusic, youtubePlayer, isYoutubeAudioActive, isBossMusicPlaying } = get();
+    const { isBossMusicMuted, bossMusic, youtubePlayer, isYoutubeAudioActive, isBossMusicPlaying } = get();
     const newMutedState = !isBossMusicMuted;
 
     if (isYoutubeAudioActive && youtubePlayer) {
@@ -545,17 +564,15 @@ export const useAudio = create<AudioState>((set, get) => ({
       }
     }
 
+    // Session-only legacy flag (plan 18 removes this button); not persisted
     set({ isBossMusicMuted: newMutedState });
-
-    // Persist to localStorage
-    saveMuteSettings(isMuted, newMutedState);
   },
 
   playBossMusic: () => {
     const { bossMusic, isBossMusicMuted } = get();
-    if (bossMusic && !isBossMusicMuted) {
+    if (bossMusic && !isBossMusicMuted && get().effectiveVolume() > 0) {
       bossMusic.loop = true;
-      bossMusic.volume = 0.6;
+      bossMusic.volume = scaled(BOSS, get().effectiveVolume());
       bossMusic.play().catch(() => {
         // Boss music play prevented - non-critical, silently ignore
       });
@@ -582,7 +599,7 @@ export const useAudio = create<AudioState>((set, get) => ({
       set({ fadeTimer: null });
     }
     
-    if (bossMusic && !isBossMusicMuted) {
+    if (bossMusic && !isBossMusicMuted && get().effectiveVolume() > 0) {
       bossMusic.volume = 0;
       bossMusic.loop = true;
       bossMusic.play().catch(() => {
@@ -596,9 +613,11 @@ export const useAudio = create<AudioState>((set, get) => ({
       // Fade in over 1 second with cleanup tracking
       const fadeInInterval = setInterval(() => {
         const { bossMusic: currentMusic } = get(); // Get fresh reference
-        if (currentMusic && currentMusic.volume < 0.6) {
-          currentMusic.volume = Math.min(currentMusic.volume + 0.05, 0.6);
+        const target = scaled(BOSS, get().effectiveVolume());
+        if (currentMusic && currentMusic.volume < target) {
+          currentMusic.volume = Math.min(currentMusic.volume + 0.05, target);
         } else {
+          if (currentMusic) currentMusic.volume = Math.min(currentMusic.volume, target);
           clearInterval(fadeInInterval);
           set({ fadeTimer: null });
         }
@@ -625,7 +644,7 @@ export const useAudio = create<AudioState>((set, get) => ({
         } else {
           if (currentMusic) {
             currentMusic.pause();
-            currentMusic.volume = 0.6; // Reset volume for next play
+            currentMusic.volume = scaled(BOSS, get().effectiveVolume()); // Reset volume for next play
           }
           set({ isBossMusicPlaying: false, fadeTimer: null });
           clearInterval(fadeOutInterval);
@@ -646,7 +665,7 @@ export const useAudio = create<AudioState>((set, get) => ({
           bossMusic.volume = Math.max(bossMusic.volume - (startVolume / 100), 0);
         } else {
           bossMusic.pause();
-          bossMusic.volume = 0.6; // Reset volume for next play
+          bossMusic.volume = scaled(BOSS, get().effectiveVolume()); // Reset volume for next play
           set({ isBossMusicPlaying: false });
           clearInterval(fadeOutInterval);
         }
@@ -678,7 +697,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   playYoutubeAudio: (videoId: string) => {
     const { youtubePlayer, bossMusic, isBossMusicMuted, isBossMusicPlaying } = get();
     
-    if (isBossMusicMuted) return;
+    if (isBossMusicMuted || get().effectiveVolume() === 0) return;
     
     // Explicitly pause boss music if playing
     if (bossMusic && isBossMusicPlaying) {
@@ -688,15 +707,16 @@ export const useAudio = create<AudioState>((set, get) => ({
 
     if (youtubePlayer && videoId) {
       youtubePlayer.loadVideoById(videoId);
+      youtubePlayer.setVolume(toYoutubeVolume(get().effectiveVolume()));
       set({ isYoutubeAudioActive: true });
     }
   },
 
   playBackgroundMusic: () => {
-    const { backgroundMusic, isMuted } = get();
-    if (backgroundMusic && !isMuted) {
+    const { backgroundMusic } = get();
+    if (backgroundMusic && get().effectiveVolume() > 0) {
       backgroundMusic.loop = true;
-      backgroundMusic.volume = 0.3;
+      backgroundMusic.volume = scaled(BACKGROUND, get().effectiveVolume());
       backgroundMusic.play().catch(() => {
         // Background music play prevented - non-critical, silently ignore
       });
@@ -712,10 +732,10 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
 
   playLobbyMusic: () => {
-    const { lobbyMusic, isMuted } = get();
-    if (lobbyMusic && !isMuted) {
+    const { lobbyMusic } = get();
+    if (lobbyMusic && get().effectiveVolume() > 0) {
       lobbyMusic.loop = true;
-      lobbyMusic.volume = 0.4;
+      lobbyMusic.volume = scaled(LOBBY, get().effectiveVolume());
       lobbyMusic.play().catch(() => {
         // Lobby music play prevented - non-critical, silently ignore
       });
@@ -743,7 +763,7 @@ export const useAudio = create<AudioState>((set, get) => ({
       const currentLobby = document.querySelector('[data-game-phase="battle"]');
       const isInBattle = !!currentLobby;
       
-      if (bossMusic && !isBossMusicMuted && !isBossMusicPlaying && isInBattle) {
+      if (bossMusic && !isBossMusicMuted && get().effectiveVolume() > 0 && !isBossMusicPlaying && isInBattle) {
         bossMusic.play().catch(() => {
           // Boss music play prevented - non-critical, silently ignore
         });
