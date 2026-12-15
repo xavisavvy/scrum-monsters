@@ -20,6 +20,7 @@ import { Server } from 'socket.io';
 import { ScopedEventBus } from './ScopedEventBus';
 import { LobbyEventSequencer, BufferedEvent } from './LobbyEventSequencer';
 import { Lobby, ServerToClientEvents, ActiveEffectSnapshot } from '../../shared/gameEvents';
+import type { LobbySpellSnapshotEntry } from '../../shared/lobbySpells';
 
 /**
  * Phases in which per-player vote values (`currentScore`) are still secret.
@@ -53,6 +54,8 @@ export interface ClientEventEmitterDeps {
   sequencer: LobbyEventSequencer;
   /** D-14: active effects for a lobby; when present, sendFullState follows system:full_state with combat:effects_snapshot. */
   getEffectsSnapshot?: (lobbyId: string) => ActiveEffectSnapshot[];
+  /** S4: buff-relevant lobby spells; sent to a rejoining socket only (never lobby-wide). */
+  getLobbySpellSnapshot?: (lobbyId: string) => LobbySpellSnapshotEntry[];
   /**
    * Per-player session stats for a lobby. When present, sendFullState re-sends
    * stats:session_summary for a lobby already on victory / game_over, so a
@@ -83,6 +86,7 @@ export class ClientEventEmitter {
   private eventBus: ScopedEventBus;
   private sequencer: LobbyEventSequencer;
   private getEffectsSnapshot?: (lobbyId: string) => ActiveEffectSnapshot[];
+  private getLobbySpellSnapshot?: (lobbyId: string) => LobbySpellSnapshotEntry[];
   private getSessionSummaries?: (lobbyId: string) => Record<string, unknown>;
 
   constructor(deps: ClientEventEmitterDeps) {
@@ -90,6 +94,7 @@ export class ClientEventEmitter {
     this.eventBus = deps.eventBus;
     this.sequencer = deps.sequencer;
     this.getEffectsSnapshot = deps.getEffectsSnapshot;
+    this.getLobbySpellSnapshot = deps.getLobbySpellSnapshot;
     this.getSessionSummaries = deps.getSessionSummaries;
 
     this.setupInternalEventListeners();
@@ -641,6 +646,13 @@ export class ClientEventEmitter {
     if (this.getEffectsSnapshot) {
       const effects = this.getEffectsSnapshot(lobbyId);
       this.io.to(socketId ?? lobbyId).emit('combat:effects_snapshot', { effects });
+    }
+
+    // S4: lobby spells go to the rejoining socket only, and only in the lobby phase, so the
+    // client can replay buffs the others already have. An empty list still clears stale state.
+    // Unsequenced, like effects_snapshot. Reads the caller's lobby only (T-55.1-25-02).
+    if (socketId && this.getLobbySpellSnapshot && lobby.gamePhase === 'lobby') {
+      this.io.to(socketId).emit('lobby:spell_snapshot', { entries: this.getLobbySpellSnapshot(lobbyId) });
     }
 
     // The summary is sent once, on the phase change to victory / game_over.

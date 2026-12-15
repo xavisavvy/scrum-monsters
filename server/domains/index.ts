@@ -10,6 +10,7 @@ import { LobbyEventSequencer, createClientEventEmitter, ClientEventEmitter } fro
 import { SessionManager } from './SessionManager';
 import { CombatManager } from './CombatManager';
 import { EffectStore } from './EffectStore';
+import { LobbySpellLog } from './LobbySpellLog';
 import { createDamageInterceptor, wireCombatEffects } from './combatEffects';
 import { ProgressionManager } from './ProgressionManager';
 import { ClassMasteryManager } from './ClassMasteryManager';
@@ -46,6 +47,7 @@ export function initializeClientEventEmitter(io: Server): ClientEventEmitter {
     eventBus,
     sequencer: lobbyEventSequencer,
     getEffectsSnapshot: (lobbyId) => effectStore.snapshot(lobbyId),
+    getLobbySpellSnapshot: (lobbyId) => lobbySpellLog.snapshot(lobbyId),
     getSessionSummaries: (lobbyId) => statsTracker.getAllSessionSummaries(lobbyId),
   });
 
@@ -90,6 +92,8 @@ const classMasteryManager = new ClassMasteryManager({
 // Active buffs, layered shields and boss debuffs. Built before CombatManager: the damage
 // interceptor receives it eagerly.
 const effectStore = new EffectStore({ eventBus });
+// Buff-relevant lobby emotes, replayed to rejoining sockets (S4). Clears itself via eventBus.
+const lobbySpellLog = new LobbySpellLog({ eventBus });
 const combatManager = new CombatManager({
   eventBus,
   // Provide team lookup callback
@@ -380,7 +384,7 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
 wireDomains({ eventBus, abilityManager, comboManager, itemManager, combatManager, statsTracker, sessionManager, estimationManager, effectStore });
 
 // Export instances
-export { eventBus, sessionManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker, estimationManager, effectStore };
+export { eventBus, sessionManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker, estimationManager, effectStore, lobbySpellLog };
 
 // Export player-user ID mapping helpers
 export function registerPlayerUserId(playerId: string, userId: number): void {
@@ -405,6 +409,7 @@ export type { ItemManager, ItemManagerDeps } from './ItemManager';
 export type { StatsTracker, StatsTrackerDeps } from './StatsTracker';
 export type { EstimationManager, EstimationManagerDeps } from './EstimationManager';
 export type { EffectStore, EffectStoreDeps } from './EffectStore';
+export type { LobbySpellLog } from './LobbySpellLog';
 
 // Re-export errors
 export * from '../errors/SessionErrors';
