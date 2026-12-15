@@ -379,7 +379,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
     on('join_lobby', ({ lobbyId, playerName }) => {
       try {
-        const { lobby, player } = sessionManager.joinLobby(lobbyId, playerName);
+        const { lobby, player } = sessionManager.joinLobby(lobbyId, playerName, socket.data.playerId);
 
         // Sync player-lobby mapping to gameState for battle functions
         gameState.syncPlayerToLobby(player.id, lobby);

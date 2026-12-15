@@ -361,11 +361,8 @@ export class SessionManager {
       hasSelectedAvatar: preservedAvatar !== undefined,
     };
 
-    // If becoming host, update lobby.hostId and demote old host
+    // Only reachable when no host record exists at all (D-19)
     if (noActiveHost) {
-      if (currentHost) {
-        currentHost.isHost = false;
-      }
       updatedLobby.hostId = playerId;
     }
 
