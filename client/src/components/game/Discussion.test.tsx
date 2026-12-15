@@ -80,7 +80,7 @@ describe('Discussion host finalize (UAT lead G7J5W0: stuck in discussion)', () =
 
   // Voting timed out: host (QA) voted 3, the Developers player never voted, so
   // there is no consensus and no discussion timer.
-  function renderTimedOutDiscussion(meIsHost: boolean) {
+  function renderTimedOutDiscussion(meIsHost: boolean, coHost = false) {
     const host = { id: 'host', name: 'Host', team: 'qa', avatar: 'paladin', isHost: true, currentScore: 3, hasSubmittedScore: true };
     const dev = { id: 'dev', name: 'Dev', team: 'developers', avatar: 'warrior', isHost: false, hasSubmittedScore: false };
     useGameState.setState({
@@ -89,6 +89,7 @@ describe('Discussion host finalize (UAT lead G7J5W0: stuck in discussion)', () =
         id: 'lobby-1',
         gamePhase: 'discussion',
         hostId: 'host',
+        coHostIds: coHost ? ['dev'] : [],
         players: [host, dev],
         teams: { developers: [dev], qa: [host], spectators: [] },
         currentTicket: { id: 't1', title: 'TICKET-1', description: 'desc' },
@@ -105,6 +106,11 @@ describe('Discussion host finalize (UAT lead G7J5W0: stuck in discussion)', () =
     const finalizeRow = screen.getByText('Finalize with a voted value:').parentElement as HTMLElement;
     fireEvent.click(within(finalizeRow).getByRole('button', { name: '3' }));
     expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { estimate: 3 });
+  });
+
+  it('shows a co-host the finalize buttons', () => {
+    renderTimedOutDiscussion(false, true);
+    expect(screen.getByText('Finalize with a voted value:')).toBeTruthy();
   });
 
   it('does not show finalize buttons to other players', () => {

@@ -52,9 +52,9 @@ const ticket = (i: number, sp: number, dev?: number, qa?: number) => ({
 
 const three = [ticket(1, 5, 5, 3), ticket(2, 3, 3), ticket(3, 8, 8)];
 
-function seed(completed: any[], isHost = true, tickets: any[] = completed) {
+function seed(completed: any[], isHost = true, tickets: any[] = completed, coHost = false) {
   useGameState.setState({
-    currentLobby: { id: 'L1', tickets, completedTickets: completed, gamePhase: 'victory' } as any,
+    currentLobby: { id: 'L1', tickets, completedTickets: completed, gamePhase: 'victory', hostId: isHost ? 'p1' : 'other', coHostIds: coHost ? ['p1'] : [] } as any,
     currentPlayer: { id: 'p1', isHost } as any,
   });
 }
@@ -207,6 +207,12 @@ describe('VictoryScreen actions', () => {
     renderScreen();
     expect(screen.getByRole('button', { name: 'Back to Lobby' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Copy All Results/ })).toBeNull();
+  });
+
+  it('co-host gets Back to Lobby', () => {
+    seed(three, false, three, true);
+    renderScreen();
+    expect(screen.getByRole('button', { name: 'Back to Lobby' })).toBeTruthy();
   });
 
   it('non-host only gets Leave Game, which emits once and disables', () => {

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
+import { useCanPerform } from '@/lib/permissions';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 
 import { RetroButton } from '@/components/ui/retro-button';
@@ -25,6 +26,7 @@ export function PlayerHUD() {
     Array.isArray(s.currentLobby?.completedTickets) ? s.currentLobby.completedTickets.length : 0,
   );
   const ticketCount = useGameState(s => s.currentLobby?.tickets.length ?? 0);
+  const canEndGame = useCanPerform('end_game');
   const emit = useWebSocket(s => s.emit);
   const [showAbandonModal, setShowAbandonModal] = useState(false);
 
@@ -42,8 +44,7 @@ export function PlayerHUD() {
   const hp = combatState?.hp ?? 100;
   const maxHp = combatState?.maxHp ?? 100;
 
-  const isHost = currentPlayer.isHost;
-  const showAbandonButton = isHost && ABANDON_PHASES.has(gamePhase);
+  const showAbandonButton = canEndGame && ABANDON_PHASES.has(gamePhase);
 
   return (
     <div className="player-hud pb-safe" data-hint-target="player-hud">
@@ -118,7 +119,7 @@ export function PlayerHUD() {
             </RetroButton>
           )}
           
-          {isHost && (
+          {canEndGame && (
             <div className="text-xs text-yellow-400">
               HOST
             </div>

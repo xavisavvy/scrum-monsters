@@ -37,7 +37,7 @@ const tickets = [
 
 function setLobby(extra: Record<string, unknown> = {}, isHost = false) {
   useGameState.setState({
-    currentLobby: { id: 'L1', tickets, currentTicket: tickets[1], ...extra } as any,
+    currentLobby: { id: 'L1', hostId: isHost ? 'p1' : 'other', coHostIds: [], tickets, currentTicket: tickets[1], ...extra } as any,
     currentPlayer: { id: 'p1', isHost } as any,
   });
 }
@@ -150,13 +150,20 @@ describe('GameOverScreen action bar', () => {
     expect(mockEmit.mock.calls.filter((c) => c[0] === 'leave_lobby')).toHaveLength(1);
   });
 
+  it('shows host actions to a co-host', () => {
+    setLobby({ coHostIds: ['p1'] }, false);
+    renderScreen();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    expect(within(nav).getByText('Back to Lobby')).toBeTruthy();
+  });
+
   it('swaps buttons when host status flips after mount', () => {
     setLobby({}, false);
     renderScreen();
     const nav = screen.getByRole('navigation', { name: 'Actions' });
     expect(within(nav).getByText('Leave Game')).toBeTruthy();
     act(() => {
-      useGameState.setState({ currentPlayer: { id: 'p1', isHost: true } as any });
+      useGameState.setState({ currentLobby: { ...useGameState.getState().currentLobby, hostId: 'p1' } as any });
     });
     expect(within(nav).getByText('Back to Lobby')).toBeTruthy();
     expect(within(nav).queryByText('Leave Game')).toBeNull();

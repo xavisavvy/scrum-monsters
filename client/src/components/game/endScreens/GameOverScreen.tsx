@@ -3,6 +3,7 @@ import { RetroButton } from '@/components/ui/retro-button';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { useGameState } from '@/lib/stores/useGameState';
+import { useCanPerform } from '@/lib/permissions';
 import { EndScreenShell, type EndScreenSlotProps } from './EndScreenShell';
 import { TicketTitleLink } from './TicketResultRow';
 import { useLeaveGame } from './useLeaveGame';
@@ -13,7 +14,7 @@ import { useLeaveGame } from './useLeaveGame';
  */
 export function GameOverScreen({ art, headline, subhead, report }: EndScreenSlotProps) {
   const currentLobby = useGameState((s) => s.currentLobby);
-  const isHost = useGameState((s) => !!s.currentPlayer?.isHost);
+  const isHost = useCanPerform('end_game');
   const { emit } = useWebSocket();
   const { leave, leaving } = useLeaveGame();
   const { viewportHeight } = useViewport();
