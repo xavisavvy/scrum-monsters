@@ -27,6 +27,7 @@ import type { CombatManager } from './domains/CombatManager.js';
 import type { EstimationManager } from './domains/EstimationManager.js';
 import type { ScopedEventBus } from './events/index.js';
 import { findNextLevelTicket } from './ticketProgression.js';
+import { emitGameError } from './socketErrors.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, {}, {
   playerId?: string;
@@ -137,9 +138,9 @@ export async function handleCreateLobby(
   } catch (error) {
     socketLogger.error({ err: error }, 'Error creating lobby');
     if (error instanceof SessionError) {
-      socket.emit('game_error', { message: (error as Error).message });
+      emitGameError(socket, (error as Error).message, { event: 'create_lobby', reason: 'rejected' });
     } else {
-      socket.emit('game_error', { message: 'Failed to create lobby' });
+      emitGameError(socket, 'Failed to create lobby', { event: 'create_lobby', reason: 'internal' });
     }
   }
 }
@@ -385,20 +386,20 @@ export function handleFinalizeEstimate(
   const playerId = socket.data.playerId;
   const lobbyId = socket.data.lobbyId;
   if (!playerId || !lobbyId) {
-    socket.emit('game_error', { message: 'Not in a lobby' });
+    emitGameError(socket, 'Not in a lobby', { event: 'finalize_estimate', reason: 'not_in_lobby' });
     return;
   }
 
   try {
     const result = deps.estimationManager.hostFinalize(lobbyId, playerId, data.estimate);
     if (!result.ok) {
-      socket.emit('game_error', { message: FINALIZE_REJECTIONS[result.reason] });
+      emitGameError(socket, FINALIZE_REJECTIONS[result.reason], { event: 'finalize_estimate', reason: 'rejected' });
       return;
     }
     socketLogger.info({ lobbyId, estimate: data.estimate }, 'Host finalized estimate');
   } catch (err) {
     socketLogger.error({ err, lobbyId, playerId }, 'finalize_estimate failed');
-    socket.emit('game_error', { message: "Couldn't finalize the estimate. Please try again." });
+    emitGameError(socket, "Couldn't finalize the estimate. Please try again.", { event: 'finalize_estimate', reason: 'internal' });
   }
 }
 
@@ -418,7 +419,7 @@ export function handleReviveStart(
   if (!lobby) return;
   const success = deps.combatManager.startRevival(lobby.id, playerId, data.targetId);
   if (!success) {
-    socket.emit('game_error', { message: 'Cannot start revival' });
+    emitGameError(socket, 'Cannot start revival', { event: 'revive_start', reason: 'rejected' });
   }
 }
 
@@ -458,14 +459,14 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
   const player = lobby.players.find(p => p.id === playerId);
   if (!player?.isHost) {
     socketLogger.debug({ playerId }, 'Player is not host, cannot start battle');
-    socket.emit('game_error', { message: 'Only the host can start the battle' });
+    emitGameError(socket, 'Only the host can start the battle', { event: 'start_battle', reason: 'not_host' });
     return;
   }
 
   // Check if there are tickets
   if (!lobby.tickets || lobby.tickets.length === 0) {
     socketLogger.debug({ lobbyId: lobby.id }, 'No tickets in lobby');
-    socket.emit('game_error', { message: 'Add at least one ticket before starting' });
+    emitGameError(socket, 'Add at least one ticket before starting', { event: 'start_battle', reason: 'rejected' });
     return;
   }
 
@@ -473,7 +474,7 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
   const activeVoters = lobby.players.filter(p => p.team !== 'spectators');
   if (activeVoters.length === 0) {
     socketLogger.debug({ lobbyId: lobby.id }, 'No active voters in lobby');
-    socket.emit('game_error', { message: 'At least one player must be on a voting team' });
+    emitGameError(socket, 'At least one player must be on a voting team', { event: 'start_battle', reason: 'rejected' });
     return;
   }
 
@@ -483,7 +484,7 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
     if ('error' in result) {
       // Send error message to the client
       gameLogger.warn({ error: result.error }, 'Battle start error');
-      socket.emit('game_error', { message: result.error });
+      emitGameError(socket, result.error, { event: 'start_battle', reason: 'rejected' });
     } else {
       const { lobby: updatedLobby } = result;
 
@@ -505,7 +506,7 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
         // No armed round means no voting timeout: do not leave a battle nobody can finish.
         deps.estimationManager.handlePhaseChanged({ lobbyId: updatedLobby.id, newPhase: 'lobby' });
         updatedLobby.gamePhase = 'lobby';
-        socket.emit('game_error', { message: "Couldn't start the battle. Please try again." });
+        emitGameError(socket, "Couldn't start the battle. Please try again.", { event: 'start_battle', reason: 'internal' });
         return;
       }
 
@@ -541,12 +542,12 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
 
     const lobby = deps.sessionManager.getLobby(lobbyId);
     if (!lobby || lobby.hostId !== playerId) {
-      socket.emit('game_error', { message: 'Only host can proceed to next level' });
+      emitGameError(socket, 'Only host can proceed to next level', { event: 'proceed_next_level', reason: 'not_host' });
       return;
     }
 
     if (lobby.gamePhase !== 'next_level') {
-      socket.emit('game_error', { message: 'Can only proceed from next_level phase' });
+      emitGameError(socket, 'Can only proceed from next_level phase', { event: 'proceed_next_level', reason: 'wrong_phase' });
       return;
     }
 
@@ -554,7 +555,7 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
     // First uncompleted ticket (see ticketProgression.ts).
     const nextTicket = findNextLevelTicket(lobby);
     if (!nextTicket) {
-      socket.emit('game_error', { message: 'No more tickets' });
+      emitGameError(socket, 'No more tickets', { event: 'proceed_next_level', reason: 'rejected' });
       return;
     }
 
@@ -578,7 +579,7 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
       // No armed round means no voting timeout: put the lobby back so the host can retry.
       deps.estimationManager.handlePhaseChanged({ lobbyId, newPhase: 'next_level' });
       lobby.gamePhase = 'next_level';
-      socket.emit('game_error', { message: "Couldn't start the next ticket. Please try again." });
+      emitGameError(socket, "Couldn't start the next ticket. Please try again.", { event: 'proceed_next_level', reason: 'internal' });
       return;
     }
 
@@ -599,7 +600,7 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
     }
     gameLogger.info({ lobbyId, ticketId: nextTicket.id }, 'Proceed to next level');
   } catch (error) {
-    socket.emit('game_error', { message: (error as Error).message });
+    emitGameError(socket, (error as Error).message, { event: 'proceed_next_level', reason: 'rejected' });
   }
 }
 
@@ -618,6 +619,6 @@ export function handleForceReveal(socket: AppSocket, deps: EstimationHandlerDeps
 
   const result = deps.estimationManager.forceReveal(playerId);
   if (!result.ok) {
-    socket.emit('game_error', { message: FORCE_REVEAL_REJECTIONS[result.reason] });
+    emitGameError(socket, FORCE_REVEAL_REJECTIONS[result.reason], { event: 'force_reveal', reason: 'rejected' });
   }
 }

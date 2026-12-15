@@ -1,4 +1,5 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { socketLogger } from './logger';
 import { isDevGrantAllowed, handleDevGrantClassXP } from './devClassXPGrant';
 import { makeMockSocket } from './test/makeMockSocket';
 
@@ -27,6 +28,26 @@ describe('isDevGrantAllowed', () => {
 });
 
 describe('handleDevGrantClassXP', () => {
+  const warnSpy = vi.spyOn(socketLogger, 'warn').mockImplementation((() => undefined) as never);
+  beforeEach(() => warnSpy.mockClear());
+  const reasons = () =>
+    warnSpy.mock.calls
+      .map((c) => c[0] as { reason?: string })
+      .filter((o) => o && typeof o === 'object' && 'reason' in o)
+      .map((o) => o.reason);
+
+  it('logs reasons dev_disabled, not_in_lobby and rejected', () => {
+    const a = setup('production');
+    a.run();
+    const b = setup('development');
+    b.run();
+    const c = setup('development', null);
+    c.socket.data.playerId = 'p1';
+    c.socket.data.lobbyId = 'l1';
+    c.run();
+    expect(reasons()).toEqual(['dev_disabled', 'not_in_lobby', 'rejected']);
+  });
+
   it.each(['production', undefined, 'staging'])('refuses when nodeEnv is %s', (env) => {
     const { socket, emitted, grantClassXPToTier, run } = setup(env);
     socket.data.playerId = 'p1';
