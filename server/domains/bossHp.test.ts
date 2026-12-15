@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeBossMaxHp, expectedRoundMsFor, BOSS_HP_TUNING } from './bossHp';
+import { computeBossMaxHp, expectedRoundMsFor, sizeFactor, BOSS_HP_TUNING, CLASS_DPS } from './bossHp';
 
 describe('expectedRoundMsFor', () => {
   it('defaults to 90 s', () => {
@@ -13,18 +13,33 @@ describe('expectedRoundMsFor', () => {
 });
 
 describe('computeBossMaxHp', () => {
-  const base = { voters: 4, expectedRoundMs: 90_000 };
-  it('scales with voters and round length', () => {
+  const base = { classes: ['ranger', 'cleric', 'wizard'] as const, expectedRoundMs: 90_000 };
+  it('scales with round length', () => {
     const hp = computeBossMaxHp(base);
-    expect(Math.abs(computeBossMaxHp({ ...base, voters: 8 }) - hp * 2)).toBeLessThanOrEqual(1);
     expect(Math.abs(computeBossMaxHp({ ...base, expectedRoundMs: 180_000 }) - hp * 2)).toBeLessThanOrEqual(1);
+  });
+  it('is class-aware: a damage class gives a tougher boss than a healer', () => {
+    expect(computeBossMaxHp({ classes: ['sorcerer'], expectedRoundMs: 90_000 })).toBeGreaterThan(
+      computeBossMaxHp({ classes: ['cleric'], expectedRoundMs: 90_000 }),
+    );
+  });
+  it('falls back to the median class for unknown or missing classes', () => {
+    const a = computeBossMaxHp({ classes: [null, undefined], expectedRoundMs: 90_000 });
+    expect(a).toBeGreaterThan(computeBossMaxHp({ classes: ['cleric', 'cleric'], expectedRoundMs: 90_000 }));
+    expect(a).toBeLessThan(computeBossMaxHp({ classes: ['sorcerer', 'sorcerer'], expectedRoundMs: 90_000 }));
   });
   it('normalises the boss multiplier to 5.8', () => {
     const hp = computeBossMaxHp(base);
     expect(computeBossMaxHp({ ...base, bossHpMultiplier: BOSS_HP_TUNING.referenceHpMultiplier })).toBe(hp);
     expect(Math.abs(computeBossMaxHp({ ...base, bossHpMultiplier: 11.6 }) - hp * 2)).toBeLessThanOrEqual(1);
   });
-  it('is at least 1', () => {
-    expect(computeBossMaxHp({ voters: 0, expectedRoundMs: 90_000 })).toBeGreaterThanOrEqual(1);
+  it('is at least 1 with no voters', () => {
+    expect(computeBossMaxHp({ classes: [], expectedRoundMs: 90_000 })).toBeGreaterThanOrEqual(1);
+  });
+  it('sizeFactor grows with party size and is clamped above 8', () => {
+    expect(sizeFactor(8)).toBeGreaterThan(sizeFactor(5));
+    expect(sizeFactor(5)).toBeGreaterThan(sizeFactor(2));
+    expect(sizeFactor(20)).toBe(sizeFactor(8));
+    expect(Object.keys(CLASS_DPS)).toHaveLength(10);
   });
 });

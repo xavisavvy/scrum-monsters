@@ -453,7 +453,7 @@ export class CombatManager {
 
     // D-09: boss HP scales with voters and the expected voting time (no ticket/level scaling)
     const bossMaxHp = computeBossMaxHp({
-      voters: activePlayerCount,
+      classes: activePlayers.map(p => this.getPlayerClass?.(lobbyId, p.id) ?? null),
       expectedRoundMs: opts?.expectedRoundMs ?? expectedRoundMsFor(undefined),
       bossHpMultiplier: getBossBehavior(bossType).hpMultiplier,
     });

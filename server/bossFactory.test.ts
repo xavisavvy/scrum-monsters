@@ -74,7 +74,7 @@ describe('initializeCombatForTicket: one boss-HP model', () => {
     expect(lobby.boss!.maxHealth).toBe(173); // 100 x 1 ticket x sqrt(3)
     initializeCombatForTicket(lobby, 0, combatManager);
     const combatBoss = combatManager.getCombatState(lobby.id)!.boss!;
-    expect(combatBoss.maxHp).toBe(computeBossMaxHp({ voters: 3, expectedRoundMs: expectedRoundMsFor(undefined), bossHpMultiplier: combatBoss.bossType ? BOSS_BEHAVIORS[combatBoss.bossType].hpMultiplier : undefined })); // 3 active voters
+    expect(combatBoss.maxHp).toBe(computeBossMaxHp({ classes: [...lobby.players].filter((p: any) => p.team !== 'spectators').map((p: any) => p.avatarClass), expectedRoundMs: expectedRoundMsFor(undefined), bossHpMultiplier: combatBoss.bossType ? BOSS_BEHAVIORS[combatBoss.bossType].hpMultiplier : undefined })); // 3 active voters
     expect(lobby.boss!.maxHealth).toBe(combatBoss.maxHp);
     expect(lobby.boss!.currentHealth).toBe(combatBoss.hp);
   });

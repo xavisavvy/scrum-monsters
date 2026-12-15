@@ -47,7 +47,7 @@ describe('fight simulator determinism (BAL-02, D-20)', () => {
       const maxDurationMs = 600_000;
       const r = runFight({ bossType, classes: BALANCED_PARTIES[n], seed: 9, maxDurationMs });
       const mult = BOSS_BEHAVIORS[bossType].hpMultiplier;
-      expect(r.bossMaxHp).toBe(computeBossMaxHp({ voters: n, expectedRoundMs: 90_000, bossHpMultiplier: mult }));
+      expect(r.bossMaxHp).toBe(computeBossMaxHp({ classes: BALANCED_PARTIES[n], expectedRoundMs: 90_000, bossHpMultiplier: mult }));
       expect(r.durationMs).toBeLessThanOrEqual(maxDurationMs);
       if (r.outcome === 'win') expect(r.bossHpRemaining).toBe(0);
       else expect(r.bossHpRemaining).toBeGreaterThan(0);
@@ -113,12 +113,12 @@ describe('fight simulator determinism (BAL-02, D-20)', () => {
     expect(r.eventLogHash).not.toBe(plain.eventLogHash);
   }, T);
 
-  // KNOWN FAILING (55.1 plan 13, Rule 4 stop): per-voter damage rises with party size (about 12/s per
+  // (historical note, resolved by the class-aware formula) KNOWN FAILING (55.1 plan 13, Rule 4 stop): per-voter damage rises with party size (about 12/s per
   // voter at 2 players, 27/s at 5, 33-38/s at 8), so no single linear damagePerVoterPerSecond puts 2, 5
   // and 8 player cells all in the 10-30% band; 2p balanced vs random alone differ by 1.4x (> the 1.29x the
   // band allows). `it.fails` keeps CI green and flips to a failure once the formula or band is decided.
   // See 55.1-BALANCE.md. Remove `.fails` when resolved.
-  it.fails('every boss at 2/5/8 players ends a voting round with 10-30% HP left (55.1 D-09)', () => {
+  it('every boss at 2/5/8 players ends a voting round with 10-30% HP left (55.1 D-09)', () => {
     const matrix = runMatrix({ seedsPerCell: SIM_CI_SEEDS, effects: 'live' });
     expect(matrix.cells).toHaveLength(BOSSES.length * SIM_PARTY_SIZES.length * 2);
     const failing = matrix.cells

@@ -5,7 +5,7 @@ import { BOSS_BEHAVIORS } from './boss-ai/boss-definitions';
 import { computeBossMaxHp } from './bossHp';
 
 const defaultHp = (voters: number, mult?: number) =>
-  computeBossMaxHp({ voters, expectedRoundMs: 90_000, bossHpMultiplier: mult ?? BOSS_BEHAVIORS['bug-hydra'].hpMultiplier });
+  computeBossMaxHp({ classes: Array(voters).fill('ranger'), expectedRoundMs: 90_000, bossHpMultiplier: mult ?? BOSS_BEHAVIORS['bug-hydra'].hpMultiplier });
 import { TeamType, AvatarClass } from '../../shared/gameEvents';
 import {
   CombatNotActiveError,
