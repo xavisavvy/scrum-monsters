@@ -1,5 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { resolveTargets, buildAction, applySpellEffects } from './applySpellEffects';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { resolveTargets, buildAction, applySpellEffects, replaySpellLog } from './applySpellEffects';
 
 type AnyFn = (...args: any[]) => any;
 
@@ -253,5 +255,77 @@ describe('applySpellEffects — isLocalCast setFlyHeight divergence', () => {
     // dispatch called at least twice (once per effect)
     const dispatchMock = dispatch as ReturnType<typeof vi.fn>;
     expect(dispatchMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+// ─── replaySpellLog ──────────────────────────────────────────────────────────
+
+describe('replaySpellLog', () => {
+  const players = [
+    { id: 'a', name: 'Aria' },
+    { id: 'b', name: 'Bo' },
+  ] as any;
+  const sets = () => ({ flying: new Set<string>(), invisible: new Set<string>() });
+
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('dispatches PHASE_RESET first, then HASTE for the target', () => {
+    const dispatch = vi.fn();
+    replaySpellLog([{ playerId: 'a', message: 'haste Bo', ageMs: 60000 }], players, dispatch, sets());
+    expect(dispatch.mock.calls[0][0]).toEqual({ type: 'PHASE_RESET' });
+    expect(dispatch.mock.calls[1][0]).toEqual({ type: 'HASTE', targets: ['b'] });
+  });
+
+  it('skips an expired hold and keeps an unexpired one for the remaining time', () => {
+    const d1 = vi.fn();
+    replaySpellLog([{ playerId: 'a', message: 'hold person Bo', ageMs: 6000 }], players, d1, sets());
+    expect(d1.mock.calls.map(c => c[0].type)).toEqual(['PHASE_RESET']);
+
+    const d2 = vi.fn();
+    replaySpellLog([{ playerId: 'a', message: 'hold person Bo', ageMs: 2000 }], players, d2, sets());
+    expect(d2.mock.calls.map(c => c[0].type)).toEqual(['PHASE_RESET', 'HOLD']);
+    vi.advanceTimersByTime(2999);
+    expect(d2).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(1);
+    expect(d2.mock.calls[2][0]).toEqual({ type: 'UNHOLD', targets: ['b'] });
+  });
+
+  it('massacre ends after the remaining time, and not at all when expired', () => {
+    const d1 = vi.fn();
+    replaySpellLog([{ playerId: 'a', message: 'avada kedavra', ageMs: 10000 }], players, d1, sets());
+    expect(d1.mock.calls.map(c => c[0].type)).toEqual(['PHASE_RESET', 'MASSACRE']);
+    vi.advanceTimersByTime(5000);
+    expect(d1.mock.calls[2][0]).toEqual({ type: 'TAVERN_DARK_END' });
+
+    const d2 = vi.fn();
+    replaySpellLog([{ playerId: 'a', message: 'avada kedavra', ageMs: 16000 }], players, d2, sets());
+    expect(d2.mock.calls.map(c => c[0].type)).toEqual(['PHASE_RESET']);
+  });
+
+  it('replays die then revive in order', () => {
+    const dispatch = vi.fn();
+    replaySpellLog([
+      { playerId: 'a', message: 'die Bo', ageMs: 5000 },
+      { playerId: 'a', message: 'revive Bo', ageMs: 4000 },
+    ], players, dispatch, sets());
+    expect(dispatch.mock.calls.map(c => c[0].type)).toEqual(['PHASE_RESET', 'DIE', 'REVIVE']);
+  });
+
+  it('dispatches nothing for visual-only and dragon messages', () => {
+    const dispatch = vi.fn();
+    replaySpellLog([
+      { playerId: 'a', message: 'fire', ageMs: 100 },
+      { playerId: 'a', message: 'dracarys', ageMs: 100 },
+    ], players, dispatch, sets());
+    expect(dispatch.mock.calls.map(c => c[0].type)).toEqual(['PHASE_RESET']);
+  });
+});
+
+describe('Lobby spell snapshot listener (static)', () => {
+  it('registers and removes lobby:spell_snapshot', () => {
+    const src = readFileSync(resolve(__dirname, '../../components/game/Lobby.tsx'), 'utf-8');
+    expect(src).toContain("socket.on('lobby:spell_snapshot'");
+    expect(src).toContain("socket.off('lobby:spell_snapshot'");
   });
 });

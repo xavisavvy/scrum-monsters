@@ -9,7 +9,8 @@
  */
 
 import type { MagicEffectType } from '@/lib/utils/magicWords';
-import { getSpellWords, extractSpellTargets } from '@/lib/utils/magicWords';
+import { getSpellWords, extractSpellTargets, detectMagicWords } from '@/lib/utils/magicWords';
+import { VISUAL_ONLY_EFFECTS, TIMED_EFFECT_DURATIONS_MS, type LobbySpellSnapshotEntry } from '@shared/lobbySpells';
 import type { BuffAction } from '@/lib/reducers/buffReducer';
 import type { Player } from '@/lib/gameTypes';
 
@@ -153,19 +154,25 @@ export function applySpellEffects(
   // Kept in signature for API compatibility; callers manage these directly
   _setMagicEffects: unknown,
   _setEmotes: unknown,
+  // elapsedMs: time since the cast (snapshot replay). Timed effects already over are skipped.
+  options?: { elapsedMs?: number },
 ): void {
-  // Visual-only effects — no buff state change
-  const visualOnlyEffects: MagicEffectType[] = [
-    'fire', 'ice', 'heal', 'lightning', 'magic', 'love',
-    'confetti', 'rage', 'sleep', 'sparkle',
-  ];
+  const elapsedMs = options?.elapsedMs ?? 0;
+  const remainingFor = (effect: MagicEffectType): number | null => {
+    const duration = TIMED_EFFECT_DURATIONS_MS[effect];
+    return duration === undefined ? null : duration - elapsedMs;
+  };
 
   detectedEffects.forEach(effect => {
     // Dragon: fully handled by caller (random victim + external setTimeout)
     if (effect === 'dragon') return;
 
     // Visual-only: no buff dispatch
-    if (visualOnlyEffects.includes(effect)) return;
+    if (VISUAL_ONLY_EFFECTS.includes(effect)) return;
+
+    // Timed effect that already ended: nothing to rebuild
+    const remaining = remainingFor(effect);
+    if (remaining !== null && remaining <= 0) return;
 
     const targets = resolveTargets(effect, message, casterPlayerId, lobbyPlayers);
     const action = buildAction(effect, targets, casterPlayerId, isLocalCast, invisiblePlayersRef, lobbyPlayers);
@@ -176,7 +183,7 @@ export function applySpellEffects(
       targets.forEach(targetId => {
         setTimeout(() => {
           dispatch({ type: 'UNHOLD', targets: [targetId] });
-        }, 5000);
+        }, remaining ?? 0);
       });
     }
 
@@ -184,14 +191,14 @@ export function applySpellEffects(
     if (effect === 'massacre') {
       setTimeout(() => {
         dispatch({ type: 'TAVERN_DARK_END' });
-      }, 15000);
+      }, remaining ?? 0);
     }
 
     // CHAOS: schedule CHAOS_END after 5s
     if (effect === 'chaos') {
       setTimeout(() => {
         dispatch({ type: 'CHAOS_END' });
-      }, 5000);
+      }, remaining ?? 0);
     }
 
     // isLocalCast divergence: local earthbind/dispel resets self fly height.
@@ -210,5 +217,37 @@ export function applySpellEffects(
   // dispatch BREAK_INVISIBILITY as a trailing action (same as original cascade logic).
   if (!detectedEffects.includes('invisibility') && invisiblePlayersRef.has(casterPlayerId)) {
     dispatch({ type: 'BREAK_INVISIBILITY', playerId: casterPlayerId });
+  }
+}
+
+// ─── replaySpellLog ──────────────────────────────────────────────────────────
+
+/**
+ * Rebuild lobby buffs for a rejoining player from the server's spell log.
+ * Resets buff state, then replays each entry in order as a remote cast.
+ * Pure dispatch: no bubbles, sounds or particles, and dragon is never cast.
+ */
+export function replaySpellLog(
+  entries: LobbySpellSnapshotEntry[],
+  lobbyPlayers: Player[],
+  dispatch: (action: BuffAction) => void,
+  sets: { flying: Set<string>; invisible: Set<string> },
+): void {
+  dispatch({ type: 'PHASE_RESET' });
+  for (const entry of entries) {
+    applySpellEffects(
+      detectMagicWords(entry.message),
+      entry.message,
+      entry.playerId,
+      lobbyPlayers,
+      sets.flying,
+      sets.invisible,
+      false,
+      dispatch,
+      () => {},
+      null,
+      null,
+      { elapsedMs: entry.ageMs },
+    );
   }
 }
