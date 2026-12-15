@@ -14,6 +14,7 @@ import { PageMeta } from '@/components/seo/PageMeta';
 import { getGameMeta } from '@/components/seo/metaConfig';
 import { TutorialOverlay } from '@/components/tutorial/TutorialOverlay';
 import { YoutubeAudioPlayer } from '@/components/ui/YoutubeAudioPlayer';
+import { QualityRuntime } from '@/lib/settings/QualityRuntime';
 import {
   BattleTicketArt,
   BattleTicketHeadline,
@@ -458,6 +459,7 @@ export default function GamePage() {
       {renderGamePhase()}
       <TutorialOverlay />
       <YoutubeAudioPlayer />
+      <QualityRuntime />
     </>
   );
 }
