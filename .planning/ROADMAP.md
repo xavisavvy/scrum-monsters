@@ -276,7 +276,7 @@ Plans:
   6. Every `game_error` sent to a client is also logged at warn level with its reason
   7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
   8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
-**Plans:** 18/28 plans executed
+**Plans:** 23/28 plans executed
 **UI hint**: yes
 
 Plans:
@@ -297,11 +297,11 @@ Plans:
 - [x] 55.1-13-PLAN.md — Wave 5: voting-time boss HP formula + simulator voting-round band (D-09)
 - [x] 55.1-14-PLAN.md — Wave 5: co-host domain, handoff, succession, offline tracking (D-15..D-18)
 - [x] 55.1-15-PLAN.md — Wave 5: master volume in the audio store, mute migration, YouTube volume (D-12, D-13)
-- [ ] 55.1-16-PLAN.md — Wave 6: minion heal cap and spectator damage scaling (D-10, D-11)
-- [ ] 55.1-17-PLAN.md — Wave 6: same-name join takeover fix (D-19)
-- [ ] 55.1-18-PLAN.md — Wave 6: Volume and Boss Music in the popover, old mute buttons removed (D-12..D-14)
-- [ ] 55.1-19-PLAN.md — Wave 6: server permission conversion in gameState/estimation/handlers (D-16, D-17)
-- [ ] 55.1-20-PLAN.md — Wave 6: client role sync + role-change toasts (D-15, D-17, D-18)
+- [x] 55.1-16-PLAN.md — Wave 6: minion heal cap and spectator damage scaling (D-10, D-11)
+- [x] 55.1-17-PLAN.md — Wave 6: same-name join takeover fix (D-19)
+- [x] 55.1-18-PLAN.md — Wave 6: Volume and Boss Music in the popover, old mute buttons removed (D-12..D-14)
+- [x] 55.1-19-PLAN.md — Wave 6: server permission conversion in gameState/estimation/handlers (D-16, D-17)
+- [x] 55.1-20-PLAN.md — Wave 6: client role sync + role-change toasts (D-15, D-17, D-18)
 - [x] 55.1-21-PLAN.md — Wave 5: battle and end-screen gates on useCanPerform (D-16, D-17)
 - [ ] 55.1-22-PLAN.md — Wave 7: transfer_host / co-host socket events + websocket.ts checks (D-15..D-17)
 - [ ] 55.1-23-PLAN.md — Wave 8: player actions menu, role badge, discussion roster (D-15, D-16)
@@ -461,7 +461,7 @@ Plans:
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
-| 55.1. Live Playtest Fixes (INSERTED) | 18/28 | In Progress|  |
+| 55.1. Live Playtest Fixes (INSERTED) | 23/28 | In Progress|  |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
