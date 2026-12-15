@@ -4,6 +4,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
+import { SettingsPopover } from '@/components/ui/SettingsPopover';
 import { loadHistory, saveHistory } from '@/lib/utils/musicHistory';
 import { fetchYoutubeTitle, isPlaylistUrl, extractVideoId } from '@/lib/utils/youtubeTitle';
 import type { MusicHistoryItem } from '@/lib/utils/musicHistory';
@@ -196,6 +197,8 @@ export function MusicControls() {
           {isYoutubeAudioActive ? '🎵 Music playing' : 'Music stopped'}
         </span>
       )}
+
+      <SettingsPopover />
     </div>
   );
 }

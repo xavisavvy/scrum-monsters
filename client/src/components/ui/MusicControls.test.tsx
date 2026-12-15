@@ -51,6 +51,10 @@ vi.mock('@/lib/utils/youtubeTitle', async (importOriginal) => {
   };
 });
 
+vi.mock('@/components/ui/SettingsPopover', () => ({
+  SettingsPopover: () => <button>⚙️ Settings</button>,
+}));
+
 // ---------------------------------------------------------------------------
 // Mock UI primitives (simple pass-throughs for RTL)
 // ---------------------------------------------------------------------------
@@ -285,5 +289,13 @@ describe('MusicControls', () => {
       expect(payload.videoId).toBe('');
       expect('playlistId' in payload).toBe(false);
     });
+  });
+});
+
+describe('MusicControls settings trigger', () => {
+  it.each([true, false])('renders the Settings trigger (host=%s)', (host) => {
+    mockIsHost = host;
+    render(<MusicControls />);
+    expect(screen.getByRole('button', { name: '⚙️ Settings' })).toBeTruthy();
   });
 });
