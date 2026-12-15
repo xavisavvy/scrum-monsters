@@ -87,7 +87,8 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 ### Phases
 
 - [x] **Phase 53: Estimation Extraction & Per-Ticket Timeout** - One server-side estimation owner, timeout on every ticket, dead duplicate paths deleted (completed 2026-12-12)
-- [x] **Phase 54: Ability-Effect Consumers & Fight Simulator** - Crit, dodge, cooldown reduction, attack slow and shield stacking become real, tuned with a seeded simulator (completed 2026-12-13)
+- [x] **Phase 54: Ability-Effect Consumers & Fight Simulator** - Crit, dodge, cooldown reduction, attack slow and shield stacking become real, tuned with a seeded simulator
+ (completed 2026-12-13)
 - [x] **Phase 55: Victory & Phase Screens** - Victory, next-level and game-over become shared standalone screens (completed 2026-12-14)
 - [ ] **Phase 55.1: Live Playtest Fixes** (INSERTED) - Fixes from the 2026-12-14 live game: performance on weak machines, WebGL recovery, movement and effects sync, combat balance, volume, host transfer
 - [ ] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat
@@ -275,11 +276,36 @@ Plans:
   6. Every `game_error` sent to a client is also logged at warn level with its reason
   7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
   8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
-**Plans:** 0 plans
+**Plans:** 26 plans
 **UI hint**: yes
 
 Plans:
-- [ ] TBD (run /gsd-plan-phase 55.1 to break down)
+- [ ] 55.1-01-PLAN.md — Wave 1: quality store, GPU probe, FPS sampler, Auto step-down (D-01..D-05)
+- [ ] 55.1-02-PLAN.md — Wave 1: shared canPerform permission helper + client hooks, Lobby.coHostIds (D-16, D-17)
+- [ ] 55.1-03-PLAN.md — Wave 1: context-loss telemetry schema, rate-limited route, gpu_class metric (D-07)
+- [ ] 55.1-04-PLAN.md — Wave 1: throttled-CPU perf harness + BEFORE baseline (D-06)
+- [ ] 55.1-05-PLAN.md — Wave 2: budgeted time-based projectiles + projectile relay throttle (D-02)
+- [ ] 55.1-06-PLAN.md — Wave 2: shared sprite clock, Reduced idle, particle scaling (D-02, D-03)
+- [ ] 55.1-07-PLAN.md — Wave 2: tavern canvas frame cap, second-loss fallback, richer telemetry (D-07)
+- [ ] 55.1-08-PLAN.md — Wave 2: one-loop lobby movement, afterimage and interpolation modules (D-08)
+- [ ] 55.1-09-PLAN.md — Wave 2: Settings popover with Quality and Animations (D-01, D-03, D-14)
+- [ ] 55.1-10-PLAN.md — Wave 3: lobby wiring for interpolated remotes, transform movement, CSS afterimages (D-08)
+- [ ] 55.1-11-PLAN.md — Wave 4: perf AFTER numbers + visual check + deploy decision (checkpoint, D-06)
+- [ ] 55.1-12-PLAN.md — Wave 5: emitGameError helper, warn logs, game_error counter (S6)
+- [ ] 55.1-13-PLAN.md — Wave 5: voting-time boss HP formula + simulator voting-round band (D-09)
+- [ ] 55.1-14-PLAN.md — Wave 5: co-host domain, handoff, succession, offline tracking (D-15..D-18)
+- [ ] 55.1-15-PLAN.md — Wave 5: master volume in the audio store, mute migration, YouTube volume (D-12, D-13)
+- [ ] 55.1-16-PLAN.md — Wave 6: minion heal cap and spectator damage scaling (D-10, D-11)
+- [ ] 55.1-17-PLAN.md — Wave 6: same-name join takeover fix (D-19)
+- [ ] 55.1-18-PLAN.md — Wave 6: Volume and Boss Music in the popover, old mute buttons removed (D-12..D-14)
+- [ ] 55.1-19-PLAN.md — Wave 6: server permission conversion in gameState/estimation/handlers (D-16, D-17)
+- [ ] 55.1-20-PLAN.md — Wave 6: client role sync + role-change toasts (D-15, D-17, D-18)
+- [ ] 55.1-21-PLAN.md — Wave 5: battle and end-screen gates on useCanPerform (D-16, D-17)
+- [ ] 55.1-22-PLAN.md — Wave 7: transfer_host / co-host socket events + websocket.ts checks (D-15..D-17)
+- [ ] 55.1-23-PLAN.md — Wave 8: player actions menu, role badge, discussion roster (D-15, D-16)
+- [ ] 55.1-24-PLAN.md — Wave 9: lobby chips menu, lobby gates, settings dialog, co-host hint (D-15..D-17)
+- [ ] 55.1-25-PLAN.md — Wave 8: shared magicWords, server lobby spell log, rejoin snapshot (S4)
+- [ ] 55.1-26-PLAN.md — Wave 10: client spell replay + closing walkthrough (checkpoint, S4-S8)
 
 ### Phase 56: Game Mode Flag & Profile
 
