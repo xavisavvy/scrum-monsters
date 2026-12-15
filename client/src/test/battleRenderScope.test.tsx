@@ -138,7 +138,8 @@ describe('battle render scope (perf trace F1/F2)', () => {
 
   it('a boss HP update re-renders only the boss view', async () => {
     mount();
-    await screen.findByTestId('boss-hp');
+    // GamePage lazy-loads; under a loaded full-suite run the default 1 s wait was too short.
+    await screen.findByTestId('boss-hp', {}, { timeout: 4000 });
     const before = { ...counts };
     expect(before.score).toBeGreaterThan(0);
     expect(before.hud).toBeGreaterThan(0);
@@ -159,7 +160,7 @@ describe('battle render scope (perf trace F1/F2)', () => {
 
   it('attack animations and the boss slice do not re-render the battle tree', async () => {
     mount();
-    await screen.findByTestId('boss-hp');
+    await screen.findByTestId('boss-hp', {}, { timeout: 4000 });
     const before = { ...counts };
 
     act(() => {
