@@ -3,7 +3,9 @@
 /* Register --hue as a numeric property for smooth interpolation */
 @property --hue {
   syntax: '<number>';
-  inherits: true;
+  /* inherits:false so animating --hue restyles only the glowing elements,
+     not the whole document every frame (55.1-PERF-TRACE F3). */
+  inherits: false;
   initial-value: 300;
 }
 
@@ -15,10 +17,33 @@
   --retro-text: #f5f5f5;
   --retro-text-dim: #b0b0b0;
   --retro-border: #333366;
+  /* Static fallbacks; glowing elements define their own animated copies below. */
+  --retro-glow: hsl(300 100% 60%);
+  --retro-glow-light: hsl(300 100% 85%);
+}
+
+/* Elements that paint with the glow colours own their --hue and
+   --retro-glow, so the hue animation never invalidates the whole tree. */
+.retro-window,
+.retro-text-glow,
+.retro-text-glow-light,
+.retro-button,
+.retro-input,
+.avatar-selection-grid,
+.avatar-card {
   --retro-glow: hsl(var(--hue) 100% 60%);
   --retro-glow-light: hsl(var(--hue) 100% 85%);
-  
-  /* Drive single hue cycle animation at root */
+}
+
+/* Always-visible glow elements cycle continuously; interactive ones only
+   while hovered/focused (their glow is only painted then). */
+.retro-window,
+.retro-text-glow,
+.retro-text-glow-light,
+.retro-button:hover,
+.retro-input:focus,
+.avatar-selection-grid:hover,
+.avatar-card:hover {
   animation: hue-cycle 8s linear infinite;
 }
 
@@ -36,8 +61,15 @@
 
 /* Respect user's motion preferences */
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    animation: none;
+  :root,
+  .retro-window,
+  .retro-text-glow,
+  .retro-text-glow-light,
+  .retro-button,
+  .retro-input,
+  .avatar-selection-grid,
+  .avatar-card {
+    animation: none !important;
     --retro-glow: #ff0080; /* Fixed magenta color */
     --retro-glow-light: #ff80c0; /* Lighter magenta for text */
   }
@@ -61,6 +93,37 @@
       0 0 1px rgba(0, 0, 0, 0.8),
       0 0 4px var(--retro-glow);
   }
+}
+
+/* Animations = Reduced (set on <html> by QualityRuntime; Low forces it):
+   no hue cycle, static glow colours. */
+html[data-animations="reduced"],
+html[data-animations="reduced"] .retro-window,
+html[data-animations="reduced"] .retro-text-glow,
+html[data-animations="reduced"] .retro-text-glow-light,
+html[data-animations="reduced"] .retro-button,
+html[data-animations="reduced"] .retro-input,
+html[data-animations="reduced"] .avatar-selection-grid,
+html[data-animations="reduced"] .avatar-card {
+  animation: none !important;
+  --retro-glow: #ff0080;
+  --retro-glow-light: #ff80c0;
+}
+
+html[data-animations="reduced"] .retro-text-glow {
+  text-shadow:
+    -1px -1px 0 #000000,
+    1px -1px 0 #000000,
+    -1px 1px 0 #000000,
+    1px 1px 0 #000000,
+    0 0 8px var(--retro-glow),
+    0 0 16px var(--retro-glow);
+}
+
+html[data-animations="reduced"] .retro-text-glow-light {
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 0.8),
+    0 0 4px var(--retro-glow);
 }
 
 /* High contrast mode support for accessibility */
