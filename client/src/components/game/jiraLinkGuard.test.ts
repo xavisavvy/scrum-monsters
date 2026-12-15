@@ -7,8 +7,8 @@ import { join } from 'node:path';
 describe('legacy Jira links are guarded', () => {
   it.each(['Discussion.tsx', 'Lobby.tsx', 'ScoreSubmission.tsx'])('%s', file => {
     const src = readFileSync(join(__dirname, file), 'utf8');
-    const hrefs = src.match(/href=\{`\$\{currentLobby\.jiraSettings\.baseUrl\}/g) ?? [];
-    const guards = src.match(/isSafeJiraBaseUrl\(currentLobby\.jiraSettings\?\.baseUrl\)/g) ?? [];
+    const hrefs = src.match(/href=\{`\$\{(?:currentLobby\.jiraSettings\.baseUrl|jiraBaseUrl)\}/g) ?? [];
+    const guards = src.match(/isSafeJiraBaseUrl\((?:currentLobby\.jiraSettings\?\.baseUrl|jiraBaseUrl)\)/g) ?? [];
     expect(hrefs.length).toBeGreaterThan(0);
     expect(guards.length).toBe(hrefs.length);
     expect(src).not.toMatch(/\{currentLobby\.jiraSettings\?\.baseUrl \? \(/);

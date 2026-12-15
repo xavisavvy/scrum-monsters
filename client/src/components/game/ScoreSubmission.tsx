@@ -15,21 +15,30 @@ const unselectedGlow = { scale: 1, boxShadow: '0 0 0px rgba(0, 0, 0, 0)' };
 export function ScoreSubmission() {
   const [selectedScore, setSelectedScore] = useState<number | string | '?' | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
-  const { emit } = useWebSocket();
-  const { currentLobby, currentPlayer } = useGameState();
+  const emit = useWebSocket(s => s.emit);
+  // Narrow selectors: a boss HP update replaces currentLobby but keeps these
+  // slices referentially equal, so this panel does not re-render on it.
+  const estimationSettings = useGameState(s => s.currentLobby?.estimationSettings);
+  const currentTicket = useGameState(s => s.currentLobby?.currentTicket);
+  const players = useGameState(s => s.currentLobby?.players);
+  const jiraBaseUrl = useGameState(s => s.currentLobby?.jiraSettings?.baseUrl);
+  const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
+  const hasPlayer = useGameState(s => s.currentPlayer !== null);
+  const playerTeam = useGameState(s => s.currentPlayer?.team);
+  const playerIsHost = useGameState(s => s.currentPlayer?.isHost);
+  const playerHasSubmitted = useGameState(s => s.currentPlayer?.hasSubmittedScore);
   const prefersReducedMotion = useReducedMotion();
 
-  const estimationSettings = currentLobby?.estimationSettings;
 
   // Reset local hasSubmitted state when server state changes
   useEffect(() => {
-    if (currentPlayer && !currentPlayer.hasSubmittedScore) {
+    if (hasPlayer && !playerHasSubmitted) {
       setHasSubmitted(false);
       setSelectedScore(null);
     }
     // Only re-run when the submission flag flips, not on every currentPlayer change.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPlayer?.hasSubmittedScore]);
+  }, [playerHasSubmitted]);
 
   const handleScoreSubmit = () => {
     if (selectedScore === null) return;
@@ -46,19 +55,18 @@ export function ScoreSubmission() {
     });
   };
 
-  const currentTicket = currentLobby?.currentTicket;
   // Count submitted scores by team
-  const devPlayers = currentLobby?.players.filter(p => p.team === 'developers') || [];
-  const qaPlayers = currentLobby?.players.filter(p => p.team === 'qa') || [];
+  const devPlayers = players?.filter(p => p.team === 'developers') || [];
+  const qaPlayers = players?.filter(p => p.team === 'qa') || [];
   const devSubmitted = devPlayers.filter(p => p.hasSubmittedScore).length;
   const qaSubmitted = qaPlayers.filter(p => p.hasSubmittedScore).length;
   
-  const submittedCount = currentLobby?.players.filter(p => 
+  const submittedCount = players?.filter(p => 
     p.team !== 'spectators' && p.hasSubmittedScore
   ).length || 0;
-  const totalPlayers = currentLobby?.players.filter(p => p.team !== 'spectators').length || 0;
+  const totalPlayers = players?.filter(p => p.team !== 'spectators').length || 0;
 
-  if (!currentTicket || !currentPlayer) return null;
+  if (!currentTicket || !hasPlayer) return null;
 
   return (
     <div className="space-y-6">
@@ -66,9 +74,9 @@ export function ScoreSubmission() {
       <RetroCard title="Current Objective">
         <div className="space-y-2">
           <h3 className="text-lg font-bold text-yellow-400">
-            {isSafeJiraBaseUrl(currentLobby.jiraSettings?.baseUrl) ? (
+            {isSafeJiraBaseUrl(jiraBaseUrl) ? (
               <a
-                href={`${currentLobby.jiraSettings.baseUrl}${currentTicket.title}`}
+                href={`${jiraBaseUrl}${currentTicket.title}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="text-yellow-400 hover:text-yellow-300 hover:underline"
@@ -86,7 +94,7 @@ export function ScoreSubmission() {
       </RetroCard>
 
       {/* Spectator Message */}
-      {currentPlayer.team === 'spectators' && (
+      {playerTeam === 'spectators' && (
         <RetroCard title="Spectator View">
           <div className="text-center space-y-4">
             <div className="text-yellow-400 text-lg font-bold">
@@ -103,7 +111,7 @@ export function ScoreSubmission() {
       )}
 
       {/* Score Selection - Only for developers and QA */}
-      {(currentPlayer.team === 'developers' || currentPlayer.team === 'qa') && !hasSubmitted && (
+      {(playerTeam === 'developers' || playerTeam === 'qa') && !hasSubmitted && (
         <RetroCard title="Submit Your Estimate">
           <div className="space-y-4">
             <p className="text-center text-sm">
@@ -159,7 +167,7 @@ export function ScoreSubmission() {
       )}
 
       {/* Submitted Score Status - Only for developers and QA */}
-      {(currentPlayer.team === 'developers' || currentPlayer.team === 'qa') && hasSubmitted && (
+      {(playerTeam === 'developers' || playerTeam === 'qa') && hasSubmitted && (
         <RetroCard title="Estimate Submitted">
           <div className="text-center space-y-4">
             <div className="text-2xl">✅</div>
@@ -224,14 +232,14 @@ export function ScoreSubmission() {
             )}
           </div>
 
-          {(currentPlayer.team === 'developers' || currentPlayer.team === 'qa') && hasSubmitted && (
+          {(playerTeam === 'developers' || playerTeam === 'qa') && hasSubmitted && (
             <p className="text-center text-green-400 text-sm">
               ✓ Your estimate has been submitted!
             </p>
           )}
 
           {/* Host Force Reveal Button */}
-          {currentPlayer?.isHost && submittedCount > 0 && currentLobby?.gamePhase === 'battle' && (
+          {playerIsHost && submittedCount > 0 && gamePhase === 'battle' && (
             <div className="text-center mt-4 pt-4 border-t border-gray-600">
               <RetroButton
                 onClick={() => emit('force_reveal')}

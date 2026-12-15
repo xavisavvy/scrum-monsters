@@ -2,23 +2,25 @@ import React, { useState, useEffect } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 
 export function TimerDisplay() {
-  const { currentLobby } = useGameState();
+  const currentTimer = useGameState(s => s.currentLobby?.currentTimer);
+  const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
+  const timerEnabled = useGameState(s => s.currentLobby?.timerSettings?.enabled);
   const [remainingTime, setRemainingTime] = useState<number | null>(null);
   
   useEffect(() => {
-    if (!currentLobby?.currentTimer?.isActive || currentLobby.gamePhase !== 'battle') {
+    if (!currentTimer?.isActive || gamePhase !== 'battle') {
       setRemainingTime(null);
       return;
     }
     
     const updateTimer = () => {
-      if (!currentLobby?.currentTimer) {
+      if (!currentTimer) {
         setRemainingTime(null);
         return;
       }
       
-      const elapsed = Date.now() - currentLobby.currentTimer.startedAt;
-      const remaining = currentLobby.currentTimer.durationMs - elapsed;
+      const elapsed = Date.now() - currentTimer.startedAt;
+      const remaining = currentTimer.durationMs - elapsed;
       setRemainingTime(Math.max(0, remaining));
     };
     
@@ -29,9 +31,9 @@ export function TimerDisplay() {
     const interval = setInterval(updateTimer, 1000);
     
     return () => clearInterval(interval);
-  }, [currentLobby?.currentTimer, currentLobby?.gamePhase]);
+  }, [currentTimer, gamePhase]);
   
-  if (!currentLobby?.timerSettings?.enabled || currentLobby?.gamePhase !== 'battle' || remainingTime === null) {
+  if (!timerEnabled || gamePhase !== 'battle' || remainingTime === null) {
     return null;
   }
   

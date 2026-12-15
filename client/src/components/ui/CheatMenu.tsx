@@ -10,16 +10,26 @@ interface CheatMenuProps {
   onClose: () => void;
 }
 
+/**
+ * Outer gate: reads only `isOpen`, so while the menu is closed it subscribes to
+ * no store at all and never re-renders on game events (perf trace F1).
+ */
 export function CheatMenu({ isOpen, onClose }: CheatMenuProps) {
-  const { playButtonSelect } = useAudio();
-  const { currentLobby, setError, currentPlayer } = useGameState();
-  const { emit } = useWebSocket();
-
   if (!isOpen) return null;
+  return <CheatMenuBody onClose={onClose} />;
+}
+
+function CheatMenuBody({ onClose }: { onClose: () => void }) {
+  const playButtonSelect = useAudio(s => s.playButtonSelect);
+  // Lobby, player and the setters are read at click time, so the body needs no
+  // store subscription of its own.
+  const setError = (message: string | null) => useGameState.getState().setError(message);
 
   const handleCheatAction = (cheatName: string, action: () => void) => {
     playButtonSelect();
     action();
+    const { currentLobby, currentPlayer } = useGameState.getState();
+    const { emit } = useWebSocket.getState();
     
     // Tattle-tell emote when using cheat (if in lobby or battle)
     if (currentLobby && currentPlayer && (currentLobby.gamePhase === 'lobby' || currentLobby.gamePhase === 'battle')) {

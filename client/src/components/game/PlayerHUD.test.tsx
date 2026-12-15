@@ -5,7 +5,10 @@ import { PlayerHUD } from './PlayerHUD';
 
 const mockEmit = vi.fn();
 vi.mock('@/lib/stores/useWebSocket', () => ({
-  useWebSocket: () => ({ emit: mockEmit }),
+  useWebSocket: (selector?: (s: unknown) => unknown) => {
+    const state = { emit: mockEmit };
+    return selector ? selector(state) : state;
+  },
 }));
 vi.mock('@/components/tutorial/HelpMenu', () => ({ HelpMenu: () => null }));
 vi.mock('./XPBar', () => ({ XPBar: () => null }));

@@ -19,24 +19,29 @@ const mockSocketEmit = vi.fn();
 // ---------------------------------------------------------------------------
 
 vi.mock('@/lib/stores/useGameState', () => ({
-  useGameState: () => ({
-    currentPlayer: { id: mockHostId, isHost: mockIsHost, name: 'Player' },
-  }),
+  useGameState: (selector?: (s: unknown) => unknown) => {
+    const state = { currentPlayer: { id: mockHostId, isHost: mockIsHost, name: 'Player' } };
+    return selector ? selector(state) : state;
+  },
 }));
 
 vi.mock('@/lib/stores/useAudio', () => ({
-  useAudio: () => ({
-    isBossMusicMuted: false,
-    isYoutubeAudioActive: mockIsYoutubeAudioActive,
-    youtubeUrl: '',
-    toggleBossMusicMute: mockToggleBossMusicMute,
-  }),
+  useAudio: (selector?: (s: unknown) => unknown) => {
+    const state = {
+      isBossMusicMuted: false,
+      isYoutubeAudioActive: mockIsYoutubeAudioActive,
+      youtubeUrl: '',
+      toggleBossMusicMute: mockToggleBossMusicMute,
+    };
+    return selector ? selector(state) : state;
+  },
 }));
 
 vi.mock('@/lib/stores/useWebSocket', () => ({
-  useWebSocket: () => ({
-    socket: { emit: mockSocketEmit },
-  }),
+  useWebSocket: (selector?: (s: unknown) => unknown) => {
+    const state = { socket: { emit: mockSocketEmit } };
+    return selector ? selector(state) : state;
+  },
 }));
 
 // ---------------------------------------------------------------------------

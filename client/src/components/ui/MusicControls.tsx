@@ -10,16 +10,13 @@ import { fetchYoutubeTitle, isPlaylistUrl, extractVideoId } from '@/lib/utils/yo
 import type { MusicHistoryItem } from '@/lib/utils/musicHistory';
 
 export function MusicControls() {
-  const {
-    isBossMusicMuted,
-    isYoutubeAudioActive,
-    toggleBossMusicMute,
-  } = useAudio();
-  const { currentPlayer } = useGameState();
-  const { socket } = useWebSocket();
+  const isBossMusicMuted = useAudio(s => s.isBossMusicMuted);
+  const isYoutubeAudioActive = useAudio(s => s.isYoutubeAudioActive);
+  const toggleBossMusicMute = useAudio(s => s.toggleBossMusicMute);
+  const socket = useWebSocket(s => s.socket);
 
-  const isHost = currentPlayer?.isHost;
-  const hostId = currentPlayer?.id;
+  const isHost = useGameState(s => s.currentPlayer?.isHost);
+  const hostId = useGameState(s => s.currentPlayer?.id);
 
   const [showSettings, setShowSettings] = useState(false);
   const [tempUrl, setTempUrl] = useState('');

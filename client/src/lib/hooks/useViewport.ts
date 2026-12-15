@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 
 // Fixed 16:9 world dimensions - this creates consistent gameplay across all devices
@@ -41,7 +41,10 @@ export interface ViewportState {
 }
 
 export function useViewport(): ViewportState {
-  const { currentPlayer, currentLobby } = useGameState();
+  // Narrow selectors: only the current player's own position drives the camera.
+  const playerId = useGameState(s => s.currentPlayer?.id);
+  const playerPosX = useGameState(s => (s.currentPlayer ? s.currentLobby?.playerPositions?.[s.currentPlayer.id]?.x : undefined));
+  const playerPosY = useGameState(s => (s.currentPlayer ? s.currentLobby?.playerPositions?.[s.currentPlayer.id]?.y : undefined));
   const [viewportDimensions, setViewportDimensions] = useState<ViewportDimensions>({
     width: window.innerWidth,
     height: window.innerHeight,
@@ -69,38 +72,55 @@ export function useViewport(): ViewportState {
     viewportDimensions.height / WORLD_HEIGHT
   );
 
-  // Smooth camera movement with easing
-  useEffect(() => {
+  // Smooth camera movement with easing. The rAF loop only runs while the camera is
+  // still easing toward its target: it stops once the camera is within 0.5 px and
+  // setCameraTarget restarts it (perf trace F5).
+  const cameraRef = useRef<ViewportPosition>(cameraPosition);
+  const animatingRef = useRef(false);
+  const mountedRef = useRef(true);
+
+  const startCameraLoop = useCallback(() => {
+    if (animatingRef.current || !mountedRef.current) return;
+    animatingRef.current = true;
     const animate = () => {
-      setCameraPosition(current => {
-        const target = targetCameraPosition.current;
-        const easeAmount = 0.08; // Lower = smoother, higher = snappier
-        
-        const deltaX = target.x - current.x;
-        const deltaY = target.y - current.y;
-        
-        // If we're close enough, snap to target to prevent jittering
-        if (Math.abs(deltaX) < 1 && Math.abs(deltaY) < 1) {
-          return target;
+      animationFrameRef.current = undefined;
+      const current = cameraRef.current;
+      const target = targetCameraPosition.current;
+      const easeAmount = 0.08; // Lower = smoother, higher = snappier
+
+      const deltaX = target.x - current.x;
+      const deltaY = target.y - current.y;
+
+      // Close enough: snap to the target and stop the loop.
+      if (Math.abs(deltaX) < 0.5 && Math.abs(deltaY) < 0.5) {
+        animatingRef.current = false;
+        if (current.x !== target.x || current.y !== target.y) {
+          cameraRef.current = target;
+          setCameraPosition(target);
         }
-        
-        return {
-          x: current.x + deltaX * easeAmount,
-          y: current.y + deltaY * easeAmount,
-        };
-      });
-      
+        return;
+      }
+
+      const next = { x: current.x + deltaX * easeAmount, y: current.y + deltaY * easeAmount };
+      cameraRef.current = next;
+      setCameraPosition(next);
       animationFrameRef.current = requestAnimationFrame(animate);
     };
-    
     animationFrameRef.current = requestAnimationFrame(animate);
-    
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    startCameraLoop();
     return () => {
+      mountedRef.current = false;
+      animatingRef.current = false;
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
+        animationFrameRef.current = undefined;
       }
     };
-  }, []);
+  }, [startCameraLoop]);
 
   // Convert world coordinates to screen coordinates
   const worldToScreen = useCallback((worldX: number, worldY: number) => {
@@ -135,22 +155,22 @@ export function useViewport(): ViewportState {
     );
     
     targetCameraPosition.current = { x: clampedX, y: clampedY };
-  }, [scale, viewportDimensions]);
+    startCameraLoop();
+  }, [scale, viewportDimensions, startCameraLoop]);
 
   // Follow current player's position
   useEffect(() => {
-    if (currentPlayer && currentLobby?.playerPositions) {
-      const playerPos = currentLobby.playerPositions[currentPlayer.id];
-      if (playerPos) {
-        // Convert player position from percentage to world coordinates (Site 5 — percentToWorld, no clamp)
-        const { x: worldX, y: worldY } = percentToWorld(playerPos.x, playerPos.y, WORLD_WIDTH, WORLD_HEIGHT);
+    if (playerId && playerPosX !== undefined && playerPosY !== undefined) {
+      // Convert player position from percentage to world coordinates (Site 5 — percentToWorld, no clamp)
+      const { x: worldX, y: worldY } = percentToWorld(playerPosX, playerPosY, WORLD_WIDTH, WORLD_HEIGHT);
 
-        setCameraTarget(worldX, worldY);
-      }
+      setCameraTarget(worldX, worldY);
     }
-  }, [currentPlayer, currentLobby?.playerPositions, setCameraTarget]);
+  }, [playerId, playerPosX, playerPosY, setCameraTarget]);
 
-  return {
+  // Memoised so consumers' effects (socket listeners, key handlers, intervals) are
+  // not rebuilt on renders where nothing in the viewport changed.
+  return useMemo(() => ({
     worldWidth: WORLD_WIDTH,
     worldHeight: WORLD_HEIGHT,
     viewportWidth: viewportDimensions.width,
@@ -161,7 +181,7 @@ export function useViewport(): ViewportState {
     worldToScreen,
     screenToWorld,
     setCameraTarget,
-  };
+  }), [viewportDimensions, cameraPosition, scale, worldToScreen, screenToWorld, setCameraTarget]);
 }
 
 /**

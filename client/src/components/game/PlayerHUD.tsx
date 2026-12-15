@@ -14,8 +14,18 @@ import { HelpMenu } from '@/components/tutorial/HelpMenu';
 const ABANDON_PHASES = new Set(['battle', 'scoring', 'reveal', 'discussion']);
 
 export function PlayerHUD() {
-  const { currentLobby, currentPlayer } = useGameState();
-  const { emit } = useWebSocket();
+  // Narrow selectors: the HUD must not re-render on boss HP / animation updates.
+  const currentPlayer = useGameState(s => s.currentPlayer);
+  const hasLobby = useGameState(s => s.currentLobby !== null);
+  const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
+  const combatState = useGameState(s =>
+    s.currentPlayer?.id ? s.currentLobby?.playerCombatStates?.[s.currentPlayer.id] : undefined,
+  );
+  const completedCount = useGameState(s =>
+    Array.isArray(s.currentLobby?.completedTickets) ? s.currentLobby.completedTickets.length : 0,
+  );
+  const ticketCount = useGameState(s => s.currentLobby?.tickets.length ?? 0);
+  const emit = useWebSocket(s => s.emit);
   const [showAbandonModal, setShowAbandonModal] = useState(false);
 
   const handleAbandonQuest = () => {
@@ -26,17 +36,14 @@ export function PlayerHUD() {
     emit('abandon_quest');
   };
 
-  if (!currentLobby || !currentPlayer) return null;
+  if (!hasLobby || !currentPlayer || !gamePhase) return null;
 
   // Phase 42-01 (FIX-04): expose player HP bar in HUD during battle.
-  const combatState = currentPlayer.id
-    ? currentLobby.playerCombatStates?.[currentPlayer.id]
-    : null;
   const hp = combatState?.hp ?? 100;
   const maxHp = combatState?.maxHp ?? 100;
 
   const isHost = currentPlayer.isHost;
-  const showAbandonButton = isHost && ABANDON_PHASES.has(currentLobby.gamePhase);
+  const showAbandonButton = isHost && ABANDON_PHASES.has(gamePhase);
 
   return (
     <div className="player-hud pb-safe" data-hint-target="player-hud">
@@ -76,12 +83,12 @@ export function PlayerHUD() {
             <div className="text-sm text-gray-400">
               {AVATAR_CLASSES[currentPlayer.avatar]?.name} • {currentPlayer.team}
             </div>
-            {currentLobby.gamePhase !== 'lobby' && currentLobby.gamePhase !== 'avatar_selection' && (
+            {gamePhase !== 'lobby' && gamePhase !== 'avatar_selection' && (
               <div className="mt-1">
                 <XPBar />
               </div>
             )}
-            {currentLobby.gamePhase === 'battle' && combatState && (
+            {gamePhase === 'battle' && combatState && (
               <div className="mt-1 w-48">
                 <HealthBar value={hp} max={maxHp} size="sm" showValue label="Player HP" />
               </div>
@@ -93,7 +100,7 @@ export function PlayerHUD() {
         <div className="text-center">
           <div className="text-sm text-gray-400">Battle Progress</div>
           <div className="font-bold">
-            {Array.isArray(currentLobby.completedTickets) ? currentLobby.completedTickets.length : 0} / {currentLobby.tickets.length} Objectives
+            {completedCount} / {ticketCount} Objectives
           </div>
         </div>
 
