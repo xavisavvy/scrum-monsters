@@ -800,6 +800,7 @@ describe('ClientEventEmitter', () => {
         lobbyId: 'TEST',
         oldHostId: 'p1',
         newHostId: 'p2',
+        newHostName: 'Bob',
       });
       eventBus.emit('session:phase_changed', {
         lobbyId: 'TEST',
@@ -808,6 +809,39 @@ describe('ClientEventEmitter', () => {
       });
 
       expect(emittedEvents.map((e) => e.event)).toEqual(sessionEvents);
+    });
+
+    it('bridges session:host_changed with newHostName', () => {
+      eventBus.emit('session:host_changed', {
+        lobbyId: 'L1', oldHostId: 'a', newHostId: 'b', newHostName: 'Bob',
+      });
+      expect(emittedEvents[0]).toMatchObject({
+        room: 'L1',
+        event: 'session:host_changed',
+        data: { oldHostId: 'a', newHostId: 'b', newHostName: 'Bob', seq: expect.any(Number), timestamp: expect.any(Number) },
+      });
+    });
+
+    it('bridges session:co_hosts_changed', () => {
+      eventBus.emit('session:co_hosts_changed', {
+        lobbyId: 'L1', coHostIds: ['c1'], changedPlayerId: 'c1', added: true,
+      });
+      expect(emittedEvents[0]).toMatchObject({
+        room: 'L1',
+        event: 'session:co_hosts_changed',
+        data: { coHostIds: ['c1'], changedPlayerId: 'c1', added: true, seq: expect.any(Number), timestamp: expect.any(Number) },
+      });
+    });
+
+    it('bridges session:player_connection_changed', () => {
+      eventBus.emit('session:player_connection_changed', {
+        lobbyId: 'L1', playerId: 'p1', connected: false,
+      });
+      expect(emittedEvents[0]).toMatchObject({
+        room: 'L1',
+        event: 'session:player_connection_changed',
+        data: { playerId: 'p1', connected: false, seq: expect.any(Number), timestamp: expect.any(Number) },
+      });
     });
 
     it('bridges estimation events', () => {

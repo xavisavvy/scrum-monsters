@@ -85,6 +85,22 @@ export interface SessionHostChangedPayload {
   lobbyId: string;
   oldHostId: string;
   newHostId: string;
+  newHostName: string;
+}
+
+/** Emitted when a co-host is added or removed (D-16) */
+export interface SessionCoHostsChangedPayload {
+  lobbyId: string;
+  coHostIds: string[];
+  changedPlayerId: string;
+  added: boolean;
+}
+
+/** Emitted when a player drops into or returns from their reconnect grace window */
+export interface SessionPlayerConnectionChangedPayload {
+  lobbyId: string;
+  playerId: string;
+  connected: boolean;
 }
 
 /** Emitted when deferred host transfer completes (grace period expiry path) */
@@ -456,6 +472,8 @@ export interface DomainEventMap {
   'session:player_disconnected': SessionPlayerDisconnectedPayload;
   'session:host_changed': SessionHostChangedPayload;
   'session:host_transferred': SessionHostTransferredPayload;
+  'session:co_hosts_changed': SessionCoHostsChangedPayload;
+  'session:player_connection_changed': SessionPlayerConnectionChangedPayload;
   'session:phase_changed': SessionPhaseChangedPayload;
   'session:lobby_destroyed': SessionLobbyDestroyedPayload;
   'session:team_changed': SessionTeamChangedPayload;

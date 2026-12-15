@@ -122,6 +122,22 @@ export class ClientEventEmitter {
       this.emitToLobby(payload.lobbyId, 'session:host_changed', {
         oldHostId: payload.oldHostId,
         newHostId: payload.newHostId,
+        newHostName: payload.newHostName,
+      });
+    });
+
+    this.eventBus.on('session:co_hosts_changed', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'session:co_hosts_changed', {
+        coHostIds: payload.coHostIds,
+        changedPlayerId: payload.changedPlayerId,
+        added: payload.added,
+      });
+    });
+
+    this.eventBus.on('session:player_connection_changed', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'session:player_connection_changed', {
+        playerId: payload.playerId,
+        connected: payload.connected,
       });
     });
 
@@ -677,6 +693,8 @@ const _BRIDGE_COVERAGE = {
   'session:player_left': true,
   'session:host_changed': true,
   'host_transferred': true,
+  'session:co_hosts_changed': true,
+  'session:player_connection_changed': true,
   'session:phase_changed': true,
   'session:team_changed': true,
   'estimation:vote_cast': true,
