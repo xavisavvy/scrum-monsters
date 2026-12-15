@@ -337,6 +337,7 @@ describe('SessionManager - Lobby Lifecycle', () => {
         lobbyId: lobby.id,
         oldHostId: hostId,
         newHostId: player2Id,
+        newHostName: expect.any(String),
       });
     });
 
@@ -968,6 +969,7 @@ describe('SessionManager - Host Transfer', () => {
         lobbyId: lobby.id,
         oldHostId: hostId,
         newHostId: player2.id,
+        newHostName: expect.any(String),
       });
     });
 
@@ -1188,6 +1190,7 @@ describe('SessionManager - Team Management', () => {
         lobbyId: lobby.id,
         oldHostId: hostId,
         newHostId: player2.id,
+        newHostName: expect.any(String),
       });
     });
 
