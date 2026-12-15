@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type SyntheticEvent } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
@@ -45,8 +45,14 @@ export function PlayerActionsMenu({ player, className }: PlayerActionsMenuProps)
 
   const isHostConfirm = confirm === 'transfer_host';
 
+  // The menu and its confirm dialog render in portals, but React still bubbles
+  // their events to this component's parents. On a lobby chip that parent
+  // changes the viewer's team, so picking an item moved the host. Stop every
+  // click and pointerdown from the trigger, the menu and the dialog here.
+  const stop = (e: SyntheticEvent) => e.stopPropagation();
+
   return (
-    <>
+    <span className="contents" onClick={stop} onPointerDown={stop}>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <button
@@ -126,6 +132,6 @@ export function PlayerActionsMenu({ player, className }: PlayerActionsMenuProps)
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </span>
   );
 }

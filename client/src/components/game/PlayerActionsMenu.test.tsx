@@ -108,4 +108,24 @@ describe('PlayerActionsMenu', () => {
     fireEvent.click(item);
     expect(mockEmit).not.toHaveBeenCalled();
   });
+
+  it('menu and dialog clicks do not reach the chip behind the menu', () => {
+    seed('host');
+    const onChipClick = vi.fn();
+    const onChipPointerDown = vi.fn();
+    render(
+      <div onClick={onChipClick} onPointerDown={onChipPointerDown}>
+        <PlayerActionsMenu player={bea} />
+      </div>,
+    );
+    openMenu();
+    fireEvent.pointerDown(screen.getByText('Make host'));
+    fireEvent.click(screen.getByText('Make host'));
+    fireEvent.click(screen.getByText('Cancel'));
+    openMenu();
+    fireEvent.click(screen.getByText('Make co-host'));
+    expect(onChipClick).not.toHaveBeenCalled();
+    expect(onChipPointerDown).not.toHaveBeenCalled();
+    expect(mockEmit).toHaveBeenCalledWith('add_co_host', { targetPlayerId: 'bea' });
+  });
 });
