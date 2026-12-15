@@ -20,7 +20,7 @@ import { LobbySettingsStorage } from '@/lib/utils/lobbySettingsStorage';
 import { TeamPreferenceStorage } from '@/lib/utils/teamPreferenceStorage';
 import { detectMagicWords, MagicEffectType } from '@/lib/utils/magicWords';
 import { buffReducer, initialBuffState } from '@/lib/reducers/buffReducer';
-import { applySpellEffects } from '@/lib/utils/applySpellEffects';
+import { applySpellEffects, replaySpellLog } from '@/lib/utils/applySpellEffects';
 import { useLobbyMovement } from '@/lib/hooks/useLobbyMovement';
 import { useRemoteAvatarMotion } from '@/lib/lobby/useRemoteAvatarMotion';
 import { useQuality } from '@/lib/settings/qualitySettings';
@@ -29,6 +29,7 @@ import { toast } from 'sonner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PlayerListSkeleton } from '@/components/ui/LoadingSkeleton';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
+import type { LobbySpellSnapshotEntry } from '@shared/lobbySpells';
 import { useCanPerform, useIsCoHost } from '@/lib/permissions';
 import { PlayerActionsMenu } from '@/components/game/PlayerActionsMenu';
 import { RoleBadge } from '@/components/game/RoleBadge';
@@ -628,6 +629,16 @@ export function Lobby() {
     socket.on('lobby_player_pos', handleLobbyPlayerPos);
     socket.on('player_joined', handlePlayerJoined);
     socket.on('lobby_emote', handleLobbyEmote);
+    // S4: rejoin snapshot rebuilds buffs only (no bubbles, sounds or particles)
+    const handleSpellSnapshot = ({ entries }: { entries: LobbySpellSnapshotEntry[] }) => {
+      replaySpellLog(
+        entries,
+        currentLobbyRef.current?.players ?? [],
+        dispatch,
+        { flying: flyingPlayersRef.current, invisible: invisiblePlayersRef.current },
+      );
+    };
+    socket.on('lobby:spell_snapshot', handleSpellSnapshot);
     socket.on('lobby_player_jump', handleLobbyPlayerJump);
     socket.on('lobby_player_charge', handleLobbyPlayerCharge);
 
@@ -635,6 +646,7 @@ export function Lobby() {
       socket.off('lobby_player_pos', handleLobbyPlayerPos);
       socket.off('player_joined', handlePlayerJoined);
       socket.off('lobby_emote', handleLobbyEmote);
+      socket.off('lobby:spell_snapshot', handleSpellSnapshot);
       socket.off('lobby_player_jump', handleLobbyPlayerJump);
       socket.off('lobby_player_charge', handleLobbyPlayerCharge);
     };
