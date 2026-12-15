@@ -321,6 +321,9 @@ export interface ClientToServerEvents {
   }) => void;
   abandon_quest: () => void;
   force_reveal: () => void;
+  transfer_host: (data: { targetPlayerId: string }) => void;
+  add_co_host: (data: { targetPlayerId: string }) => void;
+  remove_co_host: (data: { targetPlayerId: string }) => void;
   update_timer_settings: (data: { timerSettings: TimerSettings }) => void;
   youtube_play: (data: { videoId: string; url: string }) => void;
   youtube_stop: () => void;

@@ -460,6 +460,15 @@ export const UpdateLobbyNamePayloadSchema = z.object({
   name: z.string().min(1).max(100),
 });
 
+/**
+ * Host handoff and co-host management (55.1-22, D-15/D-16). Identity of the
+ * actor comes from socket.data on the server; the payload carries only the
+ * target and is strict so a forged playerId is rejected.
+ */
+export const TargetPlayerPayloadSchema = z.object({
+  targetPlayerId: z.string().min(1).max(64),
+}).strict();
+
 /** Heal-party ability use (paladin/cleric) */
 export const HealPartyPayloadSchema = z.object({}).strict();
 
@@ -710,6 +719,9 @@ export const ClientEventSchemas = {
   player_performance: PlayerPerformancePayloadSchema,
   abandon_quest: EmptyPayloadSchema,
   force_reveal: EmptyPayloadSchema,
+  transfer_host: TargetPlayerPayloadSchema,
+  add_co_host: TargetPlayerPayloadSchema,
+  remove_co_host: TargetPlayerPayloadSchema,
   update_timer_settings: UpdateTimerSettingsPayloadSchema,
   youtube_play: YoutubePlayPayloadSchema,
   youtube_stop: EmptyPayloadSchema,
