@@ -2,7 +2,7 @@
  * useLobbyMovement — one requestAnimationFrame loop (plan 55.1-08, D-08).
  *
  * Walking, the jump arc, afterimages and screen shake all run in ONE rAF loop whose state lives
- * in refs. The old design had a 16ms setInterval plus a jump effect that restarted on every
+ * in refs. The old design had a 16ms interval tick plus a jump effect that restarted on every
  * myPositionX change (stacking rAF loops, no cleanup) and side effects inside a setState updater.
  *
  * Rules:
