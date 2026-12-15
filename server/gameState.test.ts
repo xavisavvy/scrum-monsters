@@ -6,6 +6,7 @@ import type { Lobby } from '@shared/gameEvents';
 import { combatManager, estimationManager, sessionManager } from './domains';
 import { createBossFromTickets, initializeCombatForTicket } from './bossFactory';
 import { BOSS_BEHAVIORS } from './domains/boss-ai';
+import { computeBossMaxHp, expectedRoundMsFor } from './domains/bossHp';
 
 /**
  * Phase 42-02a / FIX-05 — auto-advance toggle gate.
@@ -235,15 +236,17 @@ describe('initializeCombatForTicket: one boss-HP model (attack path)', () => {
 
     const combatBoss = combatManager.getCombatState(lobbyId)!.boss!;
     const boss = gs.lobbies.get(lobbyId).boss;
-    expect(combatBoss.maxHp).toBe(3000); // 1000 x 3 active players
+    expect(combatBoss.maxHp).toBe(computeBossMaxHp({ classes: [...gs.lobbies.get(lobbyId).players].filter((p: any) => p.team !== 'spectators').map((p: any) => p.avatarClass), expectedRoundMs: expectedRoundMsFor(undefined), bossHpMultiplier: combatBoss.bossType ? BOSS_BEHAVIORS[combatBoss.bossType].hpMultiplier : undefined })); // 3 active voters
     expect(boss.maxHealth).toBe(combatBoss.maxHp);
     expect(boss.currentHealth).toBe(combatBoss.hp);
   });
 
-  it('scales the boss up on later tickets', () => {
+  it('does not scale the boss up on later tickets (55.1 D-09)', () => {
+    initializeCombatForTicket(gs.lobbies.get(lobbyId), 0, combatManager);
+    const first = gs.lobbies.get(lobbyId).boss.maxHealth;
     initializeCombatForTicket(gs.lobbies.get(lobbyId), 2, combatManager);
 
-    expect(gs.lobbies.get(lobbyId).boss.maxHealth).toBe(4200); // 3000 x (1 + 2 x 0.2)
+    expect(gs.lobbies.get(lobbyId).boss.maxHealth).toBe(first);
   });
 
   it('keeps the HP bar within its max as attacks land', () => {

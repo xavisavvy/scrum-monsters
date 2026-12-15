@@ -2,6 +2,10 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CombatManager } from './CombatManager';
 import { ScopedEventBus } from '../events';
 import { BOSS_BEHAVIORS } from './boss-ai/boss-definitions';
+import { computeBossMaxHp } from './bossHp';
+
+const defaultHp = (voters: number, mult?: number) =>
+  computeBossMaxHp({ classes: Array(voters).fill('ranger'), expectedRoundMs: 90_000, bossHpMultiplier: mult ?? BOSS_BEHAVIORS['bug-hydra'].hpMultiplier });
 import { TeamType, AvatarClass } from '../../shared/gameEvents';
 import {
   CombatNotActiveError,
@@ -78,23 +82,23 @@ describe('CombatManager', () => {
       expect(state).not.toBeUndefined();
       expect(state!.lobbyId).toBe('lobby1');
       expect(state!.boss).toBeDefined();
-      expect(state!.boss!.maxHp).toBe(3000); // 3 players * 1000 BASE_HP_PER_PLAYER
-      expect(state!.boss!.hp).toBe(3000);
+      expect(state!.boss!.maxHp).toBe(defaultHp(3)); // 3 voters, 90 s default round
+      expect(state!.boss!.hp).toBe(defaultHp(3));
       expect(state!.boss!.isEnraged).toBe(false);
     });
 
-    it('should scale boss HP with ticketIndex for dungeon crawl difficulty', () => {
+    it('should not scale boss HP with ticketIndex (55.1 D-09)', () => {
       const players = [
         { id: 'player1', team: 'developers' as TeamType },
         { id: 'player2', team: 'developers' as TeamType },
       ];
 
-      // ticketIndex=4 should multiply by (1 + 4 * 0.2) = 1.8
+      // ticketIndex no longer changes boss HP
       combatManager.initializeCombat('lobby1', players, 4);
       const state = combatManager.getCombatState('lobby1');
 
-      expect(state!.boss!.maxHp).toBe(3600); // 2 players * 1000 * 1.8
-      expect(state!.boss!.hp).toBe(3600);
+      expect(state!.boss!.maxHp).toBe(defaultHp(2));
+      expect(state!.boss!.hp).toBe(defaultHp(2));
     });
 
     it('should filter out spectators from player count for boss HP', () => {
@@ -109,7 +113,7 @@ describe('CombatManager', () => {
       const state = combatManager.getCombatState('lobby1');
 
       // Only 2 non-spectator players
-      expect(state!.boss!.maxHp).toBe(2000);
+      expect(state!.boss!.maxHp).toBe(defaultHp(2));
     });
 
     it('should initialize player combat states with maxHp=100', () => {
@@ -159,7 +163,7 @@ describe('CombatManager', () => {
       expect(battleInitListener).toHaveBeenCalledWith({
         lobbyId: 'lobby1',
         bossId: expect.any(String),
-        bossMaxHp: 2000,
+        bossMaxHp: defaultHp(2),
       });
     });
 
@@ -2695,17 +2699,17 @@ describe('CombatManager.stopAttackLoops', () => {
       }
     });
 
-    it('applies the per-boss hpMultiplier to maxHp (default 1)', () => {
+    it('applies the per-boss hpMultiplier to maxHp (normalised to 5.8)', () => {
       const cm = new CombatManager({ eventBus, getPlayerTeam, getPlayerClass });
       cm.initializeCombat('lobbyH1', duo, 0);
       const baseHp = cm.getCombatState('lobbyH1')!.boss!.maxHp;
-      expect(baseHp).toBe(2000);
+      expect(baseHp).toBe(defaultHp(2));
 
       const originals = Object.values(BOSS_BEHAVIORS).map(b => b.hpMultiplier);
       Object.values(BOSS_BEHAVIORS).forEach(b => { b.hpMultiplier = 2; });
       try {
         cm.initializeCombat('lobbyH2', duo, 0);
-        expect(cm.getCombatState('lobbyH2')!.boss!.maxHp).toBe(4000);
+        expect(cm.getCombatState('lobbyH2')!.boss!.maxHp).toBe(defaultHp(2, 2));
       } finally {
         Object.values(BOSS_BEHAVIORS).forEach((b, i) => { b.hpMultiplier = originals[i]; });
       }

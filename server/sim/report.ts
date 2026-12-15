@@ -1,6 +1,7 @@
 /**
  * Balance report over the fight simulator (BAL-02, D-18/D-19/D-20).
- * Runs every boss x party size x party mix x N seeds and judges each cell against the band.
+ * Runs every boss x party size x party mix x N seeds under the voting-round profile and judges
+ * each cell against VOTING_ROUND_BAND (55.1 D-09, replaces the Phase 54 TTK band).
  */
 import { BOSS_BEHAVIORS } from '../domains/boss-ai';
 import type { BossType } from '../domains/boss-ai/types';
@@ -8,10 +9,18 @@ import type { AvatarClass } from '../../shared/gameEvents';
 import { SIM_PARTY_SIZES, simParties, type SimPartySize } from './parties';
 import { deriveSeed } from './rng';
 import { runFight, type FightResult } from './runFight';
-import { SIM_BEHAVIOR } from './simPlayer';
+import { SIM_BEHAVIOR, VOTING_ROUND_BEHAVIOR } from './simPlayer';
 
-/** D-19: median time to kill 60-150s and team wipe rate under 10%. */
-export const BALANCE_BAND = { minTtkMs: 60_000, maxTtkMs: 150_000, maxWipeRate: 0.10 } as const;
+/**
+ * 55.1 D-09: a voting round ends with 10-30% boss HP left (median), few early kills and few wipes.
+ * Deliberately replaces the Phase 54 60-150 s time-to-kill band.
+ */
+export const VOTING_ROUND_BAND = {
+  minRemainingFraction: 0.1,
+  maxRemainingFraction: 0.3,
+  maxEarlyKillRate: 0.1,
+  maxWipeRate: 0.1,
+} as const;
 
 export interface CellResult {
   bossType: BossType;
@@ -24,9 +33,12 @@ export interface CellResult {
   wipes: number;
   timeouts: number;
   wipeRate: number;
-  ttkMedianMs: number | null;
-  ttkP10Ms: number | null;
-  ttkP90Ms: number | null;
+  /** Share of fights where the boss died before round end. */
+  earlyKillRate: number;
+  /** Median boss HP fraction left at round end (0 for early kills). */
+  remainingMedian: number;
+  remainingP10: number;
+  remainingP90: number;
   critsPerFight: number;
   dodgesPerFight: number;
   shieldAbsorbedPerFight: number;
@@ -42,12 +54,11 @@ export interface MatrixResult {
 }
 
 export function isCellInBand(cell: Omit<CellResult, 'inBand'>): boolean {
-  if (cell.ttkMedianMs === null) return false;
   return (
-    cell.wipeRate < BALANCE_BAND.maxWipeRate &&
-    cell.timeouts === 0 &&
-    cell.ttkMedianMs >= BALANCE_BAND.minTtkMs &&
-    cell.ttkMedianMs <= BALANCE_BAND.maxTtkMs
+    cell.remainingMedian >= VOTING_ROUND_BAND.minRemainingFraction &&
+    cell.remainingMedian <= VOTING_ROUND_BAND.maxRemainingFraction &&
+    cell.earlyKillRate <= VOTING_ROUND_BAND.maxEarlyKillRate &&
+    cell.wipeRate <= VOTING_ROUND_BAND.maxWipeRate
   );
 }
 
@@ -80,13 +91,12 @@ export function runMatrix(opts: {
               classes: party.classes,
               seed: deriveSeed('fight', bossType, size, party.label, i),
               effects: opts.effects,
+              roundMs: VOTING_ROUND_BEHAVIOR.roundMs,
             }),
           );
         }
-        const winDurations = fights
-          .filter((f) => f.outcome === 'win')
-          .map((f) => f.durationMs)
-          .sort((a, b) => a - b);
+        const wins = fights.filter((f) => f.outcome === 'win').length;
+        const remaining = fights.map((f) => f.remainingFraction).sort((a, b) => a - b);
         const wipes = fights.filter((f) => f.outcome === 'wipe').length;
         const base = {
           bossType,
@@ -95,13 +105,14 @@ export function runMatrix(opts: {
           party: party.label,
           classes: [...party.classes],
           runs: fights.length,
-          wins: winDurations.length,
+          wins,
           wipes,
           timeouts: fights.filter((f) => f.outcome === 'timeout').length,
           wipeRate: fights.length ? wipes / fights.length : 0,
-          ttkMedianMs: percentile(winDurations, 50),
-          ttkP10Ms: percentile(winDurations, 10),
-          ttkP90Ms: percentile(winDurations, 90),
+          earlyKillRate: fights.length ? wins / fights.length : 0,
+          remainingMedian: percentile(remaining, 50) ?? 0,
+          remainingP10: percentile(remaining, 10) ?? 0,
+          remainingP90: percentile(remaining, 90) ?? 0,
           critsPerFight: mean(fights.map((f) => f.crits)),
           dodgesPerFight: mean(fights.map((f) => f.dodges)),
           shieldAbsorbedPerFight: mean(fights.map((f) => f.shieldAbsorbed)),
@@ -119,7 +130,7 @@ export function runMatrix(opts: {
   };
 }
 
-const sec = (ms: number | null): string => (ms === null ? '-' : `${(ms / 1000).toFixed(1)}s`);
+const pct = (x: number): string => `${(x * 100).toFixed(0)}%`;
 
 export function formatReport(result: MatrixResult): string {
   const lines: string[] = [];
@@ -128,13 +139,14 @@ export function formatReport(result: MatrixResult): string {
   lines.push(`- Seeds per cell: ${result.seedsPerCell}`);
   lines.push(`- Generated: ${result.generatedAt}`);
   lines.push(
-    '- Band: median time to kill 60-150s, wipe < 10% (timeouts count against the cell)',
+    `- Band (55.1 D-09): median boss HP left at round end ${pct(VOTING_ROUND_BAND.minRemainingFraction)}-${pct(VOTING_ROUND_BAND.maxRemainingFraction)}, early-kill rate <= ${pct(VOTING_ROUND_BAND.maxEarlyKillRate)}, wipe rate <= ${pct(VOTING_ROUND_BAND.maxWipeRate)}`,
     '',
   );
   lines.push('## Behavior model', '');
   lines.push(
-    `- Basic attack every ${SIM_BEHAVIOR.basicAttackIntervalMs}ms per player. Source: ${SIM_BEHAVIOR.source}`,
+    `- Voting-round profile: round ${VOTING_ROUND_BEHAVIOR.roundMs / 1000}s, basic attack every ${VOTING_ROUND_BEHAVIOR.basicAttackIntervalMs}ms per player. Source: ${VOTING_ROUND_BEHAVIOR.source}`,
   );
+  lines.push(`- Flat-out profile (not used for the band): basic attack every ${SIM_BEHAVIOR.basicAttackIntervalMs}ms. Source: ${SIM_BEHAVIOR.source}`);
   lines.push(
     `- Ability policy: both class abilities fire as soon as they are off cooldown (checked every ${SIM_BEHAVIOR.abilityCheckIntervalMs}ms), first action after ${SIM_BEHAVIOR.firstActionDelayMs}ms.`,
   );
@@ -152,24 +164,24 @@ export function formatReport(result: MatrixResult): string {
   }
   lines.push('', '## Excluded from the simulation', '');
   lines.push(
-    '- Spectators and minions',
+    '- Spectators and minions (the simulator can add them via the spectators option)',
     '- Items',
     '- Combos',
     '- Consensus team attack and countdown',
     '- Estimation flow',
-    '- Progression and levels (all level 1, ticket 1)',
+    '- Progression and levels',
     '- Revives',
     '- Client-reported projectile and ring damage (incoming damage is therefore understated)',
     '',
   );
   lines.push('## Results', '');
   lines.push(
-    '| Boss | Size | Party | Runs | Win | Wipe % | Timeouts | TTK median | TTK p10-p90 | Crits/fight | Dodges/fight | Avoided/fight | Band |',
-    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+    '| Boss | Size | Party | Runs | Early kill % | Wipe % | HP left median | HP left p10-p90 | Crits/fight | Dodges/fight | Avoided/fight | Band |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |',
   );
   for (const c of result.cells) {
     lines.push(
-      `| ${c.bossName} | ${c.size} | ${c.party} | ${c.runs} | ${c.wins} | ${(c.wipeRate * 100).toFixed(0)}% | ${c.timeouts} | ${sec(c.ttkMedianMs)} | ${c.ttkP10Ms === null || c.ttkP90Ms === null ? '-' : `${sec(c.ttkP10Ms)}-${sec(c.ttkP90Ms)}`} | ${c.critsPerFight.toFixed(1)} | ${c.dodgesPerFight.toFixed(1)} | ${c.avoidedHitsPerFight.toFixed(1)} | ${c.inBand ? 'in' : 'OUT'} |`,
+      `| ${c.bossName} | ${c.size} | ${c.party} | ${c.runs} | ${pct(c.earlyKillRate)} | ${pct(c.wipeRate)} | ${pct(c.remainingMedian)} | ${pct(c.remainingP10)}-${pct(c.remainingP90)} | ${c.critsPerFight.toFixed(1)} | ${c.dodgesPerFight.toFixed(1)} | ${c.avoidedHitsPerFight.toFixed(1)} | ${c.inBand ? 'in' : 'OUT'} |`,
     );
   }
   const inBand = result.cells.filter((c) => c.inBand).length;

@@ -6,7 +6,8 @@
  * (@sinonjs/fake-timers). Every roll comes from one seeded rng, so a seed reproduces the
  * fight exactly. The simulator never imports server/domains/index.ts (production singletons).
  *
- * Excluded from the simulation (the report prints this list): spectators and minions, items,
+ * Spectators (and their minions) are simulated only when `spectators` is set.
+ * Excluded from the simulation (the report prints this list): minions by default, items,
  * combos, consensus team attack and countdown, estimation, progression and levels, revives,
  * and client-reported projectile damage. Players act per SIM_BEHAVIOR (simPlayer.ts).
  */
@@ -21,7 +22,7 @@ import type { BossType } from '../domains/boss-ai/types';
 import type { AvatarClass } from '../../shared/gameEvents';
 import { MASTERY_TIERS } from '../../shared/classMasteryTypes';
 import { deriveSeed, mulberry32 } from './rng';
-import { SIM_BEHAVIOR, startSimPlayers } from './simPlayer';
+import { SIM_BEHAVIOR, VOTING_ROUND_BEHAVIOR, startSimPlayers } from './simPlayer';
 
 export interface RunFightOptions {
   bossType: BossType;
@@ -29,6 +30,13 @@ export interface RunFightOptions {
   seed: number;
   effects?: 'live' | 'inert';
   maxDurationMs?: number;
+  /** Extra spectator players (team 'spectators') passed to initializeCombat; they start minions. */
+  spectators?: number;
+  /**
+   * Voting-round profile (55.1 D-09): sim players attack at VOTING_ROUND_BEHAVIOR's rate, the boss
+   * is sized for this round length and the fight stops at round end (outcome 'round_end').
+   */
+  roundMs?: number;
   /** Test-only override of SIM_BEHAVIOR.telegraphAvoidChance. */
   telegraphAvoidChance?: number;
 }
@@ -38,11 +46,14 @@ export interface FightResult {
   classes: AvatarClass[];
   seed: number;
   effects: 'live' | 'inert';
-  outcome: 'win' | 'wipe' | 'timeout';
+  outcome: 'win' | 'wipe' | 'timeout' | 'round_end';
   /** Battle start (first vote) to end. */
   durationMs: number;
   bossMaxHp: number;
   bossHpRemaining: number;
+  /** bossHpRemaining / bossMaxHp (0 when the boss died). */
+  remainingFraction: number;
+  spectators: number;
   playersDowned: number;
   damageTaken: number;
   crits: number;
@@ -150,7 +161,7 @@ export function runFight(opts: RunFightOptions): FightResult {
 
     const combat = new CombatManager({
       eventBus,
-      getPlayerTeam: () => 'developers',
+      getPlayerTeam: (_l, id) => (id.startsWith('s') ? 'spectators' : 'developers'),
       getPlayerClass,
       classMasteryManager: {
         getMasteryMultiplier: () => MASTERY_TIERS.Master.statMultiplier,
@@ -198,11 +209,17 @@ export function runFight(opts: RunFightOptions): FightResult {
     }
 
     const bossBehavior = getBossBehavior(opts.bossType);
+    const spectatorCount = opts.spectators ?? 0;
+    const spectatorPlayers = Array.from({ length: spectatorCount }, (_, i) => ({
+      id: `s${i}`,
+      team: 'spectators' as const,
+    }));
     combat.initializeCombat(
       LOBBY,
-      players.map((p) => ({ id: p.id, team: 'developers' as const })),
+      [...players.map((p) => ({ id: p.id, team: 'developers' as const })), ...spectatorPlayers],
       0,
       bossBehavior.sprite,
+      opts.roundMs !== undefined ? { expectedRoundMs: opts.roundMs } : undefined,
     );
     const initial = combat.getCombatState(LOBBY);
     const bossType = (initial?.boss?.bossType ?? getBossTypeFromSprite(bossBehavior.sprite)) as BossType;
@@ -224,6 +241,8 @@ export function runFight(opts: RunFightOptions): FightResult {
       players,
       combatManager: combat,
       abilityManager: abilities,
+      basicAttackIntervalMs:
+        opts.roundMs !== undefined ? VOTING_ROUND_BEHAVIOR.basicAttackIntervalMs : undefined,
     });
 
     let outcome: FightResult['outcome'] = 'timeout';
@@ -241,10 +260,15 @@ export function runFight(opts: RunFightOptions): FightResult {
         outcome = 'wipe';
         break;
       }
+      if (opts.roundMs !== undefined && clock.now - battleStart >= opts.roundMs) {
+        outcome = 'round_end';
+        break;
+      }
       if (clock.now - battleStart >= maxDurationMs) break;
     }
 
     const finalState = combat.getCombatState(LOBBY);
+    const bossHpRemaining = Math.max(0, finalState?.boss?.hp ?? 0);
     return {
       bossType,
       classes: [...opts.classes],
@@ -253,7 +277,9 @@ export function runFight(opts: RunFightOptions): FightResult {
       outcome,
       durationMs: Math.min(clock.now - battleStart, maxDurationMs),
       bossMaxHp,
-      bossHpRemaining: finalState?.boss?.hp ?? 0,
+      bossHpRemaining,
+      remainingFraction: bossMaxHp > 0 ? bossHpRemaining / bossMaxHp : 0,
+      spectators: spectatorCount,
       playersDowned,
       damageTaken,
       crits,

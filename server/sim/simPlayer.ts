@@ -22,12 +22,26 @@ export const SIM_BEHAVIOR = {
     'so one deliberate attack per second is assumed; abilities fire as soon as they are ready.',
 };
 
+/**
+ * 55.1 D-09 voting-round profile: players vote and talk during a round, so far fewer than
+ * one basic attack per second. Used by runFight when `roundMs` is set. Not a tuning knob.
+ */
+export const VOTING_ROUND_BEHAVIOR = {
+  basicAttackIntervalMs: 4000,
+  roundMs: 90_000,
+  source:
+    'Live game 2026-12-14: players vote and talk during the round, so far fewer than one basic attack per second; ' +
+    '4 s per attack (15 per minute) is assumed, abilities still fire when ready. Round = half the default 3-minute voting timer.',
+};
+
 export interface SimPlayersContext {
   lobbyId: string;
   players: Array<{ id: string; avatarClass: AvatarClass }>;
   combatManager: CombatManager;
   abilityManager: AbilityManager;
   onAbilityCast?: () => void;
+  /** Override of SIM_BEHAVIOR.basicAttackIntervalMs (voting-round profile). */
+  basicAttackIntervalMs?: number;
 }
 
 export function startSimPlayers(ctx: SimPlayersContext): { stop(): void } {
@@ -54,7 +68,7 @@ export function startSimPlayers(ctx: SimPlayersContext): { stop(): void } {
         } catch {
           // CombatNotActiveError / PlayerNotInCombatError: the fight moved on
         }
-      }, SIM_BEHAVIOR.basicAttackIntervalMs);
+      }, ctx.basicAttackIntervalMs ?? SIM_BEHAVIOR.basicAttackIntervalMs);
       handles.push({ kind: 'interval', id: attack });
 
       const abilities = setInterval(() => {
