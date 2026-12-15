@@ -9,12 +9,14 @@ export interface QualityBudget {
   maxProjectiles: number;
   particleScale: number;
   dropShadow: boolean;
+  /** Live floating damage/heal numbers kept per avatar. */
+  maxDamageNumbers: number;
 }
 
 export const QUALITY_BUDGETS: Record<QualityLevel, QualityBudget> = {
-  low: { maxHz: 30, maxProjectiles: 10, particleScale: 0.4, dropShadow: false },
-  medium: { maxHz: 60, maxProjectiles: 25, particleScale: 0.7, dropShadow: false },
-  high: { maxHz: 60, maxProjectiles: 60, particleScale: 1, dropShadow: true },
+  low: { maxHz: 30, maxProjectiles: 10, particleScale: 0.4, dropShadow: false, maxDamageNumbers: 2 },
+  medium: { maxHz: 60, maxProjectiles: 25, particleScale: 0.7, dropShadow: false, maxDamageNumbers: 4 },
+  high: { maxHz: 60, maxProjectiles: 60, particleScale: 1, dropShadow: true, maxDamageNumbers: 8 },
 };
 
 export const QUALITY_SETTINGS_KEY = 'scrum-monsters-quality-settings';

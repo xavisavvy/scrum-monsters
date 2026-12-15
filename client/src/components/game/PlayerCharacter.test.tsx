@@ -349,3 +349,16 @@ describe('downed marker (UAT gap 2026-12-10)', () => {
     expect(again.queryByTestId('downed-marker')).toBeNull();
   });
 });
+
+describe('capDamageNumbers', () => {
+  it('keeps only the newest N events', async () => {
+    const { capDamageNumbers } = await import('./PlayerCharacter');
+    expect(capDamageNumbers([1, 2, 3, 4, 5], 2)).toEqual([4, 5]);
+    expect(capDamageNumbers([1, 2], 8)).toEqual([1, 2]);
+  });
+
+  it('Low budget caps live numbers below High', async () => {
+    const { QUALITY_BUDGETS } = await import('@/lib/settings/qualitySettings');
+    expect(QUALITY_BUDGETS.low.maxDamageNumbers).toBeLessThan(QUALITY_BUDGETS.high.maxDamageNumbers);
+  });
+});

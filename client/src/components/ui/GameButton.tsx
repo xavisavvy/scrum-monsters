@@ -3,6 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useAudio } from '@/lib/stores/useAudio';
+import { useQuality } from '@/lib/settings/qualitySettings';
 
 const gameButtonVariants = cva(
   'jrpg-btn inline-flex items-center justify-center font-jrpg font-bold uppercase cursor-pointer border-2 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none disabled:shadow-none',
@@ -36,9 +37,10 @@ export interface GameButtonProps
 
 const springTransition = { type: 'spring' as const, stiffness: 400, damping: 17 };
 
-export const GameButton = React.forwardRef<HTMLButtonElement, GameButtonProps>(
+const GameButtonInner = React.forwardRef<HTMLButtonElement, GameButtonProps>(
   ({ className, variant, size, playSound = true, onClick, children, disabled, ...props }, ref) => {
     const prefersReducedMotion = useReducedMotion();
+    const reducedSetting = useQuality(s => s.animations === 'reduced');
 
     const handleClick = (e: React.MouseEvent<HTMLButtonElement>) => {
       if (playSound) {
@@ -48,6 +50,21 @@ export const GameButton = React.forwardRef<HTMLButtonElement, GameButtonProps>(
     };
 
     const shouldAnimate = !disabled && !prefersReducedMotion;
+
+    if (reducedSetting) {
+      // Reduced/Low: a plain button, no framer-motion spring or gesture handlers.
+      return (
+        <button
+          ref={ref}
+          className={cn(gameButtonVariants({ variant, size }), className)}
+          onClick={handleClick}
+          disabled={disabled}
+          {...props}
+        >
+          {children}
+        </button>
+      );
+    }
 
     return (
       <motion.button
@@ -66,4 +83,7 @@ export const GameButton = React.forwardRef<HTMLButtonElement, GameButtonProps>(
   }
 );
 
+GameButtonInner.displayName = 'GameButton';
+
+export const GameButton = React.memo(GameButtonInner);
 GameButton.displayName = 'GameButton';

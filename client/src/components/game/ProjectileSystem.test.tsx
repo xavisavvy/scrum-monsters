@@ -3,7 +3,7 @@ import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Projectile } from './PlayerCharacter';
 
-const budget = { maxHz: 60 as 30 | 60, maxProjectiles: 60, particleScale: 1, dropShadow: true };
+const budget = { maxHz: 60 as 30 | 60, maxProjectiles: 60, particleScale: 1, dropShadow: true, maxDamageNumbers: 8 };
 
 vi.mock('@/lib/settings/qualitySettings', () => ({
   getQualityBudget: () => budget,
