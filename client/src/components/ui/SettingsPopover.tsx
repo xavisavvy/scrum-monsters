@@ -39,7 +39,7 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
         side="bottom"
         sideOffset={8}
         collisionPadding={16}
-        className={`w-80 max-w-[calc(100vw-32px)] max-h-[calc(100dvh-128px)] overflow-y-auto bg-[--jrpg-panel-bg] border-2 border-[--jrpg-panel-border] text-white rounded-md p-4 space-y-4 z-[60]${
+        className={`w-60 max-w-[calc(100vw-32px)] max-h-[calc(100dvh-128px)] overflow-y-auto bg-[--jrpg-panel-bg] border-2 border-[--jrpg-panel-border] text-white rounded-md p-4 space-y-4 z-[110]${
           animations === 'reduced' ? ' data-[state=open]:animate-none' : ''
         }`}
       >
@@ -51,6 +51,7 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
               <div className="text-xs">Quality</div>
               <SegmentedControl
                 ariaLabel="Graphics quality"
+                columns={2}
                 value={choice}
                 onValueChange={setChoice}
                 options={QUALITY_OPTIONS}
