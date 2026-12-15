@@ -1,6 +1,8 @@
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
+import { RoleBadge } from './RoleBadge';
+import { PlayerActionsMenu } from './PlayerActionsMenu';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { useState, useEffect } from 'react';
@@ -204,7 +206,7 @@ export function Discussion() {
                   <div className="flex items-center gap-3">
                     <div className="text-lg">{player.avatar === 'wizard' ? '🧙‍♂️' : player.avatar === 'warrior' ? '⚔️' : player.avatar === 'ranger' ? '🏹' : player.avatar === 'cleric' ? '⚡' : player.avatar === 'rogue' ? '🗡️' : '🎭'}</div>
                     <div>
-                      <div className="font-semibold text-blue-300">{player.name}</div>
+                      <div className="font-semibold text-blue-300 flex items-center gap-1">{player.name} <RoleBadge playerId={player.id} /></div>
                       {player.id === currentPlayer.id && (
                         <div className="text-xs text-blue-400">You</div>
                       )}
@@ -217,6 +219,7 @@ export function Discussion() {
                   }`}>
                     {player.score}
                   </div>
+                  <PlayerActionsMenu player={player} />
                 </div>
               ))}
               {developersWithVotes.length === 0 && (
@@ -243,7 +246,7 @@ export function Discussion() {
                   <div className="flex items-center gap-3">
                     <div className="text-lg">{player.avatar === 'wizard' ? '🧙‍♂️' : player.avatar === 'warrior' ? '⚔️' : player.avatar === 'ranger' ? '🏹' : player.avatar === 'cleric' ? '⚡' : player.avatar === 'rogue' ? '🗡️' : '🎭'}</div>
                     <div>
-                      <div className="font-semibold text-green-300">{player.name}</div>
+                      <div className="font-semibold text-green-300 flex items-center gap-1">{player.name} <RoleBadge playerId={player.id} /></div>
                       {player.id === currentPlayer.id && (
                         <div className="text-xs text-green-400">You</div>
                       )}
@@ -256,6 +259,7 @@ export function Discussion() {
                   }`}>
                     {player.score}
                   </div>
+                  <PlayerActionsMenu player={player} />
                 </div>
               ))}
               {qaWithVotes.length === 0 && (
