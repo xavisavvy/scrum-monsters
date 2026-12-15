@@ -3,6 +3,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { useGameState } from '@/lib/stores/useGameState';
+import { useCanPerform } from '@/lib/permissions';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useViewport } from '@/lib/hooks/useViewport';
@@ -16,6 +17,7 @@ import { useLeaveGame } from './useLeaveGame';
 export function VictoryScreen(props: EndScreenSlotProps) {
   const currentLobby = useGameState((s) => s.currentLobby);
   const currentPlayer = useGameState((s) => s.currentPlayer);
+  const canEndGame = useCanPerform('end_game');
   const { playSuccess } = useAudio();
   const { emit } = useWebSocket();
   const { viewportHeight } = useViewport();
@@ -39,7 +41,7 @@ export function VictoryScreen(props: EndScreenSlotProps) {
   const total = sumStoryPoints(completed);
   const devTotal = sumTeamStoryPoints(completed, 'developers');
   const qaTotal = sumTeamStoryPoints(completed, 'qa');
-  const isHost = !!currentPlayer?.isHost;
+  const isHost = canEndGame;
   const size = viewportHeight < 500 ? 'sm' : 'md';
 
   const actions = isHost ? (

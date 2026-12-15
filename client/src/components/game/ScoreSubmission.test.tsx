@@ -1,0 +1,43 @@
+import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi } from 'vitest';
+import { useGameState } from '@/lib/stores/useGameState';
+import { ScoreSubmission } from './ScoreSubmission';
+
+const mockEmit = vi.fn();
+vi.mock('@/lib/stores/useWebSocket', () => ({
+  useWebSocket: (selector?: (s: unknown) => unknown) => {
+    const state = { emit: mockEmit };
+    return selector ? selector(state) : state;
+  },
+}));
+
+function seed(role: 'host' | 'cohost' | 'player') {
+  const other = { id: 'p2', name: 'Other', team: 'qa', avatar: 'paladin', hasSubmittedScore: true };
+  const me = { id: 'p1', name: 'Me', team: 'developers', avatar: 'wizard', hasSubmittedScore: false };
+  useGameState.setState({
+    currentPlayer: me as any,
+    currentLobby: {
+      id: 'L1',
+      gamePhase: 'battle',
+      hostId: role === 'host' ? 'p1' : 'p2',
+      coHostIds: role === 'cohost' ? ['p1'] : [],
+      players: [me, other],
+      tickets: [],
+      currentTicket: { id: 't1', title: 'T-1', description: 'd' },
+    } as any,
+  });
+}
+
+describe('ScoreSubmission Force Reveal gate', () => {
+  it.each(['host', 'cohost'] as const)('%s sees Force Reveal once someone voted', (role) => {
+    seed(role);
+    render(<ScoreSubmission />);
+    expect(screen.getByText(/Force Reveal Scores/)).toBeTruthy();
+  });
+
+  it('ordinary player does not see Force Reveal', () => {
+    seed('player');
+    render(<ScoreSubmission />);
+    expect(screen.queryByText(/Force Reveal Scores/)).toBeNull();
+  });
+});

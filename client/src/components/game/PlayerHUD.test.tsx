@@ -13,12 +13,14 @@ vi.mock('@/lib/stores/useWebSocket', () => ({
 vi.mock('@/components/tutorial/HelpMenu', () => ({ HelpMenu: () => null }));
 vi.mock('./XPBar', () => ({ XPBar: () => null }));
 
-function seed(gamePhase: string, isHost: boolean) {
+function seed(gamePhase: string, isHost: boolean, coHost = false) {
   const me = { id: 'p1', name: 'Me', avatar: 'wizard', team: 'developers', isHost };
   useGameState.setState({
     currentPlayer: me as any,
     currentLobby: {
       id: 'L1',
+      hostId: isHost ? 'p1' : 'other',
+      coHostIds: coHost ? ['p1'] : [],
       gamePhase,
       tickets: [],
       completedTickets: [],
@@ -43,6 +45,12 @@ describe('PlayerHUD host buttons', () => {
     expect(screen.queryByText('Abandon Quest')).toBeNull();
     expect(screen.queryByText('Return Home')).toBeNull();
     expect(screen.queryByText('Next Level')).toBeNull();
+  });
+
+  it('co-host sees Abandon Quest', () => {
+    seed('battle', false, true);
+    render(<PlayerHUD />);
+    expect(screen.getByText('Abandon Quest')).toBeTruthy();
   });
 
   it('non-host sees no Abandon Quest', () => {

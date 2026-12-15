@@ -5,6 +5,7 @@ import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
+import { useCanPerform } from '@/lib/permissions';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 
@@ -25,7 +26,7 @@ export function ScoreSubmission() {
   const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
   const hasPlayer = useGameState(s => s.currentPlayer !== null);
   const playerTeam = useGameState(s => s.currentPlayer?.team);
-  const playerIsHost = useGameState(s => s.currentPlayer?.isHost);
+  const canRunRound = useCanPerform('run_round');
   const playerHasSubmitted = useGameState(s => s.currentPlayer?.hasSubmittedScore);
   const prefersReducedMotion = useReducedMotion();
 
@@ -239,7 +240,7 @@ export function ScoreSubmission() {
           )}
 
           {/* Host Force Reveal Button */}
-          {playerIsHost && submittedCount > 0 && gamePhase === 'battle' && (
+          {canRunRound && submittedCount > 0 && gamePhase === 'battle' && (
             <div className="text-center mt-4 pt-4 border-t border-gray-600">
               <RetroButton
                 onClick={() => emit('force_reveal')}

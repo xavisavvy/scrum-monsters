@@ -34,14 +34,15 @@ const c1 = {
   },
 };
 
-function seed(opts: { isHost?: boolean; completed?: unknown; current?: unknown } = {}) {
+function seed(opts: { isHost?: boolean; coHost?: boolean; completed?: unknown; current?: unknown } = {}) {
   const me = { id: 'p1', name: 'Me', team: 'developers', avatar: 'wizard', isHost: opts.isHost ?? true };
   useGameState.setState({
     currentPlayer: me as any,
     currentLobby: {
       id: 'l1',
       gamePhase: 'next_level',
-      hostId: 'p1',
+      hostId: opts.coHost || opts.isHost === false ? 'other' : 'p1',
+      coHostIds: opts.coHost ? ['p1'] : [],
       players: [me],
       tickets: [t('t1'), t('t2'), t('t3')],
       completedTickets: 'completed' in opts ? opts.completed : [c1],
@@ -224,12 +225,18 @@ describe('TicketCompleteScreen action bar', () => {
     expect(within(nav).queryAllByRole('button')).toHaveLength(0);
   });
 
+  it('co-host sees Next Ticket', () => {
+    seed({ isHost: false, coHost: true });
+    render(<TicketCompleteScreen />);
+    expect(screen.getByRole('button', { name: 'Next Ticket' })).toBeTruthy();
+  });
+
   it('host buttons appear reactively on host transfer', () => {
     seed({ isHost: false });
     render(<TicketCompleteScreen />);
     expect(screen.queryByRole('button', { name: 'Next Ticket' })).toBeNull();
     act(() => {
-      useGameState.setState({ currentPlayer: { ...useGameState.getState().currentPlayer, isHost: true } as any });
+      useGameState.setState({ currentLobby: { ...useGameState.getState().currentLobby, hostId: 'p1' } as any });
     });
     expect(screen.getByRole('button', { name: 'Next Ticket' })).toBeTruthy();
   });

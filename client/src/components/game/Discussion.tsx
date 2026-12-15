@@ -1,5 +1,6 @@
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
+import { useCanPerform } from '@/lib/permissions';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { useState, useEffect } from 'react';
@@ -40,6 +41,7 @@ function VoteTally({ players, teamLabel }: { players: PlayerWithScore[]; teamLab
 export function Discussion() {
   const { currentLobby, currentPlayer } = useGameState();
   const { emit, socket } = useWebSocket();
+  const canRunRound = useCanPerform('run_round');
   const [selectedScore, setSelectedScore] = useState<number | '?' | null>(null);
 
   // Auto-select current player's score when component mounts
@@ -61,7 +63,6 @@ export function Discussion() {
 
   if (!currentLobby || !currentPlayer) return null;
 
-  const isHost = currentLobby.hostId === currentPlayer.id;
 
   const currentTicket = currentLobby.currentTicket;
   if (!currentTicket) return null;
@@ -139,7 +140,7 @@ export function Discussion() {
                 <div className="text-green-400 text-lg font-bold">
                   Consensus Reached! Auto-advancing soon...
                 </div>
-                {isHost && (
+                {canRunRound && (
                   <button
                     onClick={() => {
                       if (currentLobby.gamePhase !== 'discussion') return;
@@ -166,7 +167,7 @@ export function Discussion() {
 
           {/* Host Finalize Estimate Buttons: the host's way out of a discussion
               the teams can't settle (UAT lead G7J5W0). */}
-          {isHost && !hasConsensus && (
+          {canRunRound && !hasConsensus && (
             <div className="mt-4 border-t border-gray-700 pt-4">
               <div className="text-sm text-gray-400 mb-2 text-center">
                 {uniqueVotedValues.length > 0 ? 'Finalize with a voted value:' : 'Nobody gave a number. Finalize with:'}

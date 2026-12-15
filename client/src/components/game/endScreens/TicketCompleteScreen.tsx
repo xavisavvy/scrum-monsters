@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
+import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
@@ -20,6 +21,7 @@ export const NEXT_TICKET_RETRY_MS = 4000;
 /** next_level screen: "Objective Complete!" (D-01). Mode-neutral; Battle supplies slots (D-03). */
 export function TicketCompleteScreen(props: EndScreenSlotProps) {
   const { currentLobby, currentPlayer } = useGameState();
+  const canRunRound = useCanPerform('run_round');
   const { emit } = useWebSocket();
   const { viewportHeight } = useViewport();
   const { copied, failed, copy } = useCopyFeedback();
@@ -59,7 +61,7 @@ export function TicketCompleteScreen(props: EndScreenSlotProps) {
     (currentLobby.tickets ?? []).find((t) => !completed.some((c) => c.id === t.id)) ?? null;
 
   // Derived every render so a host transfer shows the buttons immediately.
-  const isHost = !!currentPlayer?.isHost;
+  const isHost = canRunRound;
   const size = viewportHeight < 500 ? 'sm' : 'md';
 
   const actions = isHost ? (
