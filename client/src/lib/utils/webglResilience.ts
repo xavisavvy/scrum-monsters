@@ -26,6 +26,7 @@
  * happens, and remount the Canvas there: a new canvas gets a new context.
  */
 import type { RootState } from '@react-three/fiber';
+import type { WebglContextLossReport } from '@shared/telemetry';
 
 const ATTACHED_FLAG = '__webglResilienceAttached';
 
@@ -46,6 +47,30 @@ export interface WebglResilienceOptions {
   onRestoreTimeout?: () => void;
   /** How long to wait for `webglcontextrestored`. Default 5000 ms. */
   restoreTimeoutMs?: number;
+  /** Scene and device context added to every loss report. Read at report time. */
+  getReportContext?: () => Omit<WebglContextLossReport, 'recovered' | 'lossCount'>;
+}
+
+type ReportContext = Omit<WebglContextLossReport, 'recovered' | 'lossCount'>;
+
+let sessionLossCount = 0;
+
+/** Every webglcontextlost seen in this page session, across canvases. */
+export function getSessionContextLossCount(): number {
+  return sessionLossCount;
+}
+
+export function resetContextLossCountForTests(): void {
+  sessionLossCount = 0;
+}
+
+export function buildContextLossReport(recovered: boolean, ctx: ReportContext = {}): WebglContextLossReport {
+  const report: Record<string, unknown> = { recovered, lossCount: sessionLossCount };
+  for (const [key, value] of Object.entries(ctx)) {
+    if (value === undefined) continue;
+    report[key] = key === 'renderer' && typeof value === 'string' ? value.slice(0, 200) : value;
+  }
+  return report as WebglContextLossReport;
 }
 
 export const DEFAULT_RESTORE_TIMEOUT_MS = 5000;
@@ -76,11 +101,19 @@ export function attachWebglResilience(
   let outstandingLoss = false;
   let restoreTimer: ReturnType<typeof setTimeout> | undefined;
   const { onRestoreTimeout, restoreTimeoutMs = DEFAULT_RESTORE_TIMEOUT_MS } = options;
+  const safeContext = (): ReportContext => {
+    try {
+      return options.getReportContext?.() ?? {};
+    } catch {
+      return {};
+    }
+  };
 
   canvas.addEventListener('webglcontextlost', (event) => {
     // Critical: tells the browser we want to recover. Without this the
     // context will NEVER be restored by the UA.
     event.preventDefault();
+    sessionLossCount += 1;
     outstandingLoss = true;
     if (onRestoreTimeout) {
       clearTimeout(restoreTimer);
@@ -95,7 +128,7 @@ export function attachWebglResilience(
     // Fire-and-forget telemetry: increments
     // scrummonsters_webgl_context_loss_total{recovered="false"}. The
     // counterpart restored=true ping fires from the restore handler.
-    reportContextLoss({ recovered: false });
+    reportContextLoss(buildContextLossReport(false, safeContext()));
   });
 
   canvas.addEventListener('webglcontextrestored', () => {
@@ -108,7 +141,7 @@ export function attachWebglResilience(
     options.onRestored?.();
     if (outstandingLoss) {
       outstandingLoss = false;
-      reportContextLoss({ recovered: true });
+      reportContextLoss(buildContextLossReport(true, safeContext()));
     }
   });
 }
@@ -117,7 +150,7 @@ export function attachWebglResilience(
  * Fire-and-forget POST to /api/telemetry/webgl-context-loss. Failures
  * are swallowed deliberately — telemetry must never throw into render.
  */
-function reportContextLoss(body: { recovered: boolean }): void {
+function reportContextLoss(body: WebglContextLossReport): void {
   try {
     fetch('/api/telemetry/webgl-context-loss', {
       method: 'POST',

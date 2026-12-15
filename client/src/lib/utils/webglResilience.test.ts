@@ -1,6 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { RootState } from '@react-three/fiber';
-import { attachWebglResilience, DEFAULT_RESTORE_TIMEOUT_MS } from './webglResilience';
+import { WebglContextLossReportSchema } from '@shared/telemetry';
+import {
+  attachWebglResilience,
+  DEFAULT_RESTORE_TIMEOUT_MS,
+  getSessionContextLossCount,
+  resetContextLossCountForTests,
+} from './webglResilience';
 
 function canvasState(): { canvas: HTMLCanvasElement; state: RootState } {
   const canvas = document.createElement('canvas');
@@ -17,6 +23,7 @@ const restoreContext = (canvas: HTMLCanvasElement) => canvas.dispatchEvent(new E
 
 describe('attachWebglResilience', () => {
   beforeEach(() => {
+    resetContextLossCountForTests();
     vi.useFakeTimers();
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response())));
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -96,6 +103,54 @@ describe('attachWebglResilience', () => {
     restoreContext(canvas);
 
     const bodies = vi.mocked(fetch).mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
-    expect(bodies).toEqual([{ recovered: false }, { recovered: true }]);
+    expect(bodies).toEqual([{ recovered: false, lossCount: 1 }, { recovered: true, lossCount: 1 }]);
+  });
+
+  const lastBody = () => {
+    const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    return JSON.parse(calls[calls.length - 1][1].body as string);
+  };
+
+  it('counts losses across canvases in the session', () => {
+    const a = canvasState();
+    const b = canvasState();
+    attachWebglResilience(a.state);
+    attachWebglResilience(b.state);
+    loseContext(a.canvas);
+    loseContext(b.canvas);
+    expect(getSessionContextLossCount()).toBe(2);
+    expect(lastBody().lossCount).toBe(2);
+  });
+
+  it('sends the report context and validates against the shared schema', () => {
+    const { canvas, state } = canvasState();
+    attachWebglResilience(state, {
+      getReportContext: () => ({
+        renderer: 'x'.repeat(300),
+        gpuClass: 'integrated',
+        phase: 'battle',
+        players: 4,
+        deviceMemory: 8,
+        hardwareConcurrency: 8,
+        quality: 'low',
+      }),
+    });
+    loseContext(canvas);
+    const body = lastBody();
+    expect(body.recovered).toBe(false);
+    expect(body.renderer).toHaveLength(200);
+    expect(body.gpuClass).toBe('integrated');
+    expect(WebglContextLossReportSchema.safeParse(body).success).toBe(true);
+  });
+
+  it('still reports when getReportContext throws', () => {
+    const { canvas, state } = canvasState();
+    attachWebglResilience(state, {
+      getReportContext: () => {
+        throw new Error('boom');
+      },
+    });
+    loseContext(canvas);
+    expect(lastBody()).toEqual({ recovered: false, lossCount: 1 });
   });
 });

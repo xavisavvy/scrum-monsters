@@ -1,7 +1,11 @@
 import React, { useCallback, useState, Suspense } from 'react';
-import { Canvas, type RootState } from '@react-three/fiber';
+import { Canvas, useFrame, useThree, type RootState } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
-import { attachWebglResilience } from '@/lib/utils/webglResilience';
+import { toast } from 'sonner';
+import { attachWebglResilience, getSessionContextLossCount } from '@/lib/utils/webglResilience';
+import { QUALITY_BUDGETS, useQuality } from '@/lib/settings/qualitySettings';
+import { classifyRenderer, readRendererFromContext } from '@/lib/settings/gpuProbe';
+import { useGameState } from '@/lib/stores/useGameState';
 import * as THREE from 'three';
 
 // TavernLighting co-located here — zero props, no external deps; only used inside this scene.
@@ -21,28 +25,16 @@ function TavernLighting() {
     return positions;
   }, []);
 
-  React.useEffect(() => {
-    let frame = 0;
-    const animateParticles = () => {
-      if (particlesRef.current) {
-        // Optional chain: geometry is a THREE.Points property (not present in DOM mock env)
-        const posAttr = particlesRef.current.geometry?.attributes?.position;
-        if (posAttr) {
-          const positions = posAttr.array as Float32Array;
-          for (let i = 0; i < positions.length; i += 3) {
-            positions[i + 1] += Math.sin(Date.now() * 0.001 + positions[i]) * 0.01;
-          }
-          posAttr.needsUpdate = true;
-        }
-      }
-      frame = requestAnimationFrame(animateParticles);
-    };
-
-    animateParticles();
-    // Without this every unmount (including a context-loss remount) leaves a
-    // loop running for the life of the page.
-    return () => cancelAnimationFrame(frame);
-  }, []);
+  useFrame((state) => {
+    const posAttr = particlesRef.current?.geometry?.attributes?.position;
+    if (!posAttr) return;
+    const positions = posAttr.array as Float32Array;
+    const t = state.clock.elapsedTime;
+    for (let i = 0; i < positions.length; i += 3) {
+      positions[i + 1] += Math.sin(t + positions[i]) * 0.01;
+    }
+    posAttr.needsUpdate = true;
+  });
 
   return (
     <points ref={particlesRef}>
@@ -62,6 +54,36 @@ function TavernLighting() {
   );
 }
 
+// Drives demand-mode rendering at a fixed rate (Low quality caps at 30 FPS).
+function FrameCap({ hz }: { hz: number }) {
+  const invalidate = useThree((s) => s.invalidate);
+  React.useEffect(() => {
+    if (hz >= 60) return;
+    const id = setInterval(() => invalidate(), 1000 / hz);
+    return () => clearInterval(id);
+  }, [hz, invalidate]);
+  return null;
+}
+
+let stepDownNoticeShown = false;
+
+/** Test hook: the notice is once per page session. */
+export function resetStepDownNoticeForTests(): void {
+  stepDownNoticeShown = false;
+}
+
+function handleLost(): void {
+  if (getSessionContextLossCount() < 2 || stepDownNoticeShown) return;
+  stepDownNoticeShown = true;
+  useQuality.getState().forceLowReduced();
+  toast.warning('Graphics reset to Low', {
+    description:
+      'Your device lost its graphics canvas twice, so the game now runs at Low quality with Reduced animations.',
+    duration: 6000,
+    action: { label: 'Open Settings', onClick: () => useQuality.getState().setSettingsOpen(true) },
+  });
+}
+
 /**
  * How many times a dead WebGL context is replaced by remounting the Canvas
  * before the (purely decorative) scene is dropped for the rest of the visit.
@@ -77,9 +99,33 @@ export const TavernScene = React.memo(function TavernScene({ isMobile }: { isMob
   // <canvas>, which gets a new WebGL context.
   const [canvasGeneration, setCanvasGeneration] = useState(0);
 
+  const maxHz = useQuality((s) => QUALITY_BUDGETS[s.effectiveLevel].maxHz);
+  const rendererRef = React.useRef<string | null>(null);
+
   const handleCreated = useCallback((state: RootState) => {
+    try {
+      const ctx = (state.gl as { getContext?: () => unknown }).getContext?.();
+      rendererRef.current = readRendererFromContext(ctx as never);
+    } catch {
+      rendererRef.current = null;
+    }
     attachWebglResilience(state, {
       onRestoreTimeout: () => setCanvasGeneration((g) => g + 1),
+      onLost: handleLost,
+      getReportContext: () => {
+        const lobby = useGameState.getState().currentLobby;
+        const nav = navigator as Navigator & { deviceMemory?: number };
+        const renderer = rendererRef.current ?? undefined;
+        return {
+          renderer,
+          gpuClass: classifyRenderer(renderer),
+          phase: lobby?.gamePhase ?? 'unknown',
+          players: lobby?.players?.length ?? 0,
+          deviceMemory: nav.deviceMemory,
+          hardwareConcurrency: nav.hardwareConcurrency,
+          quality: useQuality.getState().effectiveLevel,
+        };
+      },
     });
   }, []);
 
@@ -88,12 +134,14 @@ export const TavernScene = React.memo(function TavernScene({ isMobile }: { isMob
   return (
     <Canvas
       key={canvasGeneration}
+      frameloop={maxHz < 60 ? 'demand' : 'always'}
       camera={{ position: [0, 2, 8], fov: 120 }}
       style={{ width: '100%', height: '100%', touchAction: 'none' }}
       dpr={dpr}
       gl={{ antialias: !isMobile, alpha: true }}
       onCreated={handleCreated}
     >
+      <FrameCap hz={maxHz} />
       <PerformanceMonitor
         onDecline={() => setDpr((d) => Math.max(d - 0.5, 1))}
         onIncline={() => setDpr((d) => Math.min(d + 0.5, 2))}
