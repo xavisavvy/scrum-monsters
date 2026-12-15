@@ -311,19 +311,32 @@ export default function GamePage() {
     socket.on('host_transferred', ({ oldHostId: _oldHostId, newHostId, newHostName, reason: _reason }) => {
       const cp = currentPlayerRef.current;
       if (cp?.id === newHostId) {
-        toast.success(`You are now the host!`, {
+        toast.success('You are now the host', {
           duration: 5000,
           icon: '👑'
         });
       } else {
-        toast.info(`${newHostName} is now the host.`, {
-          duration: 3000,
+        toast.info(`${newHostName} is now the host`, {
+          duration: 5000,
           icon: '👑'
         });
       }
     });
 
+    // D-15/D-18: role toasts. State itself is handled in eventHandlers.ts.
+    socket.on('session:co_hosts_changed', ({ changedPlayerId, added }) => {
+      const cp = currentPlayerRef.current;
+      if (!cp) return;
+      if (changedPlayerId === cp.id) {
+        toast.info(added ? 'You are now a co-host' : 'You are no longer a co-host', { duration: 5000 });
+      } else if (added && cp.isHost) {
+        const target = currentLobbyRef.current?.players.find(p => p.id === changedPlayerId);
+        if (target) toast.success(`${target.name} is now a co-host`, { duration: 5000 });
+      }
+    });
+
     return () => {
+      socket.off('session:co_hosts_changed');
       socket.off('lobby_created');
       socket.off('lobby_joined');
       socket.off('lobby_sync');
