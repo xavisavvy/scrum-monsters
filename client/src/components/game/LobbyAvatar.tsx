@@ -6,6 +6,7 @@ import { MagicEffect } from './MagicEffect';
 import type { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import type { Player, AvatarClass } from '@/lib/gameTypes';
 import type { MagicEffectType } from '@/lib/utils/magicWords';
+import { useQuality } from '@/lib/settings/qualitySettings';
 
 // Pure helper — deduped from both local-player and other-player branches in Lobby.tsx.
 // Enlarge: 1.5x per stack. Reduce: [0.7, 0.5, 0.35] per stack.
@@ -71,6 +72,8 @@ export const LobbyAvatar = React.memo(function LobbyAvatar({
   onEmoteComplete,
   onMagicEffectComplete,
 }: LobbyAvatarProps) {
+  // D-03: Animations = Reduced turns the idle bob off.
+  const reduced = useQuality((s) => s.animations === 'reduced');
   const sizeScale = computeSizeScale(sizeBuff);
   // Local player applies a 1.05x scale bonus while jumping
   const baseScale = (interactive && isJumping) ? 1.05 : 1;
@@ -178,6 +181,17 @@ export const LobbyAvatar = React.memo(function LobbyAvatar({
         }}
       >
         {showIdle ? (
+          reduced ? (
+            <div>
+              <SpriteRenderer
+                avatarClass={avatarClass}
+                animation="idle"
+                direction={position.direction}
+                isMoving={false}
+                size={characterSize}
+              />
+            </div>
+          ) : (
           <motion.div
             animate={{ y: [0, -3, 0] }}
             transition={{
@@ -195,6 +209,7 @@ export const LobbyAvatar = React.memo(function LobbyAvatar({
               size={characterSize}
             />
           </motion.div>
+          )
         ) : (
           <SpriteRenderer
             avatarClass={avatarClass}

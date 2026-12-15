@@ -112,6 +112,7 @@ export function useRemoteAvatarMotion(opts: UseRemoteAvatarMotionOptions) {
         buffers.current.set(playerId, buf);
       }
       pushSample(buf, xPx, now);
+      if (buf.samples.length === 1) write(playerId, now); // seed lastX before any flag callback
       lastRecv.current.set(playerId, now);
       let f = flags.current.get(playerId);
       if (!f) {
@@ -125,7 +126,7 @@ export function useRemoteAvatarMotion(opts: UseRemoteAvatarMotionOptions) {
       }
       ensureLoop();
     },
-    [ensureLoop],
+    [ensureLoop, write],
   );
 
   const onRemoteJump = useCallback(

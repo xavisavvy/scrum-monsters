@@ -22,6 +22,8 @@ import { detectMagicWords, MagicEffectType } from '@/lib/utils/magicWords';
 import { buffReducer, initialBuffState } from '@/lib/reducers/buffReducer';
 import { applySpellEffects } from '@/lib/utils/applySpellEffects';
 import { useLobbyMovement } from '@/lib/hooks/useLobbyMovement';
+import { useRemoteAvatarMotion } from '@/lib/lobby/useRemoteAvatarMotion';
+import { useQuality } from '@/lib/settings/qualitySettings';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/ui/EmptyState';
@@ -100,6 +102,11 @@ const spectatorStyles = `
     75% { transform: translate(-2px, 4px); }
   }
 
+  @keyframes afterimageFade {
+    from { opacity: 0.6; }
+    to { opacity: 0; }
+  }
+
   @keyframes screenShake3 {
     0%, 100% { transform: translate(0, 0); }
     25% { transform: translate(-6px, 3px); }
@@ -168,6 +175,13 @@ export function Lobby() {
   } = buffState;
 
   // flyHeight stays as separate useState — updated every 16ms by movement loop
+  const localAvatarElRef = React.useRef<HTMLDivElement | null>(null);
+  const setLocalAvatarEl = useCallback((el: HTMLDivElement | null) => {
+    localAvatarElRef.current = el;
+    if (el && !el.style.transform) {
+      el.style.transform = `translate3d(${myPositionRef.current.x}px, 0px, 0)`;
+    }
+  }, []);
   const [flyHeight, setFlyHeight] = useState(0); // Current fly height for local player
 
   // Flicker state - controls random brief visibility of invisible players for others
@@ -226,7 +240,10 @@ export function Lobby() {
   }>>([]);
 
   const { emit, socket } = useWebSocket();
-  const { currentLobby, currentPlayer, inviteLink } = useGameState();
+  const currentLobby = useGameState((s) => s.currentLobby);
+  const currentPlayer = useGameState((s) => s.currentPlayer);
+  const inviteLink = useGameState((s) => s.inviteLink);
+  const reducedAnimations = useQuality((s) => s.animations === 'reduced');
 
   // Ref for currentLobby (declared here because it depends on useGameState)
   const currentLobbyRef = React.useRef(currentLobby);
@@ -299,18 +316,6 @@ export function Lobby() {
 
     return () => clearInterval(flickerInterval);
   }, [invisiblePlayers]);
-
-  // Clean up old afterimages
-  useEffect(() => {
-    if (afterimages.length === 0) return;
-
-    const cleanup = setInterval(() => {
-      const now = Date.now();
-      setAfterimages(prev => prev.filter(img => now - img.timestamp < 300)); // 300ms lifetime
-    }, 50);
-
-    return () => clearInterval(cleanup);
-  }, [afterimages.length]);
 
   // Handle keyboard input for lobby movement
   useEffect(() => {
@@ -409,6 +414,29 @@ export function Lobby() {
     });
   }, []);
 
+  // D-08: remote avatars are interpolated 100 ms behind and moved by transforms from one loop.
+  // React hears only about transitions (moving/direction/jump flags).
+  const remoteGetXRef = React.useRef<((id: string) => number | null) | null>(null);
+  const handleRemoteFlags = useCallback((playerId: string, flags: { isMoving?: boolean; isJumping?: boolean; direction?: SpriteDirection; x?: number }) => {
+    setPlayerPositions(prev => {
+      const cur = prev[playerId] ?? { x: remoteGetXRef.current?.(playerId) ?? 0, direction: 'right' as SpriteDirection, isMoving: false };
+      return {
+        ...prev,
+        [playerId]: {
+          ...cur,
+          ...flags,
+          ...(flags.isJumping ? { isCharging: false, chargePower: 0 } : {}),
+        },
+      };
+    });
+  }, []);
+  const remote = useRemoteAvatarMotion({
+    active: currentLobby?.gamePhase === 'lobby',
+    onFlagsChange: handleRemoteFlags,
+  });
+
+  remoteGetXRef.current = remote.getRemoteX;
+
   // MAINT-13 seam 5 (LAST): movement interval + jump animation extracted to useLobbyMovement.
   // The collapsed dep array from MAINT-11 travels into the hook; refs are stable props, not deps.
   useLobbyMovement({
@@ -434,6 +462,8 @@ export function Lobby() {
     setJumpState,
     speedBuffs,
     myPositionX: myPosition.x,
+    localAvatarElRef,
+    flyHeight,
   });
 
   // Mobile touch jump handler
@@ -456,88 +486,20 @@ export function Lobby() {
     const handleLobbyPlayerPos = ({ playerId, x, y: _y, direction }: { playerId: string; x: number; y: number; direction?: string }) => {
       if (playerId === currentPlayer?.id) return; // Skip own updates
 
-      setPlayerPositions(prev => {
-        const movementArea = movementAreaRef.current;
-        if (!movementArea) return prev;
-        
-        const movementAreaWidth = movementArea.clientWidth;
-        const maxX = Math.max(0, movementAreaWidth - characterSize);
-        
-        // Clear any existing timeout for this player
-        const currentPlayer = prev[playerId];
-        if (currentPlayer?.timeoutId) {
-          clearTimeout(currentPlayer.timeoutId);
-        }
-        
-        // Set a timeout to stop animation after 300ms of no updates
-        const timeoutId = setTimeout(() => {
-          setPlayerPositions(prevPositions => ({
-            ...prevPositions,
-            [playerId]: {
-              ...prevPositions[playerId],
-              isMoving: false
-            }
-          }));
-        }, 300);
-        
-        return {
-          ...prev,
-          [playerId]: {
-            ...currentPlayer,
-            x: Math.max(0, Math.min(maxX, (x / 100) * maxX)),
-            direction: (direction as SpriteDirection) || 'right',
-            isMoving: true,
-            lastUpdate: Date.now(),
-            timeoutId
-          }
-        };
-      });
+      const movementArea = movementAreaRef.current;
+      if (!movementArea) return;
+      const maxX = Math.max(0, movementArea.clientWidth - characterSize);
+      remote.onRemotePos(
+        playerId,
+        Math.max(0, Math.min(maxX, (x / 100) * maxX)),
+        (direction as SpriteDirection) || 'right',
+      );
     };
 
     const handleLobbyPlayerJump = ({ playerId, isJumping }: { playerId: string; isJumping: boolean }) => {
       if (playerId === currentPlayer?.id) return; // Skip own updates
 
-      if (isJumping) {
-        // Animate the jump for other players
-        const jumpDuration = 600; // Same as local player
-        const maxHeight = 50; // Same as local player
-        const startTime = Date.now();
-
-        const animateOtherPlayerJump = () => {
-          const elapsed = Date.now() - startTime;
-          const progress = Math.min(elapsed / jumpDuration, 1);
-          const height = Math.sin(progress * Math.PI) * maxHeight;
-
-          setPlayerPositions(prev => ({
-            ...prev,
-            [playerId]: {
-              ...prev[playerId],
-              isJumping: progress < 1,
-              jumpHeight: height,
-              isCharging: false,
-              chargePower: 0
-            }
-          }));
-
-          if (progress < 1) {
-            requestAnimationFrame(animateOtherPlayerJump);
-          }
-        };
-
-        requestAnimationFrame(animateOtherPlayerJump);
-      } else {
-        // Just set not jumping
-        setPlayerPositions(prev => ({
-          ...prev,
-          [playerId]: {
-            ...prev[playerId],
-            isJumping: false,
-            jumpHeight: 0,
-            isCharging: false,
-            chargePower: 0
-          }
-        }));
-      }
+      remote.onRemoteJump(playerId, isJumping);
     };
 
     const handleLobbyPlayerCharge = ({ playerId, isCharging, chargePower }: { playerId: string; isCharging: boolean; chargePower?: number }) => {
@@ -623,7 +585,7 @@ export function Lobby() {
             const eligiblePlayers = lobby.players.filter(p => p.id !== playerId);
             if (eligiblePlayers.length > 0) {
               const victim = eligiblePlayers[Math.floor(Math.random() * eligiblePlayers.length)];
-              const victimPos = playerPositionsRef.current[victim.id]?.x ?? 200;
+              const victimPos = remote.getRemoteX(victim.id) ?? playerPositionsRef.current[victim.id]?.x ?? 200;
               dispatch({ type: 'DRAGON', victim: victim.id, victimPos });
               setTimeout(() => {
                 dispatch({ type: 'DIE', targets: [victim.id] });
@@ -637,7 +599,7 @@ export function Lobby() {
 
         // Get player's X position from playerPositions ref
         const playerPos = playerPositionsRef.current[playerId];
-        const effectX = playerPos?.x ?? (x / 100) * (movementAreaRef.current?.clientWidth || 800);
+        const effectX = remote.getRemoteX(playerId) ?? playerPos?.x ?? (x / 100) * (movementAreaRef.current?.clientWidth || 800);
 
         setMagicEffects(prev => ({
           ...prev,
@@ -677,7 +639,7 @@ export function Lobby() {
       socket.off('lobby_player_jump', handleLobbyPlayerJump);
       socket.off('lobby_player_charge', handleLobbyPlayerCharge);
     };
-  }, [socket, currentLobby?.gamePhase, currentPlayer?.id]);
+  }, [socket, currentLobby?.gamePhase, currentPlayer?.id, remote.onRemotePos, remote.onRemoteJump]);
 
   // Use tickets from server state instead of local state
   const tickets = currentLobby?.tickets || [];
@@ -873,7 +835,7 @@ export function Lobby() {
           const eligiblePlayers = currentLobby.players.filter(p => p.id !== currentPlayer.id);
           if (eligiblePlayers.length > 0) {
             const victim = eligiblePlayers[Math.floor(Math.random() * eligiblePlayers.length)];
-            const victimPos = playerPositions[victim.id]?.x ?? 200;
+            const victimPos = remote.getRemoteX(victim.id) ?? playerPositions[victim.id]?.x ?? 200;
             dispatch({ type: 'DRAGON', victim: victim.id, victimPos });
             setTimeout(() => {
               dispatch({ type: 'DIE', targets: [victim.id] });
@@ -1459,9 +1421,7 @@ export function Lobby() {
           })}
 
           {/* Afterimages for haste/slow effects */}
-          {afterimages.map(img => {
-            const age = Date.now() - img.timestamp;
-            const opacity = Math.max(0, 1 - age / 300); // Fade out over 300ms
+          {!reducedAnimations && afterimages.map(img => {
             const player = currentLobby?.players.find(p => p.id === img.playerId);
             if (!player) return null;
 
@@ -1473,7 +1433,8 @@ export function Lobby() {
                   left: `${img.x}px`,
                   bottom: `${img.y}px`,
                   zIndex: 8,
-                  opacity: opacity * 0.6,
+                  opacity: 0,
+                  animation: 'afterimageFade 300ms linear forwards',
                   filter: img.type === 'haste'
                     ? 'hue-rotate(90deg) brightness(1.3)'
                     : 'hue-rotate(200deg) brightness(0.8)',
@@ -1504,12 +1465,17 @@ export function Lobby() {
               if (keys.has('ArrowRight') || keys.has('KeyD')) flyRotation += 8;
             }
             return (
-              <LobbyAvatar
+              <div
                 key={currentPlayer.id}
+                ref={setLocalAvatarEl}
+                className="absolute left-0 bottom-0"
+                style={{ zIndex: 10, willChange: 'transform' }}
+              >
+              <LobbyAvatar
                 player={currentPlayer}
                 avatarClass={getAvatarClass(currentPlayer)}
-                position={{ x: myPosition.x, direction: myPosition.direction }}
-                jumpHeight={isFlying ? flyHeight : jumpState.jumpHeight}
+                position={{ x: 0, direction: myPosition.direction }}
+                jumpHeight={0}
                 isMoving={keys.size > 0}
                 isJumping={jumpState.isJumping}
                 isDead={isDead}
@@ -1543,6 +1509,7 @@ export function Lobby() {
                   });
                 }}
               />
+              </div>
             );
           })()}
 
@@ -1572,12 +1539,17 @@ export function Lobby() {
               const playerOpacity = isInvisible ? (isFlickering ? 0.2 : 0) : 1;
 
               return (
-                <LobbyAvatar
+                <div
                   key={player.id}
+                  ref={remote.registerRemoteEl(player.id)}
+                  className="absolute left-0 bottom-0"
+                  style={{ zIndex: 9, willChange: 'transform', transform: `translate3d(${position.x}px, 0px, 0)` }}
+                >
+                <LobbyAvatar
                   player={player}
                   avatarClass={getAvatarClass(player)}
-                  position={{ x: position.x, direction: position.direction }}
-                  jumpHeight={position.jumpHeight || 0}
+                  position={{ x: 0, direction: position.direction }}
+                  jumpHeight={0}
                   isMoving={position.isMoving}
                   isJumping={position.isJumping || false}
                   isDead={isDead}
@@ -1610,6 +1582,7 @@ export function Lobby() {
                     });
                   }}
                 />
+                </div>
               );
             })}
           
