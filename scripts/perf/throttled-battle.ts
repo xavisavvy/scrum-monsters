@@ -238,10 +238,12 @@ async function main() {
   const build = await step("detect build", () => detectBuild(a));
   const browser = await step("launch chromium", () => chromium.launch({ headless: !a.headed }));
   const bots: Bot[] = [];
+  let debugPage: Page | undefined;
   let stopActivity: () => void = () => {};
   try {
     const context = await browser.newContext({ viewport: { width: 1366, height: 768 } });
     const page = await context.newPage();
+    debugPage = page;
     await page.addInitScript(() => {
       window.localStorage.setItem("scrum-monsters-tutorial", JSON.stringify({
         state: { completedTutorials: { "walkthrough:lobby": true, "walkthrough:avatar_selection": true, "walkthrough:battle": true }, completedHints: {}, version: 1 },
@@ -253,17 +255,19 @@ async function main() {
         window.localStorage.setItem(key, JSON.stringify({ choice: q, animationsOverride: null }));
       }, [QUALITY_KEY, a.quality]);
     }
-    await page.addInitScript(() => {
-      const w = window as any;
+    // String script on purpose: tsx/esbuild injects a `__name` helper into
+    // serialized functions, which does not exist in the page.
+    await page.addInitScript(`(() => {
+      var w = window;
       w.__perfFrames = [];
       w.__perfLongTasks = { count: 0 };
-      const tick = (t: number) => { w.__perfFrames.push(t); requestAnimationFrame(tick); };
+      function tick(t) { w.__perfFrames.push(t); requestAnimationFrame(tick); }
       requestAnimationFrame(tick);
       try {
-        new PerformanceObserver((list) => { w.__perfLongTasks.count += list.getEntries().length; })
+        new PerformanceObserver(function (list) { w.__perfLongTasks.count += list.getEntries().length; })
           .observe({ type: "longtask", buffered: true });
-      } catch { /* longtask unsupported */ }
-    });
+      } catch (e) {}
+    })();`);
 
     await step("host: create lobby", async () => {
       await page.goto(`${a.baseUrl}/play`);
@@ -324,6 +328,9 @@ async function main() {
       console.log(HEADER + rows.join("\n"));
     });
   } catch (err) {
+    if (process.env.PERF_DEBUG_SHOT && debugPage) {
+      await debugPage.screenshot({ path: process.env.PERF_DEBUG_SHOT }).catch(() => {});
+    }
     console.error(`Run failed at step: ${currentStep}\n${(err as Error).stack ?? err}`);
     process.exitCode = 1;
   } finally {
