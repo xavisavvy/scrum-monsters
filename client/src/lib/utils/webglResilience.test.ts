@@ -10,6 +10,7 @@ import {
 
 function canvasState(): { canvas: HTMLCanvasElement; state: RootState } {
   const canvas = document.createElement('canvas');
+  document.body.appendChild(canvas);
   return { canvas, state: { gl: { domElement: canvas } } as unknown as RootState };
 }
 
@@ -31,6 +32,7 @@ describe('attachWebglResilience', () => {
   });
 
   afterEach(() => {
+    document.body.replaceChildren();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -152,5 +154,72 @@ describe('attachWebglResilience', () => {
     });
     loseContext(canvas);
     expect(lastBody()).toEqual({ recovered: false, lossCount: 1 });
+  });
+
+  describe('self-inflicted losses', () => {
+    it('ignores a loss on a detached canvas', () => {
+      const { canvas, state } = canvasState();
+      const onLost = vi.fn();
+      const onRestoreTimeout = vi.fn();
+      attachWebglResilience(state, { onLost, onRestoreTimeout });
+      canvas.remove();
+
+      loseContext(canvas);
+      vi.advanceTimersByTime(DEFAULT_RESTORE_TIMEOUT_MS * 2);
+
+      expect(getSessionContextLossCount()).toBe(0);
+      expect(onLost).not.toHaveBeenCalled();
+      expect(onRestoreTimeout).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('ignores a loss after markDisposing', () => {
+      const { canvas, state } = canvasState();
+      const onLost = vi.fn();
+      const handle = attachWebglResilience(state, { onLost });
+      handle.markDisposing();
+
+      loseContext(canvas);
+
+      expect(getSessionContextLossCount()).toBe(0);
+      expect(onLost).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('still counts and reports a real loss on a connected canvas', () => {
+      const { canvas, state } = canvasState();
+      const onLost = vi.fn();
+      attachWebglResilience(state, { onLost });
+
+      loseContext(canvas);
+
+      expect(getSessionContextLossCount()).toBe(1);
+      expect(onLost).toHaveBeenCalledTimes(1);
+      expect(fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('never reaches the second-loss step-down with two self-inflicted losses', () => {
+      const a = canvasState();
+      const b = canvasState();
+      const stepDown = vi.fn();
+      const ha = attachWebglResilience(a.state, { onLost: stepDown });
+      const hb = attachWebglResilience(b.state, { onLost: stepDown });
+      ha.detach();
+      hb.markDisposing();
+      loseContext(a.canvas);
+      loseContext(b.canvas);
+      expect(stepDown).not.toHaveBeenCalled();
+      expect(getSessionContextLossCount()).toBe(0);
+    });
+
+    it('detach clears a pending restore timer', () => {
+      const { canvas, state } = canvasState();
+      const onRestoreTimeout = vi.fn();
+      const handle = attachWebglResilience(state, { onRestoreTimeout });
+      loseContext(canvas);
+      handle.detach();
+      vi.advanceTimersByTime(DEFAULT_RESTORE_TIMEOUT_MS * 2);
+      expect(onRestoreTimeout).not.toHaveBeenCalled();
+    });
   });
 });

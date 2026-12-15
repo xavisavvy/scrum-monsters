@@ -76,6 +76,17 @@ export function buildContextLossReport(recovered: boolean, ctx: ReportContext = 
 export const DEFAULT_RESTORE_TIMEOUT_MS = 5000;
 
 /**
+ * Handle returned by {@link attachWebglResilience}. Call `markDisposing()`
+ * before tearing the canvas down yourself: the loss event that disposal
+ * produces is then ignored (not counted, not reported, no restore timer).
+ */
+export interface WebglResilienceHandle {
+  markDisposing: () => void;
+  /** Marks disposing and clears any pending restore timer. */
+  detach: () => void;
+}
+
+/**
  * Attach `webglcontextlost`/`webglcontextrestored` handlers to the Canvas's
  * underlying DOM element. Safe to call multiple times — listeners are only
  * attached once per canvas element.
@@ -91,15 +102,25 @@ export const DEFAULT_RESTORE_TIMEOUT_MS = 5000;
 export function attachWebglResilience(
   state: RootState,
   options: WebglResilienceOptions = {},
-): void {
+): WebglResilienceHandle {
   const canvas = state.gl.domElement as FlaggedCanvas;
-  if (canvas[ATTACHED_FLAG]) return;
+  let disposing = false;
+  let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+  const handle: WebglResilienceHandle = {
+    markDisposing: () => {
+      disposing = true;
+    },
+    detach: () => {
+      disposing = true;
+      clearTimeout(restoreTimer);
+    },
+  };
+  if (canvas[ATTACHED_FLAG]) return handle;
   canvas[ATTACHED_FLAG] = true;
 
   // Track loss/restore pairs so the telemetry counter can report whether
   // the context actually came back vs. stayed dead. Bound to this canvas.
   let outstandingLoss = false;
-  let restoreTimer: ReturnType<typeof setTimeout> | undefined;
   const { onRestoreTimeout, restoreTimeoutMs = DEFAULT_RESTORE_TIMEOUT_MS } = options;
   const safeContext = (): ReportContext => {
     try {
@@ -110,6 +131,12 @@ export function attachWebglResilience(
   };
 
   canvas.addEventListener('webglcontextlost', (event) => {
+    // A loss we caused ourselves (canvas removed from the DOM, or the scene
+    // unmounting) is not a GPU failure: ignore it entirely.
+    if (disposing || !canvas.isConnected) {
+      event.preventDefault();
+      return;
+    }
     // Critical: tells the browser we want to recover. Without this the
     // context will NEVER be restored by the UA.
     event.preventDefault();
@@ -118,7 +145,7 @@ export function attachWebglResilience(
     if (onRestoreTimeout) {
       clearTimeout(restoreTimer);
       restoreTimer = setTimeout(() => {
-        if (!outstandingLoss) return;
+        if (!outstandingLoss || disposing) return;
         console.warn(`[webgl] context not restored after ${restoreTimeoutMs} ms — giving up on it`);
         onRestoreTimeout();
       }, restoreTimeoutMs);
@@ -144,6 +171,7 @@ export function attachWebglResilience(
       reportContextLoss(buildContextLossReport(true, safeContext()));
     }
   });
+  return handle;
 }
 
 /**

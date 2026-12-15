@@ -28,7 +28,9 @@ vi.mock('@react-three/fiber', async () => {
       const id = useRef(++nextId);
       useEffect(() => {
         canvasMounts.push(id.current);
-        onCreated?.({ gl: { domElement: document.createElement('canvas'), getContext: () => null } });
+        const canvas = document.createElement('canvas');
+        document.body.appendChild(canvas);
+        onCreated?.({ gl: { domElement: canvas, getContext: () => null } });
       }, [onCreated]);
       return <div data-testid="canvas">{children}</div>;
     },
