@@ -24,6 +24,7 @@ import type {
   TeamType,
   CompletedTicket,
 } from '../../shared/gameEvents';
+import { canPerform } from '../../shared/permissions';
 import { isValidEstimationScore } from '../../shared/gameEvents';
 import { TIMER_DURATION_MINUTES, DEFAULT_VOTING_TIMEOUT_MINUTES } from '../../shared/socket-schemas';
 import { recordRoundConsensus, recordVote, recordVotingComplete } from '../metrics';
@@ -446,7 +447,7 @@ export class EstimationManager {
   hostFinalize(lobbyId: string, playerId: string, estimate: number): HostFinalizeResult {
     const lobby = this.deps.getLobby(lobbyId);
     if (!lobby || lobby.gamePhase !== 'discussion') return { ok: false, reason: 'not_in_discussion' };
-    if (lobby.hostId !== playerId) return { ok: false, reason: 'not_host' };
+    if (!canPerform(lobby, playerId, 'run_round')) return { ok: false, reason: 'not_host' };
 
     const votedNumbers = lobby.players
       .filter(p => p.team === 'developers' || p.team === 'qa')
@@ -755,8 +756,7 @@ export class EstimationManager {
     if (!lobby) return { ok: false, reason: 'not_in_lobby' };
     if (lobby.gamePhase !== 'battle') return { ok: false, reason: 'not_in_battle' };
 
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return { ok: false, reason: 'not_host' };
+    if (!canPerform(lobby, playerId, 'run_round')) return { ok: false, reason: 'not_host' };
 
     const anyVote = lobby.players.some(p => p.team !== 'spectators' && p.hasSubmittedScore);
     if (!anyVote) return { ok: false, reason: 'no_votes' };
