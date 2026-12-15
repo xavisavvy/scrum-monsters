@@ -4,7 +4,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import { Toaster } from '@/components/ui/sonner';
 import { DeveloperMenu } from '@/components/ui/DeveloperMenu';
 import { UserMenu } from '@/components/auth/UserMenu';
-import { RetroButton } from '@/components/ui/retro-button';
+import { SettingsPopover } from '@/components/ui/SettingsPopover';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useAuth } from '@/lib/stores/useAuth';
@@ -38,8 +38,6 @@ function App() {
 
   const { socket, connect, disconnect, isConnected, reconnection } = useWebSocket();
   const {
-    toggleMute,
-    isMuted,
     setMenuMusic,
     setBossMusic,
     setButtonSelectSound,
@@ -51,6 +49,8 @@ function App() {
     fadeOutMenuMusic,
     isMenuMusicPlaying,
   } = useAudio();
+  // Re-runs the menu-music effect when volume reaches or leaves 0
+  const audible = useAudio((s) => s.effectiveVolume() > 0);
 
   // Auth state
   const { checkAuth } = useAuth();
@@ -142,13 +142,13 @@ function App() {
     const marketingRoutes = ['/', '/about', '/features', '/pricing', '/support', '/play'];
     const isMarketingPage = marketingRoutes.includes(location.pathname);
 
-    if (isMarketingPage && !isMuted && !isMenuMusicPlaying) {
+    if (isMarketingPage && audible && !isMenuMusicPlaying) {
       // Small delay to ensure audio is loaded
       setTimeout(() => fadeInMenuMusic(), 500);
     } else if (!isMarketingPage && isMenuMusicPlaying) {
       fadeOutMenuMusic();
     }
-  }, [location.pathname, isMuted, isMenuMusicPlaying, fadeInMenuMusic, fadeOutMenuMusic]);
+  }, [location.pathname, audible, isMenuMusicPlaying, fadeInMenuMusic, fadeOutMenuMusic]);
 
   // Setup fine-grained event handlers
   useEffect(() => {
@@ -188,14 +188,7 @@ function App() {
         {/* User Menu and Mute Button (top right) - show on menu and marketing pages */}
         {showTopRightControls && (
           <div className="absolute top-4 right-4 z-[100] flex items-center gap-2">
-            <RetroButton
-              onClick={toggleMute}
-              variant="secondary"
-              size="sm"
-              className={`${isMuted ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'} flex items-center gap-2`}
-            >
-              {isMuted ? '🔇' : '🔊'}
-            </RetroButton>
+            <SettingsPopover variant="volumeOnly" />
             <UserMenu />
           </div>
         )}

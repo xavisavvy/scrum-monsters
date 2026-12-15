@@ -39,7 +39,6 @@ interface AudioState {
   musicTracks: MusicTrack[];
   currentTrackIndex: number;
   isMuted: boolean; // derived: effectiveVolume() === 0
-  isBossMusicMuted: boolean; // legacy session flag; removed in plan 18
   masterVolume: number; // saved slider value (0-1)
   devMuteOverride: boolean; // session-only dev-server auto-mute
   isMenuMusicPlaying: boolean;
@@ -69,7 +68,6 @@ interface AudioState {
   effectiveVolume: () => number;
   setMasterVolume: (v: number) => void;
   toggleMute: () => void;
-  toggleBossMusicMute: () => void;
   playHit: () => void;
   playSuccess: () => void;
   playButtonSelect: () => void;
@@ -134,7 +132,6 @@ export const useAudio = create<AudioState>((set, get) => ({
   musicTracks: [],
   currentTrackIndex: 0,
   isMuted: isDevServer || initialSettings.masterVolume === 0,
-  isBossMusicMuted: false, // one mute for all music: old saved flag is ignored
   masterVolume: initialSettings.masterVolume,
   devMuteOverride: isDevServer,
   isMenuMusicPlaying: false,
@@ -534,43 +531,9 @@ export const useAudio = create<AudioState>((set, get) => ({
     return 'Unknown Track';
   },
 
-  toggleBossMusicMute: () => {
-    const { isBossMusicMuted, bossMusic, youtubePlayer, isYoutubeAudioActive, isBossMusicPlaying } = get();
-    const newMutedState = !isBossMusicMuted;
-
-    if (isYoutubeAudioActive && youtubePlayer) {
-      if (newMutedState) {
-        youtubePlayer.pauseVideo();
-      } else {
-        youtubePlayer.playVideo();
-      }
-    } else if (bossMusic) {
-      if (newMutedState) {
-        bossMusic.pause();
-        set({ isBossMusicPlaying: false });
-      } else {
-        // When unmuting, check if we're in battle and should start music
-        const isInBattle = document.querySelector('[data-game-phase="battle"]');
-        if (!isBossMusicPlaying && isInBattle) {
-          // Restart boss music since we're in battle
-          get().fadeInBossMusic();
-        } else if (isBossMusicPlaying) {
-          // Just resume if it was already playing
-          bossMusic.play().catch(() => {
-            // Boss music play prevented - non-critical, silently ignore
-          });
-          set({ isBossMusicPlaying: true });
-        }
-      }
-    }
-
-    // Session-only legacy flag (plan 18 removes this button); not persisted
-    set({ isBossMusicMuted: newMutedState });
-  },
-
   playBossMusic: () => {
-    const { bossMusic, isBossMusicMuted } = get();
-    if (bossMusic && !isBossMusicMuted && get().effectiveVolume() > 0) {
+    const { bossMusic } = get();
+    if (bossMusic && get().effectiveVolume() > 0) {
       bossMusic.loop = true;
       bossMusic.volume = scaled(BOSS, get().effectiveVolume());
       bossMusic.play().catch(() => {
@@ -581,7 +544,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
 
   fadeInBossMusic: () => {
-    const { bossMusic, isBossMusicMuted, isYoutubeAudioActive, isBossMusicPlaying, fadeTimer } = get();
+    const { bossMusic, isYoutubeAudioActive, isBossMusicPlaying, fadeTimer } = get();
 
     // Don't play boss music if YouTube music is already active
     if (isYoutubeAudioActive) {
@@ -599,7 +562,7 @@ export const useAudio = create<AudioState>((set, get) => ({
       set({ fadeTimer: null });
     }
     
-    if (bossMusic && !isBossMusicMuted && get().effectiveVolume() > 0) {
+    if (bossMusic && get().effectiveVolume() > 0) {
       bossMusic.volume = 0;
       bossMusic.loop = true;
       bossMusic.play().catch(() => {
@@ -695,9 +658,9 @@ export const useAudio = create<AudioState>((set, get) => ({
   },
 
   playYoutubeAudio: (videoId: string) => {
-    const { youtubePlayer, bossMusic, isBossMusicMuted, isBossMusicPlaying } = get();
+    const { youtubePlayer, bossMusic, isBossMusicPlaying } = get();
     
-    if (isBossMusicMuted || get().effectiveVolume() === 0) return;
+    if (get().effectiveVolume() === 0) return;
     
     // Explicitly pause boss music if playing
     if (bossMusic && isBossMusicPlaying) {
@@ -757,13 +720,13 @@ export const useAudio = create<AudioState>((set, get) => ({
       set({ isYoutubeAudioActive: false, youtubeUrl: '' }); // Clear URL here
 
       // Resume boss music only if we're in battle and music isn't muted
-      const { isBossMusicMuted, isBossMusicPlaying } = get();
+      const { isBossMusicPlaying } = get();
       
       // Check if we're in battle phase (basic check - could be enhanced)
       const currentLobby = document.querySelector('[data-game-phase="battle"]');
       const isInBattle = !!currentLobby;
       
-      if (bossMusic && !isBossMusicMuted && get().effectiveVolume() > 0 && !isBossMusicPlaying && isInBattle) {
+      if (bossMusic && get().effectiveVolume() > 0 && !isBossMusicPlaying && isInBattle) {
         bossMusic.play().catch(() => {
           // Boss music play prevented - non-critical, silently ignore
         });

@@ -248,13 +248,9 @@ export function Lobby() {
   // Ref for currentLobby (declared here because it depends on useGameState)
   const currentLobbyRef = React.useRef(currentLobby);
   React.useEffect(() => { currentLobbyRef.current = currentLobby; }, [currentLobby]);
-  const { 
-    toggleMute, 
-    isMuted, 
-    setLobbyMusic, 
-    playLobbyMusic, 
-    stopLobbyMusic 
-  } = useAudio();
+  const setLobbyMusic = useAudio((s) => s.setLobbyMusic);
+  const playLobbyMusic = useAudio((s) => s.playLobbyMusic);
+  const stopLobbyMusic = useAudio((s) => s.stopLobbyMusic);
 
   // Removed old charge system variables - using simple jump instead
 
@@ -960,16 +956,9 @@ export function Lobby() {
     >
       <style>{spectatorStyles}</style>
       
-      {/* Music Controls + Mute Button - Top Right */}
+      {/* Music Controls (includes the one mute button) - Top Right */}
       <div className="absolute top-4 right-4 z-50 flex items-center gap-2">
         <MusicControls />
-        <RetroButton
-          onClick={toggleMute}
-          size="sm"
-          variant="secondary"
-        >
-          {isMuted ? '🔇' : '🔊'}
-        </RetroButton>
       </div>
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-8 relative" style={{ zIndex: 20 }}>
