@@ -29,6 +29,9 @@ import { toast } from 'sonner';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PlayerListSkeleton } from '@/components/ui/LoadingSkeleton';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
+import { useCanPerform, useIsCoHost } from '@/lib/permissions';
+import { PlayerActionsMenu } from '@/components/game/PlayerActionsMenu';
+import { RoleBadge } from '@/components/game/RoleBadge';
 
 // CSS Animation for spectator pulsing effect
 const spectatorStyles = `
@@ -640,9 +643,13 @@ export function Lobby() {
   // Use tickets from server state instead of local state
   const tickets = currentLobby?.tickets || [];
 
-  const isHost = currentPlayer?.isHost;
+  const canManageTickets = useCanPerform('manage_tickets');
+  const canRunRound = useCanPerform('run_round');
+  const canEditSettings = useCanPerform('lobby_settings');
+  const isCoHostViewer = useIsCoHost();
 
   const addTicket = () => {
+    if (!canManageTickets) return;
     if (!newTicketTitle.trim()) return;
     
     // Split by comma and create multiple tickets
@@ -700,11 +707,13 @@ export function Lobby() {
   };
 
   const removeTicket = (ticketId: string) => {
+    if (!canManageTickets) return;
     // Send remove event to server for real-time synchronization  
     emit('remove_ticket', { ticketId });
   };
 
   const startBattle = () => {
+    if (!canRunRound || currentLobby?.gamePhase !== 'lobby') return;
     const lobbyTickets = currentLobby?.tickets || [];
     if (lobbyTickets.length === 0) return;
     emit('start_battle');
@@ -721,7 +730,7 @@ export function Lobby() {
   };
 
   const startEditingLobbyName = () => {
-    if (!isHost || !currentLobby) return;
+    if (!canEditSettings || !currentLobby) return;
     setEditedLobbyName(currentLobby.name);
     setIsEditingLobbyName(true);
   };
@@ -896,7 +905,7 @@ export function Lobby() {
   };
 
   const updateEstimationSettings = (estimationSettings: EstimationSettings) => {
-    if (!currentPlayer?.isHost || currentLobby?.gamePhase !== 'lobby') return;
+    if (!canEditSettings || currentLobby?.gamePhase !== 'lobby') return;
     emit('update_estimation_settings', { estimationSettings });
     // Save to persistent storage for future lobbies
     LobbySettingsStorage.updateEstimationSettings(estimationSettings);
@@ -996,12 +1005,12 @@ export function Lobby() {
             </div>
           ) : (
             <h1
-              className={`text-3xl font-bold retro-text-glow mb-2 inline-flex items-center justify-center gap-2 ${isHost ? 'cursor-pointer hover:text-blue-300 transition-colors' : ''}`}
-              onClick={isHost ? startEditingLobbyName : undefined}
-              title={isHost ? 'Click to edit lobby name' : undefined}
+              className={`text-3xl font-bold retro-text-glow mb-2 inline-flex items-center justify-center gap-2 ${canEditSettings ? 'cursor-pointer hover:text-blue-300 transition-colors' : ''}`}
+              onClick={canEditSettings ? startEditingLobbyName : undefined}
+              title={canEditSettings ? 'Click to edit lobby name' : undefined}
             >
               <span>{currentLobby.name}</span>
-              {isHost && <span className="text-sm opacity-50">✏️</span>}
+              {canEditSettings && <span className="text-sm opacity-50">✏️</span>}
             </h1>
           )}
           <div className="flex items-center justify-center gap-2">
@@ -1016,7 +1025,12 @@ export function Lobby() {
               📋
             </button>
           </div>
-          {(inviteLink || isHost) && (
+          {isCoHostViewer && (
+            <p className="text-xs text-gray-400 mt-1">
+              You are a co-host. You can run the round but not hand off the host role.
+            </p>
+          )}
+          {(inviteLink || canEditSettings) && (
             <div className="mt-4 space-y-3">
               <div className="relative" data-hint-target="lobby-invite">
                 <div className="flex gap-2 justify-center flex-wrap">
@@ -1037,7 +1051,6 @@ export function Lobby() {
                   <LobbySettingsDialog
                     currentLobby={currentLobby}
                     currentPlayer={currentPlayer}
-                    isHost={!!isHost}
                     onTimerUpdate={updateTimerSettings}
                     onJiraUpdate={updateJiraSettings}
                     onEstimationUpdate={updateEstimationSettings}
@@ -1104,32 +1117,40 @@ export function Lobby() {
                   };
 
                   return (
-                    <button
+                    <div
                       key={team}
-                      onClick={() => changeTeam(team)}
                       className={`w-full p-3 text-left rounded border-2 transition-all ${
                         isCurrentTeam
                           ? 'border-blue-500 bg-blue-500 bg-opacity-20'
                           : 'border-gray-600 bg-gray-800 hover:border-gray-500 hover:bg-gray-700'
                       }`}
                     >
-                      <div className="flex justify-between items-start mb-2">
-                        <div>
-                          <div className={`font-bold text-sm sm:text-base ${isCurrentTeam ? 'text-blue-200' : 'text-white'}`}>
-                            {teamName}
+                      <button
+                        type="button"
+                        onClick={() => changeTeam(team)}
+                        className="w-full text-left"
+                      >
+                        <div className="flex justify-between items-start mb-2">
+                          <div>
+                            <div className={`font-bold text-sm sm:text-base ${isCurrentTeam ? 'text-blue-200' : 'text-white'}`}>
+                              {teamName}
+                            </div>
+                            <div className="text-xs text-gray-400 mt-0.5">
+                              {teamDescriptions[team]}
+                            </div>
                           </div>
-                          <div className="text-xs text-gray-400 mt-0.5">
-                            {teamDescriptions[team]}
+                          <div className="text-xs text-gray-400 whitespace-nowrap ml-2">
+                            {teamPlayers.length} player{teamPlayers.length !== 1 ? 's' : ''}
                           </div>
                         </div>
-                        <div className="text-xs text-gray-400 whitespace-nowrap ml-2">
-                          {teamPlayers.length} player{teamPlayers.length !== 1 ? 's' : ''}
-                        </div>
-                      </div>
+                      </button>
 
-                      {/* Player roster */}
+                      {/* Player roster: a sibling of the team button so the host menu is never a nested button */}
                       {teamPlayers.length > 0 && (
-                        <div className="flex flex-wrap gap-2 mt-2 pt-2 border-t border-gray-700">
+                        <div
+                          className="flex flex-wrap gap-2 mt-2 pt-2 border-t border-gray-700 cursor-pointer"
+                          onClick={() => changeTeam(team)}
+                        >
                           {teamPlayers.map(player => (
                             <div
                               key={player.id}
@@ -1148,17 +1169,18 @@ export function Lobby() {
                                   Lv{player.level}
                                 </span>
                               )}
-                              {player.isHost && <span className="text-yellow-400">*</span>}
+                              <RoleBadge playerId={player.id} />
                               {player.isReady && (
                                 <span className="text-green-400 text-xs ml-1" aria-label="Ready">
                                   ✓
                                 </span>
                               )}
+                              <PlayerActionsMenu player={player} />
                             </div>
                           ))}
                         </div>
                       )}
-                    </button>
+                    </div>
                   );
                 })}
               </div>
@@ -1168,7 +1190,7 @@ export function Lobby() {
           {/* Tickets Section */}
           <div className="min-w-0">
             <RetroCard title="Battle Objectives">
-              {isHost && (
+              {canManageTickets && (
                 <div className="mb-4">
                   <div className="flex gap-2 mb-2">
                     <input
@@ -1222,7 +1244,7 @@ export function Lobby() {
                         <span className="ml-2 min-w-0 truncate inline-block max-w-full">{ticket.title}</span>
                       )}
                     </div>
-                    {isHost && (
+                    {canManageTickets && (
                       <RetroButton
                         size="sm"
                         variant="accent"
@@ -1237,11 +1259,11 @@ export function Lobby() {
               
               {tickets.length === 0 && (
                 <p className="text-center text-gray-400 py-8">
-                  {isHost ? 'Add tickets to begin the battle' : 'Waiting for host to add tickets...'}
+                  {canManageTickets ? 'Add tickets to begin the battle' : 'Waiting for host to add tickets...'}
                 </p>
               )}
               
-              {isHost && tickets.length > 0 && (
+              {canRunRound && tickets.length > 0 && (
                 <div data-hint-target="lobby-start">
                   <RetroButton
                     onClick={startBattle}
@@ -1260,7 +1282,7 @@ export function Lobby() {
           <p className="text-sm text-gray-400">
             Players: {currentLobby.players.length} / 32
           </p>
-          {!isHost && (
+          {!canRunRound && (
             <p className="text-sm text-gray-400 mt-2">
               Waiting for host to start the battle...
             </p>

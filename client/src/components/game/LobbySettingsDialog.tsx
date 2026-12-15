@@ -11,6 +11,7 @@ import type { Lobby, Player, TimerSettings, JiraSettings, EstimationSettings, Es
 import { ESTIMATION_SCALES } from '@/lib/gameTypes';
 import { useState } from 'react';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
+import { useCanPerform } from '@/lib/permissions';
 
 /**
  * Jira base URL input (WR-03). The server only stores an empty value or an
@@ -72,7 +73,6 @@ export function JiraBaseUrlField({
 interface LobbySettingsDialogProps {
   currentLobby: Lobby;
   currentPlayer: Player | null;
-  isHost: boolean;
   onTimerUpdate: (settings: TimerSettings) => void;
   onJiraUpdate: (settings: JiraSettings) => void;
   onEstimationUpdate: (settings: EstimationSettings) => void;
@@ -83,15 +83,15 @@ interface LobbySettingsDialogProps {
 export function LobbySettingsDialog({
   currentLobby,
   currentPlayer,
-  isHost,
   onTimerUpdate,
   onJiraUpdate,
   onEstimationUpdate,
   open,
   onOpenChange,
 }: LobbySettingsDialogProps) {
-  // Dialog trigger is host-gated; render nothing for non-hosts
-  if (!isHost) return null;
+  // Host and co-host may edit settings; render nothing for everyone else
+  const canEdit = useCanPerform('lobby_settings');
+  if (!canEdit) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -202,7 +202,7 @@ export function LobbySettingsDialog({
                     customTshirtMapping: currentLobby.estimationSettings?.customTshirtMapping,
                     autoAdvance: e.target.checked,
                   })}
-                  disabled={!currentPlayer?.isHost || currentLobby?.gamePhase !== 'lobby'}
+                  disabled={!canEdit || currentLobby?.gamePhase !== 'lobby'}
                 />
                 <span className="text-sm font-medium">Auto-advance to next ticket on consensus (5s countdown)</span>
               </label>
