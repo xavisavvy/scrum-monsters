@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { memo, useCallback, useEffect, useState, useRef } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 // Reverted to original approach for simpler fix
 import { BossDisplay } from './BossDisplay';
@@ -29,11 +29,49 @@ import { CountdownOverlay } from './CountdownOverlay';
 import { ComboNotification } from './ComboNotification';
 import { ItemBar } from './combat/ItemBar';
 
+// The HUD children take no props, so memo keeps them out of BattleScreen's own
+// re-renders (viewport changes, emotes, sidebar toggle).
+const MemoScoreSubmission = memo(ScoreSubmission);
+const MemoTimerDisplay = memo(TimerDisplay);
+const MemoMusicControls = memo(MusicControls);
+const MemoPlayerHUD = memo(PlayerHUD);
+const MemoTeamPerformanceTracker = memo(TeamPerformanceTracker);
+const MemoTeamCelebration = memo(TeamCelebration);
+
+/**
+ * Selects the boss itself so a boss HP update re-renders only the boss view,
+ * not BattleScreen and its HUD (perf trace F2).
+ */
+function BattleBossDisplay({ onAttack }: { onAttack: () => void }) {
+  const boss = useGameState(s => s.currentLobby?.boss);
+  if (!boss) return null;
+  return <BossDisplay boss={boss} onAttack={onAttack} fullscreen />;
+}
+
+function handleBossAttack() {
+  // The server decides basic-attack damage (gameState.attackBoss ignores this value);
+  // the number shown over the boss comes from combat:boss_damaged.
+  const damage = Math.floor(Math.random() * 50) + 10;
+  useWebSocket.getState().emit('attack_boss', { damage });
+
+  // Play sound effect
+  useAudio.getState().playHit();
+}
+
 export function BattleScreen() {
-  const { currentLobby, currentPlayer } = useGameState();
-  const { emit, socket } = useWebSocket();
-  const { playHit, fadeInBossMusic, stopBossMusic } = useAudio();
-  const { levelUp } = useProgression();
+  // Narrow selectors: only what this component renders (perf trace F2).
+  const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
+  const hasLobby = useGameState(s => s.currentLobby !== null);
+  const hasBoss = useGameState(s => !!s.currentLobby?.boss);
+  const hasTeamCompetition = useGameState(s => !!s.currentLobby?.teamCompetition);
+  const hasPlayer = useGameState(s => s.currentPlayer !== null);
+  const playerTeam = useGameState(s => s.currentPlayer?.team);
+  const playerAvatar = useGameState(s => s.currentPlayer?.avatar);
+  const hasSubmittedScore = useGameState(s => s.currentPlayer?.hasSubmittedScore ?? false);
+  const socket = useWebSocket(s => s.socket);
+  const fadeInBossMusic = useAudio(s => s.fadeInBossMusic);
+  const stopBossMusic = useAudio(s => s.stopBossMusic);
+  const levelUp = useProgression(s => s.levelUp);
   const viewport = useViewport();
   // Class abilities live on this screen: the old phases/BattlePhase (where they used to
   // be wired) is not mounted by the live app.
@@ -47,7 +85,7 @@ export function BattleScreen() {
 
   // Helper function to render collapsible sidebar
   const renderCollapsibleSidebar = (content: React.ReactNode, fullscreenUntilVoted = false) => {
-    const hasVoted = currentPlayer?.hasSubmittedScore ?? false;
+    const hasVoted = hasSubmittedScore;
     const isSmallScreen = viewport.viewportWidth < 768;
     const showFullscreen = fullscreenUntilVoted && !hasVoted && isSmallScreen;
 
@@ -88,15 +126,15 @@ export function BattleScreen() {
 
   // Auto-expand sidebar on battle start (small screens get fullscreen overlay)
   useEffect(() => {
-    if (currentLobby?.gamePhase === 'battle' && viewport.viewportWidth < 768) {
+    if (gamePhase === 'battle' && viewport.viewportWidth < 768) {
       setSidebarExpanded(true);
     }
-  }, [currentLobby?.gamePhase, viewport.viewportWidth]);
+  }, [gamePhase, viewport.viewportWidth]);
 
   // Hide root page scrollbar during battle phases using CSS class to avoid React conflicts
   useEffect(() => {
     const battlePhases = ['battle', 'discussion', 'reveal'];
-    const shouldHideScrollbar = battlePhases.includes(currentLobby?.gamePhase || '');
+    const shouldHideScrollbar = battlePhases.includes(gamePhase || '');
     
     // Use CSS class toggle instead of direct style manipulation
     if (shouldHideScrollbar) {
@@ -109,7 +147,7 @@ export function BattleScreen() {
     return () => {
       document.body.classList.remove('battle-mode-no-scroll');
     };
-  }, [currentLobby?.gamePhase]);
+  }, [gamePhase]);
 
   // Cleanup all timeouts on unmount and track component state
   useEffect(() => {
@@ -143,7 +181,7 @@ export function BattleScreen() {
   // Handle emote modal open event from PlayerController
   useEffect(() => {
     const handleOpenEmoteModal = () => {
-      if (currentLobby?.gamePhase === 'battle') {
+      if (gamePhase === 'battle') {
         setShowEmoteModal(true);
       }
     };
@@ -152,7 +190,7 @@ export function BattleScreen() {
     return () => {
       window.removeEventListener('openEmoteModal', handleOpenEmoteModal);
     };
-  }, [currentLobby?.gamePhase]);
+  }, [gamePhase]);
 
   // Tab belongs to PlayerController's controls modal ("Hit Tab for controls").
   // Team Stats opens from its button below. Two window Tab listeners raced:
@@ -200,7 +238,9 @@ export function BattleScreen() {
 
   // Handle emote submission
   const handleEmoteSubmit = (message: string) => {
+    const currentPlayer = useGameState.getState().currentPlayer;
     if (!currentPlayer) return;
+    const emit = useWebSocket.getState().emit;
 
     // Get current player's actual screen position
     const myScreenPosition = playerPositionsRef.current[currentPlayer.id];
@@ -243,7 +283,7 @@ export function BattleScreen() {
 
   // Handle boss music when entering/leaving battle
   useEffect(() => {
-    if (currentLobby?.gamePhase === 'battle' && currentLobby?.boss) {
+    if (gamePhase === 'battle' && useGameState.getState().currentLobby?.boss) {
       // Fade in boss music when battle starts
       fadeInBossMusic();
     } else {
@@ -257,49 +297,43 @@ export function BattleScreen() {
     };
     // currentLobby?.boss deliberately excluded — including it re-runs the music effect on any boss state change (HP, etc.).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentLobby?.gamePhase, fadeInBossMusic, stopBossMusic]);
+  }, [gamePhase, fadeInBossMusic, stopBossMusic]);
 
-  const handleBossAttack = () => {
-    // The server decides basic-attack damage (gameState.attackBoss ignores this value);
-    // the number shown over the boss comes from combat:boss_damaged.
-    const damage = Math.floor(Math.random() * 50) + 10;
-    emit('attack_boss', { damage });
-    
-    // Play sound effect
-    playHit();
-  };
+  const handlePlayerPositionsUpdate = useCallback((positions: Record<string, { x: number; y: number }>) => {
+    playerPositionsRef.current = positions;
+  }, []);
 
   const renderGamePhase = () => {
-    if (!currentLobby) return null;
+    if (!hasLobby) return null;
 
     // Use phase-specific key to create fresh DOM tree for each phase transition
     // This prevents DOM reconciliation errors when switching between drastically different UIs
     return (
-      <div key={`phase-${currentLobby.gamePhase}`} className="relative w-full h-full">
+      <div key={`phase-${gamePhase}`} className="relative w-full h-full">
         {renderPhaseContent()}
       </div>
     );
   };
 
   const renderPhaseContent = () => {
-    if (!currentLobby) return null;
+    if (!hasLobby) return null;
     
     // Define phaseKey for consistent component keys
-    const phaseKey = `phase-${currentLobby.gamePhase}`;
+    const phaseKey = `phase-${gamePhase}`;
     
-    switch (currentLobby.gamePhase) {
+    switch (gamePhase) {
       case 'battle':
-        if (!currentLobby?.boss) return null;
+        if (!hasBoss) return null;
         return (
           <div className="relative">
             {/* Fullscreen Boss Background */}
-            <BossDisplay boss={currentLobby.boss} onAttack={handleBossAttack} fullscreen />
+            <BattleBossDisplay onAttack={handleBossAttack} />
             
             {/* Collapsible Sidebar */}
-            {renderCollapsibleSidebar(<ScoreSubmission />, true)}
+            {renderCollapsibleSidebar(<MemoScoreSubmission />, true)}
 
             {/* Timer Display - Top Left */}
-            <TimerDisplay />
+            <MemoTimerDisplay />
 
             {/* Boss Music Controls - Top Right */}
             <div
@@ -310,23 +344,21 @@ export function BattleScreen() {
               }}
               data-no-shoot
             >
-              <MusicControls />
+              <MemoMusicControls />
             </div>
 
             {/* Player Character Controller */}
             <div className="absolute inset-0 z-70" style={{ pointerEvents: 'auto' }}>
               <ErrorBoundary fallback={<div className="error-recovery-player" />}>
                 <PlayerController 
-                  onPlayerPositionsUpdate={(positions) => {
-                    playerPositionsRef.current = positions;
-                  }}
+                  onPlayerPositionsUpdate={handlePlayerPositionsUpdate}
                 />
               </ErrorBoundary>
             </div>
 
             {/* Team Competition Components */}
-            <TeamPerformanceTracker />
-            <TeamCelebration />
+            <MemoTeamPerformanceTracker />
+            <MemoTeamCelebration />
 
             {/* XP System UI - Floating numbers */}
             <FloatingXPManager />
@@ -336,8 +368,8 @@ export function BattleScreen() {
             {/* XP Bar is rendered inside PlayerHUD */}
 
             {/* Level-up celebration - Fullscreen overlay */}
-            {levelUp?.active && currentPlayer && (
-              <LevelUpCelebration playerClass={currentPlayer.avatar} />
+            {levelUp?.active && hasPlayer && playerAvatar && (
+              <LevelUpCelebration playerClass={playerAvatar} />
             )}
           </div>
         );
@@ -355,17 +387,17 @@ export function BattleScreen() {
         );
 
       case 'discussion':
-        if (!currentLobby?.boss) return null;
+        if (!hasBoss) return null;
         return (
           <div key={phaseKey} className="relative">
             {/* Fullscreen Boss Background */}
-            <BossDisplay boss={currentLobby.boss} onAttack={handleBossAttack} fullscreen />
+            <BattleBossDisplay onAttack={handleBossAttack} />
             
             {/* Collapsible Sidebar */}
             {renderCollapsibleSidebar(<Discussion />)}
 
             {/* Timer Display - Top Left */}
-            <TimerDisplay />
+            <MemoTimerDisplay />
             
             {/* Boss Music Controls - Top Right */}
             <div
@@ -376,12 +408,12 @@ export function BattleScreen() {
               }}
               data-no-shoot
             >
-              <MusicControls />
+              <MemoMusicControls />
             </div>
 
             {/* Team Competition Components */}
-            <TeamPerformanceTracker />
-            <TeamCelebration />
+            <MemoTeamPerformanceTracker />
+            <MemoTeamCelebration />
           </div>
         );
 
@@ -396,7 +428,7 @@ export function BattleScreen() {
     <div className="battle-screen relative">
       {renderGamePhase()}
       <div className="relative z-45">
-        <PlayerHUD />
+        <MemoPlayerHUD />
       </div>
 
       {/* Emote Display Bubbles */}
@@ -447,7 +479,7 @@ export function BattleScreen() {
       />
 
       {/* E Key Hint - only show during battle */}
-      {currentLobby?.gamePhase === 'battle' && (
+      {gamePhase === 'battle' && (
         <div className="absolute top-20 left-6 z-40" data-no-shoot>
           <div className="bg-purple-900 bg-opacity-70 rounded-lg px-3 py-2 border border-purple-400">
             <div className="text-purple-200 font-bold text-sm flex items-center gap-2">
@@ -459,7 +491,7 @@ export function BattleScreen() {
       )}
 
       {/* Team Stats button - only during battle and if team competition exists */}
-      {currentLobby?.gamePhase === 'battle' && currentLobby?.teamCompetition && (
+      {gamePhase === 'battle' && hasTeamCompetition && (
         <div className="absolute top-36 left-6 z-40" data-no-shoot>
           <button
             type="button"
@@ -473,7 +505,7 @@ export function BattleScreen() {
       )}
 
       {/* Class abilities (and the DEV class-XP grant in development) */}
-      {currentLobby?.gamePhase === 'battle' && currentPlayer && currentPlayer.team !== 'spectators' && (
+      {gamePhase === 'battle' && hasPlayer && playerTeam !== 'spectators' && (
         <div className="absolute top-52 left-6 z-40 pointer-events-auto" data-no-shoot>
           <AbilityBar />
         </div>
@@ -481,7 +513,7 @@ export function BattleScreen() {
 
       {/* Combat items (earned when a ticket closes); the server only accepts
           them mid-battle */}
-      {currentLobby?.gamePhase === 'battle' && currentPlayer && currentPlayer.team !== 'spectators' && (
+      {gamePhase === 'battle' && hasPlayer && playerTeam !== 'spectators' && (
         <div className="absolute top-72 left-6 z-40 pointer-events-auto" data-no-shoot>
           <ItemBar />
         </div>

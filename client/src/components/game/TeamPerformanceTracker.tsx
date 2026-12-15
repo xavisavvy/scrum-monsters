@@ -9,8 +9,10 @@ interface PerformanceMetrics {
 }
 
 export function TeamPerformanceTracker() {
-  const { currentLobby, currentPlayer } = useGameState();
-  const { emit } = useWebSocket();
+  const currentPlayer = useGameState(s => s.currentPlayer);
+  const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
+  const currentTicketId = useGameState(s => s.currentLobby?.currentTicket?.id);
+  const emit = useWebSocket(s => s.emit);
   const [metrics, setMetrics] = useState<PerformanceMetrics>({
     estimationStartTime: null,
     teamSubmissions: {},
@@ -19,13 +21,13 @@ export function TeamPerformanceTracker() {
 
   // Track estimation start time
   useEffect(() => {
-    if (currentLobby?.gamePhase === 'battle' && !metrics.estimationStartTime) {
+    if (gamePhase === 'battle' && !metrics.estimationStartTime) {
       setMetrics(prev => ({
         ...prev,
         estimationStartTime: Date.now()
       }));
     }
-  }, [currentLobby?.gamePhase, metrics.estimationStartTime]);
+  }, [gamePhase, metrics.estimationStartTime]);
 
   // Track score submissions
   useEffect(() => {
@@ -52,31 +54,31 @@ export function TeamPerformanceTracker() {
         team: currentPlayer.team,
         estimationTime,
         score: currentPlayer.currentScore as number,
-        ticketId: currentLobby?.currentTicket?.id
+        ticketId: currentTicketId
       });
     }
-  }, [currentPlayer?.hasSubmittedScore, currentPlayer?.currentScore, metrics.estimationStartTime, emit, currentPlayer?.id, currentPlayer?.team, currentLobby?.currentTicket?.id]);
+  }, [currentPlayer?.hasSubmittedScore, currentPlayer?.currentScore, metrics.estimationStartTime, emit, currentPlayer?.id, currentPlayer?.team, currentTicketId]);
 
   // Track consensus time
   useEffect(() => {
-    if (currentLobby?.gamePhase === 'reveal' && !metrics.consensusTime) {
+    if (gamePhase === 'reveal' && !metrics.consensusTime) {
       setMetrics(prev => ({
         ...prev,
         consensusTime: Date.now()
       }));
     }
-  }, [currentLobby?.gamePhase, metrics.consensusTime]);
+  }, [gamePhase, metrics.consensusTime]);
 
   // Reset metrics when moving to next ticket
   useEffect(() => {
-    if (currentLobby?.gamePhase === 'lobby' || currentLobby?.gamePhase === 'next_level') {
+    if (gamePhase === 'lobby' || gamePhase === 'next_level') {
       setMetrics({
         estimationStartTime: null,
         teamSubmissions: {},
         consensusTime: null
       });
     }
-  }, [currentLobby?.gamePhase]);
+  }, [gamePhase]);
 
   // Hide Live Performance section as requested
   return null;

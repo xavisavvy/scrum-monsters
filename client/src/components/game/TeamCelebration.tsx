@@ -14,16 +14,16 @@ interface CelebrationEvent {
 }
 
 export function TeamCelebration() {
-  const { currentLobby } = useGameState();
+  const teamCompetition = useGameState(s => s.currentLobby?.teamCompetition);
   const [celebrations, setCelebrations] = useState<CelebrationEvent[]>([]);
   const announcedAchievements = useRef(new Set<string>());
   const announcedStreaks = useRef(new Map<string, number>());
   const announcedMilestones = useRef(new Map<string, number>());
 
   useEffect(() => {
-    if (!currentLobby?.teamCompetition) return;
+    if (!teamCompetition) return;
 
-    const { developers, qa } = currentLobby.teamCompetition;
+    const { developers, qa } = teamCompetition;
     
     // Check for new achievements
     const checkForCelebrations = () => {
@@ -133,12 +133,12 @@ export function TeamCelebration() {
     checkForCelebrations();
     // Intentionally tracks specific scalar fields, not the whole teamCompetition object, to avoid spurious re-renders.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentLobby?.teamCompetition?.developers.achievements,
-      currentLobby?.teamCompetition?.qa.achievements,
-      currentLobby?.teamCompetition?.developers.currentStreak,
-      currentLobby?.teamCompetition?.qa.currentStreak,
-      currentLobby?.teamCompetition?.developers.totalStoryPoints,
-      currentLobby?.teamCompetition?.qa.totalStoryPoints]);
+  }, [teamCompetition?.developers.achievements,
+      teamCompetition?.qa.achievements,
+      teamCompetition?.developers.currentStreak,
+      teamCompetition?.qa.currentStreak,
+      teamCompetition?.developers.totalStoryPoints,
+      teamCompetition?.qa.totalStoryPoints]);
 
   const getTeamColor = (team: TeamType) => {
     return team === 'developers' ? 'text-blue-400' : 'text-green-400';

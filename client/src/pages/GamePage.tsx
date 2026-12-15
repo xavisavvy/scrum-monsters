@@ -6,6 +6,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useItemSync, useItemStore } from '@/lib/stores/useItemStore';
 import { useComboSync } from '@/lib/stores/useComboState';
 import { useAudio } from '@/lib/stores/useAudio';
+import type { GamePhase } from '@shared/gameEvents';
 import { LastLobbyStorage } from '@/lib/utils/lastLobbyStorage';
 import { clearSession } from '@/lib/utils/sessionStorage';
 import { PlayerNameStorage } from '@/lib/utils/playerNameStorage';
@@ -78,24 +79,28 @@ export default function GamePage() {
   const navigate = useNavigate();
   const [isAttemptingJoin, setIsAttemptingJoin] = useState(false);
 
-  const { socket, emit, reconnectToLobby, getReconnectToken, clearReconnectionState: _clearReconnectionState } = useWebSocket();
-  const {
-    currentLobby,
-    currentPlayer,
-    setLobby,
-    setPlayer,
-    setBoss,
-    setInviteLink,
-    setError,
-    clearAll: _clearAll,
-    // Phase 42-02b Task 2: BattleScreen remount control migrated from local
-    // state into the store so eventHandlers.ts (session:phase_changed +
-    // session:ticket_advanced) can trigger the remount centrally.
-    battleRemountKey,
-    isBattleUnmounting,
-  } = useGameState();
+  // Per-field selectors only: GamePage must not re-render on boss HP, attack
+  // animations or any other high-frequency store slice (perf trace F1).
+  const socket = useWebSocket(s => s.socket);
+  const emit = useWebSocket(s => s.emit);
+  const reconnectToLobby = useWebSocket(s => s.reconnectToLobby);
+  const getReconnectToken = useWebSocket(s => s.getReconnectToken);
+  const hasLobby = useGameState(s => s.currentLobby !== null);
+  const currentLobbyId = useGameState(s => s.currentLobby?.id);
+  const lobbyPhase = useGameState(s => s.currentLobby?.gamePhase);
+  const lobbyName = useGameState(s => s.currentLobby?.name);
+  const completedTicketCount = useGameState(s => s.currentLobby?.completedTickets?.length ?? 0);
+  const currentTicketId = useGameState(s => s.currentLobby?.currentTicket?.id);
+  const needsAvatarSelectionFlag = useGameState(
+    s => !!s.currentPlayer && s.currentPlayer.hasSelectedAvatar === false,
+  );
+  // Phase 42-02b Task 2: BattleScreen remount control lives in the store so
+  // eventHandlers.ts (session:phase_changed + session:ticket_advanced) can
+  // trigger the remount centrally.
+  const battleRemountKey = useGameState(s => s.battleRemountKey);
+  const isBattleUnmounting = useGameState(s => s.isBattleUnmounting);
 
-  const { fadeOutMenuMusic } = useAudio();
+  const fadeOutMenuMusic = useAudio(s => s.fadeOutMenuMusic);
 
   // Item and combo listeners live here rather than in BattleScreen: that
   // remounts on every phase change, and items are awarded at ticket close,
@@ -104,7 +109,6 @@ export default function GamePage() {
   useComboSync();
 
   // Inventories are per lobby on the server; don't carry one into another lobby.
-  const currentLobbyId = currentLobby?.id;
   useEffect(() => {
     useItemStore.getState().resetInventory();
   }, [currentLobbyId]);
@@ -117,12 +121,17 @@ export default function GamePage() {
   // 41-RESEARCH.md. (Phase 42-02b removed lastGamePhaseRef along with the
   // deprecated `lobby_updated` handler — phase tracking + battle remount now
   // live in the store / eventHandlers.ts.)
-  const currentLobbyRef = useRef(currentLobby);
-  const currentPlayerRef = useRef(currentPlayer);
+  const currentLobbyRef = useRef(useGameState.getState().currentLobby);
+  const currentPlayerRef = useRef(useGameState.getState().currentPlayer);
   useEffect(() => {
-    currentLobbyRef.current = currentLobby;
-    currentPlayerRef.current = currentPlayer;
-  }, [currentLobby, currentPlayer]);
+    // Keep the refs fresh through a subscription instead of a re-render.
+    const sync = (st: ReturnType<typeof useGameState.getState>) => {
+      currentLobbyRef.current = st.currentLobby;
+      currentPlayerRef.current = st.currentPlayer;
+    };
+    sync(useGameState.getState());
+    return useGameState.subscribe(sync);
+  }, []);
 
   // WR-01: the Leave Game flow sets isLeavingLobby and navigates away. The
   // store is cleared here, when the game page itself unmounts, rather than
@@ -144,7 +153,7 @@ export default function GamePage() {
     if (useGameState.getState().isLeavingLobby) return;
 
     // If already in this lobby, nothing to do
-    if (currentLobby?.id === lobbyId.toUpperCase()) return;
+    if (currentLobbyId === lobbyId.toUpperCase()) return;
 
     // Prevent duplicate joins
     if (isAttemptingJoin) return;
@@ -159,8 +168,8 @@ export default function GamePage() {
     // phantom self in the roster — see 41-RESEARCH.md.
     const snapshot = useWebSocket.getState().lastLobbySnapshot;
     if (snapshot && snapshot.lobby.id === lobbyId.toUpperCase()) {
-      setLobby(snapshot.lobby);
-      if (snapshot.player) setPlayer(snapshot.player);
+      useGameState.getState().setLobby(snapshot.lobby);
+      if (snapshot.player) useGameState.getState().setPlayer(snapshot.player);
       setIsAttemptingJoin(false);
       return;
     }
@@ -191,33 +200,33 @@ export default function GamePage() {
     }
     // Rejoin logic depends on URL lobbyId + socket presence; setters/handlers read latest via closure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lobbyId, socket, currentLobby, isAttemptingJoin]);
+  }, [lobbyId, socket, currentLobbyId, isAttemptingJoin]);
 
   // Setup game-specific WebSocket event listeners
   useEffect(() => {
     if (!socket) return;
 
     socket.on('lobby_created', ({ lobby, inviteLink }) => {
-      setLobby(lobby);
-      setInviteLink(inviteLink);
+      useGameState.getState().setLobby(lobby);
+      useGameState.getState().setInviteLink(inviteLink);
       const host = lobby.players.find(p => p.isHost);
-      if (host) setPlayer(host);
+      if (host) useGameState.getState().setPlayer(host);
       LastLobbyStorage.saveLastLobby(lobby.id, lobby.name);
       setIsAttemptingJoin(false);
       // Host goes through avatar selection - current phase will render
     });
 
     socket.on('lobby_joined', ({ lobby, player }) => {
-      setLobby(lobby);
-      setPlayer(player);
+      useGameState.getState().setLobby(lobby);
+      useGameState.getState().setPlayer(player);
       LastLobbyStorage.saveLastLobby(lobby.id, lobby.name);
       setIsAttemptingJoin(false);
       // Player will go through avatar selection
     });
 
     socket.on('lobby_sync', ({ lobby, yourPlayer }) => {
-      setLobby(lobby);
-      setPlayer(yourPlayer);
+      useGameState.getState().setLobby(lobby);
+      useGameState.getState().setPlayer(yourPlayer);
       setIsAttemptingJoin(false);
       // Keep last-lobby in sync with the active snapshot so the three keys
       // cannot drift on transport upgrade or a late lobby_sync arrival.
@@ -270,8 +279,8 @@ export default function GamePage() {
     // same hasSelectedAvatar flip on lobby + currentPlayer.
 
     socket.on('battle_started', ({ lobby, boss }) => {
-      setLobby(lobby);
-      setBoss(boss);
+      useGameState.getState().setLobby(lobby);
+      useGameState.getState().setBoss(boss);
     });
 
     // Phase 45-05B L4/L5: legacy boss_attacked / boss_healed handlers removed;
@@ -279,15 +288,15 @@ export default function GamePage() {
     // health to both currentBoss and currentLobby.boss.
 
     socket.on('quest_abandoned', ({ lobby }) => {
-      setLobby(lobby);
+      useGameState.getState().setLobby(lobby);
     });
 
     socket.on('game_error', ({ message, code }) => {
-      setError(message);
+      useGameState.getState().setError(message);
       // Coded errors (e.g. a downed player's rejected attacks) reuse one toast
       // per code, so repeats replace it instead of stacking.
       toast.error(message, code ? { id: `game-error-${code}` } : undefined);
-      setTimeout(() => setError(null), 100);
+      setTimeout(() => useGameState.getState().setError(null), 100);
 
       if (message.toLowerCase().includes('lobby not found')) {
         LastLobbyStorage.clearLastLobby();
@@ -335,7 +344,7 @@ export default function GamePage() {
 
   // Render appropriate component based on server-driven game phase
   const renderGamePhase = () => {
-    if (!currentLobby) {
+    if (!hasLobby) {
       return (
         <div className="flex items-center justify-center min-h-screen p-6">
           <div className="retro-card text-center">
@@ -346,7 +355,7 @@ export default function GamePage() {
       );
     }
 
-    const phase = currentLobby.gamePhase;
+    const phase = lobbyPhase as GamePhase;
 
     // Per-player avatar gate. As of 2026-05-15, `lobby.gamePhase` is no
     // longer driven into 'avatar_selection' on the server — the legacy
@@ -360,8 +369,7 @@ export default function GamePage() {
     // The phase === 'avatar_selection' branch is kept as a fallback in
     // case any external integration sets that phase explicitly, but it
     // should not fire in normal play.
-    const needsAvatarSelection =
-      !!currentPlayer && currentPlayer.hasSelectedAvatar === false;
+    const needsAvatarSelection = needsAvatarSelectionFlag;
     if (needsAvatarSelection || phase === 'avatar_selection') {
       return (
         <Suspense fallback={<GameLoadingFallback />}>
@@ -381,7 +389,7 @@ export default function GamePage() {
     if (phase === 'next_level') {
       return renderEndScreen(
         <TicketCompleteScreen
-          key={`ticket-complete-${currentLobby.completedTickets?.length ?? 0}`}
+          key={`ticket-complete-${completedTicketCount}`}
           art={<BattleTicketArt />}
           headline={<BattleTicketHeadline />}
         />,
@@ -437,7 +445,7 @@ export default function GamePage() {
             }
           >
             <BattleScreen
-              key={`battle-${battleRemountKey}-${phase}-${currentLobby.currentTicket?.id || 'none'}`}
+              key={`battle-${battleRemountKey}-${phase}-${currentTicketId || 'none'}`}
             />
           </ErrorBoundary>
         </Suspense>
@@ -455,7 +463,7 @@ export default function GamePage() {
 
   return (
     <>
-      <PageMeta meta={getGameMeta(currentLobby?.name, lobbyId)} />
+      <PageMeta meta={getGameMeta(lobbyName, lobbyId)} />
       {renderGamePhase()}
       <TutorialOverlay />
       <YoutubeAudioPlayer />

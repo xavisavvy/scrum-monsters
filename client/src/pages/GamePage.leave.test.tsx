@@ -28,7 +28,7 @@ vi.mock('@/lib/stores/useWebSocket', () => {
   return { useWebSocket };
 });
 vi.mock('@/lib/stores/useAudio', () => ({
-  useAudio: () => ({ fadeOutMenuMusic: vi.fn() }),
+  useAudio: (selector?: (s: any) => unknown) => { const api = { fadeOutMenuMusic: vi.fn() }; return selector ? selector(api) : api; },
 }));
 vi.mock('@/components/tutorial/TutorialOverlay', () => ({ TutorialOverlay: () => null }));
 vi.mock('@/components/ui/YoutubeAudioPlayer', () => ({ YoutubeAudioPlayer: () => null }));
