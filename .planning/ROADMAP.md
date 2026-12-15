@@ -276,14 +276,14 @@ Plans:
   6. Every `game_error` sent to a client is also logged at warn level with its reason
   7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
   8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
-**Plans:** 26 plans
+**Plans:** 4/26 plans executed
 **UI hint**: yes
 
 Plans:
-- [ ] 55.1-01-PLAN.md — Wave 1: quality store, GPU probe, FPS sampler, Auto step-down (D-01..D-05)
-- [ ] 55.1-02-PLAN.md — Wave 1: shared canPerform permission helper + client hooks, Lobby.coHostIds (D-16, D-17)
-- [ ] 55.1-03-PLAN.md — Wave 1: context-loss telemetry schema, rate-limited route, gpu_class metric (D-07)
-- [ ] 55.1-04-PLAN.md — Wave 1: throttled-CPU perf harness + BEFORE baseline (D-06)
+- [x] 55.1-01-PLAN.md — Wave 1: quality store, GPU probe, FPS sampler, Auto step-down (D-01..D-05)
+- [x] 55.1-02-PLAN.md — Wave 1: shared canPerform permission helper + client hooks, Lobby.coHostIds (D-16, D-17)
+- [x] 55.1-03-PLAN.md — Wave 1: context-loss telemetry schema, rate-limited route, gpu_class metric (D-07)
+- [x] 55.1-04-PLAN.md — Wave 1: throttled-CPU perf harness + BEFORE baseline (D-06)
 - [ ] 55.1-05-PLAN.md — Wave 2: budgeted time-based projectiles + projectile relay throttle (D-02)
 - [ ] 55.1-06-PLAN.md — Wave 2: shared sprite clock, Reduced idle, particle scaling (D-02, D-03)
 - [ ] 55.1-07-PLAN.md — Wave 2: tavern canvas frame cap, second-loss fallback, richer telemetry (D-07)
@@ -459,7 +459,7 @@ Plans:
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
-| 55.1. Live Playtest Fixes (INSERTED) | 0/TBD | Not started | - |
+| 55.1. Live Playtest Fixes (INSERTED) | 4/26 | In Progress|  |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
