@@ -205,3 +205,41 @@ describe('Discussion Jira link guard (WR-03)', () => {
     },
   );
 });
+
+describe('Discussion roster roles', () => {
+  function seedRoster(viewerId: string) {
+    const mk = (id: string, name: string) => ({
+      id, name, team: 'developers', avatar: 'wizard', isHost: id === 'p1',
+      currentScore: 5, hasSubmittedScore: true,
+    });
+    const players = [mk('p1', 'Host'), mk('p2', 'Bea'), mk('p3', 'Cy')];
+    useGameState.setState({
+      currentPlayer: players.find((p) => p.id === viewerId) as any,
+      currentLobby: {
+        id: 'lobby-1',
+        gamePhase: 'discussion',
+        hostId: 'p1',
+        coHostIds: ['p2'],
+        players,
+        teams: { developers: players, qa: [], spectators: [] },
+        currentTicket: { id: 't1', title: 'T', description: 'd' },
+      } as any,
+    });
+    render(<Discussion />);
+  }
+
+  it('host sees badges and menus on other rows only', () => {
+    seedRoster('p1');
+    expect(screen.getAllByLabelText('Host').length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Co-host')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Player actions for Bea' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Player actions for Cy' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Player actions for Host' })).toBeNull();
+  });
+
+  it('co-host sees badges but no menus', () => {
+    seedRoster('p2');
+    expect(screen.getByLabelText('Co-host')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Player actions for/ })).toBeNull();
+  });
+});
