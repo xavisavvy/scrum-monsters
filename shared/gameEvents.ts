@@ -80,6 +80,8 @@ export interface Lobby {
   id: string;
   name: string;
   hostId: string;
+  // D-16/D-18: co-host player ids in the order they were added; host is never listed
+  coHostIds?: string[];
   players: Player[];
   teams: Record<TeamType, Player[]>;
   currentTicket?: JiraTicket;
