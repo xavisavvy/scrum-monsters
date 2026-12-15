@@ -1,23 +1,28 @@
 /**
- * useLobbyMovement — MAINT-13 seam 5 (LAST extraction of phase 52).
+ * useLobbyMovement — one requestAnimationFrame loop (plan 55.1-08, D-08).
  *
- * Pure side-effect hook. No return value.
+ * Walking, the jump arc, afterimages and screen shake all run in ONE rAF loop whose state lives
+ * in refs. The old design had a 16ms setInterval plus a jump effect that restarted on every
+ * myPositionX change (stacking rAF loops, no cleanup) and side effects inside a setState updater.
  *
- * Wraps:
- *   - The 16ms movement useEffect (interval, position, afterimage, screen-shake)
- *   - The jump animation useEffect (rAF-based parabolic arc, jump afterimage)
- *
- * The collapsed dep array from MAINT-11 travels into this hook:
- *   movement effect: [keys, gamePhase, emit, currentPlayerId]
- *   refs are passed as stable props — NOT deps.
- *
- * DEBUNKED seams (leave as-is in two separate effects):
- *   - Movement-tick afterimage (reads jumpHeightRef.current) — movement useEffect
- *   - Jump-arc afterimage (reads rAF-local `height`) — jump useEffect
+ * Rules:
+ *   - lobby_player_pos is emitted at most once per loop step while moving (never above 60/s).
+ *   - On Low quality the loop steps at most 30x/s; movement is scaled by elapsed time (dt/16).
+ *   - Exactly one landing emit per jump; the jump START stays in Lobby.tsx.
+ *   - Animations 'reduced': no afterimages, no screen shake.
+ *   - The loop keeps running until every afterimage is older than 300ms and pruned.
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { SpriteDirection } from '@/hooks/useSpriteAnimation';
+import { getQualityBudget, useQuality } from '@/lib/settings/qualitySettings';
+import { jumpArcHeight, JUMP_DURATION_MS } from '@/lib/lobby/remotePositions';
+import {
+  AFTERIMAGE_LIFETIME_MS,
+  AFTERIMAGE_SPAWN_INTERVAL_MS,
+  pruneAfterimages,
+  spawnAfterimage,
+} from '@/lib/lobby/afterimages';
 
 // ─── Props interface ────────────────────────────────────────────────────────
 
@@ -59,221 +64,245 @@ export interface UseLobbyMovementProps {
   // Speed buffs + myPosition for jump-arc afterimage (dep values — not refs)
   speedBuffs: Record<string, { type: 'haste' | 'slow'; stacks: number }>;
   myPositionX: number;
+  /** Optional (plan 10): when set, the loop writes the avatar transform directly and throttles setMyPosition. */
+  localAvatarElRef?: React.MutableRefObject<HTMLDivElement | null>;
+  /** Optional: current fly height, mirrored into a ref so afterimages get the right y while flying. */
+  flyHeight?: number;
 }
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 
-export function useLobbyMovement({
-  keys,
-  gamePhase,
-  emit,
-  currentPlayerId,
-  characterSize,
-  moveSpeed,
-  movementAreaRef,
-  jumpHeightRef,
-  frozenPlayersRef,
-  petrifiedPlayersRef,
-  flyingPlayersRef,
-  speedBuffsRef,
-  sizeBuffsRef,
-  deadPlayersRef,
-  setMyPosition,
-  setFlyHeight,
-  setAfterimages,
-  setScreenShake,
-  jumpState,
-  setJumpState,
-  speedBuffs,
-  myPositionX,
-}: UseLobbyMovementProps): void {
+export function useLobbyMovement(props: UseLobbyMovementProps): void {
+  const {
+    keys,
+    gamePhase,
+    jumpHeightRef,
+    jumpState,
+    myPositionX,
+    flyHeight,
+  } = props;
+  const isLobby = gamePhase === 'lobby';
+  const isJumping = jumpState.isJumping;
 
-  // ── 1. 16ms movement interval ────────────────────────────────────────────
+  // Everything the loop reads is read through this ref, so the loop never restarts on prop churn.
+  const latest = useRef(props);
+  latest.current = props;
+
+  const loop = useRef({
+    raf: null as number | null,
+    running: false,
+    lastStep: 0,
+    posX: myPositionX,
+    direction: 'right' as SpriteDirection,
+    lastDirection: 'right' as SpriteDirection,
+    jumpStartedAt: null as number | null,
+    prevJumping: false,
+    lastSpawn: 0,
+    liveUntil: 0,
+    shakeUntil: 0,
+    wasMoving: false,
+    lastPosSync: 0,
+    flyHeight: flyHeight ?? 0,
+  });
 
   useEffect(() => {
-    if (gamePhase !== 'lobby' || keys.size === 0) {
-      return;
+    if (flyHeight !== undefined) loop.current.flyHeight = flyHeight;
+  }, [flyHeight]);
+
+  // Jump edges: the arc itself is computed from jumpStartedAt inside the loop.
+  useEffect(() => {
+    const l = loop.current;
+    if (isJumping && !l.prevJumping) {
+      l.jumpStartedAt = performance.now();
+    } else if (!isJumping && l.prevJumping && l.jumpStartedAt !== null) {
+      l.jumpStartedAt = null;
+      jumpHeightRef.current = 0;
+    }
+    l.prevJumping = isJumping;
+  }, [isJumping, jumpHeightRef]);
+
+  const wantsKeys = keys.size > 0;
+  useEffect(() => {
+    if (!isLobby || !(wantsKeys || isJumping)) return;
+    startLoop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLobby, wantsKeys, isJumping]);
+
+  useEffect(() => {
+    if (!isLobby) stopLoop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLobby]);
+  useEffect(() => () => stopLoop(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function stopLoop() {
+    const l = loop.current;
+    if (l.raf !== null) cancelAnimationFrame(l.raf);
+    l.raf = null;
+    l.running = false;
+  }
+
+  function startLoop() {
+    const l = loop.current;
+    if (l.running) return;
+    l.running = true;
+    l.lastStep = performance.now();
+    // Seed from state unless the loop already tracks (almost) the same position.
+    if (Math.abs(latest.current.myPositionX - l.posX) > 1.5) l.posX = latest.current.myPositionX;
+    l.raf = requestAnimationFrame(frame);
+  }
+
+  function frame() {
+    const l = loop.current;
+    if (!l.running) return;
+    const now = performance.now();
+    if (now - l.lastStep >= 1000 / getQualityBudget().maxHz - 1) {
+      if (!step(now)) {
+        l.running = false;
+        l.raf = null;
+        return;
+      }
+    }
+    l.raf = requestAnimationFrame(frame);
+  }
+
+  /** One loop step. Returns false when there is nothing left to animate. */
+  function step(now: number): boolean {
+    const l = loop.current;
+    const p = latest.current;
+    const dt = Math.min(now - l.lastStep, 100);
+    l.lastStep = now;
+    const playerId = p.currentPlayerId;
+    const animationsFull = useQuality.getState().animations === 'full';
+    const elMode = !!p.localAvatarElRef?.current;
+    const heldKeys = p.keys;
+
+    let moved = false;
+    let positionChanged = false;
+    const blocked =
+      !!playerId && (p.frozenPlayersRef.current.has(playerId) || p.petrifiedPlayersRef.current.has(playerId));
+    const movementArea = p.movementAreaRef.current;
+    const speedBuff = playerId ? p.speedBuffsRef.current[playerId] : undefined;
+
+    if (!blocked && heldKeys.size > 0 && movementArea && movementArea.clientWidth > p.characterSize) {
+      const maxX = movementArea.clientWidth - p.characterSize;
+      const isDead = playerId ? p.deadPlayersRef.current.has(playerId) : false;
+      let speedMultiplier = 1;
+      if (isDead) speedMultiplier = 0.25;
+      else if (speedBuff?.type === 'haste') speedMultiplier = 1 + speedBuff.stacks * 0.5;
+      else if (speedBuff?.type === 'slow') speedMultiplier = 0.5;
+      const effectiveSpeed = p.moveSpeed * speedMultiplier;
+      const stepPx = (effectiveSpeed * dt) / 16;
+
+      let newX = l.posX;
+      if (heldKeys.has('ArrowLeft') || heldKeys.has('KeyA')) {
+        newX = Math.max(0, newX - stepPx);
+        l.direction = 'left';
+        moved = true;
+      }
+      if (heldKeys.has('ArrowRight') || heldKeys.has('KeyD')) {
+        newX = Math.min(maxX, newX + stepPx);
+        l.direction = 'right';
+        moved = true;
+      }
+      if (newX !== l.posX) positionChanged = true;
+      l.posX = newX;
+
+      const isFlying = playerId ? p.flyingPlayersRef.current.has(playerId) : false;
+      if (isFlying) {
+        const flyStep = (effectiveSpeed * 2 * dt) / 16;
+        let fh = l.flyHeight;
+        if (heldKeys.has('ArrowUp') || heldKeys.has('KeyW')) {
+          fh = Math.min(fh + flyStep, 150);
+          moved = true;
+        }
+        if (heldKeys.has('ArrowDown') || heldKeys.has('KeyS')) {
+          fh = Math.max(fh - flyStep, 0);
+          moved = true;
+        }
+        if (fh !== l.flyHeight) {
+          l.flyHeight = fh;
+          p.setFlyHeight(fh);
+        }
+      }
+
+      if (moved) {
+        p.emit('lobby_player_pos', { x: (l.posX / maxX) * 100, y: 85, direction: l.direction });
+        const sizeBuff = playerId ? p.sizeBuffsRef.current[playerId] : undefined;
+        if (animationsFull && sizeBuff?.type === 'enlarge') {
+          p.setScreenShake(sizeBuff.stacks);
+          l.shakeUntil = now + 100;
+        }
+      }
+    }
+    if (l.shakeUntil && now >= l.shakeUntil) {
+      l.shakeUntil = 0;
+      p.setScreenShake(0);
     }
 
-    const movePlayer = () => {
-      // Check if player is frozen or petrified - no movement allowed
-      // MAINT-11: Read from refs (not state) to avoid stale closure without dep-array churn
-      const playerId = currentPlayerId;
-      if (playerId && (frozenPlayersRef.current.has(playerId) || petrifiedPlayersRef.current.has(playerId))) {
-        return; // Can't move while frozen or petrified
-      }
-
-      setMyPosition(prev => {
-        let newX = prev.x;
-        let direction: SpriteDirection = prev.direction;
-        let moving = false;
-
-        // Get movement area width with proper fallback and safety checks
-        const movementArea = movementAreaRef.current;
-        if (!movementArea) return prev; // Don't move if area not available yet
-
-        const movementAreaWidth = movementArea.clientWidth;
-        if (movementAreaWidth <= characterSize) return prev; // Safety check
-
-        const maxX = movementAreaWidth - characterSize;
-
-        // Calculate speed multiplier based on buffs
-        // MAINT-11: Read from refs to avoid dep-array churn on each buff Set mutation
-        const isDead = playerId ? deadPlayersRef.current.has(playerId) : false;
-        const speedBuff = playerId ? speedBuffsRef.current[playerId] : undefined;
-
-        let speedMultiplier = 1;
-        if (isDead) {
-          speedMultiplier = 0.25; // Dead = 1/4 speed
-        } else if (speedBuff?.type === 'haste') {
-          // Haste stacks: 1 = 1.5x, 2 = 2x, 3 = 2.5x
-          speedMultiplier = 1 + (speedBuff.stacks * 0.5);
-        } else if (speedBuff?.type === 'slow') {
-          speedMultiplier = 0.5; // Slow = 1/2 speed
-        }
-
-        const effectiveSpeed = moveSpeed * speedMultiplier;
-
-        // Use percent-based movement for consistency across screen sizes
-        const movePercentage = (effectiveSpeed / maxX) * 100;
-        const currentPercent = (prev.x / maxX) * 100;
-
-        // Horizontal movement (left/right)
-        if (keys.has('ArrowLeft') || keys.has('KeyA')) {
-          const newPercent = Math.max(0, currentPercent - movePercentage);
-          newX = (newPercent / 100) * maxX;
-          direction = 'left';
-          moving = true;
-        }
-        if (keys.has('ArrowRight') || keys.has('KeyD')) {
-          const newPercent = Math.min(100, currentPercent + movePercentage);
-          newX = (newPercent / 100) * maxX;
-          direction = 'right';
-          moving = true;
-        }
-
-        // Vertical movement (only when flying)
-        // MAINT-11: Read from flyingPlayersRef (already a ref) to avoid dep churn
-        const isFlying = playerId ? flyingPlayersRef.current.has(playerId) : false;
-        if (isFlying) {
-          const maxFlyHeight = 150; // Max height in pixels
-          if (keys.has('ArrowUp') || keys.has('KeyW')) {
-            setFlyHeight(prev => Math.min(prev + effectiveSpeed * 2, maxFlyHeight));
-            moving = true;
-          }
-          if (keys.has('ArrowDown') || keys.has('KeyS')) {
-            setFlyHeight(prev => Math.max(prev - effectiveSpeed * 2, 0));
-            moving = true;
-          }
-        }
-
-        // Emit position to server for other players to see
-        if (moving) {
-          const percentX = (newX / maxX) * 100;
-          emit('lobby_player_pos', { x: percentX, y: 85, direction });
-
-          // Generate afterimages for haste/slow effects
-          // MAINT-11: jumpHeightRef.current replaces jumpState.jumpHeight (L564 per plan)
-          //   jumpState.jumpHeight changed ~60x per jump via rAF — reading the ref here
-          //   avoids dep-array churn without any behavior change in afterimage y-position.
-          //   Note: the jump-arc afterimage in the jump effect below (DEBUNKED seam) uses
-          //   a rAF-local `height` variable and is intentionally kept separate.
-          if (speedBuff && playerId) {
-            const currentJumpHeight = jumpHeightRef.current;
-            setAfterimages(prevImages => [
-              ...prevImages.slice(-10), // Keep only last 10 afterimages
-              {
-                id: `${playerId}-${Date.now()}`,
-                playerId,
-                x: prev.x,
-                y: currentJumpHeight,
-                timestamp: Date.now(),
-                type: speedBuff.type
-              }
-            ]);
-          }
-
-          // Trigger screen shake for enlarged players
-          // MAINT-11: Read from sizeBuffsRef to avoid dep churn on size buff Set mutation
-          const sizeBuff = playerId ? sizeBuffsRef.current[playerId] : undefined;
-          if (sizeBuff?.type === 'enlarge') {
-            setScreenShake(sizeBuff.stacks);
-            // Reset shake after short duration
-            setTimeout(() => setScreenShake(0), 100);
-          }
-        }
-
-        return { x: newX, direction };
-      });
-    };
-
-    const interval = setInterval(movePlayer, 16); // ~60 FPS for smooth movement
-    return () => clearInterval(interval);
-  // MAINT-11: Collapsed dep array — buff Sets and jumpHeight promoted to refs above.
-  // keys: guards movement logic (keys.size === 0 is the early return; keys.has(...) used in body)
-  // gamePhase: early-return guard (gamePhase !== 'lobby')
-  // emit: stable from useWebSocket; included per exhaustive-deps rules
-  // currentPlayerId: used in freeze/dead/speed/size checks inside movePlayer
-  // Refs (jumpHeightRef, frozenPlayersRef, etc.) are stable props — intentionally omitted.
-  }, [keys, gamePhase, emit, currentPlayerId]); // intentional collapsed dep array (MAINT-11)
-
-  // ── 2. Jump animation (rAF-based parabolic arc) ──────────────────────────
-  //
-  // DEBUNKED seam: this effect has its own setAfterimages call (jump-arc afterimage)
-  // that reads the rAF-local `height` variable. The movement-tick afterimage above
-  // reads jumpHeightRef.current. These are TWO DISTINCT triggers — do NOT merge.
-
-  useEffect(() => {
-    if (!jumpState.isJumping) return;
-
-    const jumpDuration = 600; // 600ms total jump time
-    const maxHeight = 50; // 50px max jump height
-    const startTime = Date.now();
-    let lastAfterimageTime = 0;
-
-    const animateJump = () => {
-      const elapsed = Date.now() - startTime;
-      const progress = Math.min(elapsed / jumpDuration, 1);
-
-      // Sine wave for smooth up/down motion
-      const height = Math.sin(progress * Math.PI) * maxHeight;
-
-      setJumpState(prev => ({
-        ...prev,
-        jumpHeight: height
-      }));
-
-      // Generate afterimages during jump if player has speed buff
-      const playerId = currentPlayerId;
-      const speedBuff = playerId ? speedBuffs[playerId] : undefined;
-      if (speedBuff && playerId && elapsed - lastAfterimageTime > 50) {
-        lastAfterimageTime = elapsed;
-        setAfterimages(prevImages => [
-          ...prevImages.slice(-10),
-          {
-            id: `${playerId}-jump-${Date.now()}`,
-            playerId,
-            x: myPositionX,
-            y: height, // Capture current jump height (rAF-local — DEBUNKED seam)
-            timestamp: Date.now(),
-            type: speedBuff.type
-          }
-        ]);
-      }
-
-      if (progress < 1) {
-        requestAnimationFrame(animateJump);
+    // Jump arc
+    let height = 0;
+    let airborne = false;
+    if (l.jumpStartedAt !== null) {
+      if (now - l.jumpStartedAt >= JUMP_DURATION_MS) {
+        l.jumpStartedAt = null;
+        p.jumpHeightRef.current = 0;
+        p.setJumpState({ isJumping: false, jumpHeight: 0 });
+        p.emit('lobby_player_jump', { isJumping: false });
       } else {
-        // Jump complete
-        setJumpState({
-          isJumping: false,
-          jumpHeight: 0
-        });
-        // Emit landing event to other players
-        emit('lobby_player_jump', { isJumping: false });
+        height = jumpArcHeight(l.jumpStartedAt, now);
+        airborne = true;
+        p.jumpHeightRef.current = height;
+        if (!elMode) p.setJumpState((s) => ({ ...s, jumpHeight: height }));
       }
-    };
+    }
 
-    requestAnimationFrame(animateJump);
-  }, [jumpState.isJumping, emit, currentPlayerId, speedBuffs, myPositionX]);
+    // Afterimages: one list, one Date.now clock
+    const wall = Date.now();
+    const buff = playerId ? p.speedBuffs[playerId] ?? speedBuff : undefined;
+    if (
+      animationsFull &&
+      buff &&
+      playerId &&
+      (moved || airborne) &&
+      wall - l.lastSpawn >= AFTERIMAGE_SPAWN_INTERVAL_MS
+    ) {
+      l.lastSpawn = wall;
+      l.liveUntil = wall + AFTERIMAGE_LIFETIME_MS + 50;
+      const img = {
+        id: `${playerId}-${wall}`,
+        playerId,
+        x: l.posX,
+        y: height + l.flyHeight,
+        timestamp: wall,
+        type: buff.type,
+      };
+      p.setAfterimages((prev) => spawnAfterimage(prev, img));
+    }
+    if (l.liveUntil !== 0) {
+      p.setAfterimages((prev) => pruneAfterimages(prev, Date.now()));
+      if (l.liveUntil <= wall) l.liveUntil = 0; // final prune done
+    }
+
+    // Rendering output
+    if (elMode) {
+      const el = p.localAvatarElRef!.current!;
+      el.style.transform = `translate3d(${l.posX}px, ${-(height + l.flyHeight)}px, 0)`;
+      const directionChanged = l.direction !== l.lastDirection;
+      const stopped = l.wasMoving && !moved;
+      if (
+        (positionChanged || directionChanged || stopped) &&
+        (now - l.lastPosSync >= 100 || directionChanged || stopped)
+      ) {
+        l.lastPosSync = now;
+        l.lastDirection = l.direction;
+        p.setMyPosition({ x: l.posX, direction: l.direction });
+      }
+    } else if (positionChanged || l.direction !== l.lastDirection) {
+      l.lastDirection = l.direction;
+      p.setMyPosition({ x: l.posX, direction: l.direction });
+    }
+    l.wasMoving = moved;
+
+    return heldKeys.size > 0 || l.jumpStartedAt !== null || l.liveUntil > 0 || l.shakeUntil > 0;
+  }
 }
