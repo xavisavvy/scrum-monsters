@@ -276,7 +276,7 @@ Plans:
   6. Every `game_error` sent to a client is also logged at warn level with its reason
   7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
   8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
-**Plans:** 12/28 plans executed
+**Plans:** 13/28 plans executed
 **UI hint**: yes
 
 Plans:
@@ -290,7 +290,7 @@ Plans:
 - [x] 55.1-08-PLAN.md — Wave 2: one-loop lobby movement, afterimage and interpolation modules (D-08)
 - [x] 55.1-09-PLAN.md — Wave 2: Settings popover with Quality and Animations (D-01, D-03, D-14)
 - [x] 55.1-10-PLAN.md — Wave 3: lobby wiring for interpolated remotes, transform movement, CSS afterimages (D-08)
-- [ ] 55.1-11-PLAN.md — Wave 4: perf AFTER numbers + visual check + deploy decision (checkpoint, D-06)
+- [x] 55.1-11-PLAN.md — Wave 4: perf AFTER numbers + visual check + deploy decision (checkpoint, D-06)
 - [x] 55.1-27-PLAN.md — Wave 4 gap closure: hue animation off the root, Reduced GameButton, damage-number cap, ignore self-inflicted WebGL loss (S1, S2)
 - [x] 55.1-28-PLAN.md — Wave 4 gap closure: narrow store selectors so battle events stop re-rendering the whole tree (S1)
 - [ ] 55.1-12-PLAN.md — Wave 5: emitGameError helper, warn logs, game_error counter (S6)
@@ -461,7 +461,7 @@ Plans:
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
-| 55.1. Live Playtest Fixes (INSERTED) | 12/28 | In Progress|  |
+| 55.1. Live Playtest Fixes (INSERTED) | 13/28 | In Progress|  |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
