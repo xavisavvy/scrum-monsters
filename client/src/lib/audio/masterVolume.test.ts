@@ -8,14 +8,14 @@ import {
   MASTER_VOLUME_STORAGE_KEY,
 } from './masterVolume';
 
-function fakeStorage(initial?: string): Storage {
+function fakeStorage(initial?: string): typeof localStorage {
   let v = initial ?? null;
   return {
     getItem: () => v,
     setItem: (_k: string, val: string) => {
       v = val;
     },
-  } as unknown as Storage;
+  } as unknown as typeof localStorage;
 }
 
 describe('masterVolume helpers', () => {
@@ -53,7 +53,7 @@ describe('masterVolume helpers', () => {
       setItem: () => {
         throw new Error('blocked');
       },
-    } as unknown as Storage;
+    } as unknown as typeof localStorage;
     expect(loadAudioSettings(throwing)).toEqual({ masterVolume: 0.75 });
     expect(() => saveAudioSettings({ masterVolume: 0.5 }, throwing)).not.toThrow();
   });

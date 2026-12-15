@@ -23,7 +23,7 @@ export function toYoutubeVolume(master: number): number {
   return Math.round(clampVolume(master) * 100);
 }
 
-function getStorage(): Storage | undefined {
+function getStorage(): typeof localStorage | undefined {
   try {
     return typeof localStorage === 'undefined' ? undefined : localStorage;
   } catch {
@@ -31,7 +31,7 @@ function getStorage(): Storage | undefined {
   }
 }
 
-export function loadAudioSettings(storage: Storage | undefined = getStorage()): SavedAudioSettings {
+export function loadAudioSettings(storage: typeof localStorage | undefined = getStorage()): SavedAudioSettings {
   try {
     const raw = storage?.getItem(MASTER_VOLUME_STORAGE_KEY);
     if (raw) {
@@ -53,7 +53,7 @@ export function loadAudioSettings(storage: Storage | undefined = getStorage()): 
 
 export function saveAudioSettings(
   s: SavedAudioSettings,
-  storage: Storage | undefined = getStorage(),
+  storage: typeof localStorage | undefined = getStorage(),
 ): void {
   try {
     storage?.setItem(
