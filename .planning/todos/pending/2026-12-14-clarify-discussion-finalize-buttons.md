@@ -8,6 +8,10 @@ files:
   - server/websocket.handlers.ts:375-400
 ---
 
+> **Target phase: 63 (Per-team Consensus), NOT 55.1.** Phase 63 rebuilds this
+> screen for per-team values. When running discuss-phase for 55.1, list this
+> todo as reviewed, not folded (the matcher scores it high for every phase).
+
 ## Problem
 
 Feedback from a live prod game on 2026-12-14. On the Team Discussion screen,

@@ -89,6 +89,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 53: Estimation Extraction & Per-Ticket Timeout** - One server-side estimation owner, timeout on every ticket, dead duplicate paths deleted (completed 2026-12-12)
 - [x] **Phase 54: Ability-Effect Consumers & Fight Simulator** - Crit, dodge, cooldown reduction, attack slow and shield stacking become real, tuned with a seeded simulator (completed 2026-12-13)
 - [x] **Phase 55: Victory & Phase Screens** - Victory, next-level and game-over become shared standalone screens (completed 2026-12-14)
+- [ ] **Phase 55.1: Live Playtest Fixes** (INSERTED) - Fixes from the 2026-12-14 live game: performance on weak machines, WebGL recovery, movement and effects sync, combat balance, volume, host transfer
 - [ ] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat
 - [ ] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready
 - [ ] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats
@@ -244,6 +245,42 @@ Plans:
 
 **UI hint**: yes
 
+### Phase 55.1: Live Playtest Fixes (INSERTED)
+
+**Goal**: The problems found in the 2026-12-14 live prod game (about 12 players) are fixed. The game runs well on weaker machines, combat feedback reads correctly, and hosts can hand off or share control
+**Depends on**: Phase 55
+**Requirements**: TBD (from the source todos below)
+**Origin**: Live prod playtest feedback and server metrics (user, 2026-12-14)
+**Source todos** (fold all of these during discuss-phase; the matcher scores every todo high against every phase, so use this list, not the scores):
+
+  - **[HIGH]** `.planning/todos/pending/2026-12-14-performance-on-weak-machines.md`: FPS cap, quality setting, projectile budget
+  - `.planning/todos/pending/2026-12-14-webgl-context-loss-in-live-game.md`: 13 unrecovered context losses in one game
+  - `.planning/todos/pending/2026-12-14-smooth-lobby-walk-plus-jump-movement.md`: no increase in the server send rate
+  - `.planning/todos/pending/2026-12-14-afterimages-stuck-after-airborne-haste-slow.md`
+  - `.planning/todos/pending/2026-12-14-resync-active-effects-on-lobby-rejoin.md`
+  - `.planning/todos/pending/2026-12-14-boss-hp-bar-barely-moves.md`: boss HP scale and minion heal balance
+  - `.planning/todos/pending/2026-12-14-spectator-minion-damage-too-high.md`
+  - `.planning/todos/pending/2026-12-14-log-game-error-reasons.md`
+  - `.planning/todos/pending/2026-12-14-volume-control-setting.md`: saved master volume, default 75%
+  - `.planning/todos/pending/2026-12-14-host-transfer-and-co-hosts.md`
+  - Not in this phase: `2026-12-14-clarify-discussion-finalize-buttons.md` goes to **Phase 63**, which rebuilds the Finalize screen for per-team values.
+
+**Success Criteria** (what must be TRUE):
+
+  1. A 10+ player battle stays playable on a low-end machine (CPU throttled 4-6x in DevTools): a Low/Auto quality setting caps FPS, projectiles and particles, and the setting is saved
+  2. A lost WebGL context recovers without a page reload, and the context-loss telemetry says which devices and scenes caused it
+  3. Walking and jumping together look smooth for the local player and for remote players, without a higher position send rate, and haste/slow afterimages always fade within about 300ms
+  4. A player who rejoins, and everyone watching them, still sees every active spell effect
+  5. The boss HP bar visibly drops during a battle, and spectator minions can no longer down most of the party on their own
+  6. Every `game_error` sent to a client is also logged at warn level with its reason
+  7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
+  8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
+**Plans:** 0 plans
+**UI hint**: yes
+
+Plans:
+- [ ] TBD (run /gsd-plan-phase 55.1 to break down)
+
 ### Phase 56: Game Mode Flag & Profile
 
 **Goal**: The host can choose Battle or Simple before the game starts, and a Simple lobby never runs combat
@@ -364,6 +401,7 @@ Plans:
 **Depends on**: Phase 53 (EstimationManager owns the consensus rule); best done after Phase 55, which owns the result screens
 **Requirements**: TBD (spec: `.planning/phases/53-estimation-extraction-per-ticket-timeout/deferred-items.md`)
 **Origin**: Phase 53 walkthrough feedback (user, 2026-12-12)
+**Source todos** (fold during discuss-phase): `.planning/todos/pending/2026-12-14-clarify-discussion-finalize-buttons.md`. In the 2026-12-14 live game the host couldn't tell whether a Finalize button set the Dev value, the QA value, or the ticket's value. This phase rebuilds that screen for per-team values, so the button labels and team attribution belong here.
 **Success Criteria** (what must be TRUE):
 
   1. With both teams present, the discussion countdown starts when each team agrees internally, even if the two teams' values differ
@@ -395,6 +433,7 @@ Plans:
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
+| 55.1. Live Playtest Fixes (INSERTED) | 0/TBD | Not started | - |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |

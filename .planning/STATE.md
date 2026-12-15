@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: ready_to_plan
-stopped_at: Phase 55 complete (8/8) — ready to discuss Phase 63
-last_updated: 2026-12-15T02:20:05.338Z
-last_activity: 2026-12-14
+status: Ready to discuss
+stopped_at: "Phase 55 complete (8/8); Phase 55.1 Live Playtest Fixes inserted, ready for /gsd:discuss-phase 55.1"
+last_updated: "2026-12-15T04:15:59.328Z"
+last_activity: 2026-12-15
 progress:
-  total_phases: 11
+  total_phases: 12
   completed_phases: 3
   total_plans: 34
   completed_plans: 34
-  percent: 27
+  percent: 25
 ---
 
 # Project State
@@ -21,13 +21,13 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 63 — per team consensus
+**Current focus:** Phase 55.1 — Live Playtest Fixes (inserted 2026-12-14 from live game feedback)
 
 ## Current Position
 
-Phase: 63
+Phase: 55.1
 Plan: Not started
-Status: Ready to plan
+Status: Ready to discuss
 Progress: [██████████] 100%
 Last activity: 2026-12-15
 
@@ -88,6 +88,7 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 ### Roadmap Evolution
 
 - Phase 63 added (2026-12-12): Per-team Consensus. Developers and QA estimate separately; from the Phase 53 walkthrough. Spec in `.planning/phases/53-estimation-extraction-per-ticket-timeout/deferred-items.md`.
+- Phase 55.1 inserted after Phase 55: Live Playtest Fixes: 10 todos from the 2026-12-14 live prod game (HIGH: performance on weak machines). The Finalize-buttons todo goes to Phase 63. (URGENT)
 
 ## Deferred Items
 
@@ -104,9 +105,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 ## Session Continuity
 
 Last session: 2026-12-14T01:46:59.675Z
-Stopped at: Phase 55 UI-SPEC approved
+Stopped at: Phase 55 complete (8/8); Phase 55.1 Live Playtest Fixes inserted, ready for /gsd:discuss-phase 55.1
 Resume file: None
-Next action: /gsd:plan-phase 53
+Next action: /gsd:discuss-phase 55.1
 
 ---
 *State initialized: 2026-02-11*
