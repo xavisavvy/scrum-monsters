@@ -10,6 +10,7 @@ import { randomBytes } from 'crypto';
 import { ClientToServerEvents, ServerToClientEvents } from '../shared/gameEvents.js';
 import { gameState, setGameStateIO } from './gameState.js';
 import { socketLogger, gameLogger, authLogger } from './logger.js';
+import { emitGameError, configureGameErrorContext } from './socketErrors.js';
 import {
   sessionManager,
   combatManager,
@@ -248,6 +249,8 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
   // Damage, boss defeats and game completions, from the domain event bus.
   registerGameplayMetrics(eventBus);
 
+  configureGameErrorContext({ getLobbyPhase: (id) => sessionManager.getLobby(id)?.gamePhase });
+
   io.on('connection', (socket: Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>) => {
     totalConnections++;
     activeConnections.value++;
@@ -309,17 +312,17 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // The label set is bounded: only registered event names reach here.
         recordWebsocketMessageReceived(event as string);
         if (!isTest && !rateLimiter.allow(event as string)) {
-          socketLogger.warn({ event, socketId: socket.id }, 'Rate limit exceeded for socket event');
-          socket.emit('game_error', { message: 'Rate limit exceeded. Please slow down.' });
+          socketLogger.debug({ event, socketId: socket.id }, 'Rate limit exceeded for socket event');
+          emitGameError(socket, 'Rate limit exceeded. Please slow down.', { event: String(event), reason: 'rate_limited' });
           return;
         }
         const result = validatePayload(ClientEventSchemas[event] as z.ZodType<unknown>, raw);
         if (!result.success) {
-          socketLogger.warn(
+          socketLogger.debug(
             { event, socketId: socket.id, issues: result.error.issues.slice(0, 3) },
             'Rejected invalid socket payload',
           );
-          socket.emit('game_error', { message: `Invalid ${String(event)} payload` });
+          emitGameError(socket, `Invalid ${String(event)} payload`, { event: String(event), reason: 'invalid_payload' });
           return;
         }
         // Stamp lobby activity so the idle-lobby reaper (H-5) never reaps a
@@ -344,13 +347,13 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
               'Combat action rejected (expected domain error)',
             );
             const notice = notifyCombatRejection(err, socket.data.playerId);
-            if (notice) socket.emit('game_error', notice);
+            if (notice) emitGameError(socket, notice, { event: String(event), reason: 'combat_rejected' });
           } else {
             socketLogger.error(
               { event, socketId: socket.id, err },
               'Unhandled error in socket handler',
             );
-            socket.emit('game_error', { message: 'An unexpected error occurred.' });
+            emitGameError(socket, 'An unexpected error occurred.', { event: String(event), reason: 'internal' });
           }
         }
       }) as never);
@@ -478,12 +481,12 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         socketLogger.info({ playerName, lobbyId, currentPhase }, 'Player joined lobby');
       } catch (error) {
         if (error instanceof LobbyNotFoundError) {
-          socket.emit('game_error', { message: 'Lobby not found' });
+          emitGameError(socket, 'Lobby not found', { event: 'join_lobby', reason: 'not_found' });
         } else if (error instanceof SessionError) {
-          socket.emit('game_error', { message: error.message });
+          emitGameError(socket, error.message, { event: 'join_lobby', reason: 'rejected' });
         } else {
           socketLogger.error({ err: error }, 'Unexpected error in join_lobby');
-          socket.emit('game_error', { message: 'Failed to join lobby' });
+          emitGameError(socket, 'Failed to join lobby', { event: 'join_lobby', reason: 'internal' });
         }
       }
     });
@@ -534,12 +537,12 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Removed lobby_updated: session:team_changed event emitted by sessionManager.assignTeam
       } catch (error) {
         if (error instanceof PlayerNotHostError) {
-          socket.emit('game_error', { message: 'Only the host can assign teams' });
+          emitGameError(socket, 'Only the host can assign teams', { event: 'assign_team', reason: 'not_host' });
         } else if (error instanceof SessionError) {
-          socket.emit('game_error', { message: error.message });
+          emitGameError(socket, error.message, { event: 'assign_team', reason: 'rejected' });
         } else {
           socketLogger.error({ err: error }, 'Unexpected error in assign_team');
-          socket.emit('game_error', { message: 'Failed to assign team' });
+          emitGameError(socket, 'Failed to assign team', { event: 'assign_team', reason: 'internal' });
         }
       }
     });
@@ -575,10 +578,10 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Removed lobby_updated: session:team_changed event emitted by sessionManager.changeOwnTeam
       } catch (error) {
         if (error instanceof SessionError) {
-          socket.emit('game_error', { message: error.message });
+          emitGameError(socket, error.message, { event: 'change_own_team', reason: 'rejected' });
         } else {
           socketLogger.error({ err: error }, 'Unexpected error in change_own_team');
-          socket.emit('game_error', { message: 'Failed to change team' });
+          emitGameError(socket, 'Failed to change team', { event: 'change_own_team', reason: 'internal' });
         }
       }
     });
@@ -770,7 +773,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     on('toggle_ready', (data) => {
       const result = validatePayload(ToggleReadyPayloadSchema, data);
       if (!result.success) {
-        socket.emit('game_error', { message: 'Invalid toggle_ready payload' });
+        emitGameError(socket, 'Invalid toggle_ready payload', { event: 'toggle_ready', reason: 'invalid_payload' });
         return;
       }
 
@@ -846,7 +849,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Starts or clears the auto-advance countdown; closeTicket emits the phase change itself.
         estimationManager.evaluateDiscussion(result.lobby.id);
       } else if (result.reason === 'joined_mid_ticket') {
-        socket.emit('game_error', { message: 'You joined during this ticket. You can vote on the next one.' });
+        emitGameError(socket, 'You joined during this ticket. You can vote on the next one.', { event: 'update_discussion_vote', reason: 'rejected' });
       }
     });
 
@@ -889,7 +892,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
       const validation = validatePayload(BossDamagePlayerPayloadSchema, data);
       if (!validation.success) {
-        socket.emit('game_error', { message: 'Invalid boss_damage_player payload' });
+        emitGameError(socket, 'Invalid boss_damage_player payload', { event: 'boss_damage_player', reason: 'invalid_payload' });
         return;
       }
       const { playerId, damage } = validation.data;
@@ -1021,7 +1024,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       // Only allow host to control YouTube music
       const lobby = gameState.getLobby(lobbyId);
       if (!lobby || lobby.hostId !== playerId) {
-        socket.emit('game_error', { message: 'Only the host can control YouTube music' });
+        emitGameError(socket, 'Only the host can control YouTube music', { event: 'youtube_play', reason: 'not_host' });
         return;
       }
 
@@ -1039,7 +1042,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       // Only allow host to control YouTube music
       const lobby = gameState.getLobby(lobbyId);
       if (!lobby || lobby.hostId !== playerId) {
-        socket.emit('game_error', { message: 'Only the host can control YouTube music' });
+        emitGameError(socket, 'Only the host can control YouTube music', { event: 'youtube_stop', reason: 'not_host' });
         return;
       }
 
@@ -1061,7 +1064,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Only allow host to manually advance phases
         const lobby = lobbyId ? gameState.getLobby(lobbyId) : undefined;
         if (!lobbyId || !lobby || !playerId || lobby.hostId !== playerId) {
-          socket.emit('game_error', { message: 'Only the host can manually advance phases' });
+          emitGameError(socket, 'Only the host can manually advance phases', { event: 'advancePhaseNow', reason: 'not_host' });
           return;
         }
 
@@ -1081,11 +1084,11 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
           // session:phase_changed (with completedTickets) is emitted inside closeTicket.
           gameLogger.info({ playerId, lobbyId }, 'Host manually advanced phase');
         } else {
-          socket.emit('game_error', { message: 'Cannot advance phase - consensus not reached' });
+          emitGameError(socket, 'Cannot advance phase - consensus not reached', { event: 'advancePhaseNow', reason: 'rejected' });
         }
       } catch (error) {
         socketLogger.error({ err: error }, 'Error in advancePhaseNow');
-        socket.emit('game_error', { message: 'Failed to advance phase' });
+        emitGameError(socket, 'Failed to advance phase', { event: 'advancePhaseNow', reason: 'internal' });
       }
     });
 
@@ -1177,7 +1180,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Phase 42-02b row #19: lobby_updated -> session:settings_updated.
         emitFineGrained(lobby.id, 'session:settings_updated', { timerSettings: lobby.timerSettings });
       } catch (err) {
-        socket.emit('game_error', { message: (err as Error).message });
+        emitGameError(socket, (err as Error).message, { event: 'update_timer_settings', reason: 'rejected' });
       }
     });
 
@@ -1190,7 +1193,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Phase 42-02b row #20: lobby_updated -> session:settings_updated.
         emitFineGrained(lobby.id, 'session:settings_updated', { jiraSettings: lobby.jiraSettings });
       } catch (err) {
-        socket.emit('game_error', { message: (err as Error).message });
+        emitGameError(socket, (err as Error).message, { event: 'update_jira_settings', reason: 'rejected' });
       }
     });
 
@@ -1205,7 +1208,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         emitFineGrained(lobby.id, 'session:settings_updated', { estimationSettings: lobby.estimationSettings });
         gameLogger.info({ playerId, lobbyId: lobby.id }, 'Estimation settings updated');
       } catch (err) {
-        socket.emit('game_error', { message: (err as Error).message });
+        emitGameError(socket, (err as Error).message, { event: 'update_estimation_settings', reason: 'rejected' });
       }
     });
 
@@ -1283,13 +1286,13 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       // Get lobby for phase validation
       const lobby = sessionManager.getPlayerLobby(playerId);
       if (!lobby) {
-        socket.emit('game_error', { message: 'Not in a lobby' });
+        emitGameError(socket, 'Not in a lobby', { event: 'use_ability', reason: 'not_in_lobby' });
         return;
       }
 
       // Validate combat phase
       if (lobby.gamePhase !== 'battle') {
-        socket.emit('game_error', { message: 'Abilities only usable in battle phase' });
+        emitGameError(socket, 'Abilities only usable in battle phase', { event: 'use_ability', reason: 'wrong_phase' });
         return;
       }
 
@@ -1297,7 +1300,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       const result = abilityManager.useAbility(lobby.id, playerId, abilityId);
 
       if (!result.success) {
-        socket.emit('game_error', { message: result.error || 'Ability use failed' });
+        emitGameError(socket, result.error || 'Ability use failed', { event: 'use_ability', reason: 'rejected' });
         return;
       }
 
@@ -1317,22 +1320,22 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
       const lobby = sessionManager.getPlayerLobby(playerId);
       if (!lobby) {
-        socket.emit('game_error', { message: 'Not in a lobby' });
+        emitGameError(socket, 'Not in a lobby', { event: 'use_item', reason: 'not_in_lobby' });
         return;
       }
 
       if (lobby.gamePhase !== 'battle') {
-        socket.emit('game_error', { message: 'Items only usable in battle phase' });
+        emitGameError(socket, 'Items only usable in battle phase', { event: 'use_item', reason: 'wrong_phase' });
         return;
       }
 
       if (!(itemType in ITEM_DEFINITIONS)) {
-        socket.emit('game_error', { message: `Unknown item type: ${itemType}` });
+        emitGameError(socket, `Unknown item type: ${itemType}`, { event: 'use_item', reason: 'invalid_payload' });
         return;
       }
       const result = itemManager.useItem(lobby.id, playerId, itemType as ItemType);
       if (!result.success) {
-        socket.emit('game_error', { message: result.error || 'Item use failed' });
+        emitGameError(socket, result.error || 'Item use failed', { event: 'use_item', reason: 'rejected' });
         return;
       }
 
@@ -1358,7 +1361,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Combat events are emitted by CombatManager, no additional emit needed
         gameLogger.debug({ playerId, minionPlayerId: data.minionPlayerId, damage }, 'Player attacked minion');
       } catch (error) {
-        socket.emit('game_error', { message: (error as Error).message });
+        emitGameError(socket, (error as Error).message, { event: 'attack_minion', reason: 'rejected' });
       }
     });
 

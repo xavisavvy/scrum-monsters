@@ -192,6 +192,16 @@ export const webglContextLossTotal = new Counter({
 });
 
 /**
+ * game_error events sent to clients, by bounded reason (see socketErrors.ts).
+ */
+export const gameErrorTotal = new Counter({
+  name: "scrummonsters_game_error_total",
+  help: "game_error events sent to clients, by reason",
+  labelNames: ["reason"],
+  registers: [metricsRegistry],
+});
+
+/**
  * Game sessions completed counter
  */
 export const gamesCompleted = new Counter({
