@@ -5,7 +5,11 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { TavernScene } from './TavernScene';
 
 // Mock R3F and drei — Canvas/WebGL not available in happy-dom
-vi.mock('@react-three/fiber', () => ({ Canvas: ({ children }: { children: React.ReactNode }) => <div>{children}</div> }));
+vi.mock('@react-three/fiber', () => ({
+  Canvas: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  useFrame: () => {},
+  useThree: (sel: (s: unknown) => unknown) => sel({ invalidate: () => {} }),
+}));
 vi.mock('@react-three/drei', () => ({ PerformanceMonitor: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
 vi.mock('@/lib/utils/webglResilience', () => ({ attachWebglResilience: vi.fn() }));
 // Mock THREE so TavernLighting doesn't try to access .geometry.attributes on DOM elements
