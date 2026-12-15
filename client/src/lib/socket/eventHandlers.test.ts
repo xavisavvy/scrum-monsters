@@ -610,6 +610,46 @@ describe('MAINT-04: withTeamsDerived integration — teams never stale after set
     expect(p1InDevs).toBeDefined();
     expect(p1InDevs!.isHost).toBe(true);
   });
+
+  it('session:host_changed refreshes currentPlayer.isHost (D-17)', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    const me = { id: 'p1', name: 'Alice', team: 'developers', isHost: false, avatar: 'warrior', avatarClass: 'warrior', level: 1 };
+    useGameState.setState({
+      currentPlayer: me as any,
+      currentLobby: {
+        id: 'l', hostId: 'old', players: [me, { ...me, id: 'old', isHost: true }],
+        teams: { developers: [me], qa: [], spectators: [] },
+        gamePhase: 'lobby', tickets: [], completedTickets: [],
+      } as any,
+    });
+    handlers.get('session:host_changed')!({ oldHostId: 'old', newHostId: 'p1', newHostName: 'Alice', seq: 1, timestamp: Date.now() });
+    expect(useGameState.getState().currentPlayer!.isHost).toBe(true);
+    handlers.get('session:host_changed')!({ oldHostId: 'p1', newHostId: 'old', newHostName: 'Bob', seq: 2, timestamp: Date.now() });
+    expect(useGameState.getState().currentPlayer!.isHost).toBe(false);
+  });
+
+  it('session:co_hosts_changed and player_connection_changed update the lobby and honor the seq gate', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({
+      currentLobby: {
+        id: 'l', hostId: 'h', players: [],
+        teams: { developers: [], qa: [], spectators: [] },
+        gamePhase: 'lobby', tickets: [], completedTickets: [],
+      } as any,
+    });
+    handlers.get('session:co_hosts_changed')!({ coHostIds: ['a', 'b'], changedPlayerId: 'b', added: true, seq: 1, timestamp: Date.now() });
+    expect(useGameState.getState().currentLobby!.coHostIds).toEqual(['a', 'b']);
+    handlers.get('session:player_connection_changed')!({ playerId: 'a', connected: false, seq: 2, timestamp: Date.now() });
+    handlers.get('session:player_connection_changed')!({ playerId: 'a', connected: false, seq: 3, timestamp: Date.now() });
+    expect(useGameState.getState().currentLobby!.offlinePlayerIds).toEqual(['a']);
+    handlers.get('session:player_connection_changed')!({ playerId: 'a', connected: true, seq: 4, timestamp: Date.now() });
+    expect(useGameState.getState().currentLobby!.offlinePlayerIds).toEqual([]);
+    // a gapped seq is buffered, not applied
+    handlers.get('session:co_hosts_changed')!({ coHostIds: [], changedPlayerId: 'a', added: false, seq: 99, timestamp: Date.now() });
+    expect(useGameState.getState().currentLobby!.coHostIds).toEqual(['a', 'b']);
+  });
 });
 
 // ============================================================================

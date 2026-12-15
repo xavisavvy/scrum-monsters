@@ -87,14 +87,36 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     },
   }));
 
-  registerSyncedLobbyHandler(socket, 'session:host_changed', (data, lobby) => ({
-    ...lobby,
-    hostId: data.newHostId,
-    players: lobby.players.map(p => ({
-      ...p,
-      isHost: p.id === data.newHostId
-    }))
+  // MIXED: setLobby + setPlayer (D-17: host-gated UI must update without a reload)
+  registerSyncedHandler(socket, 'session:host_changed', (data) => {
+    const { currentLobby, currentPlayer, setLobby, setPlayer } = useGameState.getState();
+    if (currentLobby) {
+      setLobby({
+        ...currentLobby,
+        hostId: data.newHostId,
+        players: currentLobby.players.map(p => ({
+          ...p,
+          isHost: p.id === data.newHostId
+        }))
+      });
+    }
+    if (currentPlayer) {
+      const isHost = currentPlayer.id === data.newHostId;
+      if (currentPlayer.isHost !== isHost) {
+        setPlayer({ ...currentPlayer, isHost });
+      }
+    }
+  });
+
+  registerSyncedLobbyHandler(socket, 'session:co_hosts_changed', (data) => ({
+    coHostIds: [...data.coHostIds],
   }));
+
+  registerSyncedLobbyHandler(socket, 'session:player_connection_changed', (data, lobby) => {
+    const current = lobby.offlinePlayerIds ?? [];
+    const without = current.filter(id => id !== data.playerId);
+    return { offlinePlayerIds: data.connected ? without : [...without, data.playerId] };
+  });
 
   // MIXED: setLobby + requestBattleRemount
   registerSyncedHandler(socket, 'session:phase_changed', (data) => {
