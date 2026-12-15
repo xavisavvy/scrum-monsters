@@ -17,6 +17,35 @@ import { useViewport, worldToPercent, percentToWorld } from '@/lib/hooks/useView
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { avatarScreenCenter } from './avatarPlacement';
 
+// Stable no-op callbacks for remote avatars, so memo(PlayerCharacter) holds (perf trace F6).
+const NOOP = () => {};
+
+const MOVEMENT_KEYS = ['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD', 'ArrowUp', 'KeyW', 'ArrowDown', 'KeyS'];
+
+/**
+ * Returns `next` with every entry whose x/y match `prev` replaced by the previous
+ * object, or `prev` itself when nothing changed. A remote avatar's position prop
+ * then only changes when that player actually moved (perf trace F6).
+ */
+export function stabilizePositions(
+  prev: Record<string, { x: number; y: number }>,
+  next: Record<string, { x: number; y: number }>,
+): Record<string, { x: number; y: number }> {
+  const nextIds = Object.keys(next);
+  let changed = nextIds.length !== Object.keys(prev).length;
+  const merged: Record<string, { x: number; y: number }> = {};
+  for (const id of nextIds) {
+    const old = prev[id];
+    if (old && old.x === next[id].x && old.y === next[id].y) {
+      merged[id] = old;
+    } else {
+      merged[id] = next[id];
+      changed = true;
+    }
+  }
+  return changed ? merged : prev;
+}
+
 interface PlayerControllerProps {
   // Remove containerWidth/Height - viewport system handles this
   /**
@@ -44,8 +73,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     playerCombatStates: s.currentLobby.playerCombatStates,
   } : null));
   const addAttackAnimation = useGameState(s => s.addAttackAnimation);
-  const { emit, socket } = useWebSocket();
-  const { playHit } = useAudio();
+  const { emit, socket } = useWebSocket(useShallow(s => ({ emit: s.emit, socket: s.socket })));
+  const { playHit } = useAudio(useShallow(s => ({ playHit: s.playHit })));
   const viewport = useViewport();
   const [playerPosition, setPlayerPosition] = useState<PlayerPosition>({ x: 100, y: 100 });
   const [isJumping, setIsJumping] = useState(false);
@@ -313,7 +342,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
         otherPositions[playerId] = { x: screenPos.x, y: screenPos.y };
       });
       
-      setOtherPlayersPositions(otherPositions);
+      setOtherPlayersPositions(prev => stabilizePositions(prev, otherPositions));
       
       // Pass all positions (current player + other players) to parent component.
       // currentPlayer is already guaranteed truthy by the early-return on line 301.
@@ -398,7 +427,31 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   const lastNetworkUpdate = useRef({ x: 0, y: 0, time: 0 });
   const networkUpdateThrottle = 100; // 10 updates per second - balanced for performance
 
+  const isMovingRef = useRef(false);
+  const setMovingIfChanged = useCallback((moving: boolean) => {
+    if (isMovingRef.current !== moving) {
+      isMovingRef.current = moving;
+      setIsMoving(moving);
+    }
+  }, []);
+
   useEffect(() => {
+    // The 16 ms tick only runs while a movement key is held, so an idle
+    // PlayerController does no work and never re-renders (perf trace F4).
+    if (!MOVEMENT_KEYS.some(k => keys.has(k))) {
+      setMovingIfChanged(false);
+      // Send the resting position the last throttled tick may have skipped.
+      const rest = playerPositionRef.current;
+      const last = lastNetworkUpdate.current;
+      if (Math.abs(rest.x - last.x) > 1 || Math.abs(rest.y - last.y) > 1) {
+        const worldPos = viewport.screenToWorld(rest.x, rest.y);
+        const { x: percentX, y: percentY } = worldToPercent(worldPos.x, worldPos.y, viewport.worldWidth, viewport.worldHeight);
+        emit('player_pos', { x: percentX, y: percentY });
+        lastNetworkUpdate.current = { x: rest.x, y: rest.y, time: Date.now() };
+      }
+      return;
+    }
+
     const movePlayer = () => {
       setPlayerPosition(prev => {
         // newX/newY are assigned unconditionally below (lines ~424-425
@@ -449,7 +502,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
         const newY = Math.max(50, Math.min(viewport.viewportHeight - characterSize - 50, prev.y + deltaY)); // Keep away from edges
 
         // Update movement state and direction
-        setIsMoving(moving);
+        setMovingIfChanged(moving);
         if (moving) {
           setCurrentDirection(direction);
         }
@@ -471,6 +524,9 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
           lastNetworkUpdate.current = { x: newX, y: newY, time: now };
         }
 
+        // Unchanged position (opposite keys, pinned against an edge): keep the same state
+        // object so React skips the render.
+        if (newX === prev.x && newY === prev.y) return prev;
         return { x: newX, y: newY };
       });
     };
@@ -480,7 +536,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     // MAINT-11: currentDirection removed — promoted to currentDirectionRef so turning
     // no longer recreates the 16ms interval. keys/viewport/characterSize/moveSpeed/emit
     // are the only true deps of the effect closure.
-  }, [keys, viewport, characterSize, moveSpeed, emit]);
+  }, [keys, viewport, characterSize, moveSpeed, emit, setMovingIfChanged]);
 
   const handleShoot = useCallback((projectileData: Omit<Projectile, 'id' | 'progress'>) => {
     const newProjectile: Projectile = {
@@ -1028,8 +1084,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
               avatarClass={player.avatar}
               playerName={player.name}
               position={position}
-              onPositionChange={() => {}} // Other players can't be moved
-              onShoot={() => {}} // Other players don't shoot from here
+              onPositionChange={NOOP} // Other players can't be moved
+              onShoot={NOOP} // Other players don't shoot from here
               isJumping={false} // TODO: sync jumping state
               isDead={false}
               isDowned={!!currentLobby.playerCombatStates?.[playerId]?.isDowned}
