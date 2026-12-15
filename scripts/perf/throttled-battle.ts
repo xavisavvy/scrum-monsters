@@ -6,6 +6,8 @@
  * battle. Reports FPS, long tasks and main-thread time per scene.
  *
  * Run: npx tsx scripts/perf/throttled-battle.ts --cpu 4 --out <file.md>
+ * Diagnose: add --profile <file.cpuprofile> (CPU profile of the battle window,
+ * opens in DevTools > Performance) and/or --snapshot (see --help).
  * Not part of the Playwright suite and not type-checked by `npm run check`.
  */
 import { chromium, type Page } from "@playwright/test";
@@ -31,6 +33,8 @@ interface Args {
   baseUrl: string;
   build?: string;
   headed: boolean;
+  profile?: string;
+  snapshot: boolean;
 }
 
 const HELP = `Usage: npx tsx scripts/perf/throttled-battle.ts [flags]
@@ -44,6 +48,12 @@ const HELP = `Usage: npx tsx scripts/perf/throttled-battle.ts [flags]
   --base-url <url>       server under test (default http://localhost:5000)
   --build <dev|prod>     override build detection
   --headed               show the browser
+  --profile <path>       also record a CDP CPU profile (.cpuprofile, 1 ms sampling)
+                         over the battle measurement window; implies --snapshot
+  --snapshot             print a DOM/rendering snapshot of the battle window, taken
+                         in-page: DOM nodes, running animations, canvases, React
+                         commits, WebSocket messages, per-component renders and
+                         update origins (last 5 s), WebGL console messages
   --help                 this text
 Never point --base-url at the production site.`;
 
@@ -51,7 +61,7 @@ function parseArgs(argv: string[]): Args {
   const a: Args = {
     cpu: 4, players: 10, quality: "none", label: "run",
     lobbySeconds: 15, battleSeconds: 30, out: "perf-results.md",
-    baseUrl: "http://localhost:5000", headed: false,
+    baseUrl: "http://localhost:5000", headed: false, snapshot: false,
   };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
@@ -68,6 +78,8 @@ function parseArgs(argv: string[]): Args {
       case "--base-url": a.baseUrl = v().replace(/\/$/, ""); break;
       case "--build": a.build = v(); break;
       case "--headed": a.headed = true; break;
+      case "--profile": a.profile = v(); a.snapshot = true; break;
+      case "--snapshot": a.snapshot = true; break;
       default: console.error(`Unknown flag ${k}\n${HELP}`); process.exit(2);
     }
   }
@@ -171,16 +183,43 @@ function percentile(sorted: number[], p: number): number {
   return sorted[idx];
 }
 
-async function measureScene(page: Page, cdp: any, scene: string, cpu: number, seconds: number): Promise<SceneResult> {
+interface MeasureOpts { profilePath?: string; probes?: boolean; timing?: CdpTiming; }
+
+async function measureScene(
+  page: Page, cdp: any, scene: string, cpu: number, seconds: number, opts: MeasureOpts = {},
+): Promise<SceneResult> {
+  const { profilePath } = opts;
   await page.evaluate(() => {
     (window as any).__perfFrames.length = 0;
     (window as any).__perfLongTasks.count = 0;
   });
+  if (opts.probes) await armProbes(page, seconds);
+  if (profilePath) {
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.setSamplingInterval", { interval: 1000 });
+    await cdp.send("Profiler.start");
+  }
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
   const before = await readMetrics(cdp);
+  const t0 = Date.now();
   await sleep(seconds * 1000);
+  const t1 = Date.now();
   const after = await readMetrics(cdp);
+  const t2 = Date.now();
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
+  if (opts.timing) {
+    opts.timing.windowWallMs = t2 - t0;
+    opts.timing.metricsLagMs = t2 - t1;
+  }
+  if (profilePath) {
+    const t3 = Date.now();
+    const { profile } = await cdp.send("Profiler.stop");
+    if (opts.timing) opts.timing.stopLagMs = Date.now() - t3;
+    await cdp.send("Profiler.disable");
+    mkdirSync(dirname(profilePath) || ".", { recursive: true });
+    writeFileSync(profilePath, JSON.stringify(profile));
+    console.log(`CPU profile (${scene}, ${seconds}s at ${cpu}x) written to ${profilePath}`);
+  }
   const { frames, longTasks } = await page.evaluate(() => ({
     frames: (window as any).__perfFrames.slice() as number[],
     longTasks: (window as any).__perfLongTasks.count as number,
@@ -212,6 +251,189 @@ async function measureScene(page: Page, cdp: any, scene: string, cpu: number, se
     styleMs: Math.round((after.RecalcStyleDuration - before.RecalcStyleDuration) * 1000),
     layoutMs: Math.round((after.LayoutDuration - before.LayoutDuration) * 1000),
   };
+}
+
+// Installed before any page script when --snapshot is on. Everything is
+// recorded in the page and gated on performance.now(), because under CPU
+// throttle the renderer main thread can be so backlogged that CDP calls
+// (page.evaluate, Performance.getMetrics) are served tens of seconds late.
+//  - counts React commits (a __REACT_DEVTOOLS_GLOBAL_HOOK__ stub; the dev
+//    build's react-refresh wraps it instead of replacing it)
+//  - during the last ATTRIBUTION window it tallies which components rendered
+//    per commit (React DevTools' "fiber performed work" rule) and which were
+//    the update origin (rendered while no ancestor component did)
+//  - counts WebSocket messages handled
+//  - takes the DOM snapshot from a rAF callback at the window end
+const ATTRIBUTION_SECONDS = 5;
+const PAGE_PROBES = `(() => {
+  var w = window;
+  var st = w.__perfReact = { commits: 0, attrFrom: Infinity, attrTo: -Infinity, attrCommits: 0, renders: {}, origins: {} };
+  function nameOf(f) {
+    var t = f.type;
+    if (!t || typeof t === "string") return null;
+    if (f.tag === 11) t = t.render || t;
+    if (f.tag === 14) t = t.type || t;
+    return (t && (t.displayName || t.name)) || "Anonymous";
+  }
+  function isComp(tag) { return tag === 0 || tag === 1 || tag === 11 || tag === 14 || tag === 15; }
+  function walk(next, prev, ancestorRendered) {
+    var rendered = ancestorRendered;
+    if (isComp(next.tag)) {
+      rendered = prev === null || (next.flags & 1) === 1;
+      if (rendered) {
+        var n = nameOf(next);
+        if (n) {
+          st.renders[n] = (st.renders[n] || 0) + 1;
+          if (!ancestorRendered) st.origins[n] = (st.origins[n] || 0) + 1;
+        }
+      }
+    }
+    if (prev !== null && next.child === prev.child) return;
+    var c = next.child;
+    while (c) { walk(c, c.alternate || null, rendered); c = c.sibling; }
+  }
+  var nextId = 1;
+  w.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+    renderers: new Map(),
+    supportsFiber: true,
+    isDisabled: false,
+    inject: function (r) { var id = nextId++; this.renderers.set(id, r); return id; },
+    checkDCE: function () {},
+    onScheduleFiberRoot: function () {},
+    onCommitFiberUnmount: function () {},
+    onPostCommitFiberRoot: function () {},
+    onCommitFiberRoot: function (id, root) {
+      st.commits++;
+      var now = performance.now();
+      if (now < st.attrFrom || now > st.attrTo) return;
+      st.attrCommits++;
+      try {
+        var cur = root.current;
+        var alt = cur.alternate;
+        if (!alt) { walk(cur, null, false); return; }
+        if (alt.child === cur.child) return;
+        var c = cur.child;
+        while (c) { walk(c, c.alternate || null, false); c = c.sibling; }
+      } catch (e) {}
+    },
+  };
+
+  var ws = w.__perfWs = { messages: 0 };
+  var NativeWS = w.WebSocket;
+  function CountingWS(url, protocols) {
+    var s = protocols === undefined ? new NativeWS(url) : new NativeWS(url, protocols);
+    s.addEventListener("message", function () { ws.messages++; });
+    return s;
+  }
+  CountingWS.prototype = NativeWS.prototype;
+  ["CONNECTING", "OPEN", "CLOSING", "CLOSED"].forEach(function (k) { CountingWS[k] = NativeWS[k]; });
+  w.WebSocket = CountingWS;
+
+  var snap = w.__perfSnap = { at: Infinity, taken: null };
+  function takeSnapshot() {
+    var anims = document.getAnimations();
+    var byName = {}, byTarget = {};
+    for (var i = 0; i < anims.length; i++) {
+      var a = anims[i];
+      var n = a.animationName || a.transitionProperty || (a.constructor && a.constructor.name) || "anim";
+      byName[n] = (byName[n] || 0) + 1;
+      var t = a.effect && a.effect.target;
+      var cls = t ? (t.className && t.className.baseVal !== undefined ? t.className.baseVal : t.className) : "";
+      var key = t ? (t.tagName.toLowerCase() + (cls ? "." + String(cls).trim().split(/\\s+/).slice(0, 3).join(".") : "")) : "?";
+      byTarget[key] = (byTarget[key] || 0) + 1;
+    }
+    function top(o) { return Object.entries(o).sort(function (x, y) { return y[1] - x[1]; }).slice(0, 12); }
+    return {
+      t: performance.now(),
+      domNodes: document.getElementsByTagName("*").length,
+      animations: anims.length,
+      animationsByName: top(byName),
+      animationTargets: top(byTarget),
+      canvases: Array.prototype.map.call(document.getElementsByTagName("canvas"), function (c) {
+        return { w: c.width, h: c.height, inDom: document.body.contains(c), cls: String(c.className || "") };
+      }),
+      commits: st.commits,
+      wsMessages: ws.messages,
+    };
+  }
+  function tick() {
+    if (!snap.taken && performance.now() >= snap.at) {
+      try { snap.taken = takeSnapshot(); } catch (e) { snap.taken = { error: String(e) }; }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})();`;
+
+/** Arms the in-page probes for a window of `seconds` starting now (call before throttling). */
+async function armProbes(page: Page, seconds: number): Promise<void> {
+  await page.evaluate(`(() => {
+    var now = performance.now(), end = now + ${seconds * 1000};
+    var r = window.__perfReact;
+    r.commits = 0; r.attrCommits = 0; r.renders = {}; r.origins = {};
+    r.attrFrom = end - ${ATTRIBUTION_SECONDS * 1000}; r.attrTo = end;
+    window.__perfWs.messages = 0;
+    window.__perfSnap.at = end; window.__perfSnap.taken = null;
+    window.__perfSnap.start = now;
+  })()`);
+}
+
+interface Snapshot {
+  windowMs: number;
+  domNodes: number;
+  animations: number;
+  animationsByName: Array<[string, number]>;
+  animationTargets: Array<[string, number]>;
+  canvases: Array<{ w: number; h: number; inDom: boolean; cls: string }>;
+  commits: number;
+  wsMessages: number;
+  attrCommits: number;
+  renders: Array<[string, number]>;
+  origins: Array<[string, number]>;
+  error?: string;
+}
+
+async function readProbes(page: Page): Promise<Snapshot | undefined> {
+  return await page.evaluate(`(() => {
+    var s = window.__perfSnap, r = window.__perfReact;
+    if (!s || !s.taken) return undefined;
+    function top(o, n) { return Object.entries(o).sort(function (x, y) { return y[1] - x[1]; }).slice(0, n); }
+    var t = s.taken;
+    return Object.assign({}, t, {
+      windowMs: t.t - s.start,
+      attrCommits: r.attrCommits,
+      renders: top(r.renders, 60),
+      origins: top(r.origins, 15),
+    });
+  })()`) as Snapshot | undefined;
+}
+
+interface CdpTiming { windowWallMs: number; metricsLagMs: number; stopLagMs: number; }
+
+function printSnapshot(s: Snapshot | undefined, timing: CdpTiming | undefined, consoleHits: string[]): void {
+  const lines = ["", "## Battle DOM/rendering snapshot (taken in-page at the end of the battle window)"];
+  if (!s) lines.push("- snapshot not taken (no rAF reached the window end)");
+  else if (s.error) lines.push(`- snapshot failed: ${s.error}`);
+  else {
+    const sec = s.windowMs / 1000;
+    lines.push(
+      `- in-page window: ${sec.toFixed(1)} s`,
+      `- DOM nodes: ${s.domNodes}`,
+      `- running animations (document.getAnimations): ${s.animations}`,
+      `  by name: ${s.animationsByName.map(([n, c]) => `${n}=${c}`).join(", ") || "none"}`,
+      `  by target: ${s.animationTargets.map(([n, c]) => `${n}=${c}`).join(", ") || "none"}`,
+      `- canvases: ${s.canvases.length}${s.canvases.length ? " (" + s.canvases.map((c) => `${c.w}x${c.h}${c.inDom ? "" : " detached"}${c.cls ? " ." + c.cls : ""}`).join("; ") + ")" : ""}`,
+      `- React commits: ${s.commits} (${(s.commits / sec).toFixed(1)}/s)`,
+      `- WebSocket messages handled: ${s.wsMessages} (${(s.wsMessages / sec).toFixed(1)}/s)`,
+      `- last ${ATTRIBUTION_SECONDS}s: ${s.attrCommits} commits; update origins: ${s.origins.map(([n, c]) => `${n}=${c}`).join(", ") || "none"}`,
+      `  component renders: ${s.renders.map(([n, c]) => `${n}=${c}`).join(", ") || "none"}`,
+    );
+  }
+  if (timing) {
+    lines.push(`- CDP: window ${(timing.windowWallMs / 1000).toFixed(1)} s wall; Performance.getMetrics answered ${(timing.metricsLagMs / 1000).toFixed(1)} s late; Profiler.stop took ${(timing.stopLagMs / 1000).toFixed(1)} s (main-thread backlog)`);
+  }
+  lines.push(`- WebGL/context console messages: ${consoleHits.length ? "" : "none"}`, ...consoleHits.map((m) => `  ${m}`));
+  console.log(lines.join("\n"));
 }
 
 async function detectBuild(a: Args): Promise<string> {
@@ -255,6 +477,16 @@ async function main() {
         window.localStorage.setItem(key, JSON.stringify({ choice: q, animationsOverride: null }));
       }, [QUALITY_KEY, a.quality]);
     }
+    const consoleHits: string[] = [];
+    if (a.snapshot) {
+      await page.addInitScript(PAGE_PROBES);
+      page.on("console", (m) => {
+        const t = m.text();
+        if (/webgl|context lost|context not restored|WebGLRenderer/i.test(t)) {
+          consoleHits.push(`[${currentStep}] ${m.type()}: ${t.slice(0, 200)}`);
+        }
+      });
+    }
     // String script on purpose: tsx/esbuild injects a `__name` helper into
     // serialized functions, which does not exist in the page.
     await page.addInitScript(`(() => {
@@ -294,6 +526,8 @@ async function main() {
     const cdp = await context.newCDPSession(page);
     await cdp.send("Performance.enable");
     const results: SceneResult[] = [];
+    let snapshot: Snapshot | undefined;
+    const timing: CdpTiming = { windowWallMs: 0, metricsLagMs: 0, stopLagMs: 0 };
 
     results.push(await step("measure lobby scene", async () => {
       stopActivity = startLobbyActivity(bots);
@@ -313,8 +547,11 @@ async function main() {
     results.push(await step("measure battle scene", async () => {
       stopActivity = startBattleActivity(bots);
       await sleep(1000);
-      const r = await measureScene(page, cdp, "battle", a.cpu, a.battleSeconds);
+      const r = await measureScene(page, cdp, "battle", a.cpu, a.battleSeconds, {
+        profilePath: a.profile, probes: a.snapshot, timing: a.snapshot ? timing : undefined,
+      });
       stopActivity();
+      if (a.snapshot) snapshot = await readProbes(page);
       return r;
     }));
 
@@ -326,6 +563,7 @@ async function main() {
       );
       appendFileSync(a.out, rows.join("\n") + "\n");
       console.log(HEADER + rows.join("\n"));
+      if (a.snapshot) printSnapshot(snapshot, timing, consoleHits);
     });
   } catch (err) {
     if (process.env.PERF_DEBUG_SHOT && debugPage) {

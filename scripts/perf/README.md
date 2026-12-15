@@ -28,8 +28,23 @@ npx tsx scripts/perf/throttled-battle.ts --cpu 4 --players 10 --quality none --l
 | `--base-url <url>` | server under test | http://localhost:5000 |
 | `--build <dev\|prod>` | override build detection (dev serves `/@vite/client`, prod serves hashed `/assets`) | auto |
 | `--headed` | show the browser | off |
+| `--profile <path>` | record a CDP CPU profile (`Profiler`, 1 ms sampling) over the battle measurement window and write it to `<path>` (`.cpuprofile`, opens in DevTools > Performance). Implies `--snapshot`. | off |
+| `--snapshot` | print a DOM/rendering snapshot of the battle window after the table (see below) | off |
 
 One row per scene (lobby, battle) is appended:
 `| label | build | cpu | quality | players | scene | median fps | p5 fps | frames >50ms | long tasks | script ms | style ms | layout ms |`
+
+### Diagnostics (`--profile`, `--snapshot`)
+
+Neither flag changes the table. With `--snapshot` the harness injects page probes before load and prints, after the table:
+
+- DOM node count, running animations (`document.getAnimations()`, grouped by animation name and target element) and canvases, captured in a `requestAnimationFrame` callback at the end of the battle window;
+- React commits in the window (a `__REACT_DEVTOOLS_GLOBAL_HOOK__` stub counting `onCommitFiberRoot`; the dev build's react-refresh wraps it) and, for the last 5 s, how often each component rendered and which components were the update origin (rendered while no ancestor did);
+- WebSocket messages handled per second;
+- how late CDP answered after the window (a large value means the main thread had a task backlog) and any WebGL/context console messages, tagged with the harness step.
+
+The snapshot is taken in the page rather than through CDP, because a saturated main thread can serve `page.evaluate` many seconds late. Probe overhead is below 0.1 % of the profile.
+
+Keep `.cpuprofile` files out of the repo (write them to a temp directory). Under CDP CPU throttling the profile's own clock runs slower than wall time (a 30 s window spans about 70 s of profile time), so compare percentages, not absolute milliseconds.
 
 Both BEFORE and AFTER runs must use the same build mode and machine, or the numbers are not comparable. Headless Chromium uses software GL (SwiftShader) unless the machine exposes a GPU, so absolute FPS is low; compare ratios between runs.
