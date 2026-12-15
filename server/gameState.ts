@@ -1,4 +1,5 @@
 import { Lobby, JiraTicket, TeamType, AvatarClass, RingAttack, RingAttackProjectile } from '../shared/gameEvents.js';
+import { canPerform } from '../shared/permissions.js';
 import { TeamStatsManager } from './teamStatsManager.js';
 import { randomBytes, randomInt } from 'crypto';
 import { cacheLobby, deleteCachedLobby, isRedisConnected } from './redis.js';
@@ -212,8 +213,7 @@ export class GameStateManager {
     const lobby = this.getLobbyByPlayerId(assignerId);
     if (!lobby) return null;
 
-    const assigner = lobby.players.find(p => p.id === assignerId);
-    if (!assigner || !assigner.isHost) return null; // Only host can assign teams
+    if (!canPerform(lobby, assignerId, 'manage_teams')) return null; // Host or co-host
 
     const targetPlayer = lobby.players.find(p => p.id === targetPlayerId);
     if (!targetPlayer) return null;
@@ -241,8 +241,7 @@ export class GameStateManager {
     const lobby = this.getLobbyByPlayerId(playerId);
     if (!lobby) return null;
 
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null; // Only host can add tickets
+    if (!canPerform(lobby, playerId, 'manage_tickets')) return null; // Host or co-host
 
     lobby.tickets.push(...tickets);
     return lobby;
@@ -252,8 +251,7 @@ export class GameStateManager {
     const lobby = this.getLobbyByPlayerId(playerId);
     if (!lobby) return null;
 
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null; // Only host can remove tickets
+    if (!canPerform(lobby, playerId, 'manage_tickets')) return null; // Host or co-host
 
     lobby.tickets = lobby.tickets.filter(t => t.id !== ticketId);
     return lobby;
@@ -263,8 +261,7 @@ export class GameStateManager {
     const lobby = this.getLobbyByPlayerId(playerId);
     if (!lobby) return null;
 
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null;
+    if (!canPerform(lobby, playerId, 'run_round')) return null;
 
     if (tickets.length === 0) return null;
 
@@ -309,8 +306,7 @@ export class GameStateManager {
     const lobby = this.getLobbyByPlayerId(playerId);
     if (!lobby) return null;
 
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null;
+    if (!canPerform(lobby, playerId, 'end_game')) return null;
 
     // Reset to lobby state
     lobby.gamePhase = 'lobby';
@@ -338,8 +334,7 @@ export class GameStateManager {
       return null;
     }
 
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) {
+    if (!canPerform(lobby, playerId, 'end_game')) {
       gameLogger.debug('Player is not host, cannot return to lobby');
       return null;
     }
@@ -512,8 +507,7 @@ export class GameStateManager {
     const lobby = this.getLobbyByPlayerId(playerId);
     if (!lobby) return null;
 
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null;
+    if (!canPerform(lobby, playerId, 'manage_tickets')) return null;
 
     lobby.tickets.push(...tickets);
     return lobby;
@@ -523,8 +517,7 @@ export class GameStateManager {
     const lobby = this.getLobbyByPlayerId(playerId);
     if (!lobby) return null;
 
-    const player = lobby.players.find(p => p.id === playerId);
-    if (!player?.isHost) return null;
+    if (!canPerform(lobby, playerId, 'manage_tickets')) return null;
 
     lobby.tickets = lobby.tickets.filter(t => t.id !== ticketId);
     return lobby;
