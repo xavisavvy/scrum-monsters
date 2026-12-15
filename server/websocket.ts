@@ -35,6 +35,7 @@ import {
 } from '../shared/socket-schemas.js';
 import { redactLobbyForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
+import { createProjectileRelayLimiter } from './projectileRelayThrottle.js';
 import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers.js';
 import { handleDevGrantClassXP } from './devClassXPGrant.js';
 import { CombatError } from './errors/CombatErrors.js';
@@ -284,6 +285,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     // Disabled under test to keep unit/integration tests deterministic.
     const isTest = process.env.NODE_ENV === 'test';
     const rateLimiter = new SocketRateLimiter(WS_RATE_LIMITS);
+    const projectileRelayLimiter = createProjectileRelayLimiter();
     const notifyCombatRejection = createCombatRejectionNotifier();
 
     // Count every event sent to this socket, including room broadcasts: the
@@ -914,6 +916,10 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
     // Player projectile broadcasting for multiplayer visibility
     on('player_projectile', ({ startX, startY, targetX, targetY, emoji, targetPlayerId }) => {
+      // Cosmetic relay only (attack_boss carries the damage): drop silently above
+      // 8/s per socket so no game_error toast is sent.
+      if (!isTest && !projectileRelayLimiter.allow('player_projectile')) return;
+
       const playerId = socket.data.playerId;
       if (!playerId) return;
 

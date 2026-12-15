@@ -1,6 +1,8 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { PlayerCharacter, PlayerPosition, Projectile } from './PlayerCharacter';
 import { ProjectileSystem } from './ProjectileSystem';
+import { canAdmitOther } from '@/lib/projectiles/projectileBudget';
+import { getQualityBudget } from '@/lib/settings/qualitySettings';
 import { MobileControls } from './MobileControls';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
@@ -326,6 +328,9 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
     const handlePlayerProjectileFired = ({ playerId, playerName: _playerName, startX, startY, targetX, targetY, emoji, targetPlayerId, projectileId }: any) => {
       if (playerId === currentPlayer?.id) return; // Skip own projectiles
+
+      // Other players' shots are cosmetic: over budget they are dropped before any state update.
+      if (!canAdmitOther(getQualityBudget().maxProjectiles)) return;
 
       // Avatars are drawn in screen space, but the relayed coordinates went through the
       // shooter's world mapping, which only agrees with ours on windows of the same shape.
@@ -810,6 +815,10 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     }
   }, []);
 
+  const handleOtherProjectileComplete = useCallback((projectile: Projectile) => {
+    setOtherPlayersProjectiles(prev => prev.filter(p => p.id !== projectile.id));
+  }, []);
+
   // Boss projectile collision handler
   const handleBossProjectileComplete = useCallback((projectile: Projectile) => {
     // Remove the boss projectile
@@ -1035,22 +1044,23 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       })}
       
       <ProjectileSystem
+        kind="own"
         projectiles={projectiles}
         onProjectileComplete={handleProjectileComplete}
       />
       
       {/* Boss Ring Attack Projectiles */}
       <ProjectileSystem
+        kind="boss"
         projectiles={bossProjectiles}
         onProjectileComplete={handleBossProjectileComplete}
       />
 
       {/* Other players' projectiles */}
       <ProjectileSystem
+        kind="other"
         projectiles={otherPlayersProjectiles}
-        onProjectileComplete={(projectile) => {
-          setOtherPlayersProjectiles(prev => prev.filter(p => p.id !== projectile.id));
-        }}
+        onProjectileComplete={handleOtherProjectileComplete}
       />
       
       {/* Bottom Left Controls - Positioned above PlayerHUD */}
