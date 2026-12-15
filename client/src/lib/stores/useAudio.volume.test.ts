@@ -30,7 +30,6 @@ beforeEach(() => {
     masterVolume: 0.75,
     devMuteOverride: false,
     isMuted: false,
-    isBossMusicMuted: false,
     menuMusic: null,
     lobbyMusic: null,
     bossMusic: null,

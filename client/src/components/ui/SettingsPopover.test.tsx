@@ -2,10 +2,12 @@ import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { SettingsPopover } from './SettingsPopover';
 import { useQuality } from '@/lib/settings/qualitySettings';
+import { useAudio } from '@/lib/stores/useAudio';
 
 function reset() {
   localStorage.clear();
   act(() => {
+    useAudio.setState({ masterVolume: 0.75, devMuteOverride: false });
     useQuality.setState({ settingsOpen: false, autoLevel: 'high', animationsOverride: null });
     useQuality.getState().setChoice('auto');
   });
@@ -77,9 +79,42 @@ describe('SettingsPopover', () => {
     expect(useQuality.getState().settingsOpen).toBe(false);
   });
 
-  it('volumeOnly hides Quality and Animations', () => {
-    render(<SettingsPopover variant="volumeOnly" />);
+  it('shows the master volume slider at 75 by default', () => {
+    render(<SettingsPopover />);
     open();
+    const slider = screen.getByRole('slider', { name: 'Master volume' });
+    expect(slider.getAttribute('aria-valuenow')).toBe('75');
+    expect(slider.getAttribute('aria-valuetext')).toBe('75 percent');
+    expect(screen.getByText('75%')).toBeTruthy();
+  });
+
+  it('moving the slider sets the master volume and the label', () => {
+    render(<SettingsPopover />);
+    open();
+    const slider = screen.getByRole('slider', { name: 'Master volume' });
+    fireEvent.keyDown(slider, { key: 'ArrowLeft' });
+    expect(useAudio.getState().masterVolume).toBeCloseTo(0.7);
+    expect(screen.getByText('70%')).toBeTruthy();
+  });
+
+  it('has no Boss Music row', () => {
+    render(<SettingsPopover />);
+    open();
+    expect(screen.queryByText(/Boss Music/)).toBeNull();
+  });
+
+  it('volumeOnly hides Quality and Animations and uses the icon trigger', () => {
+    render(<SettingsPopover variant="volumeOnly" />);
+    const trigger = screen.getByRole('button', { name: 'Sound settings' });
+    expect(trigger.textContent).toBe('🔊');
+    fireEvent.click(trigger);
     expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(screen.getByRole('slider', { name: 'Master volume' })).toBeTruthy();
+  });
+
+  it('volumeOnly trigger shows muted when effective volume is 0', () => {
+    act(() => useAudio.setState({ masterVolume: 0 }));
+    render(<SettingsPopover variant="volumeOnly" />);
+    expect(screen.getByRole('button', { name: 'Sound settings' }).textContent).toBe('🔇');
   });
 });

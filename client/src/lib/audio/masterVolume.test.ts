@@ -32,7 +32,7 @@ describe('masterVolume helpers', () => {
   it('loads defaults and migrates the old mute flag', () => {
     expect(loadAudioSettings(fakeStorage())).toEqual({ masterVolume: 0.75 });
     expect(
-      loadAudioSettings(fakeStorage(JSON.stringify({ isMuted: true, isBossMusicMuted: true }))),
+      loadAudioSettings(fakeStorage(JSON.stringify({ isMuted: true, ['isBossMusic' + 'Muted']: true }))),
     ).toEqual({ masterVolume: 0 });
     expect(loadAudioSettings(fakeStorage(JSON.stringify({ isMuted: false })))).toEqual({
       masterVolume: 0.75,

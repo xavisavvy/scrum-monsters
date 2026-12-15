@@ -5,17 +5,17 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { SettingsPopover } from '@/components/ui/SettingsPopover';
+import { MuteButton } from '@/components/ui/MuteButton';
+import { useCanPerform } from '@/lib/permissions';
 import { loadHistory, saveHistory } from '@/lib/utils/musicHistory';
 import { fetchYoutubeTitle, isPlaylistUrl, extractVideoId } from '@/lib/utils/youtubeTitle';
 import type { MusicHistoryItem } from '@/lib/utils/musicHistory';
 
 export function MusicControls() {
-  const isBossMusicMuted = useAudio(s => s.isBossMusicMuted);
   const isYoutubeAudioActive = useAudio(s => s.isYoutubeAudioActive);
-  const toggleBossMusicMute = useAudio(s => s.toggleBossMusicMute);
   const socket = useWebSocket(s => s.socket);
 
-  const isHost = useGameState(s => s.currentPlayer?.isHost);
+  const isHost = useCanPerform('youtube');
   const hostId = useGameState(s => s.currentPlayer?.id);
 
   const [showSettings, setShowSettings] = useState(false);
@@ -77,16 +77,6 @@ export function MusicControls() {
 
   return (
     <div className="flex items-center gap-2">
-      {/* Boss Music Mute Button — visible to all players */}
-      <RetroButton
-        onClick={toggleBossMusicMute}
-        variant="secondary"
-        size="sm"
-        className={`${isBossMusicMuted ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}
-      >
-        {isBossMusicMuted ? '🔇' : '🎵'} Boss Music
-      </RetroButton>
-
       {/* Host-only controls */}
       {isHost ? (
         <>
@@ -195,6 +185,7 @@ export function MusicControls() {
         </span>
       )}
 
+      <MuteButton />
       <SettingsPopover />
     </div>
   );

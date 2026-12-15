@@ -11,7 +11,6 @@ import { saveHistory } from '@/lib/utils/musicHistory';
 let mockIsHost = false;
 let mockHostId = 'host-player-123';
 let mockIsYoutubeAudioActive = false;
-const mockToggleBossMusicMute = vi.fn();
 const mockSocketEmit = vi.fn();
 
 // ---------------------------------------------------------------------------
@@ -28,13 +27,19 @@ vi.mock('@/lib/stores/useGameState', () => ({
 vi.mock('@/lib/stores/useAudio', () => ({
   useAudio: (selector?: (s: unknown) => unknown) => {
     const state = {
-      isBossMusicMuted: false,
       isYoutubeAudioActive: mockIsYoutubeAudioActive,
       youtubeUrl: '',
-      toggleBossMusicMute: mockToggleBossMusicMute,
     };
     return selector ? selector(state) : state;
   },
+}));
+
+vi.mock('@/lib/permissions', () => ({
+  useCanPerform: (action: string) => action === 'youtube' && mockIsHost,
+}));
+
+vi.mock('@/components/ui/MuteButton', () => ({
+  MuteButton: () => <button aria-label="Mute all sound">🔊</button>,
 }));
 
 vi.mock('@/lib/stores/useWebSocket', () => ({
@@ -122,6 +127,14 @@ describe('MusicControls', () => {
   // -------------------------------------------------------------------------
 
   describe('non-host render', () => {
+    it('has one mute button, no Boss Music button and no Music Settings', () => {
+      mockIsHost = false;
+      render(<MusicControls />);
+      expect(screen.getAllByRole('button', { name: 'Mute all sound' })).toHaveLength(1);
+      expect(screen.queryByText(/Boss Music/)).toBeNull();
+      expect(screen.queryByText(/Music Settings/)).toBeNull();
+    });
+
     it('does NOT render the URL input', () => {
       mockIsHost = false;
       render(<MusicControls />);
