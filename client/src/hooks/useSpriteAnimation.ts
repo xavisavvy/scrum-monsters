@@ -1,6 +1,8 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { AvatarClass } from '@/lib/gameTypes';
 import { useAudio } from '@/lib/stores/useAudio';
+import { subscribeSpriteClock } from '@/lib/animation/spriteClock';
+import { useQuality } from '@/lib/settings/qualitySettings';
 
 export type SpriteDirection = 'down' | 'left' | 'right' | 'up';
 export type SpriteAnimation = 'idle' | 'walk' | 'attack' | 'cast' | 'death' | 'victory';
@@ -63,19 +65,22 @@ export function useSpriteAnimation({
 }: UseSpriteAnimationProps) {
   const [currentFrame, setCurrentFrame] = useState(0);
   const [isAnimationComplete, setIsAnimationComplete] = useState(false);
-  const animationRef = useRef<number | undefined>(undefined);
-  const lastFrameTime = useRef(0);
+  const startRef = useRef(0);
+  const lastFrameRef = useRef(0);
 
-  // Audio system for walking sounds
-  const { startWalkingSound, stopWalkingSound } = useAudio();
+  // Audio system for walking sounds (selectors: no re-render on unrelated audio writes)
+  const startWalkingSound = useAudio((s) => s.startWalkingSound);
+  const stopWalkingSound = useAudio((s) => s.stopWalkingSound);
+  const reducedMotion = useQuality((s) => s.animations) === 'reduced';
 
   // Get sprite sheet URL from organized directory
   const spriteSheetUrl = `/images/sprites/${avatarClass}.png`;
 
-  // Determine which animation config to use
-  const getAnimationConfig = () => {
+  // Determine which animation config to use (memoized so the clock effect
+  // only restarts when the animation actually changes)
+  const animConfig = useMemo(() => {
     let config = SPRITE_CONFIG.animations[animation];
-    
+
     // For walk animation, use direction-specific row and frames
     if (animation === 'walk' && isMoving) {
       config = {
@@ -87,11 +92,12 @@ export function useSpriteAnimation({
       // If not moving, show idle (first frame of walk cycle)
       config = SPRITE_CONFIG.animations.idle;
     }
-    
-    return config;
-  };
 
-  const animConfig = getAnimationConfig();
+    return config;
+  }, [animation, direction, isMoving]);
+
+  // Reduced animations hold the decorative idle cycle on its first frame.
+  const freezeIdle = reducedMotion && animConfig === SPRITE_CONFIG.animations.idle;
 
   // Calculate current frame position in sprite sheet
   const getCurrentSpriteFrame = (): SpriteFrame => {
@@ -121,53 +127,37 @@ export function useSpriteAnimation({
     };
   };
 
-  // Animation loop
+  // Animation: driven by the one shared sprite clock
   useEffect(() => {
-    if (!animConfig.loop && isAnimationComplete) {
-      return;
-    }
-
-    const animate = (currentTime: number) => {
-      const deltaTime = currentTime - lastFrameTime.current;
-      
-      if (deltaTime >= animConfig.speed) {
-        setCurrentFrame(prev => {
-          const nextFrame = prev + 1;
-          
-          // Check if animation should loop or stop
-          if (nextFrame >= animConfig.frames) {
-            if (animConfig.loop) {
-              return 0; // Loop back to first frame
-            } else {
-              setIsAnimationComplete(true);
-              return prev; // Stay on last frame
-            }
-          }
-          
-          return nextFrame;
-        });
-        
-        lastFrameTime.current = currentTime;
-      }
-      
-      animationRef.current = requestAnimationFrame(animate);
-    };
-    
-    animationRef.current = requestAnimationFrame(animate);
-    
-    return () => {
-      if (animationRef.current) {
-        cancelAnimationFrame(animationRef.current);
-      }
-    };
-  }, [animConfig, isAnimationComplete]);
-
-  // Reset animation when animation type changes
-  useEffect(() => {
+    startRef.current = performance.now();
+    lastFrameRef.current = 0;
     setCurrentFrame(0);
     setIsAnimationComplete(false);
-    lastFrameTime.current = 0;
-  }, [animation, direction, isMoving]);
+
+    if (freezeIdle) return;
+
+    const unsubscribe = subscribeSpriteClock((now) => {
+      const index = Math.floor((now - startRef.current) / animConfig.speed);
+      if (animConfig.loop) {
+        const frame = index % animConfig.frames;
+        if (frame !== lastFrameRef.current) {
+          lastFrameRef.current = frame;
+          setCurrentFrame(frame);
+        }
+        return;
+      }
+      const frame = Math.min(index, animConfig.frames - 1);
+      if (frame !== lastFrameRef.current) {
+        lastFrameRef.current = frame;
+        setCurrentFrame(frame);
+      }
+      if (index >= animConfig.frames) {
+        setIsAnimationComplete(true);
+        unsubscribe();
+      }
+    });
+    return unsubscribe;
+  }, [animConfig, freezeIdle]);
 
   // Handle walking sound based on animation and movement state
   useEffect(() => {
