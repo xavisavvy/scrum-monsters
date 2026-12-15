@@ -339,7 +339,6 @@ export default function GamePage() {
     // Handlers read latest currentLobby / currentPlayer / lastGamePhase via
     // refs, so the effect never tears down on those state changes — closing
     // the lobby_sync teardown-during-emit race that produced snapshot drift.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [socket, navigate]);
 
   // Render appropriate component based on server-driven game phase

@@ -296,7 +296,6 @@ export function BattleScreen() {
       stopBossMusic();
     };
     // currentLobby?.boss deliberately excluded — including it re-runs the music effect on any boss state change (HP, etc.).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gamePhase, fadeInBossMusic, stopBossMusic]);
 
   const handlePlayerPositionsUpdate = useCallback((positions: Record<string, { x: number; y: number }>) => {
