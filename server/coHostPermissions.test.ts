@@ -6,7 +6,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { GameStateManager } from './gameState';
 import { EstimationManager, type EstimationManagerDeps } from './domains/EstimationManager';
 import { ScopedEventBus } from './events/ScopedEventBus';
-import { eventBus } from './domains';
 import { handleStartBattle, handleProceedNextLevel, type EstimationHandlerDeps } from './websocket.handlers';
 import { makeMockSocket } from './test/makeMockSocket';
 import type { Lobby } from '../shared/gameEvents';
@@ -69,7 +68,7 @@ describe('co-host permissions: gameState', () => {
 describe('co-host permissions: EstimationManager', () => {
   function mgr(lobby: Lobby) {
     const deps = {
-      eventBus: new ScopedEventBus(eventBus, 'L1'),
+      eventBus: new ScopedEventBus(),
       getLobby: () => lobby,
       getPlayerLobby: (id: string) => (lobby.players.some(p => p.id === id) ? lobby : null),
       emitToLobby: vi.fn(),

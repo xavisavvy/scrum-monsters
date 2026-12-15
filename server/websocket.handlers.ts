@@ -27,6 +27,7 @@ import type { CombatManager } from './domains/CombatManager.js';
 import type { EstimationManager } from './domains/EstimationManager.js';
 import type { ScopedEventBus } from './events/index.js';
 import { findNextLevelTicket } from './ticketProgression.js';
+import { canPerform } from '../shared/permissions.js';
 import { emitGameError } from './socketErrors.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, {}, {
@@ -456,9 +457,8 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
   }
 
   // Check if player is host
-  const player = lobby.players.find(p => p.id === playerId);
-  if (!player?.isHost) {
-    socketLogger.debug({ playerId }, 'Player is not host, cannot start battle');
+  if (!canPerform(lobby, playerId, 'run_round')) {
+    socketLogger.debug({ playerId }, 'Player is not host or co-host, cannot start battle');
     emitGameError(socket, 'Only the host can start the battle', { event: 'start_battle', reason: 'not_host' });
     return;
   }
@@ -541,7 +541,7 @@ export function handleProceedNextLevel(socket: AppSocket, deps: EstimationHandle
     if (!playerId || !lobbyId) return;
 
     const lobby = deps.sessionManager.getLobby(lobbyId);
-    if (!lobby || lobby.hostId !== playerId) {
+    if (!lobby || !canPerform(lobby, playerId, 'run_round')) {
       emitGameError(socket, 'Only host can proceed to next level', { event: 'proceed_next_level', reason: 'not_host' });
       return;
     }
