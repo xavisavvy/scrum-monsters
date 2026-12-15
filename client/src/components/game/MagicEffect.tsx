@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { MagicEffectType } from '@/lib/utils/magicWords';
+import { useQuality, QUALITY_BUDGETS } from '@/lib/settings/qualitySettings';
 
 interface MagicEffectProps {
   type: MagicEffectType;
@@ -448,6 +449,11 @@ const animationStyles = `
   }
 `;
 
+/** Scale a particle count by the quality budget, never below 3. */
+export function scaledParticleCount(count: number, scale: number): number {
+  return Math.max(3, Math.round(count * scale));
+}
+
 export function MagicEffect({
   type,
   x,
@@ -457,10 +463,11 @@ export function MagicEffect({
 }: MagicEffectProps) {
   const [isVisible, setIsVisible] = useState(true);
   const config = EFFECT_CONFIGS[type];
+  const particleScale = useQuality((s) => QUALITY_BUDGETS[s.effectiveLevel].particleScale);
 
   // Generate particles
   const particles = useMemo<Particle[]>(() => {
-    return Array.from({ length: config.particleCount }, (_, i) => ({
+    return Array.from({ length: scaledParticleCount(config.particleCount, particleScale) }, (_, i) => ({
       id: i,
       x: (Math.random() - 0.5) * config.spreadX,
       y: (Math.random() - 0.5) * config.spreadY,
@@ -470,7 +477,7 @@ export function MagicEffect({
       rotation: Math.random() * 360,
       character: config.characters?.[Math.floor(Math.random() * config.characters.length)],
     }));
-  }, [config]);
+  }, [config, particleScale]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -526,6 +533,7 @@ export function MagicEffect({
           return (
             <div
               key={particle.id}
+              data-testid="magic-particle"
               className="absolute"
               style={{
                 left: `calc(50% + ${particle.x}px)`,
