@@ -82,6 +82,8 @@ export interface Lobby {
   hostId: string;
   // D-16/D-18: co-host player ids in the order they were added; host is never listed
   coHostIds?: string[];
+  // Ids of players currently inside their reconnect grace window (shown offline)
+  offlinePlayerIds?: string[];
   players: Player[];
   teams: Record<TeamType, Player[]>;
   currentTicket?: JiraTicket;
@@ -444,6 +446,8 @@ export interface ServerToClientEvents {
   'session:player_joined': (data: Sequenced<{ playerId: string; playerName: string; team: TeamType; avatar?: AvatarClass }>) => void;
   'session:player_left': (data: Sequenced<{ playerId: string }>) => void;
   'session:host_changed': (data: Sequenced<{ oldHostId: string; newHostId: string; newHostName: string }>) => void;
+  'session:co_hosts_changed': (data: Sequenced<{ coHostIds: string[]; changedPlayerId: string; added: boolean }>) => void;
+  'session:player_connection_changed': (data: Sequenced<{ playerId: string; connected: boolean }>) => void;
   'session:phase_changed': (data: Sequenced<{ oldPhase: GamePhase; newPhase: GamePhase; completedTickets?: CompletedTicket[] }>) => void;
   'session:team_changed': (data: Sequenced<{ playerId: string; oldTeam: TeamType; newTeam: TeamType }>) => void;
   'session:avatar_selected': (data: Sequenced<{ playerId: string; avatar: AvatarClass }>) => void;

@@ -32,6 +32,7 @@ import {
   PlayerNotFoundError,
   PlayerNotHostError,
 } from '../errors/SessionErrors';
+import { canPerform } from '../../shared/permissions';
 
 const LOBBY_CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 function generateSecureLobbyCode(): string {
@@ -166,6 +167,8 @@ export class SessionManager {
       id: lobbyId,
       name: lobbyName,
       hostId: hostId,
+      coHostIds: [],
+      offlinePlayerIds: [],
       players: [hostPlayer],
       teams: {
         developers: [],
@@ -503,17 +506,25 @@ export class SessionManager {
       return null;
     }
 
-    // Check if host left - transfer to next player
+    // Departed players leave the co-host and offline lists (T-55.1-14-03)
+    this.dropFromCoHosts(lobby, playerId);
+    this.dropFromOffline(lobby, playerId);
+
+    // Check if host left - transfer to a connected co-host, else next player
     if (lobby.hostId === playerId) {
-      const newHost = lobby.players[0];
+      const newHost =
+        this.pickSuccessor(lobby, playerId, (candidates) => candidates[0]) ??
+        lobby.players[0];
       const oldHostId = lobby.hostId;
       lobby.hostId = newHost.id;
       newHost.isHost = true;
+      this.dropFromCoHosts(lobby, newHost.id);
 
       this.eventBus.emit('session:host_changed', {
         lobbyId,
         oldHostId,
         newHostId: newHost.id,
+        newHostName: newHost.name,
       });
 
       // The toast ('X is now the host') listens for host_transferred, which
@@ -559,26 +570,29 @@ export class SessionManager {
 
     if (connectedPlayers.length === 0) return null;
 
-    // Sort by most recent activity (descending)
-    const sortedByActivity = connectedPlayers.sort((a, b) => {
-      const aActivity = this.playerActivity.get(a.id) ?? 0;
-      const bActivity = this.playerActivity.get(b.id) ?? 0;
-      return bActivity - aActivity;
-    });
-
-    const newHost = sortedByActivity[0];
+    // Prefer a connected co-host; otherwise most recent activity (descending)
+    const newHost = this.pickSuccessor(lobby, oldHostId, (candidates) =>
+      [...candidates].sort((a, b) => {
+        const aActivity = this.playerActivity.get(a.id) ?? 0;
+        const bActivity = this.playerActivity.get(b.id) ?? 0;
+        return bActivity - aActivity;
+      })[0]
+    );
+    if (!newHost) return null;
 
     // Update flags
     const oldHost = lobby.players.find((p) => p.id === oldHostId);
     if (oldHost) oldHost.isHost = false;
     newHost.isHost = true;
     lobby.hostId = newHost.id;
+    this.dropFromCoHosts(lobby, newHost.id);
 
     // Emit event
     this.eventBus.emit('session:host_changed', {
       lobbyId,
       oldHostId,
       newHostId: newHost.id,
+      newHostName: newHost.name,
     });
 
     return { newHostId: newHost.id, newHostName: newHost.name };
@@ -655,8 +669,8 @@ export class SessionManager {
       throw new PlayerNotFoundError(assignerId);
     }
 
-    // Check host privileges
-    if (!assigner.isHost) {
+    // Check host privileges (host or co-host)
+    if (!canPerform(lobby, assignerId, 'manage_teams')) {
       throw new PlayerNotHostError(assignerId);
     }
 
@@ -689,7 +703,7 @@ export class SessionManager {
     }
 
     // Validate current host is actually host
-    if (!currentHost.isHost) {
+    if (!canPerform(lobby, currentHostId, 'transfer_host')) {
       throw new PlayerNotHostError(currentHostId);
     }
 
@@ -703,15 +717,146 @@ export class SessionManager {
     currentHost.isHost = false;
     newHost.isHost = true;
     lobby.hostId = newHost.id;
+    this.dropFromCoHosts(lobby, newHost.id);
 
     // Emit event
     this.eventBus.emit('session:host_changed', {
       lobbyId: lobby.id,
       oldHostId: currentHostId,
       newHostId: newHost.id,
+      newHostName: newHost.name,
     });
 
     return lobby;
+  }
+
+  /**
+   * D-15: host hands the host role to any connected player in the lobby
+   * (spectators included). The old host becomes an ordinary player.
+   */
+  transferHost(
+    lobbyId: string,
+    actorId: string,
+    targetId: string
+  ): { lobby: Lobby; newHostName: string } {
+    const lobby = this.requireActorLobby(lobbyId, actorId);
+    if (!canPerform(lobby, actorId, 'transfer_host')) {
+      throw new PlayerNotHostError(actorId);
+    }
+    if (targetId === actorId) {
+      throw new SessionError('ALREADY_HOST', 'Already the host');
+    }
+    const target = this.requireTarget(lobby, targetId);
+    if (this.disconnectedPlayers.has(targetId)) {
+      throw new SessionError('TARGET_OFFLINE', 'Target is offline');
+    }
+    const oldHost = lobby.players.find((p) => p.id === actorId);
+    if (oldHost) oldHost.isHost = false;
+    target.isHost = true;
+    lobby.hostId = target.id;
+    this.dropFromCoHosts(lobby, target.id);
+
+    this.eventBus.emit('session:host_changed', {
+      lobbyId: lobby.id,
+      oldHostId: actorId,
+      newHostId: target.id,
+      newHostName: target.name,
+    });
+    this.eventBus.emit('session:host_transferred', {
+      lobbyId: lobby.id,
+      oldHostId: actorId,
+      newHostId: target.id,
+      newHostName: target.name,
+      reason: 'Host handed off',
+    });
+    return { lobby, newHostName: target.name };
+  }
+
+  /** D-16: host appoints a co-host. Idempotent. */
+  addCoHost(lobbyId: string, actorId: string, targetId: string): Lobby {
+    const lobby = this.requireActorLobby(lobbyId, actorId);
+    if (!canPerform(lobby, actorId, 'manage_co_hosts')) {
+      throw new PlayerNotHostError(actorId);
+    }
+    this.requireTarget(lobby, targetId);
+    if (targetId === lobby.hostId) {
+      throw new SessionError('HOST_CANNOT_BE_CO_HOST', 'The host cannot be a co-host');
+    }
+    if (this.disconnectedPlayers.has(targetId)) {
+      throw new SessionError('TARGET_OFFLINE', 'Target is offline');
+    }
+    const ids = lobby.coHostIds ?? (lobby.coHostIds = []);
+    if (ids.includes(targetId)) return lobby;
+    ids.push(targetId);
+    this.emitCoHostsChanged(lobby, targetId, true);
+    return lobby;
+  }
+
+  /** D-16: host removes a co-host. Idempotent; offline targets allowed. */
+  removeCoHost(lobbyId: string, actorId: string, targetId: string): Lobby {
+    const lobby = this.requireActorLobby(lobbyId, actorId);
+    if (!canPerform(lobby, actorId, 'manage_co_hosts')) {
+      throw new PlayerNotHostError(actorId);
+    }
+    this.dropFromCoHosts(lobby, targetId);
+    return lobby;
+  }
+
+  private requireActorLobby(lobbyId: string, actorId: string): Lobby {
+    const lobby = this.lobbies.get(lobbyId);
+    if (!lobby) throw new LobbyNotFoundError(lobbyId);
+    if (!lobby.players.some((p) => p.id === actorId)) {
+      throw new PlayerNotFoundError(actorId);
+    }
+    return lobby;
+  }
+
+  private requireTarget(lobby: Lobby, targetId: string): Player {
+    const target = lobby.players.find((p) => p.id === targetId);
+    if (!target) throw new PlayerNotFoundError(targetId);
+    return target;
+  }
+
+  private emitCoHostsChanged(lobby: Lobby, changedPlayerId: string, added: boolean): void {
+    this.eventBus.emit('session:co_hosts_changed', {
+      lobbyId: lobby.id,
+      coHostIds: [...(lobby.coHostIds ?? [])],
+      changedPlayerId,
+      added,
+    });
+  }
+
+  /** Removes a player from coHostIds, emitting co_hosts_changed if listed. */
+  private dropFromCoHosts(lobby: Lobby, playerId: string): void {
+    const ids = lobby.coHostIds;
+    if (!ids || !ids.includes(playerId)) return;
+    lobby.coHostIds = ids.filter((id) => id !== playerId);
+    this.emitCoHostsChanged(lobby, playerId, false);
+  }
+
+  private dropFromOffline(lobby: Lobby, playerId: string): void {
+    if (lobby.offlinePlayerIds?.includes(playerId)) {
+      lobby.offlinePlayerIds = lobby.offlinePlayerIds.filter((id) => id !== playerId);
+    }
+  }
+
+  /**
+   * D-18: successor is the earliest connected co-host (coHostIds order);
+   * otherwise the caller's fallback rule picks among connected candidates.
+   */
+  private pickSuccessor(
+    lobby: Lobby,
+    leavingId: string,
+    fallback: (candidates: Player[]) => Player | undefined
+  ): Player | null {
+    const candidates = lobby.players.filter(
+      (p) => p.id !== leavingId && !this.disconnectedPlayers.has(p.id)
+    );
+    for (const id of lobby.coHostIds ?? []) {
+      const coHost = candidates.find((p) => p.id === id);
+      if (coHost) return coHost;
+    }
+    return fallback(candidates) ?? null;
   }
 
   /**
@@ -722,8 +867,7 @@ export class SessionManager {
   updateTimerSettings(playerId: string, timerSettings: TimerSettings): Lobby {
     const lobby = this.getPlayerLobby(playerId);
     if (!lobby) throw new PlayerNotFoundError(playerId);
-    const player = lobby.players.find((p) => p.id === playerId);
-    if (!player?.isHost) throw new PlayerNotHostError(playerId);
+    if (!canPerform(lobby, playerId, 'lobby_settings')) throw new PlayerNotHostError(playerId);
     lobby.timerSettings = timerSettings;
     return lobby;
   }
@@ -735,8 +879,7 @@ export class SessionManager {
   updateJiraSettings(playerId: string, jiraSettings: JiraSettings): Lobby {
     const lobby = this.getPlayerLobby(playerId);
     if (!lobby) throw new PlayerNotFoundError(playerId);
-    const player = lobby.players.find((p) => p.id === playerId);
-    if (!player?.isHost) throw new PlayerNotHostError(playerId);
+    if (!canPerform(lobby, playerId, 'lobby_settings')) throw new PlayerNotHostError(playerId);
     lobby.jiraSettings = jiraSettings;
     return lobby;
   }
@@ -751,8 +894,7 @@ export class SessionManager {
   ): Lobby {
     const lobby = this.getPlayerLobby(playerId);
     if (!lobby) throw new PlayerNotFoundError(playerId);
-    const player = lobby.players.find((p) => p.id === playerId);
-    if (!player?.isHost) throw new PlayerNotHostError(playerId);
+    if (!canPerform(lobby, playerId, 'lobby_settings')) throw new PlayerNotHostError(playerId);
     lobby.estimationSettings = estimationSettings;
     return lobby;
   }
@@ -935,6 +1077,15 @@ export class SessionManager {
       graceExpiresAt: now + this.DISCONNECT_GRACE_PERIOD,
     });
 
+    // Track offline state on the lobby so it survives full-state sync
+    const offline = lobby.offlinePlayerIds ?? (lobby.offlinePlayerIds = []);
+    if (!offline.includes(playerId)) offline.push(playerId);
+    this.eventBus.emit('session:player_connection_changed', {
+      lobbyId,
+      playerId,
+      connected: false,
+    });
+
     return {
       disconnectedPlayer,
       reconnectToken,
@@ -1052,7 +1203,9 @@ export class SessionManager {
         lobbyId: token.lobbyId,
         oldHostId: token.playerId, // logically self-restoration
         newHostId: token.playerId,
+        newHostName: player.name,
       });
+      this.dropFromCoHosts(lobby, token.playerId);
     }
 
     // Generate new reconnect token
@@ -1065,6 +1218,15 @@ export class SessionManager {
     // Clean up old token and disconnectedPlayer record
     this.reconnectTokens.delete(tokenString);
     this.disconnectedPlayers.delete(token.playerId);
+
+    if (lobby.offlinePlayerIds?.includes(token.playerId)) {
+      this.dropFromOffline(lobby, token.playerId);
+      this.eventBus.emit('session:player_connection_changed', {
+        lobbyId: token.lobbyId,
+        playerId: token.playerId,
+        connected: true,
+      });
+    }
 
     // Update player activity
     this.recordPlayerActivity(token.playerId);
@@ -1117,14 +1279,16 @@ export class SessionManager {
         if (disconnectedPlayer.wasHost) {
           const lobby = this.lobbies.get(disconnectedPlayer.lobbyId);
           if (lobby && lobby.hostId === playerId) {
-            const connectedPlayers = lobby.players.filter(
-              (p) => p.id !== playerId && !this.disconnectedPlayers.has(p.id)
+            const newHost = this.pickSuccessor(
+              lobby,
+              playerId,
+              (candidates) => candidates[0]
             );
-            if (connectedPlayers.length > 0) {
-              const newHost = connectedPlayers[0];
+            if (newHost) {
               const oldHostId = lobby.hostId;
               lobby.hostId = newHost.id;
               newHost.isHost = true;
+              this.dropFromCoHosts(lobby, newHost.id);
 
               hostTransfers.push({
                 lobbyId: lobby.id,
@@ -1137,6 +1301,7 @@ export class SessionManager {
                 lobbyId: lobby.id,
                 oldHostId,
                 newHostId: newHost.id,
+                newHostName: newHost.name,
               });
 
               this.eventBus.emit('session:host_transferred', {
