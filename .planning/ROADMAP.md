@@ -276,7 +276,7 @@ Plans:
   6. Every `game_error` sent to a client is also logged at warn level with its reason
   7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
   8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
-**Plans:** 26/28 plans executed
+**Plans:** 27/28 plans executed
 **UI hint**: yes
 
 Plans:
@@ -305,7 +305,7 @@ Plans:
 - [x] 55.1-21-PLAN.md — Wave 5: battle and end-screen gates on useCanPerform (D-16, D-17)
 - [x] 55.1-22-PLAN.md — Wave 7: transfer_host / co-host socket events + websocket.ts checks (D-15..D-17)
 - [x] 55.1-23-PLAN.md — Wave 8: player actions menu, role badge, discussion roster (D-15, D-16)
-- [ ] 55.1-24-PLAN.md — Wave 9: lobby chips menu, lobby gates, settings dialog, co-host hint (D-15..D-17)
+- [x] 55.1-24-PLAN.md — Wave 9: lobby chips menu, lobby gates, settings dialog, co-host hint (D-15..D-17)
 - [x] 55.1-25-PLAN.md — Wave 8: shared magicWords, server lobby spell log, rejoin snapshot (S4)
 - [ ] 55.1-26-PLAN.md — Wave 10: client spell replay + closing walkthrough (checkpoint, S4-S8)
 
@@ -461,7 +461,7 @@ Plans:
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
-| 55.1. Live Playtest Fixes (INSERTED) | 26/28 | In Progress|  |
+| 55.1. Live Playtest Fixes (INSERTED) | 27/28 | In Progress|  |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
