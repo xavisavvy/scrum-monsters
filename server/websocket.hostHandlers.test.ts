@@ -2,6 +2,8 @@
  * Host handoff / co-host socket handlers (55.1-22, D-15..D-17).
  */
 import { describe, it, expect, beforeEach } from 'vitest';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { SessionManager } from './domains/SessionManager';
 import { ScopedEventBus } from './events';
 import { handleTransferHost, handleAddCoHost, handleRemoveCoHost } from './websocket.hostHandlers';
@@ -101,5 +103,37 @@ describe('host handlers', () => {
 
   it('schema rejects a forged playerId in the payload', () => {
     expect(ClientEventSchemas.add_co_host.safeParse({ targetPlayerId: a.id, playerId: hostId }).success).toBe(false);
+  });
+});
+
+describe('websocket.ts wiring (55.1-22 task 2)', () => {
+  const src = readFileSync(resolve(process.cwd(), 'server/websocket.ts'), 'utf-8');
+
+  it('rate limits the three events at capacity 5, refill 0.5/s', () => {
+    for (const e of ['transfer_host', 'add_co_host', 'remove_co_host']) {
+      expect(src).toContain(`${e}: { capacity: 5, refillPerSec: 0.5 }`);
+    }
+  });
+
+  it('registers the three handlers', () => {
+    for (const e of ['transfer_host', 'add_co_host', 'remove_co_host']) {
+      expect(src).toContain(`on('${e}'`);
+    }
+  });
+
+  it.each([
+    ['add_tickets', 'manage_tickets'],
+    ['remove_ticket', 'manage_tickets'],
+    ['update_lobby_name', 'lobby_settings'],
+    ['youtube_play', 'youtube'],
+    ['youtube_stop', 'youtube'],
+    ['advancePhaseNow', 'run_round'],
+  ])('%s block uses canPerform with %s', (event, action) => {
+    const start = src.indexOf(`on('${event}'`);
+    expect(start).toBeGreaterThan(-1);
+    const next = src.indexOf('\n    on(', start + 10);
+    const block = src.slice(start, next === -1 ? undefined : next);
+    expect(block).toContain(`canPerform(`);
+    expect(block).toContain(`'${action}'`);
   });
 });
