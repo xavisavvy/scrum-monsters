@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import { JiraBaseUrlField } from './LobbySettingsDialog';
+import { JiraBaseUrlField, LobbySettingsDialog } from './LobbySettingsDialog';
+import { useGameState } from '@/lib/stores/useGameState';
 import type { Lobby, Player, TimerSettings, JiraSettings, EstimationSettings } from '@/lib/gameTypes';
 
 // ─── Guard behavior test (Pitfall 3 guard) ───────────────────────────────────
@@ -163,5 +164,44 @@ describe('JiraBaseUrlField — only sends empty or http(s) values (WR-03)', () =
     expect(input.value).toBe('https://acme.atlassian.net/browse/');
     fireEvent.change(input, { target: { value: '' } });
     expect(onJiraUpdate).toHaveBeenLastCalledWith({ baseUrl: undefined });
+  });
+});
+
+describe('LobbySettingsDialog — permission hook gate (D-17)', () => {
+  function seed(viewerId: string) {
+    useGameState.setState({
+      currentPlayer: { id: viewerId, name: viewerId } as any,
+      currentLobby: { id: 'l', hostId: 'host', coHostIds: ['co'], players: [], gamePhase: 'lobby' } as any,
+    });
+  }
+  function renderDialog(viewerId: string) {
+    seed(viewerId);
+    const lobby = useGameState.getState().currentLobby as Lobby;
+    return render(
+      <LobbySettingsDialog
+        currentLobby={lobby}
+        currentPlayer={useGameState.getState().currentPlayer as Player}
+        onTimerUpdate={vi.fn()}
+        onJiraUpdate={vi.fn()}
+        onEstimationUpdate={vi.fn()}
+        open={false}
+        onOpenChange={vi.fn()}
+      />
+    );
+  }
+
+  it('renders the Settings trigger for the host', () => {
+    renderDialog('host');
+    expect(screen.getByText(/Settings/)).toBeTruthy();
+  });
+
+  it('renders the Settings trigger for a co-host', () => {
+    renderDialog('co');
+    expect(screen.getByText(/Settings/)).toBeTruthy();
+  });
+
+  it('renders nothing for an ordinary player', () => {
+    const { container } = renderDialog('p2');
+    expect(container.innerHTML).toBe('');
   });
 });
