@@ -21,6 +21,7 @@ import {
   registerPlayerUserId,
   eventBus,
   estimationManager,
+  lobbySpellLog,
   initializeClientEventEmitter,
   getClientEventEmitter,
   LobbyNotFoundError,
@@ -760,6 +761,9 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         socketLogger.debug({ playerId, messageLength: message?.length || 0 }, 'Player sent invalid emote message');
         return;
       }
+
+      // S4: remember buff-relevant spells so a rejoining socket can replay them
+      lobbySpellLog.record(lobbyId, playerId, message);
 
       // Broadcast emote to other players in the same lobby
       socket.to(lobbyId).emit('lobby_emote', {

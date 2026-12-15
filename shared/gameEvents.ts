@@ -2,6 +2,7 @@
 
 import type { ItemType } from './itemTypes';
 import type { ActiveEffectType } from './abilityTypes';
+import type { LobbySpellSnapshotEntry } from './lobbySpells';
 
 /**
  * Envelope added by ClientEventEmitter.emitToLobby to every fine-grained event.
@@ -620,6 +621,8 @@ export interface ServerToClientEvents {
   // System events
   // D-14: active effects for a joining/reconnecting socket; unsequenced, one socket only.
   'combat:effects_snapshot': (data: { effects: ActiveEffectSnapshot[] }) => void;
+  /** S4: buff-relevant lobby spells for a rejoining socket (addressed to that socket only, unsequenced). */
+  'lobby:spell_snapshot': (data: { entries: LobbySpellSnapshotEntry[] }) => void;
   'system:full_state': (data: Sequenced<{ lobby: Lobby }>) => void;
   'system:missed_events': (data: { events: Array<{ event: string; data: unknown }> }) => void;
 
