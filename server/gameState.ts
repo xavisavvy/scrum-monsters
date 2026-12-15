@@ -8,7 +8,7 @@ import type { Server as SocketIOServer } from 'socket.io';
 // Phase 42-02b: emit fine-grained session:phase_changed via the shared eventBus
 // when the voting timeout safety net auto-advances battle->reveal. Avoids the
 // retired lobby_updated full-state push.
-import { eventBus, combatManager, estimationManager } from './domains/index.js';
+import { eventBus, combatManager, estimationManager, statsTracker } from './domains/index.js';
 
 
 const LOBBY_CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -280,6 +280,10 @@ export class GameStateManager {
     if (!hasActivePlayers) {
       return { error: 'Cannot start battle: At least one Developer or QA team member is required to participate in estimation battles. Please assign players to active teams first.' };
     }
+
+    // A new game: the end screens' session stats start from zero (lifetime
+    // stats in storage are kept).
+    statsTracker.resetSession(lobby.id);
 
     // Initialize game state. The first boss is created by EstimationManager.beginRound
     // through the battle seam (bossFactory).

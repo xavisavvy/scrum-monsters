@@ -247,6 +247,13 @@ const statsTracker = new StatsTracker({
   getUserId: (lobbyId: string, playerId: string) => {
     return playerUserIdMap.get(playerId);
   },
+  getDownedPlayerIds: (lobbyId: string) => {
+    const combat = combatManager.getCombatState(lobbyId);
+    if (!combat) return [];
+    return [...combat.players.values()]
+      .filter((p) => p.combatState === 'downed')
+      .map((p) => p.playerId);
+  },
 });
 
 // =============================================================================

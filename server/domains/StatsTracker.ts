@@ -35,6 +35,12 @@ export interface StatsTrackerDeps {
   eventBus: ScopedEventBus;
   storage: IStorage | null; // Nullable for in-memory mode
   getUserId: (lobbyId: string, playerId: string) => number | undefined;
+  /**
+   * Players still downed (not yet ghosts) in the lobby's battle. Read when the
+   * battle ends in game_over: the party wipe ends the battle before any down
+   * timer runs out, so those players never reach player_permanently_downed.
+   */
+  getDownedPlayerIds?: (lobbyId: string) => string[];
 }
 
 /**
@@ -44,6 +50,7 @@ export class StatsTracker {
   private readonly eventBus: ScopedEventBus;
   private readonly storage: IStorage | null;
   private readonly getUserId: (lobbyId: string, playerId: string) => number | undefined;
+  private readonly getDownedPlayerIds: (lobbyId: string) => string[];
 
   // State: Map<lobbyId, Map<playerId, SessionSummary>>
   private sessionStats = new Map<string, Map<string, SessionSummary>>();
@@ -51,10 +58,15 @@ export class StatsTracker {
   // Track voters per lobby for consensus events
   private lobbyVoters = new Map<string, Set<string>>();
 
+  // Players whose death was counted when their battle ended in game_over, so
+  // the down timer that may still fire afterwards does not count it again.
+  private deathsCountedAtGameOver = new Map<string, Set<string>>();
+
   constructor(deps: StatsTrackerDeps) {
     this.eventBus = deps.eventBus;
     this.storage = deps.storage ?? null;
     this.getUserId = deps.getUserId;
+    this.getDownedPlayerIds = deps.getDownedPlayerIds ?? (() => []);
 
     // Subscribe to events
     this.setupEventSubscriptions();
@@ -186,6 +198,14 @@ export class StatsTracker {
   private handleDeath(payload: CombatPlayerPermanentlyDownedPayload): void {
     const { lobbyId, playerId } = payload;
 
+    const counted = this.deathsCountedAtGameOver.get(lobbyId);
+    if (counted?.delete(playerId)) {
+      return; // Already counted when the battle ended in game_over
+    }
+    this.recordDeath(lobbyId, playerId);
+  }
+
+  private recordDeath(lobbyId: string, playerId: string): void {
     const summary = this.getOrCreateSessionSummary(lobbyId, playerId);
     summary.deaths++;
 
@@ -204,6 +224,23 @@ export class StatsTracker {
     // Only emit session complete at game_over or victory
     if (newPhase !== 'game_over' && newPhase !== 'victory') {
       return;
+    }
+
+    // A party wipe ends the battle while the last players are still downed:
+    // count those deaths now, before the summary goes out.
+    if (newPhase === 'game_over') {
+      const downed = this.getDownedPlayerIds(lobbyId);
+      if (downed.length > 0) {
+        let counted = this.deathsCountedAtGameOver.get(lobbyId);
+        if (!counted) {
+          counted = new Set();
+          this.deathsCountedAtGameOver.set(lobbyId, counted);
+        }
+        for (const playerId of downed) {
+          this.recordDeath(lobbyId, playerId);
+          counted.add(playerId);
+        }
+      }
     }
 
     const lobbyStats = this.sessionStats.get(lobbyId);
@@ -283,11 +320,22 @@ export class StatsTracker {
   }
 
   /**
+   * Start a fresh session summary for a lobby. Called when a new game starts
+   * from the lobby, so the end screens show this game's stats only, not the
+   * sum of every game played in the lobby. Lifetime stats in storage are
+   * unaffected.
+   */
+  resetSession(lobbyId: string): void {
+    this.sessionStats.delete(lobbyId);
+    this.lobbyVoters.delete(lobbyId);
+    this.deathsCountedAtGameOver.delete(lobbyId);
+  }
+
+  /**
    * Clean up all session data for a lobby
    */
   cleanupLobby(lobbyId: string): void {
-    this.sessionStats.delete(lobbyId);
-    this.lobbyVoters.delete(lobbyId);
+    this.resetSession(lobbyId);
   }
 
   /**

@@ -472,6 +472,64 @@ describe('StatsTracker', () => {
   });
 
   // =============================================================================
+  // Party wipe deaths and per-game reset (Phase 55 walkthrough, stop 6)
+  // =============================================================================
+
+  describe('Party wipe deaths', () => {
+    function buildWith(downed: string[]) {
+      const bus = new ScopedEventBus();
+      const summaries: any[] = [];
+      bus.on('stats:session_complete', (p: any) => { summaries.push(p.summaries); });
+      const t = new StatsTracker({ eventBus: bus, storage, getUserId, getDownedPlayerIds: () => downed });
+      return { bus, t, summaries };
+    }
+
+    it('counts a death for each player still downed when the battle ends in game_over', () => {
+      const { bus, t, summaries } = buildWith(['player1', 'player2']);
+      bus.emit('session:phase_changed', { lobbyId: 'lobby1', oldPhase: 'battle', newPhase: 'game_over' });
+
+      expect(t.getSessionSummary('lobby1', 'player1')!.deaths).toBe(1);
+      expect(t.getSessionSummary('lobby1', 'player2')!.deaths).toBe(1);
+      // The summary sent with the phase change already carries the deaths.
+      expect(summaries[0].player1.deaths).toBe(1);
+      expect(storage.incrementUserStat).toHaveBeenCalledWith(1, 'totalDeaths', 1);
+    });
+
+    it('does not count the death again when the down timer fires after game_over', () => {
+      const { bus, t } = buildWith(['player1']);
+      bus.emit('session:phase_changed', { lobbyId: 'lobby1', oldPhase: 'battle', newPhase: 'game_over' });
+      bus.emit('combat:player_permanently_downed', { lobbyId: 'lobby1', playerId: 'player1', message: 'ghost' });
+
+      expect(t.getSessionSummary('lobby1', 'player1')!.deaths).toBe(1);
+    });
+
+    it('does not count downed players on victory', () => {
+      const { bus, t } = buildWith(['player1']);
+      bus.emit('estimation:vote_cast', { lobbyId: 'lobby1', playerId: 'player1', vote: 5, team: 'developers' });
+      bus.emit('session:phase_changed', { lobbyId: 'lobby1', oldPhase: 'discussion', newPhase: 'victory' });
+
+      expect(t.getSessionSummary('lobby1', 'player1')!.deaths).toBe(0);
+    });
+  });
+
+  describe('resetSession', () => {
+    it('starts the next game in the lobby from zero', () => {
+      eventBus.emit('estimation:vote_cast', { lobbyId: 'lobby1', playerId: 'player1', vote: 5, team: 'developers' });
+      tracker.resetSession('lobby1');
+      eventBus.emit('estimation:vote_cast', { lobbyId: 'lobby1', playerId: 'player1', vote: 3, team: 'developers' });
+
+      expect(tracker.getSessionSummary('lobby1', 'player1')!.totalVotes).toBe(1);
+    });
+
+    it('leaves other lobbies alone', () => {
+      eventBus.emit('estimation:vote_cast', { lobbyId: 'lobby2', playerId: 'player1', vote: 5, team: 'developers' });
+      tracker.resetSession('lobby1');
+
+      expect(tracker.getSessionSummary('lobby2', 'player1')!.totalVotes).toBe(1);
+    });
+  });
+
+  // =============================================================================
   // Additional: getVoters tracking
   // =============================================================================
 

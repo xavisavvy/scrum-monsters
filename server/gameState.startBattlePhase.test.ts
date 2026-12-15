@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { gameState } from './gameState';
-import { estimationManager, sessionManager } from './domains/index.js';
+import { eventBus, estimationManager, sessionManager, statsTracker } from './domains/index.js';
 import type { Lobby } from '@shared/gameEvents';
 
 const gs = gameState as unknown as { lobbies: Map<string, Lobby>; playerToLobby: Map<string, string> };
@@ -38,6 +38,7 @@ function makeLobby(phase: string): Lobby {
 
 afterEach(() => {
   estimationManager.cleanupLobby(lobbyId);
+  statsTracker.cleanupLobby(lobbyId);
   gs.lobbies.delete(lobbyId);
   sessionLobbies.delete(lobbyId);
   sessionPlayers.delete(HOST);
@@ -59,5 +60,24 @@ describe('GameState.startBattle phase guard (WR-04)', () => {
     expect(result).toMatchObject({ lobby: { id: lobbyId } });
     expect(lobby.gamePhase).toBe('battle');
     expect(lobby.currentTicket?.id).toBe('t1');
+  });
+
+  it('starts each new game with fresh session stats', () => {
+    const lobby = makeLobby('lobby');
+    eventBus.emit('estimation:vote_cast', { lobbyId, playerId: HOST, team: 'developers', hasVoted: true } as never);
+    expect(statsTracker.getSessionSummary(lobbyId, HOST)?.totalVotes).toBe(1);
+
+    gameState.startBattle(HOST, lobby.tickets);
+
+    expect(statsTracker.getSessionSummary(lobbyId, HOST)).toBeNull();
+  });
+
+  it('keeps session stats when start_battle is rejected mid-game', () => {
+    const lobby = makeLobby('battle');
+    eventBus.emit('estimation:vote_cast', { lobbyId, playerId: HOST, team: 'developers', hasVoted: true } as never);
+
+    gameState.startBattle(HOST, lobby.tickets);
+
+    expect(statsTracker.getSessionSummary(lobbyId, HOST)?.totalVotes).toBe(1);
   });
 });
