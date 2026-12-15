@@ -120,6 +120,17 @@ function seed() {
   });
 }
 
+/**
+ * Under a loaded full-suite run, GamePage's mount effects can still be running
+ * when the boss view first appears, and a late one can write the seeded lobby
+ * back over the update under test. Let them finish before measuring.
+ */
+async function settleMountEffects() {
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+}
+
 function mount() {
   return render(
     <MemoryRouter initialEntries={['/game/ABC123']}>
@@ -140,6 +151,7 @@ describe('battle render scope (perf trace F1/F2)', () => {
     mount();
     // GamePage lazy-loads; under a loaded full-suite run the default 1 s wait was too short.
     await screen.findByTestId('boss-hp', {}, { timeout: 4000 });
+    await settleMountEffects();
     const before = { ...counts };
     expect(before.score).toBeGreaterThan(0);
     expect(before.hud).toBeGreaterThan(0);
@@ -161,6 +173,7 @@ describe('battle render scope (perf trace F1/F2)', () => {
   it('attack animations and the boss slice do not re-render the battle tree', async () => {
     mount();
     await screen.findByTestId('boss-hp', {}, { timeout: 4000 });
+    await settleMountEffects();
     const before = { ...counts };
 
     act(() => {
