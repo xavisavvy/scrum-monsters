@@ -1,106 +1,204 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Projectile } from './PlayerCharacter';
+import { getQualityBudget } from '@/lib/settings/qualitySettings';
+import {
+  canAdmitOther,
+  otherOverflow,
+  registerProjectile,
+  releaseProjectile,
+  type ProjectileKind,
+} from '@/lib/projectiles/projectileBudget';
+
+/** Flight time of one projectile (1 / 0.03 frames at 60 FPS), independent of the frame cap. */
+export const PROJECTILE_DURATION_MS = 550;
 
 interface ProjectileSystemProps {
   projectiles: Projectile[];
   onProjectileComplete: (projectile: Projectile) => void;
+  kind: ProjectileKind;
 }
 
-export function ProjectileSystem({ projectiles, onProjectileComplete }: ProjectileSystemProps) {
-  const [animatedProjectiles, setAnimatedProjectiles] = useState<Projectile[]>([]);
+interface LiveProjectile {
+  p: Projectile;
+  startedAt: number;
+  el: HTMLDivElement | null;
+}
 
-  useEffect(() => {
-    setAnimatedProjectiles(projectiles);
-  }, [projectiles]);
+function bezierPoint(p: Projectile, t: number): { x: number; y: number } {
+  const midX = p.startX + (p.targetX - p.startX) * 0.5;
+  const midY = Math.min(p.startY, p.targetY) - 100; // arc 100px above
+  const u = 1 - t;
+  return {
+    x: u * u * p.startX + 2 * u * t * midX + t * t * p.targetX,
+    y: u * u * p.startY + 2 * u * t * midY + t * t * p.targetY,
+  };
+}
 
-  useEffect(() => {
-    let animationFrame: number;
-    
-    const animateProjectiles = () => {
-      setAnimatedProjectiles(prev => {
-        if (prev.length === 0) return prev;
+function place(entry: LiveProjectile, t: number): void {
+  if (!entry.el) return;
+  const { x, y } = bezierPoint(entry.p, t);
+  const prev = bezierPoint(entry.p, Math.max(0, t - 0.05));
+  const rotation = Math.atan2(y - prev.y, x - prev.x) * (180 / Math.PI);
+  entry.el.style.transform = `translate3d(${x - 30}px, ${y - 30}px, 0) rotate(${rotation}deg)`;
+}
 
-        const updatedProjectiles = prev.map(projectile => {
-          const newProgress = Math.min(1, projectile.progress + 0.03); // 3% progress per frame for smoother animation
-          return { ...projectile, progress: newProgress };
-        });
+/**
+ * Projectile layer. Flight is time based and drawn by one rAF loop that writes
+ * element transforms; React re-renders only when a projectile is added or removed.
+ */
+export function ProjectileSystem({ projectiles, onProjectileComplete, kind }: ProjectileSystemProps) {
+  const [, setVersion] = useState(0);
+  const liveRef = useRef<Map<string, LiveProjectile>>(new Map());
+  // Ids that finished or were refused but may still sit in the prop until the parent removes them.
+  const doneRef = useRef<Set<string>>(new Set());
+  const rafRef = useRef<number | null>(null);
+  const lastDrawRef = useRef(0);
+  const completeRef = useRef(onProjectileComplete);
+  const kindRef = useRef(kind);
+  completeRef.current = onProjectileComplete;
+  kindRef.current = kind;
 
-        // Find completed projectiles and defer completion handlers outside setState
-        const completedProjectiles = updatedProjectiles.filter(p => p.progress >= 1);
-        if (completedProjectiles.length > 0) {
-          queueMicrotask(() => {
-            completedProjectiles.forEach(projectile => {
-              onProjectileComplete(projectile);
-            });
-          });
-        }
+  const drop = useCallback((id: string): LiveProjectile | undefined => {
+    const entry = liveRef.current.get(id);
+    if (!entry) return undefined;
+    liveRef.current.delete(id);
+    releaseProjectile(kindRef.current);
+    return entry;
+  }, []);
 
-        // Remove completed projectiles for better performance
-        const activeProjectiles = updatedProjectiles.filter(p => p.progress < 1);
-
-        return activeProjectiles;
-      });
-      
-      // Continue animation if there are still projectiles
-      animationFrame = requestAnimationFrame(animateProjectiles);
-    };
-
-    if (animatedProjectiles.length > 0) {
-      animationFrame = requestAnimationFrame(animateProjectiles);
-    }
-
-    return () => {
-      if (animationFrame) {
-        cancelAnimationFrame(animationFrame);
+  const evictOverflow = useCallback((): Projectile[] => {
+    if (kindRef.current !== 'other') return [];
+    const evicted: Projectile[] = [];
+    let n = otherOverflow(getQualityBudget().maxProjectiles);
+    for (const id of Array.from(liveRef.current.keys())) {
+      if (n <= 0) break;
+      const entry = drop(id);
+      if (entry) {
+        doneRef.current.add(id);
+        evicted.push(entry.p);
+        n -= 1;
       }
+    }
+    return evicted;
+  }, [drop]);
+
+  const loop = useCallback(() => {
+    rafRef.current = null;
+    const live = liveRef.current;
+    if (live.size === 0) return;
+
+    const now = performance.now();
+    const { maxHz } = getQualityBudget();
+    if (now - lastDrawRef.current >= 1000 / maxHz - 1) {
+      lastDrawRef.current = now;
+      const finished: Projectile[] = [];
+      for (const [id, entry] of live) {
+        const t = Math.min(1, (now - entry.startedAt) / PROJECTILE_DURATION_MS);
+        if (t >= 1) {
+          finished.push(entry.p);
+          drop(id);
+          doneRef.current.add(id);
+        } else {
+          place(entry, t);
+        }
+      }
+      const evicted = evictOverflow();
+      const removed = finished.length + evicted.length;
+      if (removed > 0) {
+        setVersion(v => v + 1);
+        // Report outside any setState updater.
+        for (const p of finished) completeRef.current(p);
+        for (const p of evicted) completeRef.current(p);
+      }
+    }
+    if (live.size > 0) rafRef.current = requestAnimationFrame(loop);
+  }, [drop, evictOverflow]);
+
+  const ensureLoop = useCallback(() => {
+    if (rafRef.current === null && liveRef.current.size > 0) {
+      rafRef.current = requestAnimationFrame(loop);
+    }
+  }, [loop]);
+
+  // Diff the prop by id: new ids start flying now, vanished ids are released.
+  useEffect(() => {
+    const live = liveRef.current;
+    const ids = new Set(projectiles.map(p => p.id));
+    let changed = false;
+    const refused: Projectile[] = [];
+
+    for (const id of Array.from(live.keys())) {
+      if (!ids.has(id)) {
+        drop(id);
+        changed = true;
+      }
+    }
+    for (const id of Array.from(doneRef.current)) {
+      if (!ids.has(id)) doneRef.current.delete(id);
+    }
+    for (const p of projectiles) {
+      if (live.has(p.id) || doneRef.current.has(p.id)) continue;
+      if (kind === 'other' && !canAdmitOther(getQualityBudget().maxProjectiles)) {
+        doneRef.current.add(p.id);
+        refused.push(p);
+        continue;
+      }
+      registerProjectile(kind);
+      live.set(p.id, { p, startedAt: performance.now(), el: null });
+      changed = true;
+    }
+    const evicted = evictOverflow();
+    if (evicted.length > 0) changed = true;
+
+    if (changed) setVersion(v => v + 1);
+    ensureLoop();
+    for (const p of refused) completeRef.current(p);
+    for (const p of evicted) completeRef.current(p);
+  }, [projectiles, kind, drop, evictOverflow, ensureLoop]);
+
+  // Unmount: stop the loop and release everything still registered.
+  useEffect(() => {
+    const live = liveRef.current;
+    return () => {
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+      for (const id of Array.from(live.keys())) drop(id);
     };
-  }, [animatedProjectiles.length, onProjectileComplete]);
+  }, [drop]);
+
+  const { dropShadow } = getQualityBudget();
 
   return (
     <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 100 }}>
-      {animatedProjectiles.map(projectile => {
-        // Calculate current position using bezier curve for arc
-        const startX = projectile.startX;
-        const startY = projectile.startY;
-        const endX = projectile.targetX;
-        const endY = projectile.targetY;
-        
-        // Create an arc by adding height at midpoint
-        const midX = startX + (endX - startX) * 0.5;
-        const midY = Math.min(startY, endY) - 100; // Arc 100px above
-        
-        // Quadratic bezier curve
-        const t = projectile.progress;
-        const x = Math.pow(1 - t, 2) * startX + 2 * (1 - t) * t * midX + Math.pow(t, 2) * endX;
-        const y = Math.pow(1 - t, 2) * startY + 2 * (1 - t) * t * midY + Math.pow(t, 2) * endY;
-        
-        // Calculate rotation based on velocity direction
-        const prevT = Math.max(0, t - 0.05);
-        const prevX = Math.pow(1 - prevT, 2) * startX + 2 * (1 - prevT) * prevT * midX + Math.pow(prevT, 2) * endX;
-        const prevY = Math.pow(1 - prevT, 2) * startY + 2 * (1 - prevT) * prevT * midY + Math.pow(prevT, 2) * endY;
-        
-        const velocityX = x - prevX;
-        const velocityY = y - prevY;
-        const rotation = Math.atan2(velocityY, velocityX) * (180 / Math.PI);
-        
-        return (
-          <div
-            key={projectile.id}
-            className="absolute text-6xl"
-            style={{
-              left: x - 30,
-              top: y - 30,
-              transform: `rotate(${rotation}deg)`,
-              transition: 'none',
-              textShadow: '3px 3px 6px rgba(0,0,0,0.9)',
-              zIndex: 25,
-              filter: 'drop-shadow(0 0 8px rgba(255,0,0,0.5))'
-            }}
-          >
-            {projectile.emoji}
-          </div>
-        );
-      })}
+      {Array.from(liveRef.current.entries()).map(([id, entry]) => (
+        <div
+          key={id}
+          ref={el => {
+            entry.el = el;
+            if (el) {
+              place(entry, Math.min(1, (performance.now() - entry.startedAt) / PROJECTILE_DURATION_MS));
+            }
+          }}
+          className="absolute text-6xl"
+          style={{
+            left: 0,
+            top: 0,
+            willChange: 'transform',
+            transition: 'none',
+            zIndex: 25,
+            ...(dropShadow
+              ? {
+                  textShadow: '3px 3px 6px rgba(0,0,0,0.9)',
+                  filter: 'drop-shadow(0 0 8px rgba(255,0,0,0.5))',
+                }
+              : {}),
+          }}
+        >
+          {entry.p.emoji}
+        </div>
+      ))}
     </div>
   );
 }
