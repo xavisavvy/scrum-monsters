@@ -97,7 +97,7 @@ export function LobbySettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
         <RetroButton size="sm" variant="secondary">
-          ⚙️ Settings
+          ⚙️ Lobby Settings
         </RetroButton>
       </DialogTrigger>
       <DialogContent className="bg-gray-900 border-gray-600 text-white max-w-md w-[95vw] sm:w-full max-h-[80vh] overflow-y-auto p-4 sm:p-6">

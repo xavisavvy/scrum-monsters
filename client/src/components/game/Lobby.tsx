@@ -1177,7 +1177,7 @@ export function Lobby() {
                               <div className="flex-shrink-0 scale-75 origin-center">
                                 {renderPlayerSprite(player.avatar)}
                               </div>
-                              <span className="truncate max-w-[80px]">{player.name}</span>
+                              <PlayerChipName name={player.name} />
                               {player.level > 1 && (
                                 <span className="text-amber-400 opacity-75 text-[10px] font-bold ml-0.5">
                                   Lv{player.level}
@@ -1763,5 +1763,20 @@ export function Lobby() {
         actionButtons={[{ label: 'JUMP', code: 'Space' }]}
       />
     </div>
+  );
+}
+
+/**
+ * A long name truncates, but a same-name join's " (2)" suffix stays visible:
+ * it is the only thing that tells the two players apart (55.1 S2).
+ */
+export function PlayerChipName({ name }: { name: string }) {
+  const match = /^(.*\S) (\(\d+\))$/.exec(name);
+  if (!match) return <span className="truncate max-w-[80px]">{name}</span>;
+  return (
+    <span className="flex items-baseline min-w-0" title={name}>
+      <span className="truncate max-w-[80px]">{match[1]}</span>
+      <span className="flex-shrink-0 ml-1">{match[2]}</span>
+    </span>
   );
 }
