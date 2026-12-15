@@ -38,6 +38,8 @@ import { redactLobbyForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
 import { createProjectileRelayLimiter } from './projectileRelayThrottle.js';
 import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers.js';
+import { handleTransferHost, handleAddCoHost, handleRemoveCoHost } from './websocket.hostHandlers.js';
+import { canPerform } from '../shared/permissions.js';
 import { handleDevGrantClassXP } from './devClassXPGrant.js';
 import { CombatError } from './errors/CombatErrors.js';
 import { createCombatRejectionNotifier } from './combatRejection.js';
@@ -58,6 +60,9 @@ const WS_RATE_LIMITS: Readonly<Record<string, RateLimitConfig>> = {
   update_timer_settings: { capacity: 20, refillPerSec: 2 },
   update_estimation_settings: { capacity: 20, refillPerSec: 2 },
   youtube_play: { capacity: 20, refillPerSec: 2 },
+  transfer_host: { capacity: 5, refillPerSec: 0.5 },
+  add_co_host: { capacity: 5, refillPerSec: 0.5 },
+  remove_co_host: { capacity: 5, refillPerSec: 0.5 },
 };
 import {
   recordWebsocketMessageReceived,
@@ -594,8 +599,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       const lobby = sessionManager.getPlayerLobby(playerId);
       if (!lobby) return;
 
-      const player = lobby.players.find(p => p.id === playerId);
-      if (!player?.isHost) return; // Only host can add tickets
+      if (!canPerform(lobby, playerId, 'manage_tickets')) return; // Host and co-hosts only
 
       lobby.tickets.push(...tickets);
 
@@ -612,8 +616,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       const lobby = sessionManager.getPlayerLobby(playerId);
       if (!lobby) return;
 
-      const player = lobby.players.find(p => p.id === playerId);
-      if (!player?.isHost) return; // Only host can remove tickets
+      if (!canPerform(lobby, playerId, 'manage_tickets')) return; // Host and co-hosts only
 
       lobby.tickets = lobby.tickets.filter(t => t.id !== ticketId);
 
@@ -663,9 +666,8 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         return;
       }
 
-      const player = lobby.players.find(p => p.id === playerId);
-      if (!player?.isHost) {
-        socketLogger.debug({ playerId }, 'update_lobby_name: Player is not host');
+      if (!canPerform(lobby, playerId, 'lobby_settings')) {
+        socketLogger.debug({ playerId }, 'update_lobby_name: Player is not host or co-host');
         return;
       }
 
@@ -1015,6 +1017,12 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
     on('force_reveal', () => handleForceReveal(socket, estimationDeps));
 
+    // Host handoff and co-host management (55.1-22). Actor = socket.data.playerId.
+    const hostDeps = { sessionManager };
+    on('transfer_host', (d) => handleTransferHost(socket, d, hostDeps));
+    on('add_co_host', (d) => handleAddCoHost(socket, d, hostDeps));
+    on('remove_co_host', (d) => handleRemoveCoHost(socket, d, hostDeps));
+
     on('youtube_play', ({ videoId, url }) => {
       const playerId = socket.data.playerId;
       const lobbyId = socket.data.lobbyId;
@@ -1023,7 +1031,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
       // Only allow host to control YouTube music
       const lobby = gameState.getLobby(lobbyId);
-      if (!lobby || lobby.hostId !== playerId) {
+      if (!lobby || !canPerform(lobby, playerId, 'youtube')) {
         emitGameError(socket, 'Only the host can control YouTube music', { event: 'youtube_play', reason: 'not_host' });
         return;
       }
@@ -1041,7 +1049,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
       // Only allow host to control YouTube music
       const lobby = gameState.getLobby(lobbyId);
-      if (!lobby || lobby.hostId !== playerId) {
+      if (!lobby || !canPerform(lobby, playerId, 'youtube')) {
         emitGameError(socket, 'Only the host can control YouTube music', { event: 'youtube_stop', reason: 'not_host' });
         return;
       }
@@ -1063,7 +1071,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
         // Only allow host to manually advance phases
         const lobby = lobbyId ? gameState.getLobby(lobbyId) : undefined;
-        if (!lobbyId || !lobby || !playerId || lobby.hostId !== playerId) {
+        if (!lobbyId || !lobby || !playerId || !canPerform(lobby, playerId, 'run_round')) {
           emitGameError(socket, 'Only the host can manually advance phases', { event: 'advancePhaseNow', reason: 'not_host' });
           return;
         }

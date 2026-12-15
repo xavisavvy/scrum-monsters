@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema } from './socket-schemas';
+import { TargetPlayerPayloadSchema, ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema } from './socket-schemas';
 import { isSafeJiraBaseUrl } from './jiraUrl';
 
 describe('ClientEventSchemas', () => {
   it('has exactly 46 entries (parity with ClientToServerEvents)', () => {
-    expect(Object.keys(ClientEventSchemas).length).toBe(46);
+    expect(Object.keys(ClientEventSchemas).length).toBe(49);
   });
 });
 
@@ -94,5 +94,24 @@ describe('Jira base URL restriction (WR-03)', () => {
     expect(isSafeJiraBaseUrl('https://jira.example.com/browse/')).toBe(true);
     expect(isSafeJiraBaseUrl('javascript:alert(1)')).toBe(false);
     expect(isSafeJiraBaseUrl(undefined)).toBe(false);
+  });
+});
+
+describe('TargetPlayerPayloadSchema (55.1-22)', () => {
+  it('accepts a target id', () => {
+    expect(TargetPlayerPayloadSchema.safeParse({ targetPlayerId: 'abc' }).success).toBe(true);
+  });
+  it('rejects missing, empty and oversized ids', () => {
+    expect(TargetPlayerPayloadSchema.safeParse({}).success).toBe(false);
+    expect(TargetPlayerPayloadSchema.safeParse({ targetPlayerId: '' }).success).toBe(false);
+    expect(TargetPlayerPayloadSchema.safeParse({ targetPlayerId: 'x'.repeat(65) }).success).toBe(false);
+  });
+  it('rejects a forged playerId (strict)', () => {
+    expect(TargetPlayerPayloadSchema.safeParse({ targetPlayerId: 'x', playerId: 'host' }).success).toBe(false);
+  });
+  it('is registered for the three events', () => {
+    for (const e of ['transfer_host', 'add_co_host', 'remove_co_host'] as const) {
+      expect(ClientEventSchemas[e]).toBe(TargetPlayerPayloadSchema);
+    }
   });
 });
