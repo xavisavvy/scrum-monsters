@@ -30,6 +30,8 @@ import {
   NotHealerClassError,
 } from '../errors/CombatErrors';
 import { BossAI, getBossTypeFromSprite, getBossBehavior } from './boss-ai';
+import { computeBossMaxHp, expectedRoundMsFor } from './bossHp';
+import { gameLogger } from '../logger';
 import type { BossType, BossPhaseNumber, ThreatEntry as BossAIThreatEntry } from './boss-ai';
 
 /**
@@ -156,7 +158,6 @@ export class CombatManager {
   private bossAIs = new Map<string, BossAI>();
 
   // HP and damage tuning
-  private readonly BASE_HP_PER_PLAYER = 1000;
   private readonly PLAYER_MAX_HP = 100;
   private readonly LIGHT_DAMAGE = 25;   // 4 hits to down
   private readonly HEAVY_DAMAGE = 40;   // 2.5 hits to down
@@ -180,7 +181,6 @@ export class CombatManager {
   private readonly BOSS_INITIAL_ATTACK_DELAY_MS = 3000;
 
   // Level-based difficulty scaling
-  private readonly LEVEL_HP_SCALING = 0.08;      // +8% HP per average level
   private readonly LEVEL_DAMAGE_SCALING = 0.05;   // +5% damage per average level
   private readonly PHASE_3_ATTACK_INTERVAL_MS = 2000; // Faster attacks in phase 3 (enrage)
 
@@ -433,7 +433,7 @@ export class CombatManager {
   /**
    * Initialize combat state for a lobby
    */
-  initializeCombat(lobbyId: string, players: Array<{id: string; team: TeamType}>, ticketIndex: number = 0, bossSprite?: string): void {
+  initializeCombat(lobbyId: string, players: Array<{id: string; team: TeamType}>, ticketIndex: number = 0, bossSprite?: string, opts?: { expectedRoundMs?: number }): void {
     // Filter out spectators for HP calculation
     const activePlayers = players.filter(p => p.team !== 'spectators');
     const activePlayerCount = activePlayers.length;
@@ -451,19 +451,12 @@ export class CombatManager {
     const bossAI = new BossAI(bossType, this.rng);
     this.bossAIs.set(lobbyId, bossAI);
 
-    // Calculate average team level for difficulty scaling
-    let averageLevel = 1;
-    if (this.progressionManager) {
-      const levels = activePlayers.map(p => this.progressionManager!.getPlayerLevel(lobbyId, p.id));
-      const totalLevels = levels.reduce((a, b) => a + b, 0);
-      averageLevel = Math.max(1, Math.floor(totalLevels / levels.length));
-    }
-    const levelMultiplier = 1 + ((averageLevel - 1) * this.LEVEL_HP_SCALING);
-
-    // Calculate boss HP with ticket scaling and level scaling
-    const ticketMultiplier = 1 + (ticketIndex * 0.2);
-    const hpMultiplier = getBossBehavior(bossType).hpMultiplier ?? 1;
-    const bossMaxHp = Math.floor(this.BASE_HP_PER_PLAYER * activePlayerCount * ticketMultiplier * levelMultiplier * hpMultiplier);
+    // D-09: boss HP scales with voters and the expected voting time (no ticket/level scaling)
+    const bossMaxHp = computeBossMaxHp({
+      voters: activePlayerCount,
+      expectedRoundMs: opts?.expectedRoundMs ?? expectedRoundMsFor(undefined),
+      bossHpMultiplier: getBossBehavior(bossType).hpMultiplier,
+    });
 
     // Create boss combat state
     const bossId = `boss-${lobbyId}-${Date.now()}`;
@@ -757,6 +750,18 @@ export class CombatManager {
     if (combatState.minionAttackIntervalHandle) {
       clearTimeout(combatState.minionAttackIntervalHandle);
       combatState.minionAttackIntervalHandle = undefined;
+    }
+    if (!combatState.loopsStopped && combatState.boss) {
+      const boss = combatState.boss;
+      const spectators = combatState.minions.size;
+      gameLogger.info({
+        lobbyId,
+        bossType: boss.bossType,
+        bossHpFraction: boss.maxHp > 0 ? Math.round((boss.hp / boss.maxHp) * 1000) / 1000 : 0,
+        voters: combatState.players.size,
+        spectators,
+        elapsedMs: combatState.battleStartTime ? Date.now() - combatState.battleStartTime : 0,
+      }, 'battle ended: boss hp fraction');
     }
     combatState.loopsStopped = true;
   }

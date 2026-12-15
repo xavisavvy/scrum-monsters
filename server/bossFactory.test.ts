@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createBossFromTickets, initializeCombatForTicket } from './bossFactory';
 import { combatManager } from './domains';
 import { BOSS_BEHAVIORS } from './domains/boss-ai';
+import { computeBossMaxHp, expectedRoundMsFor } from './domains/bossHp';
 import type { JiraTicket, Lobby } from '@shared/gameEvents';
 
 const ticket = (id: string) => ({ id, title: id, description: '' }) as JiraTicket;
@@ -73,15 +74,17 @@ describe('initializeCombatForTicket: one boss-HP model', () => {
     expect(lobby.boss!.maxHealth).toBe(173); // 100 x 1 ticket x sqrt(3)
     initializeCombatForTicket(lobby, 0, combatManager);
     const combatBoss = combatManager.getCombatState(lobby.id)!.boss!;
-    expect(combatBoss.maxHp).toBe(3000); // 1000 x 3 active players
+    expect(combatBoss.maxHp).toBe(computeBossMaxHp({ voters: 3, expectedRoundMs: expectedRoundMsFor(undefined), bossHpMultiplier: combatBoss.bossType ? BOSS_BEHAVIORS[combatBoss.bossType].hpMultiplier : undefined })); // 3 active voters
     expect(lobby.boss!.maxHealth).toBe(combatBoss.maxHp);
     expect(lobby.boss!.currentHealth).toBe(combatBoss.hp);
   });
 
-  it('scales the boss up on later tickets', () => {
+  it('does not scale the boss up on later tickets (55.1 D-09)', () => {
     lobby = build();
+    initializeCombatForTicket(lobby, 0, combatManager);
+    const first = lobby.boss!.maxHealth;
     initializeCombatForTicket(lobby, 2, combatManager);
-    expect(lobby.boss!.maxHealth).toBe(4200); // 3000 x (1 + 2 x 0.2)
+    expect(lobby.boss!.maxHealth).toBe(first);
   });
 
   it('cleans up before initialising, with players mapped to id and team', () => {
@@ -99,6 +102,7 @@ describe('initializeCombatForTicket: one boss-HP model', () => {
       [{ id: 'd1', team: 'developers' }, { id: 'd2', team: 'developers' }, { id: 'q1', team: 'qa' }],
       1,
       lobby.boss!.sprite,
+      { expectedRoundMs: 90_000 },
     );
     expect(lobby.boss!.maxHealth).toBe(50);
     expect(lobby.boss!.currentHealth).toBe(40);
@@ -109,5 +113,26 @@ describe('initializeCombatForTicket: one boss-HP model', () => {
     lobby.boss!.defeated = true;
     initializeCombatForTicket(lobby, 0, combatManager);
     expect(lobby.boss!.defeated).toBe(false);
+  });
+});
+
+describe('initializeCombatForTicket timer scaling (55.1 D-09)', () => {
+  it('gives a 5-minute-timer lobby a tougher boss than the default', () => {
+    const mk = (timerSettings?: unknown) => ({
+      id: `lobby-timer-${Math.random()}`,
+      players: [
+        { id: 'p1', team: 'developers' },
+        { id: 'p2', team: 'developers' },
+      ],
+      boss: { sprite: BOSS_BEHAVIORS['bug-hydra'].sprite, maxHealth: 1, currentHealth: 1, defeated: false },
+      timerSettings,
+    }) as unknown as Lobby;
+    const a = mk();
+    const b = mk({ enabled: true, durationMinutes: 5 });
+    initializeCombatForTicket(a, 0, combatManager);
+    initializeCombatForTicket(b, 0, combatManager);
+    expect(b.boss!.maxHealth / a.boss!.maxHealth).toBeCloseTo(150 / 90, 1);
+    combatManager.cleanupLobby(a.id);
+    combatManager.cleanupLobby(b.id);
   });
 });

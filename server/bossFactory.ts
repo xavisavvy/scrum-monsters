@@ -11,6 +11,7 @@ import { randomBytes } from 'crypto';
 import type { Boss, JiraTicket, Lobby } from '../shared/gameEvents.js';
 import type { CombatManager } from './domains/CombatManager.js';
 import { BOSS_BEHAVIORS } from './domains/boss-ai/index.js';
+import { expectedRoundMsFor } from './domains/bossHp.js';
 import { gameLogger } from './logger.js';
 
 function generateSecureId(): string {
@@ -56,8 +57,7 @@ export function createBossFromTickets(tickets: JiraTicket[], activeParticipants:
 
 /**
  * Start live combat for a ticket and make the combat boss the single boss-HP
- * truth. CombatManager sizes the boss for the fight (1000 HP per active player,
- * +20% per ticket); lobby.boss, which clients render, is created earlier by
+ * truth. CombatManager sizes the boss for the fight (computeBossMaxHp: voters x time-scaled damage); lobby.boss, which clients render, is created earlier by
  * createBossFromTickets with a much smaller estimation-only number. Copying the
  * combat HP onto lobby.boss here, before it is sent to clients, keeps the HP
  * bar's current and max values from one model (the dual-boss-HP bug showed
@@ -70,7 +70,9 @@ export function initializeCombatForTicket(
 ): void {
   combat.cleanupLobby(lobby.id);
   const combatPlayers = lobby.players.map(p => ({ id: p.id, team: p.team }));
-  combat.initializeCombat(lobby.id, combatPlayers, ticketIndex, lobby.boss?.sprite);
+  combat.initializeCombat(lobby.id, combatPlayers, ticketIndex, lobby.boss?.sprite, {
+    expectedRoundMs: expectedRoundMsFor(lobby.timerSettings),
+  });
 
   const combatBoss = combat.getCombatState(lobby.id)?.boss;
   if (lobby.boss && combatBoss) {
