@@ -142,6 +142,10 @@ export interface LobbyCombatState {
   countdownIntervalHandle?: NodeJS.Timeout;
   /** D-21: set by stopAttackLoops; blocks loop re-arming and in-flight boss/minion damage for this combat state. */
   loopsStopped?: boolean;
+  /** D-10: boss HP healed by minions and spectator click-heals this ticket (capped at 10% of max HP). */
+  healedThisRound: number;
+  /** D-11: damage minions have dealt to players in the current minion interval (lobby-wide cap). */
+  minionDamageThisInterval: number;
 }
 
 // =============================================================================
@@ -200,6 +204,10 @@ export class CombatManager {
   private readonly MINION_ATTACK_DAMAGE = 15;
   private readonly MINION_BOSS_HEAL = 25;
   private readonly MINION_ATTACK_INTERVAL_MS = 4000;
+  /** D-10: spectator-sourced boss healing per round, as a fraction of boss max HP. */
+  private readonly MINION_HEAL_CAP_FRACTION = 0.10;
+  /** D-11: lower clamp of the voters-per-spectator damage ratio. */
+  private readonly MINION_DAMAGE_RATIO_MIN = 0.4;
   private readonly MINION_RESPAWN_MIN_MS = 15000;
   private readonly MINION_RESPAWN_MAX_MS = 30000;
 
@@ -519,6 +527,8 @@ export class CombatManager {
       battleModifier: 1.0,
       ticketIndex,
       countdownActive: false,
+      healedThisRound: 0,
+      minionDamageThisInterval: 0,
     };
 
     this.combatStates.set(lobbyId, combatState);
@@ -554,9 +564,13 @@ export class CombatManager {
       return { healAmount: 0, newHp: boss.hp };
     }
 
-    const healAmount = Math.max(0, Math.min(Math.floor(amount), boss.maxHp - boss.hp));
+    const healAmount = Math.max(
+      0,
+      Math.min(Math.floor(amount), boss.maxHp - boss.hp, this.remainingHealAllowance(combatState)),
+    );
     if (healAmount > 0) {
       boss.hp += healAmount;
+      combatState.healedThisRound += healAmount;
       this.eventBus.emit('combat:boss_healed', {
         lobbyId,
         healAmount,
@@ -841,6 +855,9 @@ export class CombatManager {
       const state = this.combatStates.get(lobbyId);
       if (!state || state.loopsStopped || !state.boss || state.boss.hp <= 0) return;
 
+      // D-11: the lobby-wide damage cap applies per interval
+      state.minionDamageThisInterval = 0;
+
       // Get alive minions
       const aliveMinions = Array.from(state.minions.values()).filter(m => m.isAlive);
       if (aliveMinions.length === 0) {
@@ -871,6 +888,26 @@ export class CombatManager {
     );
   }
 
+  /** D-10: boss HP spectators may still heal this round (>= 0). */
+  private remainingHealAllowance(state: LobbyCombatState): number {
+    if (!state.boss) return 0;
+    const cap = Math.floor(state.boss.maxHp * this.MINION_HEAL_CAP_FRACTION);
+    return Math.max(0, cap - state.healedThisRound);
+  }
+
+  /** D-11: per-hit minion damage, weaker when spectators outnumber voters. */
+  private minionHitDamage(state: LobbyCombatState): number {
+    const voters = state.players.size;
+    const spectators = Math.max(1, state.minions.size);
+    const ratio = Math.min(1, Math.max(this.MINION_DAMAGE_RATIO_MIN, voters / (2 * spectators)));
+    return Math.max(1, Math.round(this.MINION_ATTACK_DAMAGE * ratio));
+  }
+
+  /** D-11: lobby-wide minion damage allowed per interval. */
+  private minionDamageCapPerInterval(state: LobbyCombatState): number {
+    return Math.max(this.MINION_ATTACK_DAMAGE, 2 * state.players.size);
+  }
+
   /**
    * Perform a single minion action (attack player, heal boss, or debuff)
    * Action weights: 50% attack, 30% heal boss, 20% debuff
@@ -893,23 +930,29 @@ export class CombatManager {
         const target = fightingPlayers[
           Math.floor(this.rng() * fightingPlayers.length)
         ];
-        this.applyDamageToPlayer(lobbyId, target.playerId, this.MINION_ATTACK_DAMAGE);
-        this.eventBus.emit('combat:minion_attack', {
-          lobbyId,
-          minionPlayerId,
-          targetId: target.playerId,
-          damage: this.MINION_ATTACK_DAMAGE,
-          attackType: 'attack',
-        });
+        const dmg = this.minionHitDamage(combatState);
+        if (combatState.minionDamageThisInterval + dmg <= this.minionDamageCapPerInterval(combatState)) {
+          combatState.minionDamageThisInterval += dmg;
+          this.applyDamageToPlayer(lobbyId, target.playerId, dmg);
+          this.eventBus.emit('combat:minion_attack', {
+            lobbyId,
+            minionPlayerId,
+            targetId: target.playerId,
+            damage: dmg,
+            attackType: 'attack',
+          });
+        }
       }
     } else if (roll < 0.8) {
       // Heal boss
       const healAmount = Math.min(
         this.MINION_BOSS_HEAL,
-        combatState.boss.maxHp - combatState.boss.hp
+        combatState.boss.maxHp - combatState.boss.hp,
+        this.remainingHealAllowance(combatState)
       );
       if (healAmount > 0) {
         combatState.boss.hp += healAmount;
+        combatState.healedThisRound += healAmount;
         this.eventBus.emit('combat:minion_heal_boss', {
           lobbyId,
           minionPlayerId,
