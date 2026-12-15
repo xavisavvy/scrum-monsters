@@ -276,7 +276,7 @@ Plans:
   6. Every `game_error` sent to a client is also logged at warn level with its reason
   7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
   8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
-**Plans:** 10/26 plans executed
+**Plans:** 10/28 plans executed
 **UI hint**: yes
 
 Plans:
@@ -291,6 +291,8 @@ Plans:
 - [x] 55.1-09-PLAN.md — Wave 2: Settings popover with Quality and Animations (D-01, D-03, D-14)
 - [x] 55.1-10-PLAN.md — Wave 3: lobby wiring for interpolated remotes, transform movement, CSS afterimages (D-08)
 - [ ] 55.1-11-PLAN.md — Wave 4: perf AFTER numbers + visual check + deploy decision (checkpoint, D-06)
+- [ ] 55.1-27-PLAN.md — Wave 4 gap closure: hue animation off the root, Reduced GameButton, damage-number cap, ignore self-inflicted WebGL loss (S1, S2)
+- [ ] 55.1-28-PLAN.md — Wave 4 gap closure: narrow store selectors so battle events stop re-rendering the whole tree (S1)
 - [ ] 55.1-12-PLAN.md — Wave 5: emitGameError helper, warn logs, game_error counter (S6)
 - [ ] 55.1-13-PLAN.md — Wave 5: voting-time boss HP formula + simulator voting-round band (D-09)
 - [ ] 55.1-14-PLAN.md — Wave 5: co-host domain, handoff, succession, offline tracking (D-15..D-18)
