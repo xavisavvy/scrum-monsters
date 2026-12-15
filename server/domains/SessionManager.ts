@@ -250,7 +250,8 @@ export class SessionManager {
    */
   joinLobby(
     lobbyId: string,
-    playerName: string
+    playerName: string,
+    requestingPlayerId?: string
   ): { lobby: Lobby; player: Player } {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby) {
@@ -261,22 +262,47 @@ export class SessionManager {
     // lobby means a duplicate join_lobby (e.g. GamePage auto-join racing a
     // just-created lobby). Return the existing record instead of minting a
     // phantom player.
+    // D-19: only the socket that already owns the record gets it back.
     const existingConnected = lobby.players.find(
       (p) => p.name === playerName && !this.disconnectedPlayers.has(p.id)
     );
     if (existingConnected) {
-      gameLogger.info(
-        { lobbyId, playerName, playerId: existingConnected.id },
-        'join_lobby called for already-present connected player; returning existing'
+      if (requestingPlayerId && requestingPlayerId === existingConnected.id) {
+        gameLogger.info(
+          { lobbyId, playerName, playerId: existingConnected.id },
+          'join_lobby called for already-present connected player; returning existing'
+        );
+        return { lobby, player: existingConnected };
+      }
+      gameLogger.warn(
+        { lobbyId, playerName, reason: 'same_name_without_token' },
+        'join_lobby name already in use; created new player'
       );
-      return { lobby, player: existingConnected };
     }
 
     // Check for any existing disconnected players with the same name
     // This handles the case where reconnect token expired but player is still in lobby
+    // Host and co-host records are never removed here (D-19): they are
+    // reclaimed only through the reconnect token.
     const stalePlayersToRemove = lobby.players.filter(
-      (p) => p.name === playerName && this.disconnectedPlayers.has(p.id)
+      (p) =>
+        p.name === playerName &&
+        this.disconnectedPlayers.has(p.id) &&
+        p.id !== lobby.hostId &&
+        !(lobby.coHostIds ?? []).includes(p.id)
     );
+    const roleHolderSameName = lobby.players.some(
+      (p) =>
+        p.name === playerName &&
+        this.disconnectedPlayers.has(p.id) &&
+        (p.id === lobby.hostId || (lobby.coHostIds ?? []).includes(p.id))
+    );
+    if (roleHolderSameName) {
+      gameLogger.warn(
+        { lobbyId, playerName, reason: 'same_name_without_token' },
+        'join_lobby name already in use; created new player'
+      );
+    }
 
     // Preserve avatar and team from stale player if exists
     let preservedAvatar: AvatarClass | undefined;
@@ -312,15 +338,16 @@ export class SessionManager {
 
     // Check if there's an active host (not disconnected)
     const currentHost = updatedLobby.players.find(p => p.id === updatedLobby.hostId);
-    const hostIsDisconnected = currentHost ? this.disconnectedPlayers.has(currentHost.id) : false;
-    const noActiveHost = !currentHost || hostIsDisconnected;
+    // A host in the grace window keeps the role (D-19).
+    const noActiveHost = !currentHost;
+    const displayName = this.uniqueDisplayName(updatedLobby, playerName);
 
     // Create new player - make them host if no active host exists
     // Use preserved avatar/team from stale player if available
     const playerId = generateSecureId();
     const player: Player = {
       id: playerId,
-      name: playerName,
+      name: displayName,
       avatar: preservedAvatar || 'warrior',
       avatarClass: preservedAvatar || 'warrior',
       team: preservedTeam || 'developers',
@@ -334,11 +361,8 @@ export class SessionManager {
       hasSelectedAvatar: preservedAvatar !== undefined,
     };
 
-    // If becoming host, update lobby.hostId and demote old host
+    // Only reachable when no host record exists at all (D-19)
     if (noActiveHost) {
-      if (currentHost) {
-        currentHost.isHost = false;
-      }
       updatedLobby.hostId = playerId;
     }
 
@@ -371,12 +395,24 @@ export class SessionManager {
     this.eventBus.emit('session:player_joined', {
       lobbyId,
       playerId,
-      playerName,
+      playerName: displayName,
       team: player.team,
       avatar: player.avatar,
     });
 
     return { lobby: updatedLobby, player };
+  }
+
+  /** name, else 'name (2)', 'name (3)'...; base truncated to fit the 50-char limit. */
+  private uniqueDisplayName(lobby: Lobby, name: string): string {
+    const MAX = 50;
+    const taken = new Set(lobby.players.map((p) => p.name));
+    if (!taken.has(name)) return name;
+    for (let n = 2; ; n++) {
+      const suffix = ` (${n})`;
+      const candidate = name.slice(0, MAX - suffix.length) + suffix;
+      if (!taken.has(candidate)) return candidate;
+    }
   }
 
   /**

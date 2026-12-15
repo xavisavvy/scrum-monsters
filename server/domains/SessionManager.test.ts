@@ -144,7 +144,7 @@ describe('SessionManager - Lobby Lifecycle', () => {
       const lobby = sessionManager.createLobby('A', 'Test Lobby');
       const originalHostId = lobby.players[0].id;
 
-      const result = sessionManager.joinLobby(lobby.id, 'A');
+      const result = sessionManager.joinLobby(lobby.id, 'A', originalHostId);
 
       expect(result.player.id).toBe(originalHostId);
       expect(result.lobby.players).toHaveLength(1);
