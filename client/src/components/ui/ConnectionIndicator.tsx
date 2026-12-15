@@ -51,9 +51,13 @@ export function ConnectionIndicator() {
   return (
     <div
       className="fixed right-4 z-40"
-      // Sits above an end screen's sticky action bar when one is up (the
-      // shell publishes its height); otherwise 1rem from the bottom.
-      style={{ bottom: 'calc(1rem + var(--end-screen-bar-h, 0px))' }}
+      // On an end screen the shell publishes its action bar's height: the pill
+      // is centred in the bar, in room the bar keeps free for it. Elsewhere it
+      // sits 1rem from the bottom (2rem / 2, no shift).
+      style={{
+        bottom: 'calc(var(--end-screen-bar-h, 2rem) / 2)',
+        transform: 'translateY(var(--end-screen-pill-shift, 0px))',
+      }}
     >
       <div
         className={`

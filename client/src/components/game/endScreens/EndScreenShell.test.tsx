@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useReducedMotion } from 'framer-motion';
-import { EndScreenShell, getEndScreenFade, END_SCREEN_BAR_VAR } from './EndScreenShell';
+import { EndScreenShell, getEndScreenFade, END_SCREEN_BAR_VAR, END_SCREEN_PILL_SHIFT_VAR } from './EndScreenShell';
 
 vi.mock('@/components/ui/MusicControls', () => ({
   MusicControls: () => <div data-testid="music-controls" />,
@@ -81,8 +81,21 @@ describe('EndScreenShell', () => {
     const root = document.documentElement;
     const { unmount } = renderShell();
     expect(root.style.getPropertyValue(END_SCREEN_BAR_VAR)).toMatch(/^\d+px$/);
+    expect(root.style.getPropertyValue(END_SCREEN_PILL_SHIFT_VAR)).toBe('50%');
     unmount();
     expect(root.style.getPropertyValue(END_SCREEN_BAR_VAR)).toBe('');
+    expect(root.style.getPropertyValue(END_SCREEN_PILL_SHIFT_VAR)).toBe('');
+  });
+
+  it('reserves room for the connection pill on both sides of the action bar', () => {
+    renderShell();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    expect(nav.className).toContain('[--pill-room:56px]');
+    expect(nav.className).toContain('sm:[--pill-room:136px]');
+    // happy-dom drops max()/var() padding values, so pin them in the source.
+    const src = readFileSync(resolve(__dirname, 'EndScreenShell.tsx'), 'utf8');
+    expect(src).toContain("paddingLeft: 'max(16px, env(safe-area-inset-left), var(--pill-room))'");
+    expect(src).toContain("paddingRight: 'max(16px, env(safe-area-inset-right), var(--pill-room))'");
   });
 
   it('renders music controls and the cinematic background', () => {
