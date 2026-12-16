@@ -258,22 +258,30 @@ export class SessionManager {
       throw new LobbyNotFoundError(lobbyId);
     }
 
-    // Phase 41 defense: a connected player with this exact name already in the
-    // lobby means a duplicate join_lobby (e.g. GamePage auto-join racing a
-    // just-created lobby). Return the existing record instead of minting a
-    // phantom player.
-    // D-19: only the socket that already owns the record gets it back.
+    // Phase 41 defense: a duplicate join_lobby from a socket that already owns
+    // a connected record here (e.g. GamePage auto-join racing a just-created
+    // lobby) gets that record back instead of minting a phantom player.
+    // Matched by identity first (Review WR-02): a joiner whose name collided
+    // is stored as "Name (2)", so a name match would miss its own record.
+    if (requestingPlayerId) {
+      const own = lobby.players.find(
+        (p) => p.id === requestingPlayerId && !this.disconnectedPlayers.has(p.id)
+      );
+      if (own) {
+        gameLogger.info(
+          { lobbyId, playerName, playerId: own.id },
+          'join_lobby called for already-present connected player; returning existing'
+        );
+        return { lobby, player: own };
+      }
+    }
+
+    // D-19: a connected same-name record belongs to someone else (the owning
+    // socket was matched above), so the joiner gets a suffixed name.
     const existingConnected = lobby.players.find(
       (p) => p.name === playerName && !this.disconnectedPlayers.has(p.id)
     );
     if (existingConnected) {
-      if (requestingPlayerId && requestingPlayerId === existingConnected.id) {
-        gameLogger.info(
-          { lobbyId, playerName, playerId: existingConnected.id },
-          'join_lobby called for already-present connected player; returning existing'
-        );
-        return { lobby, player: existingConnected };
-      }
       gameLogger.warn(
         { lobbyId, playerName, reason: 'same_name_without_token' },
         'join_lobby name already in use; created new player'

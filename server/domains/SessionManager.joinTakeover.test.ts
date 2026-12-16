@@ -32,6 +32,16 @@ describe('SessionManager.joinLobby - same-name takeover (D-19)', () => {
     expect(lobby.hostId).toBe(hostId);
   });
 
+  // Review WR-02: the owning socket's retry is matched by id, not by name.
+  it('returns a suffixed joiner its own record on a duplicate join (no phantom)', () => {
+    const lobby = sm.createLobby('A', 'L');
+    const second = sm.joinLobby(lobby.id, 'A').player;
+    expect(second.name).toBe('A (2)');
+    const retry = sm.joinLobby(lobby.id, 'A', second.id);
+    expect(retry.player.id).toBe(second.id);
+    expect(lobby.players).toHaveLength(2);
+  });
+
   it('truncates the base so the suffix fits the 50-char limit', () => {
     const long = 'x'.repeat(50);
     const lobby = sm.createLobby(long, 'L');
