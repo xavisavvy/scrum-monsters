@@ -227,6 +227,8 @@ channels:
         $ref: '#/components/messages/estimationTimerUpdated'
       estimationDiscussionEnded:
         $ref: '#/components/messages/estimationDiscussionEnded'
+      estimationDiscussionStatus:
+        $ref: '#/components/messages/estimationDiscussionStatus'
       # Combat Fine-grained Events
       combatBossDamaged:
         $ref: '#/components/messages/combatBossDamaged'
@@ -651,7 +653,7 @@ components:
     finalizeEstimate:
       name: finalize_estimate
       title: Finalize Estimate
-      summary: Finalizes the estimation value
+      summary: Host closes a discussion with per-team picks, or one ticket value when no team voted
       contentType: application/json
       payload:
         $ref: '#/components/schemas/FinalizeEstimatePayload'
@@ -1043,6 +1045,14 @@ components:
       payload:
         $ref: '#/components/schemas/EstimationDiscussionEndedPayload'
 
+    estimationDiscussionStatus:
+      name: estimation:discussion_status
+      title: Estimation Discussion Status
+      summary: Per-team agreement computed from the reveal roster; discussion phase only
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/EstimationDiscussionStatusPayload'
+
     # Combat Fine-grained Events
     combatBossDamaged:
       name: combat:boss_damaged
@@ -1432,15 +1442,23 @@ components:
               properties:
                 participated:
                   type: boolean
+                present:
+                  type: boolean
+                  description: "false when the team had no members at reveal (Phase 63 D-15)"
                 consensusScore:
                   type: number
+                  description: Optional; absent when the team did not participate
             qa:
               type: object
               properties:
                 participated:
                   type: boolean
+                present:
+                  type: boolean
+                  description: "false when the team had no members at reveal (Phase 63 D-15)"
                 consensusScore:
                   type: number
+                  description: Optional; absent when the team did not participate
 
     Boss:
       type: object
@@ -1669,6 +1687,8 @@ components:
           $ref: '#/components/schemas/TimerState'
         consensusCountdown:
           $ref: '#/components/schemas/ConsensusCountdown'
+        discussionStatus:
+          $ref: '#/components/schemas/DiscussionStatus'
         votingStartedAt:
           type: number
         battleModifier:
@@ -2116,11 +2136,17 @@ components:
 
     FinalizeEstimatePayload:
       type: object
-      required:
-        - estimate
+      additionalProperties: false
       properties:
-        estimate:
+        developers:
           type: number
+          description: "Host pick for a split or all-'?' Developers team (Phase 63 D-07..D-09)"
+        qa:
+          type: number
+          description: "Host pick for a split or all-'?' QA team (Phase 63 D-07..D-09)"
+        storyPoints:
+          type: number
+          description: "D-16: the single ticket value the host picks when no team took part; refused when any team voted"
 
     # =============================================
     # PAYLOAD SCHEMAS - SERVER TO CLIENT
@@ -2696,6 +2722,63 @@ components:
           type: string
         finalEstimate:
           type: number
+        seq:
+          type: number
+        timestamp:
+          type: number
+
+    TeamAgreement:
+      type: object
+      description: Agreement state of one team, computed from the reveal roster (Phase 63)
+      required:
+        - status
+        - votedValues
+      properties:
+        status:
+          type: string
+          enum: [agreed, split, unsure, skipped, absent]
+        value:
+          type: number
+        votedValues:
+          type: array
+          items:
+            type: number
+
+    TeamStatuses:
+      type: object
+      required:
+        - developers
+        - qa
+      properties:
+        developers:
+          $ref: '#/components/schemas/TeamAgreement'
+        qa:
+          $ref: '#/components/schemas/TeamAgreement'
+
+    DiscussionStatus:
+      type: object
+      description: Per-team agreement for the ticket under discussion
+      required:
+        - ticketId
+        - teamStatuses
+      properties:
+        ticketId:
+          type: string
+        teamStatuses:
+          $ref: '#/components/schemas/TeamStatuses'
+
+    EstimationDiscussionStatusPayload:
+      type: object
+      required:
+        - ticketId
+        - teamStatuses
+        - seq
+        - timestamp
+      properties:
+        ticketId:
+          type: string
+        teamStatuses:
+          $ref: '#/components/schemas/TeamStatuses'
         seq:
           type: number
         timestamp:

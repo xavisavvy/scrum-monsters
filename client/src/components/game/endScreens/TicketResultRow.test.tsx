@@ -75,6 +75,18 @@ describe('TicketResultRow', () => {
     expect(sumText()).toBe('Dev 5 + QA N/A = 5 Story Points');
   });
 
+  it('detail: D-16 nobody took part, host picked one value', () => {
+    const t = make({
+      storyPoints: 5,
+      teamBreakdown: {
+        developers: { participated: false, present: true },
+        qa: { participated: false, present: true },
+      },
+    });
+    render(<TicketResultRow ticket={t} variant="detail" />);
+    expect(sumText()).toBe('Dev N/A + QA N/A = 5 Story Points');
+  });
+
   it('compact: absent team has no chip but the total and other chip remain', () => {
     const t = make({
       storyPoints: 5,

@@ -36,6 +36,12 @@ describe('formatTicketResult', () => {
       'PROJ-1 - Developers voted 5 QA voted N/A, with a combined sprint value of 5'
     );
   });
+
+  it('D-16: nobody took part, host picked one value', () => {
+    expect(formatTicketResult(ticket({ devP: false, qaP: false, storyPoints: 5 }))).toContain(
+      'Developers voted N/A QA voted N/A, with a combined sprint value of 5'
+    );
+  });
 });
 
 describe('formatAllResults', () => {
