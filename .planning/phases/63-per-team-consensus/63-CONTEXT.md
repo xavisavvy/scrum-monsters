@@ -38,6 +38,9 @@ Not in scope: new estimation modes, new settings, Simple-mode screens (Phase 57 
 - **D-14: Discussion shows each team's agreement status.** Each team block gets a small badge, "Agreed: 3" or "Split", so everyone can see which team still needs to settle.
 - **D-15: One-team lobby hides the missing team's block** on the result screens (TicketResultRow, victory list and totals), instead of showing an N/A column.
 
+### Gap closure (added 2026-12-16 after verification)
+- **D-16: When no team is taking part at finalize, the host picks one value for the ticket.** This is the all-skipped case, where voters left or became spectators after the reveal. The host picks one deck value. It is recorded as the ticket's `storyPoints`, and every team shows N/A with `participated: false`. Each skipped team still adds 0 of its own (D-12). This replaces the earlier per-team deck pick for skipped teams (review WR-04), which invented a value for each team.
+
 ### Claude's Discretion
 - Exact badge styling, copy for the finalize rows, and where the summed line sits, within the Phase 55 UI-SPEC conventions.
 - Whether `hostFinalize` gets a new name or signature, and how `closeTicket` receives per-team picks.
