@@ -395,18 +395,21 @@ const label = ready ? `Finalize ticket: ${vals.join(' + ')}${vals.length > 1 ? `
 | A3 | `present` should be derived from the reveal roster, not live `lobby.teams` | Pattern 3 | Low; a post-reveal joiner on an empty team could otherwise show a stray N/A block |
 | A4 | Team stats `totalStoryPoints` for both teams gets the full summed value (literal D-02) | Pitfall 1 | Low; code is unreachable in live play today. User may prefer per-team values (see Open Question 2) |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Zero participating teams (nobody voted at all, or only spectators present) in discussion.**
    - What we know: reveal needs at least one vote (`forceReveal` `no_votes`, timeout re-arm), so a normal reveal always has one participating team. Today a spectator host can finalize any deck value when nobody voted a number (ESTM-05).
    - What's unclear: the state where no team is participating (e.g. the only voters left or moved to spectators) and what finalize should do.
    - Recommendation: if no team is participating but at least one team is `skipped`, treat all skipped teams as needing a deck pick so the lobby can never deadlock; if none is present at all, refuse with the deck message and leave the lobby in discussion (it cannot occur from a normal reveal). Needs a unit test either way.
+   - RESOLVED: 63-01 (`getPickKind` gives every skipped team pick kind 'deck' when no team participates, unit-tested in `shared/teamConsensus.test.ts`) and 63-03 (`hostFinalize` requires a deck pick per skipped team, and refuses a lobby with nobody on Developers or QA with `no_teams`, leaving it in discussion).
 
 2. **Team stats: each team's `totalStoryPoints` gets the full combined sum (D-02 literal) while accuracy uses own-team values (D-03).**
    - What's unclear: whether the user intended per-team totals to be own-team values.
    - Recommendation: follow D-02 literally (it is locked) and note in the plan that the path is unreachable; do not expand scope.
+   - RESOLVED: 63-02 follows D-02 literally (each team's `totalStoryPoints` adds `completedTickets.at(-1).storyPoints`) and D-03 (accuracy against the team's own `consensusScore`), tested on the static methods only; the plan records that the path is not live until Phase 62.
 
 3. **Badge copy for `unsure` and `skipped` teams** is not in D-14 (only "Agreed: N" and "Split"). Recommendation: "All unsure" and "No votes" (discretion area).
+   - RESOLVED: 63-05 `TeamAgreementBadge` uses "Agreed: N", "Split", "All unsure" (all '?') and "No votes" (skipped), and renders no badge for an absent team.
 
 ## Environment Availability
 

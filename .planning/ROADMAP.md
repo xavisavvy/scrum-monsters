@@ -89,6 +89,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 53: Estimation Extraction & Per-Ticket Timeout** - One server-side estimation owner, timeout on every ticket, dead duplicate paths deleted (completed 2026-12-12)
 - [x] **Phase 54: Ability-Effect Consumers & Fight Simulator** - Crit, dodge, cooldown reduction, attack slow and shield stacking become real, tuned with a seeded simulator
  (completed 2026-12-13)
+
 - [x] **Phase 55: Victory & Phase Screens** - Victory, next-level and game-over become shared standalone screens (completed 2026-12-14)
 - [x] **Phase 55.1: Live Playtest Fixes** (INSERTED) - Fixes from the 2026-12-14 live game: performance on weak machines, WebGL recovery, movement and effects sync, combat balance, volume, host transfer (completed 2026-12-16)
 - [ ] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat
@@ -276,10 +277,12 @@ Plans:
   6. Every `game_error` sent to a client is also logged at warn level with its reason
   7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
   8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
+
 **Plans:** 28/28 plans complete
 **UI hint**: yes
 
 Plans:
+
 - [x] 55.1-01-PLAN.md — Wave 1: quality store, GPU probe, FPS sampler, Auto step-down (D-01..D-05)
 - [x] 55.1-02-PLAN.md — Wave 1: shared canPerform permission helper + client hooks, Lobby.coHostIds (D-16, D-17)
 - [x] 55.1-03-PLAN.md — Wave 1: context-loss telemetry schema, rate-limited route, gpu_class metric (D-07)
@@ -437,7 +440,28 @@ Plans:
   3. A lobby with only one team still works as one shared value, so teams that want one number can use one team
   4. Copy Results text, team stats and the victory totals use the same rule
 
-**Plans**: TBD
+**Plans**: 7 plans in 4 waves
+
+Plans:
+**Wave 1**
+
+- [ ] 63-01-PLAN.md — Wave 1: shared per-team status helper (`shared/teamConsensus.ts`) + `CompletedTicket.present` (D-04, D-12, D-15)
+- [ ] 63-02-PLAN.md — Wave 1: team stats read the closed ticket's summed value and per-team accuracy (D-02, D-03)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 63-03-PLAN.md — Wave 2: EstimationManager per-team agreement, summed close, per-team hostFinalize (D-01, D-04, D-05, D-07..D-09, D-12, D-15)
+- [ ] 63-04-PLAN.md — Wave 2: result screens "Dev 5 + QA 8 = 13", hide absent team, fixtures follow the sum (D-02, D-11..D-13, D-15)
+- [ ] 63-05-PLAN.md — Wave 2: Discussion badge + per-team finalize panel with arithmetic button (D-07..D-10, D-14)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 63-06-PLAN.md — Wave 3: per-team `finalize_estimate` contract, handler refusals, integration suites (D-01, D-06..D-10, D-12)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 63-07-PLAN.md — Wave 4 (after 63-06): Discussion.tsx on the shared rule, gated Advance Now, folded todo closed (D-04, D-05, D-10, D-14)
+
 **UI hint**: yes
 
 ## Progress
@@ -469,7 +493,7 @@ Plans:
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
-| 63. Per-team Consensus | 0/TBD | Not started | - |
+| 63. Per-team Consensus | 0/7 | Planned | - |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
