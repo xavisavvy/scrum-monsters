@@ -13,6 +13,9 @@ export class TeamStatsManager {
   static updateTeamCompetitionStats(lobby: Lobby, performanceData: TeamPerformanceEntry[]): void {
     if (!lobby.teamCompetition) return;
 
+    // D-02 (Phase 63): the closed ticket's summed value; currentTicket has already advanced when discussion_ended fires.
+    const closed = lobby.completedTickets?.at(-1);
+
     // Update each team's stats
     performanceData.forEach(data => {
       const teamStats = data.team === 'spectators' ? null : lobby.teamCompetition[data.team as 'developers' | 'qa'];
@@ -41,10 +44,8 @@ export class TeamStatsManager {
       const newConsensusCount = teamStats.consensusRate * teamStats.ticketsCompleted + (data.consensusAchieved ? 1 : 0);
       teamStats.consensusRate = newConsensusCount / (teamStats.ticketsCompleted + 1);
 
-      // Add story points if current ticket exists
-      if (lobby.currentTicket?.storyPoints) {
-        teamStats.totalStoryPoints += lobby.currentTicket.storyPoints;
-      }
+      // Add the closed ticket's story points
+      if (closed?.storyPoints) teamStats.totalStoryPoints += closed.storyPoints;
 
       // Increment tickets completed
       teamStats.ticketsCompleted++;
