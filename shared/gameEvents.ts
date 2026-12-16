@@ -148,9 +148,19 @@ export interface CompletedTicket {
   description: string;
   storyPoints: number;
   completedAt: string; // ISO 8601 date string for JSON serialization
+  /**
+   * Phase 63 meanings:
+   * - `present` is false when the team had no members on the reveal roster
+   *   (one-team lobby; result screens hide its block, D-15). Undefined on
+   *   tickets closed before Phase 63 (treat as present).
+   * - `participated` means a value was recorded for the team (agreed, or the
+   *   host's pick).
+   * - `consensusScore` is that recorded value (the team's agreed value or the
+   *   host's pick, D-07); undefined only for a skipped or absent team.
+   */
   teamBreakdown: {
-    developers: { participated: boolean; consensusScore?: number };
-    qa: { participated: boolean; consensusScore?: number };
+    developers: { participated: boolean; present?: boolean; consensusScore?: number };
+    qa: { participated: boolean; present?: boolean; consensusScore?: number };
   };
 }
 
