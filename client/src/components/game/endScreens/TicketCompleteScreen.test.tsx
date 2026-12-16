@@ -27,7 +27,7 @@ vi.mock('framer-motion', async (orig) => ({
 const t = (id: string) => ({ id, title: `Title ${id}`, description: `Desc ${id}` });
 const c1 = {
   ...t('t1'),
-  storyPoints: 5,
+  storyPoints: 8,
   teamBreakdown: {
     developers: { participated: true, consensusScore: 5 },
     qa: { participated: true, consensusScore: 3 },

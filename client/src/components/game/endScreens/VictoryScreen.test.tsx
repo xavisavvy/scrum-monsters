@@ -38,7 +38,7 @@ vi.mock('framer-motion', async (orig) => ({
   },
 }));
 
-const ticket = (i: number, sp: number, dev?: number, qa?: number) => ({
+const ticket = (i: number, sp: number, dev?: number, qa?: number, qaPresent?: boolean) => ({
   id: `t${i}`,
   title: `TICKET-${i}`,
   description: `desc ${i}`,
@@ -46,11 +46,12 @@ const ticket = (i: number, sp: number, dev?: number, qa?: number) => ({
   completedAt: '2026-01-01T00:00:00Z',
   teamBreakdown: {
     developers: { participated: dev !== undefined, consensusScore: dev },
-    qa: { participated: qa !== undefined, consensusScore: qa },
+    qa: { participated: qa !== undefined, consensusScore: qa, ...(qaPresent === undefined ? {} : { present: qaPresent }) },
   },
 });
 
-const three = [ticket(1, 5, 5, 3), ticket(2, 3, 3), ticket(3, 8, 8)];
+// Phase 63 D-01: storyPoints is the sum of the team values
+const three = [ticket(1, 8, 5, 3), ticket(2, 3, 3), ticket(3, 8, 8)];
 
 function seed(completed: any[], isHost = true, tickets: any[] = completed, coHost = false) {
   useGameState.setState({
@@ -83,9 +84,32 @@ describe('VictoryScreen content', () => {
     expect(screen.getByTestId('victory-screen')).toBeTruthy();
     expect(screen.getAllByText('Victory!').length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { level: 2, name: 'All Objectives Complete!' })).toBeTruthy();
-    expect(screen.getByText('Total Objectives: 3 • Total Story Points: 16')).toBeTruthy();
+    expect(screen.getByText('Total Objectives: 3 • Total Story Points: 19')).toBeTruthy();
     expect(screen.getByText('16', { selector: '.text-blue-300' })).toBeTruthy();
     expect(screen.getByText('3', { selector: '.text-green-300' })).toBeTruthy();
+  });
+
+  it('hides the QA tile when QA was absent on every ticket (D-15)', () => {
+    seed([ticket(1, 5, 5, undefined, false), ticket(2, 3, 3, undefined, false)]);
+    const { container } = renderScreen();
+    expect(screen.getByText('👨‍💻 Developers')).toBeTruthy();
+    expect(screen.queryByText('🧪 QA Engineers')).toBeNull();
+    expect(container.querySelector('.grid-cols-1')).toBeTruthy();
+    expect(container.querySelector('.grid-cols-2')).toBeNull();
+  });
+
+  it('shows both tiles when QA is present on any ticket', () => {
+    seed([ticket(1, 5, 5, undefined, false), ticket(2, 8, 5, 3, true)]);
+    const { container } = renderScreen();
+    expect(screen.getByText('🧪 QA Engineers')).toBeTruthy();
+    expect(container.querySelector('.grid-cols-2')).toBeTruthy();
+  });
+
+  it('shows both tiles with no completed tickets', () => {
+    seed([]);
+    renderScreen();
+    expect(screen.getByText('👨‍💻 Developers')).toBeTruthy();
+    expect(screen.getByText('🧪 QA Engineers')).toBeTruthy();
   });
 
   it('orders headline, totals, report, then the toggle', () => {
@@ -187,7 +211,7 @@ describe('VictoryScreen actions', () => {
       fireEvent.click(screen.getByRole('button', { name: /Copy All Results/ }));
     });
     expect(writeText).toHaveBeenCalledWith(formatAllResults(three));
-    expect(writeText.mock.calls[0][0].endsWith('\n\nTotal Story Points: 16')).toBe(true);
+    expect(writeText.mock.calls[0][0].endsWith('\n\nTotal Story Points: 19')).toBe(true);
     expect(screen.getByText('✅ Copied!')).toBeTruthy();
   });
 

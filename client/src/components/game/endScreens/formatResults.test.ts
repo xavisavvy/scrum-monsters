@@ -14,7 +14,7 @@ function ticket(over: Partial<CompletedTicket> & { dev?: number; qa?: number; de
     id: 't',
     title: 'PROJ-1',
     description: 'd',
-    storyPoints: 5,
+    storyPoints: devP && qaP ? dev + qa : devP ? dev : qa,
     completedAt: '2026-01-01',
     teamBreakdown: {
       developers: { participated: devP, consensusScore: devP ? dev : undefined },
@@ -27,7 +27,7 @@ function ticket(over: Partial<CompletedTicket> & { dev?: number; qa?: number; de
 describe('formatTicketResult', () => {
   it('matches the D-08 text exactly', () => {
     expect(formatTicketResult(ticket())).toBe(
-      'PROJ-1 - Developers voted 5 QA voted 3, with a combined sprint value of 5'
+      'PROJ-1 - Developers voted 5 QA voted 3, with a combined sprint value of 8'
     );
   });
 
@@ -40,10 +40,10 @@ describe('formatTicketResult', () => {
 
 describe('formatAllResults', () => {
   it('joins lines and appends the total after a blank line', () => {
-    const a = ticket({ title: 'A-1', storyPoints: 5 });
-    const b = ticket({ title: 'B-2', storyPoints: 8, dev: 8, qa: 8 });
+    const a = ticket({ title: 'A-1' });
+    const b = ticket({ title: 'B-2', dev: 8, qa: 8 });
     expect(formatAllResults([a, b])).toBe(
-      `${formatTicketResult(a)}\n${formatTicketResult(b)}\n\nTotal Story Points: 13`
+      `${formatTicketResult(a)}\n${formatTicketResult(b)}\n\nTotal Story Points: 24`
     );
   });
 });
