@@ -33,4 +33,15 @@ None. Storage is in memory; the lobby disappears when the dev server stops. Noth
 
 ## Outcome
 
-All three live checks in `63-HUMAN-UAT.md` passed. Open items from the walkthrough: the event-counter reset (to fix next, user 2026-12-16: "Proceed, fix after"), and the copy and display points in stops 1, 3, 4 and 5.
+All three live checks in `63-HUMAN-UAT.md` passed. The event-counter reset and the copy and display points from stops 1, 3, 4 and 5 were fixed afterwards (see Follow-up fixes).
+
+## Follow-up fixes (user 2026-12-16: "Fix it plus copy")
+
+- **Event-counter reset: fixed in `ee51866`.** `ClientEventEmitter` no longer resets the lobby sequencer on `combat:cleanup_complete`; only `session:lobby_destroyed` does. Regression test in `ClientEventEmitter.test.ts` (seq stays 1, 2, 3 across a cleanup). The headless repro (host plus 3 bots: battle, abandon, restart) now shows 91 contiguous sequenced events, where it showed 15→1 and 49→1 before.
+- **Copy and display points: fixed in `7d39e23`.**
+  - Stop 1: the Auto Advance setting reads "(5s countdown, after the team attack)" and takes the length from the lobby's countdown setting. Checked in the preview.
+  - Stop 3: the agreement line is in a polite live region (`role="status"`).
+  - Stop 4: with no team taking part, the hint under Advance Now reads "No team is taking part. Finalize the ticket below."; the finalize lead says "No team is taking part in this ticket…" instead of "Nobody voted…"; the Ticket row now just says "Pick one value for the ticket:". The row already had `role="group"` with the label "Ticket value", so the deck buttons needed no change.
+  - Stop 5: battle summary rows hide the "Team Estimates:" label (and the empty block in the detail view) when every team was absent.
+- Not changed: "Consensus Reached! Auto-advancing soon..." still shows no seconds, because the client doesn't receive the countdown's remaining time.
+- Checks: full suite 2318/2318 on both commits (pre-commit hook), `tsc` clean, ESLint 0 errors, `lint:names` clean. Nothing pushed.
