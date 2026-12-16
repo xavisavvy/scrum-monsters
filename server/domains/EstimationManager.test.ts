@@ -1304,14 +1304,54 @@ describe('EstimationManager discussion flow (53-10)', () => {
         .toMatchObject({ reason: 'consensus', finalEstimate: 5 });
     });
 
-    // Open question 1: nobody voted, so skipped teams pick from the deck (no deadlock).
-    it('no votes at all: the host picks deck values for each skipped team', () => {
+    // D-16 replaces the per-team deck fallback (WR-04): one host-picked ticket value.
+    it('no votes at all: the host picks ONE deck value for the ticket (D-16)', () => {
+      const lobby = discussion({ hostId: 'spec' });
+      const { emitSpy, manager } = makeDeps(lobby);
+      expect(manager.hostFinalize('LOBBY1', 'spec', {})).toEqual({ ok: false, reason: 'ticket_pick_required' });
+      expect(manager.hostFinalize('LOBBY1', 'spec', { storyPoints: 7 })).toEqual({ ok: false, reason: 'not_on_deck' });
+      expect(manager.hostFinalize('LOBBY1', 'spec', { developers: 3 })).toEqual({ ok: false, reason: 'team_locked' });
+      expect(lobby.gamePhase).toBe('discussion');
+      expect(manager.hostFinalize('LOBBY1', 'spec', { storyPoints: 5 })).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(5);
+      expect(lobby.completedTickets[0].teamBreakdown).toEqual({
+        developers: { participated: false, present: true, consensusScore: undefined },
+        qa: { participated: false, present: true, consensusScore: undefined },
+      });
+      const ended = emitSpy.mock.calls.filter(c => c[0] === 'estimation:discussion_ended');
+      expect(ended).toHaveLength(1);
+      expect(ended[0][1]).toMatchObject({ reason: 'host_finalized', finalEstimate: 5 });
+    });
+
+    it('D-16: one skipped team + one absent team takes one ticket pick', () => {
+      const lobby = discussion({ hostId: 'spec' });
+      lobby.players = lobby.players.filter(p => p.team !== 'qa');
+      lobby.teams.qa = [];
+      const { manager } = makeDeps(lobby);
+      expect(manager.hostFinalize('LOBBY1', 'spec', { storyPoints: 3 })).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(3);
+      expect(lobby.completedTickets[0].teamBreakdown?.developers).toMatchObject({ participated: false, present: true });
+      expect(lobby.completedTickets[0].teamBreakdown?.qa).toMatchObject({ participated: false, present: false });
+    });
+
+    it('D-16: a ticket pick is refused while any team participates', () => {
+      const lobby = discussion({ dev1: 3, dev2: 3, qa: 5, hostId: 'spec' });
+      lobby.players.find(p => p.id === 'qa')!.currentScore = 5;
+      const { manager } = makeDeps(lobby);
+      const split = discussion({ dev1: 3, dev2: 3, qa: 5, hostId: 'spec' });
+      const h = makeDeps(split);
+      split.players.push({ id: 'qa2', name: 'qa2', team: 'qa', avatar: 'warrior', level: 1, hasSubmittedScore: true, currentScore: 8 } as unknown as Lobby['players'][number]);
+      expect(h.manager.hostFinalize('LOBBY1', 'spec', { qa: 5, storyPoints: 8 })).toEqual({ ok: false, reason: 'ticket_pick_not_allowed' });
+      expect(split.gamePhase).toBe('discussion');
+      expect(manager.hostFinalize('LOBBY1', 'spec', { storyPoints: 8 })).toEqual({ ok: false, reason: 'ticket_pick_not_allowed' });
+    });
+
+    it('D-16: closeTicket and advanceNow refuse an all-skipped ticket without a pick', () => {
       const lobby = discussion({ hostId: 'spec' });
       const { manager } = makeDeps(lobby);
-      expect(manager.hostFinalize('LOBBY1', 'spec', {})).toEqual({ ok: false, reason: 'pick_required' });
-      expect(manager.hostFinalize('LOBBY1', 'spec', { developers: 7, qa: 5 })).toEqual({ ok: false, reason: 'not_on_deck' });
-      expect(manager.hostFinalize('LOBBY1', 'spec', { developers: 3, qa: 5 })).toEqual({ ok: true });
-      expect(lobby.completedTickets[0].storyPoints).toBe(8);
+      expect(manager.closeTicket('LOBBY1')).toBe(false);
+      expect(lobby.completedTickets).toHaveLength(0);
+      expect(manager.advanceNow('LOBBY1')).toBe(false);
     });
 
     it('no_teams when nobody is on Developers or QA, and the phase stays discussion', () => {

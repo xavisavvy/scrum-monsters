@@ -37,8 +37,11 @@ import {
   resolveTeamValues,
   missingPicks,
   sumTeamValues,
+  needsTicketPick,
+  finalizeStoryPoints,
+  isFinalizeReady,
 } from '../../shared/teamConsensus';
-import type { TeamPicks, TeamStatuses } from '../../shared/teamConsensus';
+import type { FinalizePicks, TeamStatuses } from '../../shared/teamConsensus';
 
 /** Why a round was revealed; logged on every reveal (ESTM-06 diagnostics). */
 export type RevealReason =
@@ -111,7 +114,7 @@ export type DiscussionVoteResult =
 
 export type HostFinalizeResult =
   | { ok: true }
-  | { ok: false; reason: 'not_in_discussion' | 'not_host' | 'no_teams' | 'pick_required' | 'team_locked' | 'invalid_estimate' | 'not_on_deck' };
+  | { ok: false; reason: 'not_in_discussion' | 'not_host' | 'no_teams' | 'pick_required' | 'team_locked' | 'invalid_estimate' | 'not_on_deck' | 'ticket_pick_required' | 'ticket_pick_not_allowed' };
 
 export interface TeamScoresResult {
   teamScores: TeamScores;
@@ -252,20 +255,22 @@ export class EstimationManager {
    * `picks`. Refuses (false, no state change) while a team still needs a value.
    * Boss-agnostic: boss changes happen behind deps.battle.onTicketClosed.
    */
-  closeTicket(lobbyId: string, picks?: TeamPicks): boolean {
+  closeTicket(lobbyId: string, picks?: FinalizePicks): boolean {
     const lobby = this.deps.getLobby(lobbyId);
     // Today's early return: a lobby without a boss or ticket never closes.
     if (!lobby || !lobby.boss || !lobby.currentTicket || lobby.gamePhase !== 'discussion') return false;
 
     const { teamStatuses } = computeDiscussionAgreement(lobby, this.rounds.get(lobbyId)?.revealRoster);
 
-    if (missingPicks(teamStatuses, picks).length > 0) {
+    if (!isFinalizeReady(teamStatuses, picks ?? {})) {
       gameLogger.warn({ lobbyId }, 'closeTicket skipped: a team still needs a value');
       return false;
     }
-    const values = resolveTeamValues(teamStatuses, picks);
+    // D-16: when nobody takes part there are no team values; the host's one ticket pick is the total.
+    const ticketPick = needsTicketPick(teamStatuses);
+    const values = ticketPick ? {} : resolveTeamValues(teamStatuses, picks);
     // Never close a ticket without points: CompletedTicket.storyPoints feeds the victory totals.
-    const storyPoints = sumTeamValues(values);
+    const storyPoints = finalizeStoryPoints(teamStatuses, picks ?? {});
     if (storyPoints === undefined) {
       gameLogger.warn({ lobbyId }, 'closeTicket skipped: no agreed or host-picked estimate');
       return false;
@@ -303,7 +308,7 @@ export class EstimationManager {
       lobby.gamePhase = 'victory';
     }
 
-    const hostPicked = CONSENSUS_TEAMS.some(t => {
+    const hostPicked = ticketPick || CONSENSUS_TEAMS.some(t => {
       const kind = getPickKind(teamStatuses, t);
       return (kind === 'voted' || kind === 'deck') && picks?.[t] !== undefined;
     });
@@ -520,7 +525,7 @@ export class EstimationManager {
    * must be one of the numbers it voted (D-08); an all-"?" team picks from the
    * estimation deck (D-09); skipped and absent teams take no pick (D-12/D-15).
    */
-  hostFinalize(lobbyId: string, playerId: string, picks: TeamPicks): HostFinalizeResult {
+  hostFinalize(lobbyId: string, playerId: string, picks: FinalizePicks): HostFinalizeResult {
     const lobby = this.deps.getLobby(lobbyId);
     if (!lobby || lobby.gamePhase !== 'discussion') return { ok: false, reason: 'not_in_discussion' };
     if (!canPerform(lobby, playerId, 'run_round')) return { ok: false, reason: 'not_host' };
@@ -529,6 +534,20 @@ export class EstimationManager {
     if (CONSENSUS_TEAMS.every(t => teamStatuses[t].status === 'absent')) {
       return { ok: false, reason: 'no_teams' };
     }
+
+    if (needsTicketPick(teamStatuses)) {
+      // D-16: nobody is taking part; the host picks one value for the whole ticket.
+      if (picks?.developers !== undefined || picks?.qa !== undefined) return { ok: false, reason: 'team_locked' };
+      const ticketPick = picks?.storyPoints;
+      if (ticketPick === undefined) return { ok: false, reason: 'ticket_pick_required' };
+      if (typeof ticketPick !== 'number' || !isValidEstimationScore(ticketPick, lobby.estimationSettings)) {
+        return { ok: false, reason: 'not_on_deck' };
+      }
+      this.clearCountdown(lobbyId);
+      if (!this.closeTicket(lobbyId, { storyPoints: ticketPick })) return { ok: false, reason: 'not_in_discussion' };
+      return { ok: true };
+    }
+    if (picks?.storyPoints !== undefined) return { ok: false, reason: 'ticket_pick_not_allowed' };
 
     for (const team of CONSENSUS_TEAMS) {
       const pick = picks?.[team];
@@ -551,7 +570,7 @@ export class EstimationManager {
     }
 
     this.clearCountdown(lobbyId);
-    if (!this.closeTicket(lobbyId, picks)) return { ok: false, reason: 'not_in_discussion' };
+    if (!this.closeTicket(lobbyId, { developers: picks?.developers, qa: picks?.qa })) return { ok: false, reason: 'not_in_discussion' };
     return { ok: true };
   }
 

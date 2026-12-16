@@ -376,12 +376,15 @@ const FINALIZE_REJECTIONS = {
   team_locked: 'That team has already agreed or did not vote, so its value cannot be picked.',
   invalid_estimate: 'Pick one of the values that team voted for.',
   not_on_deck: 'Pick a value from the estimation deck.',
+  ticket_pick_required: 'Nobody on any team voted. Pick one value for the ticket.',
+  ticket_pick_not_allowed: 'A team voted on this ticket, so pick a value for each team that has not agreed instead.',
 } as const;
 
 /**
  * finalize_estimate (Phase 63 D-07..D-10): the host closes a discussion by
  * picking a value per team that is split (one of that team's votes) or all '?'
- * (a deck value). Agreed teams keep their value. Goes through
+ * (a deck value). Agreed teams keep their value. D-16: when nobody took part
+ * the host sends one `storyPoints` deck value instead. Goes through
  * EstimationManager, which owns the live discussion and re-validates the picks.
  */
 export function handleFinalizeEstimate(
@@ -397,8 +400,8 @@ export function handleFinalizeEstimate(
   }
 
   try {
-    // Copy only the two known keys; identity comes from socket.data, never the payload.
-    const picks = { developers: data.developers, qa: data.qa };
+    // D-16: copy only the three known keys; identity comes from socket.data, never the payload.
+    const picks = { developers: data.developers, qa: data.qa, storyPoints: data.storyPoints };
     const result = deps.estimationManager.hostFinalize(lobbyId, playerId, picks);
     if (!result.ok) {
       emitGameError(socket, FINALIZE_REJECTIONS[result.reason], { event: 'finalize_estimate', reason: 'rejected' });

@@ -93,7 +93,7 @@ function timeOutIntoDiscussion(opts: LobbyOpts = {}): Lobby {
   return lobby;
 }
 
-function finalize(playerId: string, picks: { developers?: number; qa?: number } = {}) {
+function finalize(playerId: string, picks: { developers?: number; qa?: number; storyPoints?: number } = {}) {
   const { socket, emitted } = makeMockSocket();
   socket.data.playerId = playerId;
   socket.data.lobbyId = lobbyId;
@@ -348,6 +348,44 @@ describe('host finalize when nobody gave a number', () => {
     expect(finalize(HOST, { developers: 5 }).filter(e => e.event === 'game_error')).toEqual([]);
     expect(lobby.gamePhase).toBe('next_level');
     expect(lobby.completedTickets[0]).toMatchObject({ storyPoints: 8 });
+  });
+});
+
+/**
+ * D-16 (WR-04): when no team took part, the host picks ONE deck value for the
+ * ticket and every team shows N/A, instead of inventing a value per team.
+ */
+describe('D-16: one ticket value when nobody took part', () => {
+  function nobodyVoted(): Lobby {
+    const lobby = timeOutIntoDiscussion(); // Developers never voted; host voted 3 on QA
+    const host = lobby.players.find(p => p.id === HOST)!;
+    delete host.currentScore; // QA has a member but no vote: both present teams are skipped
+    return lobby;
+  }
+
+  it('closes with the one ticket pick and no team participating', () => {
+    const lobby = nobodyVoted();
+
+    const emitted = finalize(HOST, { storyPoints: 5 });
+
+    expect(emitted.filter(e => e.event === 'game_error')).toEqual([]);
+    expect(lobby.gamePhase).toBe('next_level');
+    expect(lobby.completedTickets[0]).toMatchObject({ id: 't1', storyPoints: 5 });
+    expect(lobby.completedTickets[0].teamBreakdown.developers).toMatchObject({ participated: false, present: true });
+    expect(lobby.completedTickets[0].teamBreakdown.qa).toMatchObject({ participated: false, present: true });
+    expect(lobby.completedTickets[0].teamBreakdown.developers.consensusScore).toBeUndefined();
+  });
+
+  it('refuses an empty finalize with a clear message', () => {
+    const lobby = nobodyVoted();
+    expect(finalize(HOST)).toEqual([{ event: 'game_error', data: { message: 'Nobody on any team voted. Pick one value for the ticket.' } }]);
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+
+  it('refuses a ticket value once a team voted', () => {
+    const lobby = timeOutIntoDiscussion(); // host voted 3 on QA, Developers skipped
+    expect(finalize(HOST, { storyPoints: 5 })).toEqual([{ event: 'game_error', data: { message: 'A team voted on this ticket, so pick a value for each team that has not agreed instead.' } }]);
+    expect(lobby.gamePhase).toBe('discussion');
   });
 });
 
