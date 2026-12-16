@@ -360,7 +360,7 @@ export interface ClientToServerEvents {
   // Minion interaction
   attack_minion: (data: { minionPlayerId: string }) => void;
   // Discussion finalization
-  finalize_estimate: (data: { estimate: number }) => void;
+  finalize_estimate: (data: { developers?: number; qa?: number }) => void;
   // Lobby magic/charge events
   player_charge: (data: { isCharging: boolean; chargePower?: number }) => void;
   // Battle events

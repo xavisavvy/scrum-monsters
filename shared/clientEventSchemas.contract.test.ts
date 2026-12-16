@@ -38,6 +38,7 @@ describe('ClientEventSchemas contract (M-2)', () => {
       ['submit_score', { score: '?' }],
       ['lobby_player_pos', { x: 12.5, y: 80, direction: 'left' }],
       ['lobby_player_pos', { x: 12.5, y: 80 }], // direction optional
+      ['finalize_estimate', { qa: 5 }], // Phase 63 D-10: per-team picks
     ];
     for (const [event, payload] of valid) {
       const r = validatePayload(ClientEventSchemas[event] as never, payload);
@@ -54,6 +55,7 @@ describe('ClientEventSchemas contract (M-2)', () => {
       ['change_own_team', {}],                                     // missing team
       ['submit_score', { score: {} }],                             // wrong type
       ['lobby_player_pos', { x: 'nope', y: 80 }],                  // wrong type
+      ['finalize_estimate', { estimate: 5 }],                      // Phase 63 D-10: old shape
     ];
     for (const [event, payload] of invalid) {
       const r = validatePayload(ClientEventSchemas[event] as never, payload);

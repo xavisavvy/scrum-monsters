@@ -445,11 +445,14 @@ export const AttackMinionPayloadSchema = z.object({
 });
 
 /**
- * Finalize estimate event payload
+ * Finalize estimate event payload.
+ * Phase 63 D-10: per-team values; only teams that are split or all '?' carry a pick.
+ * Strict so the pre-Phase-63 { estimate } shape and forged keys are rejected.
  */
 export const FinalizeEstimatePayloadSchema = z.object({
-  estimate: z.number(),
-});
+  developers: z.number().optional(),
+  qa: z.number().optional(),
+}).strict();
 
 // ============================================
 // Phase 45-05B L2/L8: Coverage gaps filled

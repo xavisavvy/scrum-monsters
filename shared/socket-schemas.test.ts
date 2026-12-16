@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { TargetPlayerPayloadSchema, ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema } from './socket-schemas';
+import { FinalizeEstimatePayloadSchema, TargetPlayerPayloadSchema, ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema } from './socket-schemas';
 import { isSafeJiraBaseUrl } from './jiraUrl';
 
 describe('ClientEventSchemas', () => {
@@ -113,5 +113,26 @@ describe('TargetPlayerPayloadSchema (55.1-22)', () => {
     for (const e of ['transfer_host', 'add_co_host', 'remove_co_host'] as const) {
       expect(ClientEventSchemas[e]).toBe(TargetPlayerPayloadSchema);
     }
+  });
+});
+
+describe('FinalizeEstimatePayloadSchema (Phase 63 D-10)', () => {
+  it('is the registered finalize_estimate schema', () => {
+    expect(ClientEventSchemas.finalize_estimate).toBe(FinalizeEstimatePayloadSchema);
+  });
+
+  it.each([{}, { developers: 5 }, { qa: 8 }, { developers: 3, qa: 5 }])('accepts %j', p => {
+    expect(FinalizeEstimatePayloadSchema.safeParse(p).success).toBe(true);
+  });
+
+  it.each([
+    { estimate: 5 },
+    { developers: '5' },
+    { qa: Number.NaN },
+    { developers: Number.POSITIVE_INFINITY },
+    { qa: 5, playerId: 'host' },
+    null,
+  ])('rejects %j', p => {
+    expect(FinalizeEstimatePayloadSchema.safeParse(p).success).toBe(false);
   });
 });
