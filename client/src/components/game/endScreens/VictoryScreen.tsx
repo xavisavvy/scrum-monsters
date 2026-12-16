@@ -38,6 +38,11 @@ export function VictoryScreen(props: EndScreenSlotProps) {
   if (!currentLobby) return null;
 
   const completed = asTicketList(currentLobby.completedTickets);
+  // D-15: hide a team's tile when it was absent from every ticket (undefined counts as present).
+  const showTeam = (team: 'developers' | 'qa') =>
+    completed.length === 0 || completed.some((t) => t.teamBreakdown?.[team]?.present !== false);
+  const showDev = showTeam('developers');
+  const showQa = showTeam('qa');
   const total = sumStoryPoints(completed);
   const devTotal = sumTeamStoryPoints(completed, 'developers');
   const qaTotal = sumTeamStoryPoints(completed, 'qa');
@@ -79,17 +84,20 @@ export function VictoryScreen(props: EndScreenSlotProps) {
           <p className="text-xs text-gray-400">
             Total Objectives: {currentLobby.tickets.length} • Total Story Points: {total}
           </p>
-          <div className="grid grid-cols-2 gap-4">
+          <div className={`grid ${showDev && showQa ? 'grid-cols-2' : 'grid-cols-1'} gap-4`}>
+            {showDev && (
             <div className="bg-blue-900/30 rounded-lg border border-blue-500/30 p-3">
               <div className="text-xs font-bold text-blue-400">👨‍💻 Developers</div>
               <div className="text-2xl font-bold text-blue-300">{devTotal}</div>
               <div className="text-xs text-gray-400">Story Points</div>
-            </div>
+            </div>)}
+            {showQa && (
             <div className="bg-green-900/30 rounded-lg border border-green-500/30 p-3">
               <div className="text-xs font-bold text-green-400">🧪 QA Engineers</div>
               <div className="text-2xl font-bold text-green-300">{qaTotal}</div>
               <div className="text-xs text-gray-400">Story Points</div>
             </div>
+            )}
           </div>
         </div>
       </RetroCard>
