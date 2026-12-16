@@ -356,6 +356,20 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
   };
   bus.on('estimation:discussion_ended', onDiscussionEndedItems);
 
+  // 10. Keep lobby.boss.currentHealth (the copy system:full_state sends on a
+  // reload or rejoin) in step with the combat boss, which owns HP. Only the
+  // basic-attack path in gameState wrote it before, so ability hits, the
+  // consensus team attack and minion heals left a rejoining player with a
+  // stale bar (walkthrough Stop 4: 1968 shown after reload, 1593 live).
+  const syncBossHpProjection = (payload: { lobbyId: string }) => {
+    const lobby = ctx.sessionManager.getLobby(payload.lobbyId);
+    const combatBoss = ctx.combatManager.getCombatState(payload.lobbyId)?.boss;
+    if (!lobby?.boss || lobby.boss.defeated || !combatBoss) return;
+    lobby.boss.currentHealth = combatBoss.hp;
+  };
+  const bossHpEvents = ['combat:boss_damaged', 'combat:boss_healed', 'combat:team_attack', 'combat:minion_heal_boss'] as const;
+  for (const ev of bossHpEvents) bus.on(ev, syncBossHpProjection);
+
   // 7-9. Item effects, damage-boost bonus and ability effects live in combatEffects.ts (D-16)
   const combatEffects = wireCombatEffects({ eventBus: bus, combatManager: ctx.combatManager, effectStore: ctx.effectStore });
 
@@ -372,6 +386,7 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
       bus.off('session:team_changed', onTeamChangedEstimation);
       bus.off('session:player_disconnected', onPlayerDisconnectedEstimation);
       bus.off('estimation:discussion_ended', onDiscussionEndedItems);
+      for (const ev of bossHpEvents) bus.off(ev, syncBossHpProjection);
       combatEffects.dispose();
     },
   };

@@ -83,8 +83,12 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
     // The remaining 4 events have 1 listener each
     expect(testBus.listenerCount('estimation:discussion_ended')).toBe(1);
     expect(testBus.listenerCount('item:effect_applied')).toBe(1);
-    expect(testBus.listenerCount('combat:boss_damaged')).toBe(1);
+    // damage-boost bonus + boss HP projection sync
+    expect(testBus.listenerCount('combat:boss_damaged')).toBe(2);
     expect(testBus.listenerCount('ability:effect_applied')).toBe(1);
+    expect(testBus.listenerCount('combat:team_attack')).toBe(1);
+    expect(testBus.listenerCount('combat:boss_healed')).toBe(1);
+    expect(testBus.listenerCount('combat:minion_heal_boss')).toBe(1);
   });
 
   it('dispose() removes all registered listeners (listener count returns to 0)', () => {
@@ -110,6 +114,36 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
     expect(testBus.listenerCount('session:team_changed')).toBe(0);
     expect(testBus.listenerCount('session:player_disconnected')).toBe(0);
     expect(testBus.listenerCount('session:phase_changed')).toBe(0);
+    expect(testBus.listenerCount('combat:team_attack')).toBe(0);
+    expect(testBus.listenerCount('combat:boss_healed')).toBe(0);
+    expect(testBus.listenerCount('combat:minion_heal_boss')).toBe(0);
+  });
+
+  it('keeps lobby.boss.currentHealth in step with the combat boss after a team attack, heal or hit', () => {
+    testBus = new ScopedEventBus();
+    const deps = makeMockDeps(testBus);
+    const lobby = { boss: { currentHealth: 1968, maxHealth: 5551, defeated: false } };
+    const combatBoss = { hp: 1593 };
+    (deps.sessionManager.getLobby as ReturnType<typeof vi.fn>).mockImplementation(() => lobby);
+    (deps.combatManager.getCombatState as ReturnType<typeof vi.fn>).mockImplementation(() => ({ boss: combatBoss }));
+    dispose = wireDomains(deps).dispose;
+
+    testBus.emit('combat:team_attack', { lobbyId: 'L', damage: 375, multiplier: 1, targetBossId: 'b', newBossHp: 1593 });
+    expect(lobby.boss.currentHealth).toBe(1593);
+
+    combatBoss.hp = 1600;
+    testBus.emit('combat:boss_healed', { lobbyId: 'L', healAmount: 7, bossHealth: 1600 });
+    expect(lobby.boss.currentHealth).toBe(1600);
+
+    combatBoss.hp = 1500;
+    testBus.emit('combat:boss_damaged', { lobbyId: 'L', playerId: 'p', damage: 100, bossHealth: 1500 });
+    expect(lobby.boss.currentHealth).toBe(1500);
+
+    // A defeated (ticket-closed) boss keeps its 0.
+    lobby.boss.defeated = true;
+    lobby.boss.currentHealth = 0;
+    testBus.emit('combat:minion_heal_boss', { lobbyId: 'L', minionPlayerId: 'm', healAmount: 5, newBossHp: 1505 });
+    expect(lobby.boss.currentHealth).toBe(0);
   });
 
   it('routes leave, team change and disconnect to the estimation manager', () => {
