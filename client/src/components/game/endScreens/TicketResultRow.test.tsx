@@ -23,7 +23,7 @@ const sumText = () =>
   screen.getByTestId('ticket-sum-line').textContent?.replace(/\s+/g, ' ').trim();
 
 describe('TicketResultRow', () => {
-  it('detail variant shows blocks and final score', () => {
+  it('detail variant shows blocks and the sum line', () => {
     render(<TicketResultRow ticket={make()} variant="detail" />);
     const row = screen.getByTestId('ticket-result-row');
     expect(row.getAttribute('data-variant')).toBe('detail');
@@ -33,7 +33,7 @@ describe('TicketResultRow', () => {
     expect(screen.getByText('🧪 QA Engineers')).toBeTruthy();
     expect(screen.getAllByText('Story Points').length).toBe(3); // two team captions + sum-line suffix
     expect(sumText()).toBe('Dev 5 + QA 3 = 8 Story Points');
-    expect(screen.queryByText('Final Score:')).toBeNull();
+    expect(screen.queryByText(/Final\s*Score/)).toBeNull();
   });
 
   it('detail: arithmetic line shows both team values and the total (D-11)', () => {
