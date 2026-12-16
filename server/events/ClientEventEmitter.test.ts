@@ -406,6 +406,26 @@ describe('ClientEventEmitter', () => {
     });
   });
 
+  describe('estimation:discussion_status bridge (WR-01)', () => {
+    it('forwards ticketId and teamStatuses with seq and timestamp, no lobbyId', () => {
+      const agreed = { status: 'agreed', value: 5, votedValues: [5] };
+      const absent = { status: 'absent', votedValues: [] };
+      eventBus.emit('estimation:discussion_status', {
+        lobbyId: 'TEST-LOBBY',
+        ticketId: 't1',
+        teamStatuses: { developers: agreed, qa: absent },
+      } as any);
+      expect(emittedEvents).toHaveLength(1);
+      const { event, data } = emittedEvents[0];
+      expect(event).toBe('estimation:discussion_status');
+      expect(data.ticketId).toBe('t1');
+      expect(data.teamStatuses.developers).toEqual(agreed);
+      expect(data.seq).toBe(1);
+      expect(data.timestamp).toBeTypeOf('number');
+      expect('lobbyId' in data).toBe(false);
+    });
+  });
+
   // =============================================================================
   // Vote Masking
   // =============================================================================

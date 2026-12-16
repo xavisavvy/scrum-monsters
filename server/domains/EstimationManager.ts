@@ -232,6 +232,7 @@ export class EstimationManager {
     }
     lobby.votingStartedAt = this.now();
     lobby.consensusCountdown = undefined;
+    lobby.discussionStatus = undefined;
 
     const timeoutMs = this.armVotingTimeout(lobby, state);
     gameLogger.info(
@@ -448,6 +449,17 @@ export class EstimationManager {
     const state = this.rounds.get(lobbyId);
     const agreement = computeDiscussionAgreement(lobby, state?.revealRoster);
 
+    // WR-01: publish the roster-based statuses so the client renders what the server uses.
+    if (lobby.currentTicket) {
+      const ticketId = lobby.currentTicket.id;
+      lobby.discussionStatus = { ticketId, teamStatuses: agreement.teamStatuses };
+      try {
+        this.deps.eventBus.emit('estimation:discussion_status', { lobbyId, ticketId, teamStatuses: agreement.teamStatuses });
+      } catch (err) {
+        gameLogger.error({ err, lobbyId }, 'discussion_status listener failed');
+      }
+    }
+
     if (agreement.teamsAgree && lobby.boss && lobby.currentTicket && lobby.estimationSettings?.autoAdvance) {
       // D-17: wait for the consensus team attack to land before auto-advancing; Advance Now is
       // unaffected (it only needs the returned agreement).
@@ -592,6 +604,8 @@ export class EstimationManager {
   handlePhaseChanged(payload: { lobbyId: string; newPhase: GamePhase }): void {
     if (payload.newPhase !== 'discussion') {
       this.clearCountdown(payload.lobbyId);
+      const leaving = this.deps.getLobby(payload.lobbyId);
+      if (leaving) leaving.discussionStatus = undefined;
       const s = this.rounds.get(payload.lobbyId);
       if (s) {
         s.awaitingTeamAttack = false;

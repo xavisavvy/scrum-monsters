@@ -198,6 +198,14 @@ export class ClientEventEmitter {
       });
     });
 
+    // WR-01: per-team statuses from the reveal roster; discussion phase only.
+    this.eventBus.on('estimation:discussion_status', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'estimation:discussion_status', {
+        ticketId: payload.ticketId,
+        teamStatuses: payload.teamStatuses,
+      });
+    });
+
     // =============================================================================
     // Combat Events
     // =============================================================================
@@ -712,6 +720,7 @@ const _BRIDGE_COVERAGE = {
   'session:team_changed': true,
   'estimation:vote_cast': true,
   'estimation:discussion_ended': true,
+  'estimation:discussion_status': true,
   'combat:boss_damaged': true,
   'combat:boss_healed': true,
   'combat:boss_enraged': true,

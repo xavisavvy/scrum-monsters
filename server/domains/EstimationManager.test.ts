@@ -127,11 +127,13 @@ describe('EstimationManager.revealRound', () => {
       ['estimation:votes_revealed', 'developers'],
       ['estimation:votes_revealed', 'qa'],
     ]);
-    expect(emitSpy).toHaveBeenLastCalledWith('session:phase_changed', {
+    // WR-01: reveal now ends with estimation:discussion_status
+    expect(emitSpy).toHaveBeenCalledWith('session:phase_changed', {
       lobbyId: 'LOBBY1',
       oldPhase: 'battle',
       newPhase: 'discussion',
     });
+    expect(emitSpy.mock.calls[emitSpy.mock.calls.length - 1][0]).toBe('estimation:discussion_status');
   });
 
   it('omits votingStartedAt when the lobby has none', () => {
@@ -1706,5 +1708,75 @@ describe('SC-1: agreement at reveal and roster changes (gap closure)', () => {
     lobby.gamePhase = 'battle';
     manager.handlePlayerDisconnected({ lobbyId: 'LOBBY1', playerId: 'qa2' });
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('WR-01: roster-based discussion status (gap closure)', () => {
+  const statusCalls = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.filter(c => c[0] === 'estimation:discussion_status');
+
+  it('reveal stores and emits the roster statuses after session:phase_changed', () => {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 8, phase: 'battle' });
+    const { manager, emitSpy } = makeDeps(lobby);
+    manager.revealRound('LOBBY1', 'all_voted');
+    const expected = {
+      ticketId: 't1',
+      teamStatuses: {
+        developers: { status: 'agreed', value: 5, votedValues: [5] },
+        qa: { status: 'agreed', value: 8, votedValues: [8] },
+      },
+    };
+    expect(lobby.discussionStatus).toEqual(expected);
+    const calls = statusCalls(emitSpy);
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toEqual({ lobbyId: 'LOBBY1', ...expected });
+    const order = emitSpy.mock.calls.map(c => c[0]);
+    expect(order.indexOf('estimation:discussion_status')).toBeGreaterThan(order.indexOf('session:phase_changed'));
+  });
+
+  it('a late QA joiner does not turn an absent QA team into skipped', () => {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, phase: 'battle' });
+    lobby.players = lobby.players.filter(p => p.id !== 'qa');
+    lobby.teams.qa = [];
+    const { manager } = makeDeps(lobby);
+    manager.revealRound('LOBBY1', 'all_voted');
+    const late = { id: 'late', name: 'late', team: 'qa', avatar: 'warrior', level: 1, hasSubmittedScore: false } as unknown as Lobby['players'][number];
+    lobby.players.push(late);
+    lobby.teams.qa.push(late);
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.discussionStatus?.teamStatuses.qa.status).toBe('absent');
+  });
+
+  it('a discussion re-vote that splits Dev publishes a split status', () => {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 8, phase: 'battle' });
+    const { manager, emitSpy } = makeDeps(lobby);
+    manager.revealRound('LOBBY1', 'all_voted');
+    lobby.players.find(p => p.id === 'dev2')!.currentScore = 3;
+    manager.evaluateDiscussion('LOBBY1');
+    const calls = statusCalls(emitSpy);
+    expect(calls).toHaveLength(2);
+    expect((calls[1][1] as { teamStatuses: { developers: { status: string } } }).teamStatuses.developers.status).toBe('split');
+  });
+
+  it('evaluateDiscussion in battle emits nothing', () => {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 8, phase: 'battle' });
+    const { manager, emitSpy } = makeDeps(lobby);
+    manager.evaluateDiscussion('LOBBY1');
+    expect(statusCalls(emitSpy)).toHaveLength(0);
+    expect(lobby.discussionStatus).toBeUndefined();
+  });
+
+  it('beginRound and leaving discussion clear the status; entering discussion keeps it', () => {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 8, phase: 'battle' });
+    const { manager } = makeDeps(lobby);
+    manager.revealRound('LOBBY1', 'all_voted');
+    expect(lobby.discussionStatus).toBeDefined();
+    manager.handlePhaseChanged({ lobbyId: 'LOBBY1', newPhase: 'discussion' });
+    expect(lobby.discussionStatus).toBeDefined();
+    manager.handlePhaseChanged({ lobbyId: 'LOBBY1', newPhase: 'next_level' });
+    expect(lobby.discussionStatus).toBeUndefined();
+    manager.revealRound('LOBBY1', 'all_voted');
+    manager.beginRound('LOBBY1', 0);
+    expect(lobby.discussionStatus).toBeUndefined();
   });
 });

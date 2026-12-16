@@ -3,6 +3,16 @@
 import type { ItemType } from './itemTypes';
 import type { ActiveEffectType } from './abilityTypes';
 import type { LobbySpellSnapshotEntry } from './lobbySpells';
+import type { TeamStatuses } from './teamConsensus';
+
+/**
+ * Per-team statuses the server computed from the reveal roster (Phase 63 WR-01).
+ * Present only while the lobby is in discussion.
+ */
+export interface DiscussionStatus {
+  ticketId: string;
+  teamStatuses: TeamStatuses;
+}
 
 /**
  * Envelope added by ClientEventEmitter.emitToLobby to every fine-grained event.
@@ -105,6 +115,7 @@ export interface Lobby {
     remainingSeconds: number;
     startedAt: number;
   };
+  discussionStatus?: DiscussionStatus;
   votingStartedAt?: number;
   battleModifier?: number; // Increases every 10s during battle
   battleStartTime?: number; // Timestamp when battle started
@@ -483,6 +494,7 @@ export interface ServerToClientEvents {
   'estimation:discussion_ended': (data: Sequenced<{ reason: 'consensus' | 'host_finalized'; finalEstimate: number }>) => void;
   // Phase 42-02b: Per-vote update during discussion phase (replaces lobby_updated for site websocket.ts:959).
   'estimation:discussion_vote_updated': (data: Sequenced<{ playerId: string; score: number | string }>) => void;
+  'estimation:discussion_status': (data: Sequenced<{ ticketId: string; teamStatuses: TeamStatuses }>) => void;
 
   // Fine-grained combat events
   'combat:boss_damaged': (data: Sequenced<{ playerId: string; damage: number; newHp: number; isCrit?: boolean }>) => void;

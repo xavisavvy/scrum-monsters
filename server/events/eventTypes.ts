@@ -39,6 +39,7 @@ import type {
   StatsSessionCompletePayload,
 } from '../../shared/statsTypes';
 import type { ActiveEffectType } from '../../shared/abilityTypes';
+import type { TeamStatuses } from '../../shared/teamConsensus';
 import type { ActiveEffectSnapshot } from '../../shared/gameEvents';
 
 // Re-export ability types for server event usage
@@ -169,6 +170,7 @@ export interface EstimationFullConsensusReachedPayload {
 }
 
 /** Emitted when discussion phase ends */
+export interface EstimationDiscussionStatusPayload { lobbyId: string; ticketId: string; teamStatuses: TeamStatuses }
 export interface EstimationDiscussionEndedPayload {
   lobbyId: string;
   reason: 'consensus' | 'host_finalized';
@@ -482,6 +484,7 @@ export interface DomainEventMap {
   'estimation:vote_cast': EstimationVoteCastPayload;
   'estimation:full_consensus_reached': EstimationFullConsensusReachedPayload;
   'estimation:discussion_ended': EstimationDiscussionEndedPayload;
+  'estimation:discussion_status': EstimationDiscussionStatusPayload;
 
   // Combat events
   'combat:boss_damaged': CombatBossDamagedPayload;
