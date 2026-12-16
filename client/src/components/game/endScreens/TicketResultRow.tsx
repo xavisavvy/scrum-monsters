@@ -151,11 +151,13 @@ export function TicketResultRow({ ticket, variant, index = 0, jiraBaseUrl }: Tic
           />
         </div>
         <div className="text-sm text-gray-400 break-words">{ticket.description}</div>
-        <div className="flex gap-4 justify-center mt-3">
-          {teams.map((team) => (
-            <TeamBlock key={team} team={team} breakdown={ticket.teamBreakdown?.[team]} size="detail" />
-          ))}
-        </div>
+        {teams.length > 0 && (
+          <div className="flex gap-4 justify-center mt-3">
+            {teams.map((team) => (
+              <TeamBlock key={team} team={team} breakdown={ticket.teamBreakdown?.[team]} size="detail" />
+            ))}
+          </div>
+        )}
         <SumLine ticket={ticket} teams={teams} />
       </div>
     );
@@ -180,14 +182,17 @@ export function TicketResultRow({ ticket, variant, index = 0, jiraBaseUrl }: Tic
       <div className="text-left sm:text-right">
         <div className="text-xl font-bold text-yellow-400">{ticket.storyPoints}</div>
         <div className="text-xs text-gray-400">Total Story Points</div>
-        <div className="mt-2 space-y-1">
-          <div className="text-xs text-gray-400">Team Estimates:</div>
-          <div className="flex gap-2 sm:justify-end">
-            {teams.map((team) => (
-              <TeamBlock key={team} team={team} breakdown={ticket.teamBreakdown?.[team]} size="compact" />
-            ))}
+        {/* Every team absent (D-15): no estimates to list, so drop the label too. */}
+        {teams.length > 0 && (
+          <div className="mt-2 space-y-1">
+            <div className="text-xs text-gray-400">Team Estimates:</div>
+            <div className="flex gap-2 sm:justify-end">
+              {teams.map((team) => (
+                <TeamBlock key={team} team={team} breakdown={ticket.teamBreakdown?.[team]} size="compact" />
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

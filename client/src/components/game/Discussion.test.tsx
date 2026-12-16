@@ -202,6 +202,14 @@ describe('Discussion per-team consensus (Phase 63)', () => {
     it.each([{ autoAdvance: true }, { autoAdvance: false }])('not agreed keeps the in-progress line (%o)', (settings) => {
       renderTeams([mk('d1', 'developers', 3), mk('d2', 'developers', 5)], qa(), { scaleType: 'fibonacci', ...settings });
       expect(screen.getByText('Team Discussion in Progress')).toBeTruthy();
+      expect(screen.getByText('Advance Now unlocks when every team agrees.')).toBeTruthy();
+    });
+
+    it('announces the agreement line in a polite live region', () => {
+      renderTeams(dev(), qa(), { autoAdvance: false });
+      const region = screen.getByRole('status');
+      expect(region.getAttribute('aria-live')).toBe('polite');
+      expect(within(region).getByText('Every team agreed. The host can advance.')).toBeTruthy();
     });
   });
 });
@@ -284,6 +292,9 @@ describe('D-16: one ticket value when nobody voted', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Finalize ticket: 5' }));
     expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { storyPoints: 5 });
     expect((screen.getByRole('button', { name: 'Advance Now (Host)' }) as HTMLButtonElement).disabled).toBe(true);
+    // No agreement can ever unlock Advance Now here, so the hint points at the ticket row instead.
+    expect(screen.getByText('No team is taking part. Finalize the ticket below.')).toBeTruthy();
+    expect(screen.queryByText('Advance Now unlocks when every team agrees.')).toBeNull();
   });
 });
 

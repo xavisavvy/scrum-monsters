@@ -98,7 +98,7 @@ describe('TeamFinalizePanel', () => {
     const ticket = screen.getByTestId('finalize-row-ticket');
     expect(ticket.getAttribute('aria-label')).toBe('Ticket value');
     expect(within(ticket).getByText('Ticket')).toBeTruthy();
-    expect(within(ticket).getByText('No team is taking part in this ticket. Pick one value for the ticket:')).toBeTruthy();
+    expect(within(ticket).getByText('Pick one value for the ticket:')).toBeTruthy();
     const btn = () => screen.getByRole('button', { name: /Pick a value for the ticket|Finalize ticket/ }) as HTMLButtonElement;
     expect(btn().textContent).toBe('Pick a value for the ticket');
     expect(btn().disabled).toBe(true);

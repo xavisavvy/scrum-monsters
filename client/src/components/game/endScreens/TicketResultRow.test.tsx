@@ -101,6 +101,20 @@ describe('TicketResultRow', () => {
     expect(screen.getByText('5', { selector: '.text-xl' })).toBeTruthy();
   });
 
+  it.each(['detail', 'compact'] as const)('%s: every team absent shows no team blocks and no empty label', (variant) => {
+    const t = make({
+      storyPoints: 8,
+      teamBreakdown: {
+        developers: { participated: false, present: false },
+        qa: { participated: false, present: false },
+      },
+    });
+    render(<TicketResultRow ticket={t} variant={variant} />);
+    expect(screen.queryByText('Team Estimates:')).toBeNull();
+    expect(screen.queryByText(/Dev$/)).toBeNull();
+    expect(screen.queryByText(/QA/)).toBeNull();
+  });
+
   it('compact variant shows index, totals and chips', () => {
     render(<TicketResultRow ticket={make()} variant="compact" index={2} />);
     expect(screen.getByTestId('ticket-result-row').getAttribute('data-variant')).toBe('compact');

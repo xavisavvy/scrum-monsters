@@ -10,7 +10,7 @@ import { Player } from '@shared/gameEvents';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { countVotes, sortByVote } from '@/lib/utils/voteSummary';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
-import { computeTeamStatuses, allParticipatingAgreed } from '@shared/teamConsensus';
+import { computeTeamStatuses, allParticipatingAgreed, needsTicketPick } from '@shared/teamConsensus';
 import { TeamAgreementBadge } from './discussion/TeamAgreementBadge';
 import { TeamFinalizePanel } from './discussion/TeamFinalizePanel';
 
@@ -118,15 +118,18 @@ export function Discussion() {
       <RetroCard title="Team Discussion">
         <div className="space-y-4">
           <div className="text-center">
-            {allAgreed ? (
-              <div className="text-green-400 text-lg font-bold">
-                {autoAdvance ? 'Consensus Reached! Auto-advancing soon...' : 'Every team agreed. The host can advance.'}
-              </div>
-            ) : (
-              <div className="text-orange-400 text-lg">
-                Team Discussion in Progress
-              </div>
-            )}
+            {/* Polite live region: announces when every team agrees (or stops agreeing). */}
+            <div role="status" aria-live="polite">
+              {allAgreed ? (
+                <div className="text-green-400 text-lg font-bold">
+                  {autoAdvance ? 'Consensus Reached! Auto-advancing soon...' : 'Every team agreed. The host can advance.'}
+                </div>
+              ) : (
+                <div className="text-orange-400 text-lg">
+                  Team Discussion in Progress
+                </div>
+              )}
+            </div>
             {canRunRound && (
               <div className="mt-3 space-y-1">
                 <button
@@ -143,7 +146,12 @@ export function Discussion() {
                   Advance Now (Host)
                 </button>
                 {!allAgreed && (
-                  <p className="text-xs text-gray-400">Advance Now unlocks when every team agrees.</p>
+                  <p className="text-xs text-gray-400">
+                    {/* D-16: with no team taking part there is no agreement to wait for. */}
+                    {needsTicketPick(statuses)
+                      ? 'No team is taking part. Finalize the ticket below.'
+                      : 'Advance Now unlocks when every team agrees.'}
+                  </p>
                 )}
               </div>
             )}
