@@ -130,7 +130,7 @@ describe('Discussion per-team consensus (Phase 63)', () => {
     id, name: id, team, avatar: 'warrior', isHost: false, currentScore, hasSubmittedScore: true, ...extra,
   });
 
-  function renderTeams(dev: ReturnType<typeof mk>[], qa: ReturnType<typeof mk>[]) {
+  function renderTeams(dev: ReturnType<typeof mk>[], qa: ReturnType<typeof mk>[], estimationSettings?: Record<string, unknown>) {
     const host = { id: 'host', name: 'Host', team: 'spectators', avatar: 'paladin', isHost: true };
     useGameState.setState({
       currentPlayer: host as any,
@@ -141,6 +141,7 @@ describe('Discussion per-team consensus (Phase 63)', () => {
         players: [host, ...dev, ...qa],
         teams: { developers: dev, qa, spectators: [host] },
         currentTicket: { id: 't1', title: 'TICKET-1', description: 'desc' },
+        ...(estimationSettings ? { estimationSettings } : {}),
       } as any,
     });
     return render(<Discussion />);
@@ -173,11 +174,35 @@ describe('Discussion per-team consensus (Phase 63)', () => {
     renderTeams(
       [mk('d1', 'developers', 5), mk('d2', 'developers', 5)],
       [mk('q1', 'qa', 3)],
+      { autoAdvance: true }, // WR-02: the promise only shows when auto-advance is on
     );
     expect(screen.getByText('Consensus Reached! Auto-advancing soon...')).toBeTruthy();
     expect(screen.queryByText('Finalize this ticket')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Advance Now (Host)' }));
     expect(mockSocketEmit).toHaveBeenCalledWith('advancePhaseNow', { lobbyId: 'lobby-1', playerId: 'host' });
+  });
+
+  // SC-1 gap closure / WR-02: agreement copy follows autoAdvance.
+  describe('agreement copy follows autoAdvance (SC-1 gap closure)', () => {
+    const dev = () => [mk('d1', 'developers', 5), mk('d2', 'developers', 5)];
+    const qa = () => [mk('q1', 'qa', 3)];
+
+    it('autoAdvance on shows the auto-advance promise', () => {
+      renderTeams(dev(), qa(), { autoAdvance: true });
+      expect(screen.getByText('Consensus Reached! Auto-advancing soon...')).toBeTruthy();
+    });
+
+    it.each([{ autoAdvance: false }, undefined])('autoAdvance off (%o) shows the neutral line', (settings) => {
+      renderTeams(dev(), qa(), settings);
+      expect(screen.getByText('Every team agreed. The host can advance.')).toBeTruthy();
+      expect(screen.queryByText(/Auto-advancing/)).toBeNull();
+      expect((screen.getByRole('button', { name: 'Advance Now (Host)' }) as HTMLButtonElement).disabled).toBe(false);
+    });
+
+    it.each([{ autoAdvance: true }, { autoAdvance: false }])('not agreed keeps the in-progress line (%o)', (settings) => {
+      renderTeams([mk('d1', 'developers', 3), mk('d2', 'developers', 5)], qa(), { scaleType: 'fibonacci', ...settings });
+      expect(screen.getByText('Team Discussion in Progress')).toBeTruthy();
+    });
   });
 });
 

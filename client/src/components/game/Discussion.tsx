@@ -84,6 +84,7 @@ export function Discussion() {
   // Same rule the server uses (D-04), fed from the same rosters the cards list.
   const statuses = computeTeamStatuses([...currentLobby.teams.developers, ...currentLobby.teams.qa]);
   const allAgreed = allParticipatingAgreed(statuses);
+  const autoAdvance = currentLobby.estimationSettings?.autoAdvance === true;
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -114,7 +115,7 @@ export function Discussion() {
           <div className="text-center">
             {allAgreed ? (
               <div className="text-green-400 text-lg font-bold">
-                Consensus Reached! Auto-advancing soon...
+                {autoAdvance ? 'Consensus Reached! Auto-advancing soon...' : 'Every team agreed. The host can advance.'}
               </div>
             ) : (
               <div className="text-orange-400 text-lg">
