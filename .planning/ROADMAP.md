@@ -445,8 +445,8 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 63-01-PLAN.md — Wave 1: shared per-team status helper (`shared/teamConsensus.ts`) + `CompletedTicket.present` (D-04, D-12, D-15)
-- [ ] 63-02-PLAN.md — Wave 1: team stats read the closed ticket's summed value and per-team accuracy (D-02, D-03)
+- [x] 63-01-PLAN.md — Wave 1: shared per-team status helper (`shared/teamConsensus.ts`) + `CompletedTicket.present` (D-04, D-12, D-15)
+- [x] 63-02-PLAN.md — Wave 1: team stats read the closed ticket's summed value and per-team accuracy (D-02, D-03)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -493,7 +493,7 @@ Plans:
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
-| 63. Per-team Consensus | 0/7 | Planned | - |
+| 63. Per-team Consensus | 2/7 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
