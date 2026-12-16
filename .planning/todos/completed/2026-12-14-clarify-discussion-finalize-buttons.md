@@ -42,3 +42,7 @@ TBD. Options (pick in UI review):
 
 Keep within the existing Discussion phase UI-SPEC copy conventions, and update
 any e2e selectors that match the "Finalize with a voted value" text.
+
+## Resolution
+
+Resolved by Phase 63 (Per-team Consensus, D-07..D-10, D-14): the discussion screen now shows a Developers row and a QA row in team colours with each team's status badge; an agreed team shows its locked value, a split team offers only its own votes, and one button states the arithmetic it records (e.g. 'Finalize ticket: 3 + 5 = 8'). No e2e selector matched the old 'Finalize with a voted value' text.
