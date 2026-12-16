@@ -257,6 +257,36 @@ describe('Discussion host finalize when nobody gave a number', () => {
   });
 });
 
+describe('D-16: one ticket value when nobody voted', () => {
+  beforeEach(() => {
+    mockSocketEmit.mockClear();
+  });
+
+  it('shows one ticket row and emits { storyPoints }', () => {
+    const host = { id: 'host', name: 'Host', team: 'spectators', avatar: 'paladin', isHost: true };
+    const d1 = { id: 'd1', name: 'Dev', team: 'developers', avatar: 'warrior', isHost: false };
+    const q1 = { id: 'q1', name: 'QA', team: 'qa', avatar: 'warrior', isHost: false };
+    useGameState.setState({
+      currentPlayer: host as any,
+      currentLobby: {
+        id: 'lobby-1',
+        gamePhase: 'discussion',
+        hostId: 'host',
+        players: [host, d1, q1],
+        teams: { developers: [d1], qa: [q1], spectators: [host] },
+        currentTicket: { id: 't1', title: 'TICKET-1', description: 'desc' },
+        estimationSettings: { scaleType: 'fibonacci' },
+      } as any,
+    });
+    render(<Discussion />);
+    const row = screen.getByTestId('finalize-row-ticket');
+    fireEvent.click(within(row).getByRole('button', { name: '5' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finalize ticket: 5' }));
+    expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { storyPoints: 5 });
+    expect((screen.getByRole('button', { name: 'Advance Now (Host)' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
 describe('Discussion Jira link guard (WR-03)', () => {
   function renderWithBaseUrl(baseUrl: string) {
     const me = { id: 'p1', name: 'Me', team: 'developers', avatar: 'wizard', isHost: true };

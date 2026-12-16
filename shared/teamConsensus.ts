@@ -96,12 +96,10 @@ export function getPickKind(statuses: TeamStatuses, team: ConsensusTeam): PickKi
       return 'deck';
     case 'absent':
       return 'none';
-    case 'skipped': {
-      // No-deadlock rule: when nobody participates, skipped teams pick from
-      // the deck so the host can always close the ticket.
-      const anyParticipating = CONSENSUS_TEAMS.some((t) => isParticipating(statuses[t]));
-      return anyParticipating ? 'none' : 'deck';
-    }
+    case 'skipped':
+      // D-12/D-16: a skipped team never takes a pick; when nobody takes part
+      // the host picks one ticket value instead (needsTicketPick).
+      return 'none';
   }
 }
 

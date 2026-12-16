@@ -89,10 +89,44 @@ describe('TeamFinalizePanel', () => {
     expect(onFinalize).toHaveBeenCalledWith({ developers: 5 });
   });
 
-  it('nobody voted shows deck rows for both teams', () => {
-    render(<TeamFinalizePanel statuses={st(skipped, skipped)} onFinalize={vi.fn()} />);
-    expect(within(row('developers')).getByText('Nobody voted. Pick any value:')).toBeTruthy();
-    expect(within(row('qa')).getByText('Nobody voted. Pick any value:')).toBeTruthy();
+  // D-16 / WR-04: nobody voted -> one ticket row, no per-team deck rows.
+  it('D-16: nobody voted shows one ticket row and sends storyPoints', () => {
+    const onFinalize = vi.fn();
+    render(<TeamFinalizePanel statuses={st(skipped, skipped)} onFinalize={onFinalize} />);
+    expect(screen.queryByTestId('finalize-row-developers')).toBeNull();
+    expect(screen.queryByTestId('finalize-row-qa')).toBeNull();
+    const ticket = screen.getByTestId('finalize-row-ticket');
+    expect(ticket.getAttribute('aria-label')).toBe('Ticket value');
+    expect(within(ticket).getByText('Ticket')).toBeTruthy();
+    expect(within(ticket).getByText('Nobody on any team voted. Pick one value for the ticket:')).toBeTruthy();
+    const btn = () => screen.getByRole('button', { name: /Pick a value for the ticket|Finalize ticket/ }) as HTMLButtonElement;
+    expect(btn().textContent).toBe('Pick a value for the ticket');
+    expect(btn().disabled).toBe(true);
+    fireEvent.click(within(ticket).getByRole('button', { name: '5' }));
+    expect(btn().textContent).toBe('Finalize ticket: 5');
+    fireEvent.click(btn());
+    expect(onFinalize).toHaveBeenCalledTimes(1);
+    expect(onFinalize).toHaveBeenCalledWith({ storyPoints: 5 });
+  });
+
+  it('D-16: one skipped + one absent shows the same ticket row', () => {
+    render(<TeamFinalizePanel statuses={st(skipped, absent)} onFinalize={vi.fn()} />);
+    expect(screen.getByTestId('finalize-row-ticket')).toBeTruthy();
+    expect(screen.queryByTestId('finalize-row-developers')).toBeNull();
+  });
+
+  it('D-16: tshirt deck sends the point value as storyPoints', () => {
+    const onFinalize = vi.fn();
+    render(
+      <TeamFinalizePanel
+        statuses={st(skipped, skipped)}
+        estimationSettings={{ scaleType: 'tshirt' } as any}
+        onFinalize={onFinalize}
+      />,
+    );
+    fireEvent.click(within(screen.getByTestId('finalize-row-ticket')).getByRole('button', { name: 'M (5pt)' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Finalize ticket/ }));
+    expect(onFinalize).toHaveBeenCalledWith({ storyPoints: 5 });
   });
 
   it('re-vote: team becomes agreed, stale pick dropped', () => {

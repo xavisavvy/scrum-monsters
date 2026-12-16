@@ -5,10 +5,12 @@ import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/
 import {
   CONSENSUS_TEAMS,
   getPickKind,
-  missingPicks,
+  isFinalizeReady,
+  needsTicketPick,
   resolveTeamValues,
   sumTeamValues,
   type ConsensusTeam,
+  type FinalizePicks,
   type TeamPicks,
   type TeamStatuses,
 } from '@shared/teamConsensus';
@@ -16,7 +18,7 @@ import {
 interface TeamFinalizePanelProps {
   statuses: TeamStatuses;
   estimationSettings?: EstimationSettings;
-  onFinalize: (picks: TeamPicks) => void;
+  onFinalize: (picks: FinalizePicks) => void;
 }
 
 const TEAM_STYLE: Record<ConsensusTeam, { name: string; label: string; surface: string }> = {
@@ -36,11 +38,15 @@ const TEAM_STYLE: Record<ConsensusTeam, { name: string; label: string; surface: 
 export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize }: TeamFinalizePanelProps) {
   const [picks, setPicks] = useState<TeamPicks>({});
 
+  const [ticketValue, setTicketValue] = useState<number | undefined>();
+
   const kinds = {
     developers: getPickKind(statuses, 'developers'),
     qa: getPickKind(statuses, 'qa'),
   };
-  if (!CONSENSUS_TEAMS.some((t) => kinds[t] === 'voted' || kinds[t] === 'deck')) return null;
+  // D-16: nobody is taking part, so the host picks one value for the whole ticket.
+  const ticketPick = needsTicketPick(statuses);
+  if (!ticketPick && !CONSENSUS_TEAMS.some((t) => kinds[t] === 'voted' || kinds[t] === 'deck')) return null;
 
   const deck = getScoringOptions(estimationSettings)
     .map((option) => ({
@@ -59,12 +65,20 @@ export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize }: 
   }
 
   const values = resolveTeamValues(statuses, validPicks);
-  const ready = missingPicks(statuses, validPicks).length === 0;
+  const validTicketValue =
+    ticketValue !== undefined && deck.some((d) => d.estimate === ticketValue) ? ticketValue : undefined;
+  const ready = ticketPick
+    ? isFinalizeReady(statuses, { storyPoints: validTicketValue })
+    : isFinalizeReady(statuses, validPicks);
   const terms = CONSENSUS_TEAMS.filter((t) => kinds[t] !== 'none')
     .map((t) => values[t])
     .filter((v): v is number => v !== undefined);
   const total = sumTeamValues(values);
-  const label = !ready
+  const label = ticketPick
+    ? validTicketValue === undefined
+      ? 'Pick a value for the ticket'
+      : `Finalize ticket: ${validTicketValue}`
+    : !ready
     ? 'Pick a value for each team'
     : terms.length >= 2
       ? `Finalize ticket: ${terms.join(' + ')} = ${total}`
@@ -74,6 +88,10 @@ export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize }: 
     setPicks((prev) => ({ ...prev, [team]: prev[team] === value ? undefined : value }));
 
   const handleFinalize = () => {
+    if (ticketPick) {
+      if (validTicketValue !== undefined) onFinalize({ storyPoints: validTicketValue });
+      return;
+    }
     const out: TeamPicks = {};
     for (const team of CONSENSUS_TEAMS) {
       if ((kinds[team] === 'voted' || kinds[team] === 'deck') && validPicks[team] !== undefined) {
@@ -83,14 +101,13 @@ export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize }: 
     onFinalize(out);
   };
 
-  const pickButton = (team: ConsensusTeam, text: string, value: number) => {
-    const selected = validPicks[team] === value;
+  const pickButton = (text: string, value: number, selected: boolean, onClick: () => void) => {
     return (
       <button
         key={`${text}-${value}`}
         type="button"
         aria-pressed={selected}
-        onClick={() => toggle(team, value)}
+        onClick={onClick}
         className={`min-h-[44px] px-4 py-2 rounded font-bold transition-colors ${
           selected
             ? 'bg-yellow-600 border-2 border-yellow-300 text-white'
@@ -106,9 +123,29 @@ export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize }: 
     <div className="mt-4 border-t border-gray-700 pt-4 space-y-3">
       <div className="text-sm font-bold text-white text-center">Finalize this ticket</div>
       <p className="text-xs text-gray-400 text-center">
-        Pick a value for each team that hasn&apos;t agreed. Agreed teams keep their value.
+        {ticketPick
+          ? 'Nobody voted on this ticket. The value you pick is recorded for the ticket; each team shows N/A.'
+          : "Pick a value for each team that hasn't agreed. Agreed teams keep their value."}
       </p>
-      {CONSENSUS_TEAMS.filter((t) => kinds[t] !== 'none').map((team) => {
+      {ticketPick && (
+        <div
+          data-testid="finalize-row-ticket"
+          role="group"
+          aria-label="Ticket value"
+          className="rounded p-3 space-y-2 bg-gray-800 border border-gray-600"
+        >
+          <div className="text-xs font-bold text-yellow-400">Ticket</div>
+          <div className="text-xs text-gray-400">Nobody on any team voted. Pick one value for the ticket:</div>
+          <div className="flex gap-2 flex-wrap">
+            {deck.map((d) =>
+              pickButton(d.label, d.estimate, validTicketValue === d.estimate, () =>
+                setTicketValue((prev) => (prev === d.estimate ? undefined : d.estimate)),
+              ),
+            )}
+          </div>
+        </div>
+      )}
+      {!ticketPick && CONSENSUS_TEAMS.filter((t) => kinds[t] !== 'none').map((team) => {
         const style = TEAM_STYLE[team];
         const kind = kinds[team];
         return (
@@ -127,19 +164,17 @@ export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize }: 
               <>
                 <div className="text-xs text-gray-400">Pick one of this team&apos;s votes:</div>
                 <div className="flex gap-2 flex-wrap">
-                  {statuses[team].votedValues.map((v) => pickButton(team, String(v), v))}
+                  {statuses[team].votedValues.map((v) => pickButton(String(v), v, validPicks[team] === v, () => toggle(team, v)))}
                 </div>
               </>
             )}
             {kind === 'deck' && (
               <>
                 <div className="text-xs text-gray-400">
-                  {statuses[team].status === 'unsure'
-                    ? 'Everyone voted ?. Pick any value:'
-                    : 'Nobody voted. Pick any value:'}
+                  Everyone voted ?. Pick any value:
                 </div>
                 <div className="flex gap-2 flex-wrap">
-                  {deck.map((d) => pickButton(team, d.label, d.estimate))}
+                  {deck.map((d) => pickButton(d.label, d.estimate, validPicks[team] === d.estimate, () => toggle(team, d.estimate)))}
                 </div>
               </>
             )}

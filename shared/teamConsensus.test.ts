@@ -101,11 +101,17 @@ describe('getPickKind', () => {
   it('skipped while the other team participates is none', () => {
     expect(kinds([dev(3), qa()])).toEqual(['locked', 'none']);
   });
-  it('no deadlock: both skipped -> deck', () => {
-    expect(kinds([dev(), qa()])).toEqual(['deck', 'deck']);
+  // D-16 replaces the per-team deck fallback (WR-04): skipped is always 'none'.
+  it('D-16: both skipped -> none, host picks one ticket value', () => {
+    expect(kinds([dev(), qa()])).toEqual(['none', 'none']);
+    expect(needsTicketPick(computeTeamStatuses([dev(), qa()]))).toBe(true);
+    const s = computeTeamStatuses([dev(), qa()]);
+    expect(resolveTeamValues(s, { developers: 3, qa: 5 })).toEqual({});
+    expect(missingPicks(s, {})).toEqual([]);
   });
-  it('no deadlock: one skipped + one absent -> skipped is deck', () => {
-    expect(kinds([dev()])).toEqual(['deck', 'none']);
+  it('D-16: one skipped + one absent -> none', () => {
+    expect(kinds([dev()])).toEqual(['none', 'none']);
+    expect(needsTicketPick(computeTeamStatuses([dev()]))).toBe(true);
   });
 });
 
