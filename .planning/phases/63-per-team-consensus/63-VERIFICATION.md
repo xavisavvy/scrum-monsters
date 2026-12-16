@@ -67,3 +67,10 @@ No blocking gaps. The previous SC-1 at-reveal gap is **closed**. Outstanding ite
 
 _Verified: 2026-12-16_
 _Verifier: Claude (gsd-verifier)_
+
+## Post-verification fixes (2026-12-16)
+
+Both gap-closure re-review warnings were fixed in `1671d2c` before the live checks, at the user's request:
+
+- **WR-01 (stuck discussion): fixed.** `needsTicketPick` now holds whenever no team takes part, including every team being absent. So when all reveal-roster members leave or move to Spectators, the host gets the single ticket pick (D-16) instead of a `no_teams` refusal. The `no_teams` reason is gone. Covered by new tests in `EstimationManager.test.ts` (all absent, and every voter moving to Spectators after the reveal), `teamConsensus.test.ts` and `TeamFinalizePanel.test.tsx`.
+- **WR-02 (stale spectator vote): fixed.** `beginRound` resets every player's vote, spectators included.

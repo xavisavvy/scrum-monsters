@@ -20,12 +20,16 @@ result: [pending]
 expected: After the reveal, every voter leaves or moves to Spectators while a roster member who never voted stays on a team. The host sees a single "Ticket" row, and picking 5 closes the ticket as "Dev N/A + QA N/A = 5 Story Points".
 result: [pending]
 
+### 3. Host can close a discussion that everyone left (D-16, fix 1671d2c)
+expected: After the reveal, every Developer and QA player moves to Spectators or leaves. The host still sees a single "Ticket" row reading "No team is taking part in this ticket. Pick one value for the ticket:", and picking a value closes the ticket with that value as the total.
+result: [pending]
+
 ## Summary
 
-total: 2
+total: 3
 passed: 0
 issues: 0
-pending: 2
+pending: 3
 skipped: 0
 blocked: 0
 
