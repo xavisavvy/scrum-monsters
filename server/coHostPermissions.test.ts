@@ -87,7 +87,7 @@ describe('co-host permissions: EstimationManager', () => {
     });
     it(`hostFinalize as ${actor}`, () => {
       const { lobby, id } = setup(actor, 'discussion');
-      const r = mgr(lobby).hostFinalize('L1', id, 5);
+      const r = mgr(lobby).hostFinalize('L1', id, {});
       if (allowed(actor)) expect((r as { reason?: string }).reason).not.toBe('not_host');
       else expect(r).toEqual({ ok: false, reason: 'not_host' });
     });

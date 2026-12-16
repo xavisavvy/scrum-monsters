@@ -1275,9 +1275,9 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     // finalize_estimate plus host-side phase transitions driven by the
     // gameState's discussion flow.
 
-    // Finalize estimate (host only during discussion). Runs through gameState,
-    // which owns the live discussion; see handleFinalizeEstimate.
-    on('finalize_estimate', (data: { estimate: number }) => {
+    // Finalize estimate (host only during discussion). Runs through
+    // EstimationManager, which owns the live discussion; see handleFinalizeEstimate.
+    on('finalize_estimate', (data) => {
       handleFinalizeEstimate(socket, data, { estimationManager });
     });
 

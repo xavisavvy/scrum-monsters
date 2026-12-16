@@ -28,6 +28,7 @@ import type { EstimationManager } from './domains/EstimationManager.js';
 import type { ScopedEventBus } from './events/index.js';
 import { findNextLevelTicket } from './ticketProgression.js';
 import { canPerform } from '../shared/permissions.js';
+import type { FinalizeEstimatePayload } from '../shared/socket-schemas.js';
 import { emitGameError } from './socketErrors.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, {}, {
@@ -370,18 +371,22 @@ export function handleDisconnect(
 const FINALIZE_REJECTIONS = {
   not_in_discussion: 'The estimate can only be finalized during team discussion.',
   not_host: 'Only the host can finalize the estimate.',
-  invalid_estimate: 'Pick one of the values your team voted for.',
+  no_teams: 'Nobody is on Developers or QA, so there is nothing to finalize.',
+  pick_required: 'Pick a value for each team that has not agreed.',
+  team_locked: 'That team has already agreed or did not vote, so its value cannot be picked.',
+  invalid_estimate: 'Pick one of the values that team voted for.',
   not_on_deck: 'Pick a value from the estimation deck.',
 } as const;
 
 /**
- * finalize_estimate: the host closes a discussion with one of the voted values
- * (or, when nobody gave a number, any value on the deck).
- * Goes through EstimationManager, which owns the live discussion.
+ * finalize_estimate (Phase 63 D-07..D-10): the host closes a discussion by
+ * picking a value per team that is split (one of that team's votes) or all '?'
+ * (a deck value). Agreed teams keep their value. Goes through
+ * EstimationManager, which owns the live discussion and re-validates the picks.
  */
 export function handleFinalizeEstimate(
   socket: AppSocket,
-  data: { estimate: number },
+  data: FinalizeEstimatePayload,
   deps: { estimationManager: Pick<EstimationManager, 'hostFinalize'> },
 ): void {
   const playerId = socket.data.playerId;
@@ -392,12 +397,14 @@ export function handleFinalizeEstimate(
   }
 
   try {
-    const result = deps.estimationManager.hostFinalize(lobbyId, playerId, data.estimate);
+    // Copy only the two known keys; identity comes from socket.data, never the payload.
+    const picks = { developers: data.developers, qa: data.qa };
+    const result = deps.estimationManager.hostFinalize(lobbyId, playerId, picks);
     if (!result.ok) {
       emitGameError(socket, FINALIZE_REJECTIONS[result.reason], { event: 'finalize_estimate', reason: 'rejected' });
       return;
     }
-    socketLogger.info({ lobbyId, estimate: data.estimate }, 'Host finalized estimate');
+    socketLogger.info({ lobbyId, picks }, 'Host finalized estimate');
   } catch (err) {
     socketLogger.error({ err, lobbyId, playerId }, 'finalize_estimate failed');
     emitGameError(socket, "Couldn't finalize the estimate. Please try again.", { event: 'finalize_estimate', reason: 'internal' });
