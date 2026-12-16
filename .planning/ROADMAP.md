@@ -452,7 +452,7 @@ Plans:
 
 - [ ] 63-03-PLAN.md — Wave 2: EstimationManager per-team agreement, summed close, per-team hostFinalize (D-01, D-04, D-05, D-07..D-09, D-12, D-15)
 - [x] 63-04-PLAN.md — Wave 2: result screens "Dev 5 + QA 8 = 13", hide absent team, fixtures follow the sum (D-02, D-11..D-13, D-15)
-- [ ] 63-05-PLAN.md — Wave 2: Discussion badge + per-team finalize panel with arithmetic button (D-07..D-10, D-14)
+- [x] 63-05-PLAN.md — Wave 2: Discussion badge + per-team finalize panel with arithmetic button (D-07..D-10, D-14)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -493,7 +493,7 @@ Plans:
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
-| 63. Per-team Consensus | 3/7 | In Progress|  |
+| 63. Per-team Consensus | 4/7 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
