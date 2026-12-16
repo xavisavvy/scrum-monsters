@@ -1,8 +1,8 @@
 ---
 phase: 63-per-team-consensus
 verified: 2026-12-16T20:00:00Z
-status: human_needed
-score: 4/4 roadmap success criteria verified in code and tests (2 manual running-game checks outstanding)
+status: passed
+score: 4/4 roadmap success criteria verified in code, tests and the live walkthrough (all 3 human checks passed 2026-12-16)
 overrides_applied: 0
 re_verification:
   previous_status: gaps_found
@@ -24,7 +24,7 @@ human_verification:
 # Phase 63: Per-team Consensus Re-verification Report (after gap closure 63-08..63-11)
 
 **Phase Goal:** Developers and QA each reach their own consensus and each team's value is recorded, so a ticket can carry a development estimate and a QA sub-task estimate.
-**Status:** human_needed. The code and tests support every success criterion, and the previous SC-1 gap is closed. Two behaviours still need a running game.
+**Status:** passed. The code and tests support every success criterion, the previous SC-1 gap is closed, and all three human checks passed in the live walkthrough on 2026-12-16 (see "Human verification result" below).
 **Re-verification:** Yes, after gap closure.
 
 ## Automated evidence I ran myself
@@ -74,3 +74,9 @@ Both gap-closure re-review warnings were fixed in `1671d2c` before the live chec
 
 - **WR-01 (stuck discussion): fixed.** `needsTicketPick` now holds whenever no team takes part, including every team being absent. So when all reveal-roster members leave or move to Spectators, the host gets the single ticket pick (D-16) instead of a `no_teams` refusal. The `no_teams` reason is gone. Covered by new tests in `EstimationManager.test.ts` (all absent, and every voter moving to Spectators after the reveal), `teamConsensus.test.ts` and `TeamFinalizePanel.test.tsx`.
 - **WR-02 (stale spectator vote): fixed.** `beginRound` resets every player's vote, spectators included.
+
+## Human verification result (2026-12-16)
+
+All three human checks passed in the browser walkthrough (`63-WALKTHROUGH.md`, `63-HUMAN-UAT.md`): agreement at reveal closed SM-1 about 15.5 s after the reveal, after the team attack; the single Ticket pick gave "Dev N/A + QA N/A = 5"; the host closed a discussion everyone had left at 8. Status moved from `human_needed` to `passed`.
+
+Found during the walkthrough and fixed afterwards: a production event-counter reset on every new boss (`ee51866`, not Phase 63 code) and copy and display points (`7d39e23`).
