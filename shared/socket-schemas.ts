@@ -452,6 +452,7 @@ export const AttackMinionPayloadSchema = z.object({
 export const FinalizeEstimatePayloadSchema = z.object({
   developers: z.number().optional(),
   qa: z.number().optional(),
+  storyPoints: z.number().optional(),
 }).strict();
 
 // ============================================

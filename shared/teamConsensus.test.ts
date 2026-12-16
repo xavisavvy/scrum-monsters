@@ -9,6 +9,9 @@ import {
   resolveTeamValues,
   missingPicks,
   sumTeamValues,
+  needsTicketPick,
+  finalizeStoryPoints,
+  isFinalizeReady,
   type ConsensusVoter,
 } from './teamConsensus';
 
@@ -129,5 +132,29 @@ describe('sumTeamValues', () => {
     expect(sumTeamValues({ developers: 5, qa: 5 })).toBe(10);
     expect(sumTeamValues({ qa: 3 })).toBe(3);
     expect(sumTeamValues({})).toBeUndefined();
+  });
+});
+
+describe('D-16 ticket pick', () => {
+  const st = (v: ConsensusVoter[]) => computeTeamStatuses(v);
+  it('needsTicketPick', () => {
+    expect(needsTicketPick(st([dev(), qa()]))).toBe(true);
+    expect(needsTicketPick(st([dev()]))).toBe(true);
+    expect(needsTicketPick(st([]))).toBe(false);
+    expect(needsTicketPick(st([dev(3), qa()]))).toBe(false);
+    expect(needsTicketPick(st([dev(3), dev(5), qa()]))).toBe(false);
+    expect(needsTicketPick(st([dev('?'), qa()]))).toBe(false);
+  });
+  it('finalizeStoryPoints', () => {
+    expect(finalizeStoryPoints(st([dev(), qa()]), { storyPoints: 5 })).toBe(5);
+    expect(finalizeStoryPoints(st([dev(), qa()]), { developers: 3, qa: 5 })).toBeUndefined();
+    expect(finalizeStoryPoints(st([dev(3), qa(5), qa(8)]), { qa: 5 })).toBe(8);
+    expect(finalizeStoryPoints(st([dev(3), qa()]), {})).toBe(3);
+  });
+  it('isFinalizeReady', () => {
+    expect(isFinalizeReady(st([dev(), qa()]), {})).toBe(false);
+    expect(isFinalizeReady(st([dev(), qa()]), { storyPoints: 5 })).toBe(true);
+    expect(isFinalizeReady(st([dev(3), qa(5), qa(8)]), {})).toBe(false);
+    expect(isFinalizeReady(st([dev(3), qa(5), qa(8)]), { qa: 5 })).toBe(true);
   });
 });

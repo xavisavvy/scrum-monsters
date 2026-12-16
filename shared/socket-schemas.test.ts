@@ -121,7 +121,7 @@ describe('FinalizeEstimatePayloadSchema (Phase 63 D-10)', () => {
     expect(ClientEventSchemas.finalize_estimate).toBe(FinalizeEstimatePayloadSchema);
   });
 
-  it.each([{}, { developers: 5 }, { qa: 8 }, { developers: 3, qa: 5 }])('accepts %j', p => {
+  it.each([{}, { developers: 5 }, { qa: 8 }, { developers: 3, qa: 5 }, { storyPoints: 5 }, { developers: 3, storyPoints: 5 }])('accepts %j', p => {
     expect(FinalizeEstimatePayloadSchema.safeParse(p).success).toBe(true);
   });
 
@@ -131,6 +131,10 @@ describe('FinalizeEstimatePayloadSchema (Phase 63 D-10)', () => {
     { qa: Number.NaN },
     { developers: Number.POSITIVE_INFINITY },
     { qa: 5, playerId: 'host' },
+    { storyPoints: '5' },
+    { storyPoints: Number.NaN },
+    { storyPoints: Number.POSITIVE_INFINITY },
+    { storyPoints: 5, playerId: 'host' },
     null,
   ])('rejects %j', p => {
     expect(FinalizeEstimatePayloadSchema.safeParse(p).success).toBe(false);

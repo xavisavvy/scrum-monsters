@@ -1,5 +1,5 @@
 /**
- * Per-team consensus rule (Phase 63: D-04, D-12, D-15).
+ * Per-team consensus rule (Phase 63: D-04, D-12, D-15, D-16).
  *
  * This is the only place the per-team agreement rule lives. The server
  * (EstimationManager) and the client (finalize panel, Discussion screen) both
@@ -9,6 +9,7 @@
  * - '?' voters never count toward agreement (same as computeTeamScores).
  * - A team with members but no votes is 'skipped' (D-12) and never blocks.
  * - A team with no members is 'absent' (D-15).
+ * - D-16: when nobody takes part, the host picks one ticket value (needsTicketPick).
  */
 
 export type ConsensusTeam = 'developers' | 'qa';
@@ -127,4 +128,32 @@ export function sumTeamValues(values: TeamPicks): number | undefined {
   );
   if (defined.length === 0) return undefined;
   return defined.reduce((a, b) => a + b, 0);
+}
+
+/** Host picks at finalize. */
+export interface FinalizePicks extends TeamPicks {
+  /** D-16: the one ticket value when no team is taking part. */
+  storyPoints?: number;
+}
+
+/** D-16: nobody is taking part, so the host picks one value for the whole ticket. */
+export function needsTicketPick(statuses: TeamStatuses): boolean {
+  const anyParticipating = CONSENSUS_TEAMS.some((t) => isParticipating(statuses[t]));
+  return !anyParticipating && CONSENSUS_TEAMS.some((t) => statuses[t].status === 'skipped');
+}
+
+export function finalizeStoryPoints(
+  statuses: TeamStatuses,
+  picks: FinalizePicks = {},
+): number | undefined {
+  if (needsTicketPick(statuses)) return picks.storyPoints;
+  return sumTeamValues(resolveTeamValues(statuses, picks));
+}
+
+export function isFinalizeReady(statuses: TeamStatuses, picks: FinalizePicks = {}): boolean {
+  if (needsTicketPick(statuses)) return picks.storyPoints !== undefined;
+  return (
+    missingPicks(statuses, picks).length === 0 &&
+    finalizeStoryPoints(statuses, picks) !== undefined
+  );
 }
