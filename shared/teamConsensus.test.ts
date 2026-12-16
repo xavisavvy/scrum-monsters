@@ -1,0 +1,133 @@
+import { describe, it, expect } from 'vitest';
+import {
+  CONSENSUS_TEAMS,
+  computeTeamAgreement,
+  computeTeamStatuses,
+  isParticipating,
+  allParticipatingAgreed,
+  getPickKind,
+  resolveTeamValues,
+  missingPicks,
+  sumTeamValues,
+  type ConsensusVoter,
+} from './teamConsensus';
+
+const dev = (currentScore?: number | '?'): ConsensusVoter => ({ team: 'developers', currentScore });
+const qa = (currentScore?: number | '?'): ConsensusVoter => ({ team: 'qa', currentScore });
+
+describe('computeTeamAgreement', () => {
+  it('is absent with no members', () => {
+    expect(computeTeamAgreement([], 'qa')).toEqual({ status: 'absent', votedValues: [] });
+  });
+  it('is skipped when members have not voted', () => {
+    expect(computeTeamAgreement([qa(), qa()], 'qa')).toEqual({ status: 'skipped', votedValues: [] });
+  });
+  it('is unsure when only ? votes exist', () => {
+    const r = computeTeamAgreement([qa('?'), qa('?')], 'qa');
+    expect(r.status).toBe('unsure');
+    expect(r.value).toBeUndefined();
+    expect(r.votedValues).toEqual([]);
+  });
+  it('is agreed ignoring ? voters', () => {
+    expect(computeTeamAgreement([dev(3), dev(3), dev('?')], 'developers')).toEqual({
+      status: 'agreed',
+      value: 3,
+      votedValues: [3],
+    });
+  });
+  it('is split with unique ascending values', () => {
+    const r = computeTeamAgreement([dev(8), dev(5), dev(8)], 'developers');
+    expect(r.status).toBe('split');
+    expect(r.votedValues).toEqual([5, 8]);
+    expect(r.value).toBeUndefined();
+  });
+  it('ignores spectators and the other team', () => {
+    const players = [dev(3), qa(8), { team: 'spectators', currentScore: 13 }];
+    expect(computeTeamAgreement(players, 'developers').value).toBe(3);
+    expect(computeTeamAgreement(players, 'qa').value).toBe(8);
+  });
+});
+
+describe('computeTeamStatuses', () => {
+  it('returns both teams', () => {
+    const s = computeTeamStatuses([dev(3)]);
+    expect(CONSENSUS_TEAMS).toEqual(['developers', 'qa']);
+    expect(s.developers.status).toBe('agreed');
+    expect(s.qa.status).toBe('absent');
+  });
+});
+
+describe('isParticipating / allParticipatingAgreed', () => {
+  const all = (p: ConsensusVoter[]) => allParticipatingAgreed(computeTeamStatuses(p));
+  it('isParticipating', () => {
+    expect(isParticipating({ status: 'unsure', votedValues: [] })).toBe(true);
+    expect(isParticipating({ status: 'skipped', votedValues: [] })).toBe(false);
+    expect(isParticipating({ status: 'absent', votedValues: [] })).toBe(false);
+  });
+  it('two teams agreeing on different values is agreed (D-04)', () => {
+    expect(all([dev(3), qa(5)])).toBe(true);
+  });
+  it('split blocks (D-05)', () => {
+    expect(all([dev(3), qa(5), qa(8)])).toBe(false);
+  });
+  it('skipped team does not block (D-12)', () => {
+    expect(all([dev(3), qa()])).toBe(true);
+  });
+  it('absent team does not block', () => {
+    expect(all([dev(3)])).toBe(true);
+  });
+  it('unsure blocks (D-09)', () => {
+    expect(all([dev(3), qa('?')])).toBe(false);
+  });
+  it('both skipped or both absent is false', () => {
+    expect(all([dev(), qa()])).toBe(false);
+    expect(all([])).toBe(false);
+  });
+});
+
+describe('getPickKind', () => {
+  const kinds = (p: ConsensusVoter[]) => {
+    const s = computeTeamStatuses(p);
+    return [getPickKind(s, 'developers'), getPickKind(s, 'qa')];
+  };
+  it('maps each status', () => {
+    expect(kinds([dev(3), qa(5), qa(8)])).toEqual(['locked', 'voted']);
+    expect(kinds([dev(3), qa('?')])).toEqual(['locked', 'deck']);
+    expect(kinds([dev(3)])).toEqual(['locked', 'none']);
+  });
+  it('skipped while the other team participates is none', () => {
+    expect(kinds([dev(3), qa()])).toEqual(['locked', 'none']);
+  });
+  it('no deadlock: both skipped -> deck', () => {
+    expect(kinds([dev(), qa()])).toEqual(['deck', 'deck']);
+  });
+  it('no deadlock: one skipped + one absent -> skipped is deck', () => {
+    expect(kinds([dev()])).toEqual(['deck', 'none']);
+  });
+});
+
+describe('resolveTeamValues / missingPicks', () => {
+  it('locked team ignores a forged pick (T-63-01)', () => {
+    const s = computeTeamStatuses([dev(3), qa(5), qa(8)]);
+    expect(resolveTeamValues(s, { developers: 13, qa: 8 })).toEqual({ developers: 3, qa: 8 });
+  });
+  it('none teams ignore picks (T-63-02)', () => {
+    const s = computeTeamStatuses([dev(3), qa()]);
+    expect(resolveTeamValues(s, { developers: 1, qa: 13 })).toEqual({ developers: 3 });
+  });
+  it('missingPicks lists voted/deck teams without a pick, in order', () => {
+    const s = computeTeamStatuses([dev(3), dev(5), qa('?')]);
+    expect(missingPicks(s, {})).toEqual(['developers', 'qa']);
+    expect(missingPicks(s, { developers: 5 })).toEqual(['qa']);
+    expect(missingPicks(s, { developers: 5, qa: 2 })).toEqual([]);
+  });
+});
+
+describe('sumTeamValues', () => {
+  it('sums defined values (D-01)', () => {
+    expect(sumTeamValues({ developers: 5, qa: 8 })).toBe(13);
+    expect(sumTeamValues({ developers: 5, qa: 5 })).toBe(10);
+    expect(sumTeamValues({ qa: 3 })).toBe(3);
+    expect(sumTeamValues({})).toBeUndefined();
+  });
+});
