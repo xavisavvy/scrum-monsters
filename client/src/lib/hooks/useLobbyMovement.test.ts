@@ -185,12 +185,68 @@ describe('useLobbyMovement — single rAF loop', () => {
   });
 
   it('uses fly height plus jump height for the afterimage y', () => {
-    const h = makeHarness({ flyHeight: 100, speedBuffs: { p1: { type: 'haste', stacks: 1 } } });
+    const h = makeHarness({ flyHeight: 100, isFlying: true, speedBuffs: { p1: { type: 'haste', stacks: 1 } } });
     h.props.speedBuffsRef.current = { p1: { type: 'haste', stacks: 1 } };
+    h.props.flyingPlayersRef.current = new Set(['p1']);
     renderHook(() => useLobbyMovement(h.props));
     run(100);
     expect(h.images.list.length).toBeGreaterThan(0);
     expect(h.images.list[0].y).toBe(100);
+  });
+
+  // Review CR-02: fly height lifts the avatar only while the player is flying.
+  it('ignores a stale fly height once the player is no longer flying', () => {
+    const el = document.createElement('div');
+    const h = makeHarness({
+      flyHeight: 150,
+      speedBuffs: { p1: { type: 'haste', stacks: 1 } },
+      localAvatarElRef: makeRef<HTMLDivElement | null>(el),
+    });
+    h.props.speedBuffsRef.current = { p1: { type: 'haste', stacks: 1 } };
+    renderHook(() => useLobbyMovement(h.props));
+    run(100);
+    expect(el.style.transform).toMatch(/translate3d\([\d.]+px, -?0px, 0(px)?\)/);
+    expect(h.images.list.length).toBeGreaterThan(0);
+    expect(h.images.list.every((img) => img.y === 0)).toBe(true);
+  });
+
+  it('lands an idle flying avatar when a remote earthbind ends the flight (no key held)', () => {
+    const el = document.createElement('div');
+    const h = makeHarness({
+      keys: new Set<string>(),
+      flyHeight: 150,
+      isFlying: true,
+      myPositionX: 300,
+      localAvatarElRef: makeRef<HTMLDivElement | null>(el),
+    });
+    h.props.flyingPlayersRef.current = new Set(['p1']);
+    const { rerender } = renderHook(() => useLobbyMovement(h.props));
+    expect(el.style.transform).toMatch(/translate3d\(300px, -150px, 0(px)?\)/);
+
+    // Remote earthbind: leaves flyingPlayers but the remote path never calls setFlyHeight(0).
+    h.props.flyingPlayersRef.current = new Set();
+    h.props.isFlying = false;
+    rerender();
+    expect(queue).toHaveLength(0); // no loop needed to land
+    expect(el.style.transform).toMatch(/translate3d\(300px, -?0px, 0(px)?\)/);
+    expect(h.props.setFlyHeight).toHaveBeenCalledWith(0);
+  });
+
+  it('lands an idle avatar when a local earthbind sets the fly height to 0', () => {
+    const el = document.createElement('div');
+    const h = makeHarness({
+      keys: new Set<string>(),
+      flyHeight: 120,
+      isFlying: true,
+      myPositionX: 200,
+      localAvatarElRef: makeRef<HTMLDivElement | null>(el),
+    });
+    h.props.flyingPlayersRef.current = new Set(['p1']);
+    const { rerender } = renderHook(() => useLobbyMovement(h.props));
+    expect(el.style.transform).toMatch(/translate3d\(200px, -120px, 0(px)?\)/);
+    h.props.flyHeight = 0; // local path: setFlyHeight(0) while still flagged as flying this render
+    rerender();
+    expect(el.style.transform).toMatch(/translate3d\(200px, -?0px, 0(px)?\)/);
   });
 
   it('reduced animations: no afterimages and no screen shake', () => {

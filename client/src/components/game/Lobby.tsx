@@ -473,6 +473,7 @@ export function Lobby() {
     myPositionX: myPosition.x,
     localAvatarElRef,
     flyHeight,
+    isFlying: !!currentPlayer && flyingPlayers.has(currentPlayer.id),
   });
 
   // Mobile touch jump handler

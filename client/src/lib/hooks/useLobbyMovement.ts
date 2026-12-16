@@ -68,6 +68,14 @@ export interface UseLobbyMovementProps {
   localAvatarElRef?: React.MutableRefObject<HTMLDivElement | null>;
   /** Optional: current fly height, mirrored into a ref so afterimages get the right y while flying. */
   flyHeight?: number;
+  /**
+   * Optional: whether the local player is flying right now (the render-time value of
+   * flyingPlayers.has(id)). Fly height only lifts the avatar while flying; when this or
+   * flyHeight changes while the loop is idle, the hook rewrites the avatar transform so an
+   * earthbind or dispel lands the avatar without waiting for a key press. Flight ending
+   * also resets the fly height, so the next flight starts from the floor.
+   */
+  isFlying?: boolean;
 }
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
@@ -80,6 +88,7 @@ export function useLobbyMovement(props: UseLobbyMovementProps): void {
     jumpState,
     myPositionX,
     flyHeight,
+    isFlying,
   } = props;
   const isLobby = gamePhase === 'lobby';
   const isJumping = jumpState.isJumping;
@@ -109,6 +118,19 @@ export function useLobbyMovement(props: UseLobbyMovementProps): void {
     if (flyHeight !== undefined) loop.current.flyHeight = flyHeight;
   }, [flyHeight]);
 
+  // Review CR-02: a flight that ends (remote earthbind/dispel, expiry) must land the avatar even
+  // when no key is held, and a stale fly height must not lift a grounded player.
+  useEffect(() => {
+    const l = loop.current;
+    if (isFlying === false && l.flyHeight !== 0) {
+      l.flyHeight = 0;
+      latest.current.setFlyHeight(0);
+    }
+    if (l.running) return; // the next loop step writes the transform
+    if (Math.abs(latest.current.myPositionX - l.posX) > 1.5) l.posX = latest.current.myPositionX;
+    writeTransform(0);
+  }, [flyHeight, isFlying]);
+
   // Jump edges: the arc itself is computed from jumpStartedAt inside the loop.
   useEffect(() => {
     const l = loop.current;
@@ -133,6 +155,19 @@ export function useLobbyMovement(props: UseLobbyMovementProps): void {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLobby]);
   useEffect(() => () => stopLoop(), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Fly height counts only while the local player is in flyingPlayers. */
+  function liftFor(jumpHeight: number): number {
+    const p = latest.current;
+    const flying = !!p.currentPlayerId && p.flyingPlayersRef.current.has(p.currentPlayerId);
+    return jumpHeight + (flying ? loop.current.flyHeight : 0);
+  }
+
+  function writeTransform(jumpHeight: number) {
+    const el = latest.current.localAvatarElRef?.current;
+    if (!el) return;
+    el.style.transform = `translate3d(${loop.current.posX}px, ${-liftFor(jumpHeight)}px, 0)`;
+  }
 
   function stopLoop() {
     const l = loop.current;
@@ -272,7 +307,7 @@ export function useLobbyMovement(props: UseLobbyMovementProps): void {
         id: `${playerId}-${wall}`,
         playerId,
         x: l.posX,
-        y: height + l.flyHeight,
+        y: liftFor(height),
         timestamp: wall,
         type: buff.type,
       };
@@ -285,8 +320,7 @@ export function useLobbyMovement(props: UseLobbyMovementProps): void {
 
     // Rendering output
     if (elMode) {
-      const el = p.localAvatarElRef!.current!;
-      el.style.transform = `translate3d(${l.posX}px, ${-(height + l.flyHeight)}px, 0)`;
+      writeTransform(height);
       const directionChanged = l.direction !== l.lastDirection;
       const stopped = l.wasMoving && !moved;
       if (
