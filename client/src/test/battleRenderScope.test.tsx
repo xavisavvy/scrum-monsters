@@ -4,13 +4,29 @@
  * A battle store update (boss HP, attack animations) must re-render only the
  * components that read the changed slice, not the whole battle tree from
  * GamePage down.
+ *
+ * Timing: the measurements below are synchronous on purpose. GamePage loads
+ * BattleScreen with React.lazy, and two things made the first test slow and
+ * flaky under a loaded full-suite run:
+ *   - the lazy import pulled BattleScreen's module graph in during the test
+ *     body, against the per-test timeout;
+ *   - the lazy content was revealed outside act(), so React 19 held it behind
+ *     its 300 ms Suspense fallback throttle and committed it with passive
+ *     effects (store subscriptions) still pending, which could land after the
+ *     update under test.
+ * BattleScreen is now imported statically (module load happens at collection),
+ * and the lazy is resolved once in beforeAll inside act(). After that every
+ * mount() commits the whole battle tree and flushes its effects synchronously.
  */
-import { Profiler } from 'react';
+import { Profiler, type ComponentType } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import GamePage from '@/pages/GamePage';
+// Loaded at collection, not by GamePage's lazy() mid-test. vi.mock is hoisted,
+// so BattleScreen still gets the mocked children below.
+import '@/components/game/BattleScreen';
 
 const counts = vi.hoisted(() => ({ page: 0, score: 0, hud: 0, boss: 0 }));
 const net = vi.hoisted(() => ({ socket: null as any }));
@@ -120,17 +136,6 @@ function seed() {
   });
 }
 
-/**
- * Under a loaded full-suite run, GamePage's mount effects can still be running
- * when the boss view first appears, and a late one can write the seeded lobby
- * back over the update under test. Let them finish before measuring.
- */
-async function settleMountEffects() {
-  await act(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  });
-}
-
 function mount() {
   return render(
     <MemoryRouter initialEntries={['/game/ABC123']}>
@@ -141,17 +146,39 @@ function mount() {
   );
 }
 
+/**
+ * Mounts the battle screen synchronously. render() runs inside act(), so with
+ * the lazy already resolved the tree commits and its effects flush before this
+ * returns. Throws if the boss view is not there, rather than waiting for it.
+ */
+function mountBattle() {
+  const view = mount();
+  view.getByTestId('boss-hp');
+  return view;
+}
+
 describe('battle render scope (perf trace F1/F2)', () => {
+  // Resolve GamePage's lazy(BattleScreen) once. Inside act() React skips the
+  // Suspense fallback throttle; the module is already loaded, so this normally
+  // settles within the act. The findBy is only a fallback for a slow
+  // dynamic-import round trip, and runs in a hook, not in a measured test.
+  beforeAll(async () => {
+    seed();
+    let view!: ReturnType<typeof mount>;
+    await act(async () => {
+      view = mount();
+    });
+    if (!view.queryByTestId('boss-hp')) await view.findByTestId('boss-hp', {}, { timeout: 8000 });
+    view.unmount();
+  }, 15_000);
+
   beforeEach(() => {
     seed();
     counts.page = counts.score = counts.hud = counts.boss = 0;
   });
 
-  it('a boss HP update re-renders only the boss view', async () => {
-    mount();
-    // GamePage lazy-loads; under a loaded full-suite run the default 1 s wait was too short.
-    await screen.findByTestId('boss-hp', {}, { timeout: 4000 });
-    await settleMountEffects();
+  it('a boss HP update re-renders only the boss view', () => {
+    mountBattle();
     const before = { ...counts };
     expect(before.score).toBeGreaterThan(0);
     expect(before.hud).toBeGreaterThan(0);
@@ -170,10 +197,8 @@ describe('battle render scope (perf trace F1/F2)', () => {
     expect(counts.hud).toBe(before.hud);
   });
 
-  it('attack animations and the boss slice do not re-render the battle tree', async () => {
-    mount();
-    await screen.findByTestId('boss-hp', {}, { timeout: 4000 });
-    await settleMountEffects();
+  it('attack animations and the boss slice do not re-render the battle tree', () => {
+    mountBattle();
     const before = { ...counts };
 
     act(() => {
@@ -191,10 +216,15 @@ describe('idle PlayerController and stable remote avatars (perf trace F4/F5/F6)'
   const handlers = new Map<string, (...args: any[]) => void>();
   let pcRenders = 0;
 
-  async function mountController() {
-    const { PlayerController } = await vi.importActual<
+  // The real component, loaded once in a hook rather than in each test body.
+  let PlayerController: ComponentType;
+  beforeAll(async () => {
+    ({ PlayerController } = await vi.importActual<
       typeof import('@/components/game/PlayerController')
-    >('@/components/game/PlayerController');
+    >('@/components/game/PlayerController'));
+  }, 15_000);
+
+  function mountController() {
     return render(
       <Profiler id="pc" onRender={() => { pcRenders++; }}>
         <PlayerController />
@@ -235,9 +265,9 @@ describe('idle PlayerController and stable remote avatars (perf trace F4/F5/F6)'
     vi.useRealTimers();
   });
 
-  it('does not re-render while no movement key is held', async () => {
+  it('does not re-render while no movement key is held', () => {
     vi.useFakeTimers();
-    const view = await mountController();
+    const view = mountController();
     act(() => { vi.advanceTimersByTime(3000); }); // let the camera ease to its target and stop
     const before = pcRenders;
 
@@ -247,9 +277,9 @@ describe('idle PlayerController and stable remote avatars (perf trace F4/F5/F6)'
     view.unmount();
   });
 
-  it('runs its movement interval only while a key is held', async () => {
+  it('runs its movement interval only while a key is held', () => {
     vi.useFakeTimers();
-    const view = await mountController();
+    const view = mountController();
     act(() => { vi.advanceTimersByTime(3000); });
     expect(vi.getTimerCount()).toBeLessThanOrEqual(2); // cooldown/other timers only, no 16 ms tick
 
@@ -272,8 +302,8 @@ describe('idle PlayerController and stable remote avatars (perf trace F4/F5/F6)'
     view.unmount();
   });
 
-  it('a position update for one remote player re-renders only that avatar', async () => {
-    const view = await mountController();
+  it('a position update for one remote player re-renders only that avatar', () => {
+    const view = mountController();
     playersPos({ p2: { x: 20, y: 20 }, p3: { x: 70, y: 70 } });
     expect(avatarRenders.p2).toBeGreaterThan(0);
     expect(avatarRenders.p3).toBeGreaterThan(0);
