@@ -99,7 +99,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
-- [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
+- [ ] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket
 
 ### Phase Details
 
@@ -440,7 +440,7 @@ Plans:
   3. A lobby with only one team still works as one shared value, so teams that want one number can use one team
   4. Copy Results text, team stats and the victory totals use the same rule
 
-**Plans**: 7 plans in 4 waves
+**Plans**: 11 plans (7 in 4 waves, plus 4 gap-closure plans in 4 sequential waves)
 
 Plans:
 **Wave 1**
@@ -461,6 +461,13 @@ Plans:
 **Wave 4** *(blocked on Wave 3 completion)*
 
 - [x] 63-07-PLAN.md — Wave 4 (after 63-06): Discussion.tsx on the shared rule, gated Advance Now, folded todo closed (D-04, D-05, D-10, D-14)
+
+**Gap closure** *(from 63-VERIFICATION.md and 63-REVIEW.md; sequential on main)*
+
+- [ ] 63-08-PLAN.md — Gap wave 1: agreement at reveal starts the auto-advance countdown, after the consensus team attack lands when one is pending (~15 s); team change/leave/disconnect re-check; "Auto-advancing soon" only when on (SC-1, WR-02, D-17, ESTM-03)
+- [ ] 63-09-PLAN.md — Gap wave 2: server publishes roster-based team statuses (`estimation:discussion_status`, `Lobby.discussionStatus`); Discussion renders from them (WR-01)
+- [ ] 63-10-PLAN.md — Gap wave 3: nobody took part -> host picks one ticket value (`storyPoints`), every team N/A; payload, schema, handler and panel together (D-16, WR-04, D-10)
+- [ ] 63-11-PLAN.md — Gap wave 4: AsyncAPI finalize payload, discussion status, `present`; D-16 result-screen tests; full phase gate (WR-03)
 
 **UI hint**: yes
 
@@ -493,7 +500,7 @@ Plans:
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
-| 63. Per-team Consensus | 7/7 | Complete   | 2026-12-16 |
+| 63. Per-team Consensus | 7/11 | Gap closure planned | - |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
