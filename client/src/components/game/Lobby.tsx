@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useReducer } from 'react';
+import React, { useState, useEffect, useCallback, useReducer, useRef } from 'react';
 import QRCode from 'react-qr-code';
 import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
@@ -34,6 +34,7 @@ import type { LobbySpellSnapshotEntry } from '@shared/lobbySpells';
 import { useCanPerform, useIsCoHost } from '@/lib/permissions';
 import { PlayerActionsMenu } from '@/components/game/PlayerActionsMenu';
 import { RoleBadge } from '@/components/game/RoleBadge';
+import { useFitAboveFloor } from '@/lib/hooks/useFitAboveFloor';
 
 // CSS Animation for spectator pulsing effect
 const spectatorStyles = `
@@ -246,6 +247,13 @@ export function Lobby() {
 
   const { emit, socket } = useWebSocket();
   const currentLobby = useGameState((s) => s.currentLobby);
+  // Keep the Battle Teams card above the tavern floor so it doesn't hide the avatars' name tags.
+  const teamListRef = useRef<HTMLDivElement>(null);
+  const teamListMaxHeight = useFitAboveFloor(teamListRef, 24, [
+    currentLobby?.players.length,
+    currentLobby?.name,
+    currentLobby?.gamePhase,
+  ]);
   const currentPlayer = useGameState((s) => s.currentPlayer);
   const inviteLink = useGameState((s) => s.inviteLink);
   const reducedAnimations = useQuality((s) => s.animations === 'reduced');
@@ -1118,7 +1126,11 @@ export function Lobby() {
                   message="Share the lobby code to invite your party!"
                 />
               )}
-              <div className="space-y-3">
+              <div
+                ref={teamListRef}
+                className="space-y-3 overflow-y-auto"
+                style={teamListMaxHeight !== undefined ? { maxHeight: teamListMaxHeight } : undefined}
+              >
                 {Object.entries(TEAM_NAMES).map(([teamKey, teamName]) => {
                   const team = teamKey as TeamType;
                   const teamPlayers = currentLobby.teams[team] || [];
