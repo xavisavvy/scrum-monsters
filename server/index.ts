@@ -30,13 +30,15 @@ import { validateEnv } from "./config/env.js";
 import { checkDatabaseHealth } from "./db/health.js";
 import { storage, PgStorage } from "./storage.js";
 import { dbLogger } from "./logger.js";
+import { exceptTelemetry } from "./telemetry.js";
 
 // Validate environment variables (fail-fast on misconfiguration)
 const env = validateEnv();
 
 const app = express();
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+// Telemetry routes parse their own bodies with a 4 KB cap (server/telemetry.ts).
+app.use(exceptTelemetry(express.json()));
+app.use(exceptTelemetry(express.urlencoded({ extended: false })));
 
 // Trust first proxy hop (Kubernetes ingress / Cloudflare) for correct client IP
 // in X-Forwarded-For headers. Required for express-rate-limit to use real IPs.

@@ -59,8 +59,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // The browser's GL context can drop on tab background, GPU pressure,
   // driver TDR, etc. The client (webglResilience.ts) fires this endpoint
   // when it observes a loss; we increment a Prometheus counter so ops
-  // can see frequency in Grafana Cloud. Body must be JSON-parsed by
-  // bodyParser further upstream in index.ts. Public, unauthenticated,
+  // can see frequency in Grafana Cloud. The route parses its own body with
+  // a 4 KB cap; index.ts keeps the app-wide parsers off it. Public, unauthenticated,
   // CSRF-exempt (telemetry pings shouldn't be tied to session state).
   registerTelemetryRoutes(app);
 
