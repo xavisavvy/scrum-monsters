@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CombatManager } from './CombatManager';
+import { gameLogger } from '../logger';
 import { ScopedEventBus } from '../events';
 import { BOSS_BEHAVIORS } from './boss-ai/boss-definitions';
 import { computeBossMaxHp } from './bossHp';
@@ -2562,6 +2563,18 @@ describe('CombatManager.stopAttackLoops', () => {
     afterEach(() => {
       combatManager.cleanupLobby('lobby1');
       vi.useRealTimers();
+    });
+
+    it('logs the round length and the time since the first vote separately', () => {
+      const info = vi.spyOn(gameLogger, 'info');
+      vi.advanceTimersByTime(90_000); // nobody votes for 90 s
+      castVote();
+      vi.advanceTimersByTime(1_000);
+      combatManager.stopAttackLoops('lobby1');
+      const call = info.mock.calls.find((c) => c[1] === 'battle ended: boss hp fraction');
+      expect(call).toBeDefined();
+      expect(call![0]).toMatchObject({ roundMs: 91_000, sinceFirstVoteMs: 1_000 });
+      info.mockRestore();
     });
 
     it('stops boss, modifier and minion loops (no damage, minion or modifier events)', () => {

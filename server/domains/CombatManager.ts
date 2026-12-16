@@ -134,7 +134,10 @@ export interface LobbyCombatState {
   minions: Map<string, MinionState>;
   minionAttackIntervalHandle?: NodeJS.Timeout;
   battleModifier: number;
+  /** When the first vote put a player into battle (boss attack and modifier loops start then). */
   battleStartTime?: number;
+  /** When combat was initialized for this ticket, i.e. when the voting round began. */
+  roundStartTime: number;
   modifierIntervalHandle?: NodeJS.Timeout;
   ticketIndex: number;
   countdownActive: boolean;
@@ -525,6 +528,7 @@ export class CombatManager {
       players: playerStates,
       minions: minionStates,
       battleModifier: 1.0,
+      roundStartTime: Date.now(),
       ticketIndex,
       countdownActive: false,
       healedThisRound: 0,
@@ -774,7 +778,11 @@ export class CombatManager {
         bossHpFraction: boss.maxHp > 0 ? Math.round((boss.hp / boss.maxHp) * 1000) / 1000 : 0,
         voters: combatState.players.size,
         spectators,
-        elapsedMs: combatState.battleStartTime ? Date.now() - combatState.battleStartTime : 0,
+        // Round length (from round start) and time since the first vote, when the boss
+        // starts attacking. elapsedMs used to hold only the latter, which read 850 ms for a
+        // 138 s round in which nobody voted until the end (walkthrough Stop 4).
+        roundMs: Date.now() - combatState.roundStartTime,
+        sinceFirstVoteMs: combatState.battleStartTime ? Date.now() - combatState.battleStartTime : 0,
       }, 'battle ended: boss hp fraction');
     }
     combatState.loopsStopped = true;
