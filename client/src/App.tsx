@@ -125,7 +125,13 @@ function App() {
     walkingAudio.preload = 'auto';
     setWalkingSound(walkingAudio);
 
-    return () => disconnect();
+    // Keep the stored session. This cleanup never runs on a page unload; it
+    // runs when App unmounts (the root errorElement replacing it) or when
+    // React Fast Refresh re-runs this effect after an edit to App.tsx or to a
+    // module only App imports, such as lib/socket/eventHandlers.ts. Clearing
+    // the session there dropped the reconnect token, so the next load sent
+    // join_lobby without one and the host came back as "Name (2)".
+    return () => disconnect({ keepSession: true });
   }, [connect, disconnect, setMenuMusic, setBossMusic, setButtonSelectSound, setExplosionSound, setHitSound, setWalkingSound, setMusicTracks]);
 
   // Handle reconnection dialog visibility
