@@ -333,12 +333,15 @@ describe('voting timeout', () => {
     expect(getVotingTimeoutMs({ enabled: true, durationMinutes: 7 })).toBe(180_000);
   });
 
-  it('beginRound resets non-spectator votes, stamps votingStartedAt and returns true', () => {
+  it('beginRound resets every vote (spectators too), stamps votingStartedAt and returns true', () => {
     const { lobby, manager } = setup({ dev1: 3, spectator: 8 });
     expect(manager.beginRound('LOBBY1', 0)).toBe(true);
     expect(lobby.players.find(p => p.id === 'dev1')!.hasSubmittedScore).toBe(false);
     expect(lobby.players.find(p => p.id === 'dev1')!.currentScore).toBeUndefined();
-    expect(lobby.players.find(p => p.id === 'spec')!.currentScore).toBe(8);
+    // A player who moved to Spectators during discussion must not carry last ticket's vote
+    // into this one if they switch back to a team mid-battle.
+    expect(lobby.players.find(p => p.id === 'spec')!.currentScore).toBeUndefined();
+    expect(lobby.players.find(p => p.id === 'spec')!.hasSubmittedScore).toBe(false);
     expect(lobby.votingStartedAt).toBe(10_000);
     manager.cleanupLobby('LOBBY1');
   });
@@ -1354,14 +1357,38 @@ describe('EstimationManager discussion flow (53-10)', () => {
       expect(manager.advanceNow('LOBBY1')).toBe(false);
     });
 
-    it('no_teams when nobody is on Developers or QA, and the phase stays discussion', () => {
+    // D-16 (gap-closure re-review WR-01): with nobody left on Developers or QA the
+    // discussion used to be stuck (no_teams); the host now picks one ticket value.
+    it('every team absent: the host must pick one ticket value, then the ticket closes', () => {
       const lobby = discussion({ hostId: 'spec' });
       lobby.players = lobby.players.filter(p => p.team === 'spectators');
       lobby.teams.developers = [];
       lobby.teams.qa = [];
       const { manager } = makeDeps(lobby);
-      expect(manager.hostFinalize('LOBBY1', 'spec', {})).toEqual({ ok: false, reason: 'no_teams' });
+      expect(manager.hostFinalize('LOBBY1', 'spec', {})).toEqual({ ok: false, reason: 'ticket_pick_required' });
+      expect(manager.hostFinalize('LOBBY1', 'spec', { developers: 5 })).toEqual({ ok: false, reason: 'team_locked' });
       expect(lobby.gamePhase).toBe('discussion');
+      expect(manager.hostFinalize('LOBBY1', 'spec', { storyPoints: 5 })).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(5);
+      expect(lobby.completedTickets[0].teamBreakdown?.developers).toMatchObject({ participated: false, present: false });
+      expect(lobby.completedTickets[0].teamBreakdown?.qa).toMatchObject({ participated: false, present: false });
+    });
+
+    it('every voter moves to Spectators after the reveal: the host can still close with one pick', () => {
+      const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 8, phase: 'battle', hostId: 'spec' });
+      lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: 2, sprite: 's', defeated: false } as Lobby['boss'];
+      const { manager } = makeDeps(lobby);
+      manager.revealRound('LOBBY1', 'all_voted');
+      expect(lobby.gamePhase).toBe('discussion');
+      for (const id of ['dev1', 'dev2', 'qa']) {
+        const p = lobby.players.find(x => x.id === id)!;
+        const oldTeam = p.team as 'developers' | 'qa';
+        p.team = 'spectators';
+        manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: id, oldTeam, newTeam: 'spectators' });
+      }
+      expect(manager.hostFinalize('LOBBY1', 'spec', { storyPoints: 8 })).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(8);
+      manager.cleanupLobby('LOBBY1');
     });
 
     // Phase 63 D-16: the reveal roster decides who counts.

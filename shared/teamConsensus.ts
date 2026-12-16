@@ -134,10 +134,13 @@ export interface FinalizePicks extends TeamPicks {
   storyPoints?: number;
 }
 
-/** D-16: nobody is taking part, so the host picks one value for the whole ticket. */
+/**
+ * D-16: nobody is taking part, so the host picks one value for the whole ticket.
+ * This also covers every team being absent, e.g. all reveal-roster members left or
+ * became spectators during discussion; otherwise the discussion could never close.
+ */
 export function needsTicketPick(statuses: TeamStatuses): boolean {
-  const anyParticipating = CONSENSUS_TEAMS.some((t) => isParticipating(statuses[t]));
-  return !anyParticipating && CONSENSUS_TEAMS.some((t) => statuses[t].status === 'skipped');
+  return !CONSENSUS_TEAMS.some((t) => isParticipating(statuses[t]));
 }
 
 export function finalizeStoryPoints(

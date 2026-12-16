@@ -114,7 +114,7 @@ export type DiscussionVoteResult =
 
 export type HostFinalizeResult =
   | { ok: true }
-  | { ok: false; reason: 'not_in_discussion' | 'not_host' | 'no_teams' | 'pick_required' | 'team_locked' | 'invalid_estimate' | 'not_on_deck' | 'ticket_pick_required' | 'ticket_pick_not_allowed' };
+  | { ok: false; reason: 'not_in_discussion' | 'not_host' | 'pick_required' | 'team_locked' | 'invalid_estimate' | 'not_on_deck' | 'ticket_pick_required' | 'ticket_pick_not_allowed' };
 
 export interface TeamScoresResult {
   teamScores: TeamScores;
@@ -228,8 +228,9 @@ export class EstimationManager {
     state.ticketId = lobby.currentTicket.id;
     this.rounds.set(lobbyId, state);
 
+    // Reset every player, spectators included: a player who moved to Spectators
+    // during discussion keeps their vote, and must not carry it into this ticket.
     for (const player of lobby.players) {
-      if (player.team === 'spectators') continue;
       player.currentScore = undefined;
       player.hasSubmittedScore = false;
     }
@@ -523,7 +524,8 @@ export class EstimationManager {
    * D-07..D-09: picks are per team. An agreed team is locked (a different pick is
    * refused; an equal one is tolerated as a stale-UI race); a split team's pick
    * must be one of the numbers it voted (D-08); an all-"?" team picks from the
-   * estimation deck (D-09); skipped and absent teams take no pick (D-12/D-15).
+   * estimation deck (D-09); skipped and absent teams take no pick (D-12/D-15),
+   * and when no team takes part the host picks one ticket value (D-16).
    */
   hostFinalize(lobbyId: string, playerId: string, picks: FinalizePicks): HostFinalizeResult {
     const lobby = this.deps.getLobby(lobbyId);
@@ -531,12 +533,9 @@ export class EstimationManager {
     if (!canPerform(lobby, playerId, 'run_round')) return { ok: false, reason: 'not_host' };
 
     const { teamStatuses } = computeDiscussionAgreement(lobby, this.rounds.get(lobbyId)?.revealRoster);
-    if (CONSENSUS_TEAMS.every(t => teamStatuses[t].status === 'absent')) {
-      return { ok: false, reason: 'no_teams' };
-    }
-
     if (needsTicketPick(teamStatuses)) {
-      // D-16: nobody is taking part; the host picks one value for the whole ticket.
+      // D-16: nobody is taking part (every team skipped or absent, e.g. all voters
+      // left after the reveal); the host picks one value for the whole ticket.
       if (picks?.developers !== undefined || picks?.qa !== undefined) return { ok: false, reason: 'team_locked' };
       const ticketPick = picks?.storyPoints;
       if (ticketPick === undefined) return { ok: false, reason: 'ticket_pick_required' };

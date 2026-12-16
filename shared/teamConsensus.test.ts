@@ -146,7 +146,9 @@ describe('D-16 ticket pick', () => {
   it('needsTicketPick', () => {
     expect(needsTicketPick(st([dev(), qa()]))).toBe(true);
     expect(needsTicketPick(st([dev()]))).toBe(true);
-    expect(needsTicketPick(st([]))).toBe(false);
+    // Every team absent (all reveal-roster members left or became spectators): still a ticket pick,
+    // otherwise the discussion could never close.
+    expect(needsTicketPick(st([]))).toBe(true);
     expect(needsTicketPick(st([dev(3), qa()]))).toBe(false);
     expect(needsTicketPick(st([dev(3), dev(5), qa()]))).toBe(false);
     expect(needsTicketPick(st([dev('?'), qa()]))).toBe(false);

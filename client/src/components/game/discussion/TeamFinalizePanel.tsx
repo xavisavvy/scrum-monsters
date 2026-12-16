@@ -135,7 +135,7 @@ export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize }: 
           className="rounded p-3 space-y-2 bg-gray-800 border border-gray-600"
         >
           <div className="text-xs font-bold text-yellow-400">Ticket</div>
-          <div className="text-xs text-gray-400">Nobody on any team voted. Pick one value for the ticket:</div>
+          <div className="text-xs text-gray-400">No team is taking part in this ticket. Pick one value for the ticket:</div>
           <div className="flex gap-2 flex-wrap">
             {deck.map((d) =>
               pickButton(d.label, d.estimate, validTicketValue === d.estimate, () =>

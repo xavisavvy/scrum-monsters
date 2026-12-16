@@ -98,7 +98,7 @@ describe('TeamFinalizePanel', () => {
     const ticket = screen.getByTestId('finalize-row-ticket');
     expect(ticket.getAttribute('aria-label')).toBe('Ticket value');
     expect(within(ticket).getByText('Ticket')).toBeTruthy();
-    expect(within(ticket).getByText('Nobody on any team voted. Pick one value for the ticket:')).toBeTruthy();
+    expect(within(ticket).getByText('No team is taking part in this ticket. Pick one value for the ticket:')).toBeTruthy();
     const btn = () => screen.getByRole('button', { name: /Pick a value for the ticket|Finalize ticket/ }) as HTMLButtonElement;
     expect(btn().textContent).toBe('Pick a value for the ticket');
     expect(btn().disabled).toBe(true);
@@ -167,7 +167,12 @@ describe('TeamFinalizePanel', () => {
   it('renders nothing when no team needs a pick', () => {
     const { container } = render(<TeamFinalizePanel statuses={st(agreed(3), absent)} onFinalize={vi.fn()} />);
     expect(container.innerHTML).toBe('');
+  });
+
+  // D-16 (gap-closure re-review WR-01): every team absent, e.g. all voters left after the
+  // reveal. The host still needs a way to close the ticket, so the single ticket row shows.
+  it('shows the single ticket row when every team is absent', () => {
     const r2 = render(<TeamFinalizePanel statuses={st(absent, absent)} onFinalize={vi.fn()} />);
-    expect(r2.container.innerHTML).toBe('');
+    expect(r2.getByTestId('finalize-row-ticket')).toBeTruthy();
   });
 });

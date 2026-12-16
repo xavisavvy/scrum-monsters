@@ -378,7 +378,7 @@ describe('D-16: one ticket value when nobody took part', () => {
 
   it('refuses an empty finalize with a clear message', () => {
     const lobby = nobodyVoted();
-    expect(finalize(HOST)).toEqual([{ event: 'game_error', data: { message: 'Nobody on any team voted. Pick one value for the ticket.' } }]);
+    expect(finalize(HOST)).toEqual([{ event: 'game_error', data: { message: 'No team is taking part in this ticket. Pick one value for the ticket.' } }]);
     expect(lobby.gamePhase).toBe('discussion');
   });
 

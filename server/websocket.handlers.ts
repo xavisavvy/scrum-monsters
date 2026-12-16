@@ -371,12 +371,11 @@ export function handleDisconnect(
 const FINALIZE_REJECTIONS = {
   not_in_discussion: 'The estimate can only be finalized during team discussion.',
   not_host: 'Only the host can finalize the estimate.',
-  no_teams: 'Nobody is on Developers or QA, so there is nothing to finalize.',
   pick_required: 'Pick a value for each team that has not agreed.',
   team_locked: 'That team has already agreed or did not vote, so its value cannot be picked.',
   invalid_estimate: 'Pick one of the values that team voted for.',
   not_on_deck: 'Pick a value from the estimation deck.',
-  ticket_pick_required: 'Nobody on any team voted. Pick one value for the ticket.',
+  ticket_pick_required: 'No team is taking part in this ticket. Pick one value for the ticket.',
   ticket_pick_not_allowed: 'A team voted on this ticket, so pick a value for each team that has not agreed instead.',
 } as const;
 
