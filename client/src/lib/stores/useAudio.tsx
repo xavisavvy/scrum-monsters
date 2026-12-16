@@ -117,6 +117,9 @@ const initialSettings = loadAudioSettings();
 
 // Last non-zero master volume, restored when toggleMute unmutes.
 let lastNonZeroVolume = initialSettings.masterVolume > 0 ? initialSettings.masterVolume : 0.75;
+// True while fadeOutBossMusic's interval owns fadeTimer. A mute that cancels that interval
+// finishes the fade-out itself (pause), so unmuting can't bring back post-battle boss music.
+let bossFadingOut = false;
 
 export const useAudio = create<AudioState>((set, get) => ({
   backgroundMusic: null,
@@ -191,13 +194,26 @@ export const useAudio = create<AudioState>((set, get) => ({
     // Crossing the 0 boundary pauses or resumes, as the old mute toggle did
     if (prevEffective > 0 && volume === 0) {
       if (fadeTimer) {
+        // The cancelled fade was the only code that would have applied the new target (0)
+        // and, for a menu crossfade, the only code that resets isTransitioning (Review CR-04).
         clearInterval(fadeTimer);
-        set({ fadeTimer: null });
+        set({ fadeTimer: null, isTransitioning: false });
       }
       if (menuMusic) {
+        menuMusic.volume = 0;
         menuMusic.pause();
         set({ isMenuMusicPlaying: false });
       }
+      if (bossMusic) {
+        bossMusic.volume = 0;
+        if (bossFadingOut) {
+          // Finish the cancelled fade-out; isBossMusicPlaying otherwise stays set so
+          // unmuting mid-battle restores the music.
+          bossMusic.pause();
+          set({ isBossMusicPlaying: false });
+        }
+      }
+      bossFadingOut = false;
       if (lobbyMusic) lobbyMusic.pause();
       if (walkingSound && isWalkingSoundPlaying) walkingSound.pause();
     } else if (prevEffective === 0 && volume > 0) {
@@ -563,6 +579,7 @@ export const useAudio = create<AudioState>((set, get) => ({
       clearInterval(fadeTimer);
       set({ fadeTimer: null });
     }
+    bossFadingOut = false;
     
     if (bossMusic && get().effectiveVolume() > 0) {
       bossMusic.volume = 0;
@@ -600,8 +617,10 @@ export const useAudio = create<AudioState>((set, get) => ({
       clearInterval(fadeTimer);
       set({ fadeTimer: null });
     }
+    bossFadingOut = false;
     
     if (bossMusic && !bossMusic.paused) {
+      bossFadingOut = true;
       const fadeOutInterval = setInterval(() => {
         const { bossMusic: currentMusic } = get(); // Get fresh reference
         if (currentMusic && currentMusic.volume > 0.05) {
@@ -612,6 +631,7 @@ export const useAudio = create<AudioState>((set, get) => ({
             currentMusic.volume = scaled(BOSS, get().effectiveVolume()); // Reset volume for next play
           }
           set({ isBossMusicPlaying: false, fadeTimer: null });
+          bossFadingOut = false;
           clearInterval(fadeOutInterval);
         }
       }, 50);

@@ -127,6 +127,65 @@ describe('useAudio master volume', () => {
     expect(useAudio.getState().masterVolume).toBeCloseTo(0.4);
   });
 
+  // Review CR-04: muting while a fade owns fadeTimer.
+  it('muting during the boss fade-in silences boss music and unmuting restores it', async () => {
+    vi.useFakeTimers();
+    const boss = makeAudio();
+    useAudio.setState({ bossMusic: boss });
+    useAudio.getState().fadeInBossMusic();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(boss.volume).toBeGreaterThan(0);
+    useAudio.getState().setMasterVolume(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(boss.volume).toBe(0);
+    expect(useAudio.getState().isBossMusicPlaying).toBe(true);
+    useAudio.getState().setMasterVolume(0.5);
+    expect(boss.volume).toBeCloseTo(0.3);
+  });
+
+  it('muting during the boss fade-out finishes it, so unmuting does not revive boss music', async () => {
+    vi.useFakeTimers();
+    const boss = makeAudio({ paused: false, volume: 0.45 });
+    useAudio.setState({ bossMusic: boss, isBossMusicPlaying: true });
+    useAudio.getState().fadeOutBossMusic();
+    await vi.advanceTimersByTimeAsync(100);
+    useAudio.getState().setMasterVolume(0);
+    expect(boss.volume).toBe(0);
+    expect(boss.pause).toHaveBeenCalled();
+    expect(useAudio.getState().isBossMusicPlaying).toBe(false);
+    useAudio.getState().setMasterVolume(0.5);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(boss.paused).toBe(true);
+  });
+
+  it('muting during a menu crossfade does not lock track switching', async () => {
+    vi.useFakeTimers();
+    const first = makeAudio({ paused: false, volume: 0.3 });
+    const second = makeAudio();
+    const third = makeAudio();
+    useAudio.setState({
+      menuMusic: first,
+      isMenuMusicPlaying: true,
+      isTransitioning: false,
+      currentTrackIndex: 0,
+      musicTracks: [
+        { name: 'one', audio: first },
+        { name: 'two', audio: second },
+        { name: 'three', audio: third },
+      ] as never,
+    });
+    useAudio.getState().switchToNextTrack();
+    expect(useAudio.getState().isTransitioning).toBe(true);
+    await vi.advanceTimersByTimeAsync(50); // mid fade-out
+    useAudio.getState().setMasterVolume(0);
+    expect(useAudio.getState().isTransitioning).toBe(false);
+    expect(first.pause).toHaveBeenCalled();
+    // Track switching still works (muted: switches immediately).
+    useAudio.getState().switchToNextTrack();
+    expect(useAudio.getState().menuMusic).toBe(second);
+    expect(useAudio.getState().isTransitioning).toBe(false);
+  });
+
   it('playYoutubeAudio sets YouTube volume after loadVideoById', () => {
     const yt = { setVolume: vi.fn(), loadVideoById: vi.fn() };
     useAudio.setState({ youtubePlayer: yt as never, masterVolume: 0.5 });
