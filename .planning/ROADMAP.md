@@ -90,7 +90,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 54: Ability-Effect Consumers & Fight Simulator** - Crit, dodge, cooldown reduction, attack slow and shield stacking become real, tuned with a seeded simulator
  (completed 2026-12-13)
 - [x] **Phase 55: Victory & Phase Screens** - Victory, next-level and game-over become shared standalone screens (completed 2026-12-14)
-- [ ] **Phase 55.1: Live Playtest Fixes** (INSERTED) - Fixes from the 2026-12-14 live game: performance on weak machines, WebGL recovery, movement and effects sync, combat balance, volume, host transfer
+- [x] **Phase 55.1: Live Playtest Fixes** (INSERTED) - Fixes from the 2026-12-14 live game: performance on weak machines, WebGL recovery, movement and effects sync, combat balance, volume, host transfer (completed 2026-12-16)
 - [ ] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat
 - [ ] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready
 - [ ] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats
@@ -276,7 +276,7 @@ Plans:
   6. Every `game_error` sent to a client is also logged at warn level with its reason
   7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
   8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
-**Plans:** 27/28 plans executed
+**Plans:** 28/28 plans complete
 **UI hint**: yes
 
 Plans:
@@ -307,7 +307,7 @@ Plans:
 - [x] 55.1-23-PLAN.md — Wave 8: player actions menu, role badge, discussion roster (D-15, D-16)
 - [x] 55.1-24-PLAN.md — Wave 9: lobby chips menu, lobby gates, settings dialog, co-host hint (D-15..D-17)
 - [x] 55.1-25-PLAN.md — Wave 8: shared magicWords, server lobby spell log, rejoin snapshot (S4)
-- [ ] 55.1-26-PLAN.md — Wave 10: client spell replay + closing walkthrough (checkpoint, S4-S8)
+- [x] 55.1-26-PLAN.md — Wave 10: client spell replay + closing walkthrough (checkpoint, S4-S8)
 
 ### Phase 56: Game Mode Flag & Profile
 
@@ -461,7 +461,7 @@ Plans:
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
-| 55.1. Live Playtest Fixes (INSERTED) | 27/28 | In Progress|  |
+| 55.1. Live Playtest Fixes (INSERTED) | 28/28 | Complete   | 2026-12-16 |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
