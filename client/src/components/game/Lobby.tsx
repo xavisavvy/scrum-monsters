@@ -121,6 +121,14 @@ const spectatorStyles = `
   }
 `;
 
+/**
+ * Staggered spawn x for the index-th remote player (the local player spawns at x:200). Remote
+ * avatars stand here until their first movement broadcast.
+ */
+function remoteSpawnX(index: number): number {
+  return 200 + ((index % 5) + 1) * 120;
+}
+
 export function Lobby() {
   const isMobile = useIsMobile();
   const [newTicketTitle, setNewTicketTitle] = useState('');
@@ -426,9 +434,22 @@ export function Lobby() {
   // D-08: remote avatars are interpolated 100 ms behind and moved by transforms from one loop.
   // React hears only about transitions (moving/direction/jump flags).
   const remoteGetXRef = React.useRef<((id: string) => number | null) | null>(null);
+  // Spawn slot of every remote player, rebuilt each render (same order as the render below), so
+  // a player who has not moved since this client loaded stands, and jumps, where they are drawn.
+  const remoteSpawnXRef = React.useRef(new Map<string, number>());
+  remoteSpawnXRef.current = new Map(
+    (currentLobby?.players ?? [])
+      .filter((p) => p.id !== currentPlayer?.id)
+      .map((p, index) => [p.id, remoteSpawnX(index)] as const),
+  );
+  const getRemoteBaseX = useCallback((id: string) => remoteSpawnXRef.current.get(id) ?? null, []);
   const handleRemoteFlags = useCallback((playerId: string, flags: { isMoving?: boolean; isJumping?: boolean; direction?: SpriteDirection; x?: number }) => {
     setPlayerPositions(prev => {
-      const cur = prev[playerId] ?? { x: remoteGetXRef.current?.(playerId) ?? 0, direction: 'right' as SpriteDirection, isMoving: false };
+      const cur = prev[playerId] ?? {
+        x: remoteGetXRef.current?.(playerId) ?? remoteSpawnXRef.current.get(playerId) ?? 0,
+        direction: 'right' as SpriteDirection,
+        isMoving: false,
+      };
       return {
         ...prev,
         [playerId]: {
@@ -442,6 +463,7 @@ export function Lobby() {
   const remote = useRemoteAvatarMotion({
     active: currentLobby?.gamePhase === 'lobby',
     onFlagsChange: handleRemoteFlags,
+    getBaseX: getRemoteBaseX,
   });
 
   remoteGetXRef.current = remote.getRemoteX;
@@ -1564,7 +1586,7 @@ export function Lobby() {
               // the stagger avoids stacking, and resolves to the real position on
               // their first move.
               const position = playerPositions[player.id] ?? {
-                x: 200 + ((index % 5) + 1) * 120,
+                x: remoteSpawnX(index),
                 direction: 'right' as SpriteDirection,
                 isMoving: false,
                 isJumping: false,
@@ -1581,7 +1603,9 @@ export function Lobby() {
                   key={player.id}
                   ref={remote.registerRemoteEl(player.id)}
                   className="absolute left-0 bottom-0"
-                  style={{ zIndex: 9, willChange: 'transform', transform: `translate3d(${position.x}px, 0px, 0)` }}
+                  // No React-owned transform: the remote motion loop places the element on mount
+                  // and owns it after that, so a flag update can't snap it mid-jump (Review CR-03).
+                  style={{ zIndex: 9, willChange: 'transform' }}
                 >
                 <LobbyAvatar
                   player={player}

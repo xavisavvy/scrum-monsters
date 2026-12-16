@@ -131,6 +131,42 @@ describe('useRemoteAvatarMotion', () => {
     expect(writes).toBeGreaterThan(15);
   });
 
+  // Review CR-03: right after a reload every idle remote player has no samples.
+  it('a jump before any movement arcs in place at the spawn slot, not x=0', () => {
+    const onFlagsChange = vi.fn();
+    const getBaseX = (id: string) => (id === 'a' ? 440 : null);
+    const hook = renderHook(() => useRemoteAvatarMotion({ active: true, onFlagsChange, getBaseX }));
+    const el = document.createElement('div');
+    hook.result.current.registerRemoteEl('a')(el);
+    expect(tx(el)).toEqual({ x: 440, y: 0 }); // placed on mount
+
+    let xSeenByFlags: number | null = null;
+    onFlagsChange.mockImplementation((id: string) => {
+      xSeenByFlags = hook.result.current.getRemoteX(id);
+    });
+    hook.result.current.onRemoteJump('a', true);
+    expect(onFlagsChange).toHaveBeenCalledWith('a', { isJumping: true });
+    expect(xSeenByFlags).toBe(440);
+
+    run(300);
+    const mid = tx(el);
+    expect(mid.x).toBe(440);
+    expect(mid.y).toBeLessThan(-40);
+    run(400);
+    expect(tx(el)).toEqual({ x: 440, y: 0 });
+    expect(onFlagsChange.mock.calls.filter((c) => c[1].isJumping === false)).toHaveLength(1);
+  });
+
+  it('does not overwrite a transform the element already has when it registers', () => {
+    const hook = renderHook(() =>
+      useRemoteAvatarMotion({ active: true, onFlagsChange: vi.fn(), getBaseX: () => 440 }),
+    );
+    const el = document.createElement('div');
+    el.style.transform = 'translate3d(90px, 0px, 0)';
+    hook.result.current.registerRemoteEl('a')(el);
+    expect(tx(el).x).toBe(90);
+  });
+
   it('unmount cancels the loop', () => {
     const { api, hook } = setup();
     api.onRemotePos('a', 1, 'right');

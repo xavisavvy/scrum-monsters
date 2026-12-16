@@ -31,6 +31,12 @@ export interface RemoteFlags {
 export interface UseRemoteAvatarMotionOptions {
   active: boolean;
   onFlagsChange: (playerId: string, flags: RemoteFlags) => void;
+  /**
+   * Where a remote avatar stands before any position sample has arrived (its rendered spawn
+   * slot). Used to place the element on mount and to animate a jump from a player who has not
+   * moved since this client loaded; without it the hook only knows positions from samples.
+   */
+  getBaseX?: (playerId: string) => number | null;
 }
 
 interface FlagState {
@@ -54,15 +60,21 @@ export function useRemoteAvatarMotion(opts: UseRemoteAvatarMotionOptions) {
   const lastActivity = useRef(0);
   const unmounted = useRef(false);
 
+  /** Last known x, or the spawn slot for a player with no samples yet. */
+  const resolveX = useCallback((id: string): number | null => {
+    return lastX.current.get(id) ?? optsRef.current.getBaseX?.(id) ?? null;
+  }, []);
+
   const write = useCallback((id: string, now: number) => {
     const buf = buffers.current.get(id);
-    const x = buf ? sampleAt(buf, now - INTERPOLATION_DELAY_MS) : null;
+    let x = buf ? sampleAt(buf, now - INTERPOLATION_DELAY_MS) : null;
     if (x !== null) lastX.current.set(id, x);
+    else x = resolveX(id);
     const start = jumpStart.current.get(id);
     const h = start !== undefined ? jumpArcHeight(start, now) : 0;
     const el = els.current.get(id);
     if (el && x !== null) el.style.transform = `translate3d(${x}px, ${-h}px, 0)`;
-  }, []);
+  }, [resolveX]);
 
   const tick = useCallback(() => {
     rafId.current = null;
@@ -71,7 +83,9 @@ export function useRemoteAvatarMotion(opts: UseRemoteAvatarMotionOptions) {
     const minGap = 1000 / Math.max(1, getQualityBudget().maxHz);
     if (now - lastWrite.current >= minGap - 0.5) {
       lastWrite.current = now;
-      for (const id of buffers.current.keys()) write(id, now);
+      // Jumpers with no position samples still need their arc drawn (Review CR-03).
+      const ids = new Set([...buffers.current.keys(), ...jumpStart.current.keys()]);
+      for (const id of ids) write(id, now);
       for (const [id, t] of lastRecv.current) {
         const f = flags.current.get(id);
         if (f?.isMoving && now - t >= MOVE_STOP_MS) {
@@ -83,8 +97,8 @@ export function useRemoteAvatarMotion(opts: UseRemoteAvatarMotionOptions) {
         if (now - start >= JUMP_DURATION_MS) {
           jumpStart.current.delete(id);
           const el = els.current.get(id);
-          const x = lastX.current.get(id);
-          if (el && x !== undefined) el.style.transform = `translate3d(${x}px, 0px, 0)`;
+          const x = resolveX(id);
+          if (el && x !== null) el.style.transform = `translate3d(${x}px, 0px, 0)`;
           optsRef.current.onFlagsChange(id, { isJumping: false });
         }
       }
@@ -93,7 +107,7 @@ export function useRemoteAvatarMotion(opts: UseRemoteAvatarMotionOptions) {
     if (jumping || now - lastActivity.current < IDLE_STOP_MS) {
       rafId.current = requestAnimationFrame(tick);
     }
-  }, [write]);
+  }, [write, resolveX]);
 
   const ensureLoop = useCallback(() => {
     lastActivity.current = performance.now();
@@ -134,6 +148,12 @@ export function useRemoteAvatarMotion(opts: UseRemoteAvatarMotionOptions) {
       if (!isJumping) return; // the arc ends itself
       if (!optsRef.current.active) return;
       if (jumpStart.current.has(playerId)) return;
+      // A player who has not moved since this client loaded has no samples: seed lastX from
+      // their spawn slot so the flag update (and getRemoteX) report where they actually stand.
+      if (!lastX.current.has(playerId)) {
+        const base = optsRef.current.getBaseX?.(playerId);
+        if (base !== null && base !== undefined) lastX.current.set(playerId, base);
+      }
       jumpStart.current.set(playerId, performance.now());
       optsRef.current.onFlagsChange(playerId, { isJumping: true });
       ensureLoop();
@@ -145,13 +165,20 @@ export function useRemoteAvatarMotion(opts: UseRemoteAvatarMotionOptions) {
     let cb = refCallbacks.current.get(playerId);
     if (!cb) {
       cb = (el: HTMLDivElement | null) => {
-        if (el) els.current.set(playerId, el);
-        else els.current.delete(playerId);
+        if (el) {
+          els.current.set(playerId, el);
+          // The loop owns the transform; React never sets it (Review CR-03). Place a new
+          // element once, at its last known x or its spawn slot.
+          if (!el.style.transform) {
+            const x = resolveX(playerId);
+            if (x !== null) el.style.transform = `translate3d(${x}px, 0px, 0)`;
+          }
+        } else els.current.delete(playerId);
       };
       refCallbacks.current.set(playerId, cb);
     }
     return cb;
-  }, []);
+  }, [resolveX]);
 
   const getRemoteX = useCallback((playerId: string): number | null => {
     return lastX.current.get(playerId) ?? null;
