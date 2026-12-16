@@ -78,8 +78,7 @@ describe('Discussion host finalize (UAT lead G7J5W0: stuck in discussion)', () =
     mockSocketEmit.mockClear();
   });
 
-  // Voting timed out: host (QA) voted 3, the Developers player never voted, so
-  // there is no consensus and no discussion timer.
+  // Voting timed out: host (QA) voted 3, the Developers player never voted.
   function renderTimedOutDiscussion(meIsHost: boolean, coHost = false) {
     const host = { id: 'host', name: 'Host', team: 'qa', avatar: 'paladin', isHost: true, currentScore: 3, hasSubmittedScore: true };
     const dev = { id: 'dev', name: 'Dev', team: 'developers', avatar: 'warrior', isHost: false, hasSubmittedScore: false };
@@ -98,24 +97,87 @@ describe('Discussion host finalize (UAT lead G7J5W0: stuck in discussion)', () =
     return render(<Discussion />);
   }
 
-  it('shows the host the voted values and sends the pick', () => {
+  it('lets the host advance with the voting team value when the other team never voted (D-12)', () => {
     renderTimedOutDiscussion(true);
-    expect(screen.getByText('Finalize with a voted value:')).toBeTruthy();
-    expect(screen.queryByText('Advance Now (Host)')).toBeNull();
-
-    const finalizeRow = screen.getByText('Finalize with a voted value:').parentElement as HTMLElement;
-    fireEvent.click(within(finalizeRow).getByRole('button', { name: '3' }));
-    expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { estimate: 3 });
+    expect(screen.getByTestId('agreement-badge-developers').textContent).toBe('No votes');
+    expect(screen.getByTestId('agreement-badge-qa').textContent).toBe('Agreed: 3');
+    const advance = screen.getByRole('button', { name: 'Advance Now (Host)' }) as HTMLButtonElement;
+    expect(advance.disabled).toBe(false);
+    expect(screen.queryByTestId('finalize-row-qa')).toBeNull();
+    fireEvent.click(advance);
+    expect(mockSocketEmit).toHaveBeenCalledWith('advancePhaseNow', { lobbyId: 'lobby-1', playerId: 'host' });
   });
 
-  it('shows a co-host the finalize buttons', () => {
+  it('shows a co-host the same host controls', () => {
     renderTimedOutDiscussion(false, true);
-    expect(screen.getByText('Finalize with a voted value:')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Advance Now (Host)' })).toBeTruthy();
   });
 
-  it('does not show finalize buttons to other players', () => {
+  it('shows other players the badges but no host controls', () => {
     renderTimedOutDiscussion(false);
+    expect(screen.getByTestId('agreement-badge-qa')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Advance Now (Host)' })).toBeNull();
+    expect(screen.queryByText('Finalize this ticket')).toBeNull();
+  });
+});
+
+describe('Discussion per-team consensus (Phase 63)', () => {
+  beforeEach(() => {
+    mockSocketEmit.mockClear();
+  });
+
+  const mk = (id: string, team: string, currentScore: number | '?', extra = {}) => ({
+    id, name: id, team, avatar: 'warrior', isHost: false, currentScore, hasSubmittedScore: true, ...extra,
+  });
+
+  function renderTeams(dev: ReturnType<typeof mk>[], qa: ReturnType<typeof mk>[]) {
+    const host = { id: 'host', name: 'Host', team: 'spectators', avatar: 'paladin', isHost: true };
+    useGameState.setState({
+      currentPlayer: host as any,
+      currentLobby: {
+        id: 'lobby-1',
+        gamePhase: 'discussion',
+        hostId: 'host',
+        players: [host, ...dev, ...qa],
+        teams: { developers: dev, qa, spectators: [host] },
+        currentTicket: { id: 't1', title: 'TICKET-1', description: 'desc' },
+      } as any,
+    });
+    return render(<Discussion />);
+  }
+
+  it('prod example: Dev 3,3,3 agreed, QA 5,8 split, per-team finalize emits { qa: 5 }', () => {
+    renderTeams(
+      [mk('d1', 'developers', 3), mk('d2', 'developers', 3), mk('d3', 'developers', 3)],
+      [mk('q1', 'qa', 5), mk('q2', 'qa', 8)],
+    );
+    expect(screen.getByTestId('agreement-badge-developers').textContent).toBe('Agreed: 3');
+    expect(screen.getByTestId('agreement-badge-qa').textContent).toBe('Split');
+    expect((screen.getByRole('button', { name: 'Advance Now (Host)' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.queryByText('Finalize with a voted value:')).toBeNull();
+
+    const qaRow = screen.getByTestId('finalize-row-qa');
+    expect(within(qaRow).getByRole('button', { name: '8' })).toBeTruthy();
+    fireEvent.click(within(qaRow).getByRole('button', { name: '5' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finalize ticket: 3 + 5 = 8' }));
+    expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { qa: 5 });
+  });
+
+  it('does not emit when a disabled Advance Now is clicked', () => {
+    renderTeams([mk('d1', 'developers', 3)], [mk('q1', 'qa', 5), mk('q2', 'qa', 8)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Advance Now (Host)' }));
+    expect(mockSocketEmit).not.toHaveBeenCalledWith('advancePhaseNow', expect.anything());
+  });
+
+  it('enables Advance Now when teams agree on different values (D-05)', () => {
+    renderTeams(
+      [mk('d1', 'developers', 5), mk('d2', 'developers', 5)],
+      [mk('q1', 'qa', 3)],
+    );
+    expect(screen.getByText('Consensus Reached! Auto-advancing soon...')).toBeTruthy();
+    expect(screen.queryByText('Finalize this ticket')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Advance Now (Host)' }));
+    expect(mockSocketEmit).toHaveBeenCalledWith('advancePhaseNow', { lobbyId: 'lobby-1', playerId: 'host' });
   });
 });
 
@@ -124,8 +186,7 @@ describe('Discussion host finalize when nobody gave a number', () => {
     mockSocketEmit.mockClear();
   });
 
-  // Spectator host; the only player voted '?'. The host has no vote to change
-  // and there is no voted number to finalize with.
+  // Spectator host; the only player voted '?'.
   function renderAllUnsure(estimationSettings?: unknown) {
     const host = { id: 'host', name: 'Host', team: 'spectators', avatar: 'paladin', isHost: true };
     const dev = { id: 'dev', name: 'Dev', team: 'developers', avatar: 'warrior', isHost: false, currentScore: '?', hasSubmittedScore: true };
@@ -146,26 +207,25 @@ describe('Discussion host finalize when nobody gave a number', () => {
 
   it('offers the spectator host the deck and sends the pick', () => {
     renderAllUnsure({ scaleType: 'fibonacci' });
-    const label = screen.getByText('Nobody gave a number. Finalize with:');
-    const row = label.parentElement as HTMLElement;
-
+    expect(screen.getByTestId('agreement-badge-developers').textContent).toBe('All unsure');
+    const row = screen.getByTestId('finalize-row-developers');
     fireEvent.click(within(row).getByRole('button', { name: '5' }));
-    expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { estimate: 5 });
+    fireEvent.click(screen.getByRole('button', { name: /^Finalize ticket/ }));
+    expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { developers: 5 });
   });
 
   it('sends T-shirt sizes as their story points', () => {
     renderAllUnsure({ scaleType: 'tshirt' });
-    const row = screen.getByText('Nobody gave a number. Finalize with:').parentElement as HTMLElement;
-
+    const row = screen.getByTestId('finalize-row-developers');
     fireEvent.click(within(row).getByRole('button', { name: 'M (5pt)' }));
-    expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { estimate: 5 });
+    fireEvent.click(screen.getByRole('button', { name: /^Finalize ticket/ }));
+    expect(mockSocketEmit).toHaveBeenCalledWith('finalize_estimate', { developers: 5 });
   });
 
   it('offers only values the server accepts when the lobby has no settings', () => {
     renderAllUnsure(undefined);
-    const row = screen.getByText('Nobody gave a number. Finalize with:').parentElement as HTMLElement;
+    const row = screen.getByTestId('finalize-row-developers');
     const labels = within(row).getAllByRole('button').map((b) => b.textContent);
-
     expect(labels).toContain('55');
     expect(labels).not.toContain('0');
     expect(labels).not.toContain('89');

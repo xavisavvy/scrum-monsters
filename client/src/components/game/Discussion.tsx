@@ -6,10 +6,13 @@ import { PlayerActionsMenu } from './PlayerActionsMenu';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { useState, useEffect } from 'react';
-import { Player, isValidEstimationScore } from '@shared/gameEvents';
+import { Player } from '@shared/gameEvents';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { countVotes, sortByVote } from '@/lib/utils/voteSummary';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
+import { computeTeamStatuses, allParticipatingAgreed } from '@shared/teamConsensus';
+import { TeamAgreementBadge } from './discussion/TeamAgreementBadge';
+import { TeamFinalizePanel } from './discussion/TeamFinalizePanel';
 
 type PlayerWithScore = Player & { score: number | '?' };
 
@@ -59,10 +62,6 @@ export function Discussion() {
     emit('update_discussion_vote', { score: selectedScore });
   };
 
-  const handleFinalize = (estimate: number) => {
-    socket?.emit('finalize_estimate', { estimate });
-  };
-
   if (!currentLobby || !currentPlayer) return null;
 
 
@@ -82,33 +81,9 @@ export function Discussion() {
   const developersWithVotes = withVotes(currentLobby.teams.developers);
   const qaWithVotes = withVotes(currentLobby.teams.qa);
 
-  // Check if there's consensus
-  const devScores = developersWithVotes.map((p: PlayerWithScore) => p.score).filter((score): score is number => typeof score === 'number');
-  const qaScores = qaWithVotes.map((p: PlayerWithScore) => p.score).filter((score): score is number => typeof score === 'number');
-
-  const devConsensus = devScores.length > 0 && devScores.every((score: number) => score === devScores[0]);
-  const qaConsensus = qaScores.length > 0 && qaScores.every((score: number) => score === qaScores[0]);
-  
-  const hasConsensus = currentLobby.teams.developers.length > 0 && currentLobby.teams.qa.length > 0
-    ? devConsensus && qaConsensus && devScores[0] === qaScores[0]
-    : currentLobby.teams.developers.length > 0
-      ? devConsensus
-      : qaConsensus;
-
-  // Collect unique voted values for finalize buttons
-  const uniqueVotedValues = Array.from(new Set([...devScores, ...qaScores])).sort((a, b) => a - b);
-
-  // The host's finalize choices: the voted numbers, or, when nobody gave a
-  // number (all '?', or no votes), the whole deck. Without the deck a
-  // spectator host, who has no vote to change, would be stuck here.
-  const finalizeOptions: { label: string; estimate: number }[] = uniqueVotedValues.length > 0
-    ? uniqueVotedValues.map((value) => ({ label: String(value), estimate: value }))
-    : getScoringOptions(currentLobby.estimationSettings).map((option) => ({
-        label: getScoreDisplayText(option, currentLobby.estimationSettings),
-        estimate: toSubmittedScore(option, currentLobby.estimationSettings) as number,
-      }))
-      // Only values the server accepts, should a deck and the server drift apart.
-      .filter(({ estimate }) => isValidEstimationScore(estimate, currentLobby.estimationSettings));
+  // Same rule the server uses (D-04), fed from the same rosters the cards list.
+  const statuses = computeTeamStatuses([...currentLobby.teams.developers, ...currentLobby.teams.qa]);
+  const allAgreed = allParticipatingAgreed(statuses);
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -137,29 +112,33 @@ export function Discussion() {
       <RetroCard title="Team Discussion">
         <div className="space-y-4">
           <div className="text-center">
-            {hasConsensus ? (
-              <div className="space-y-3">
-                <div className="text-green-400 text-lg font-bold">
-                  Consensus Reached! Auto-advancing soon...
-                </div>
-                {canRunRound && (
-                  <button
-                    onClick={() => {
-                      if (currentLobby.gamePhase !== 'discussion') return;
-                      socket?.emit('advancePhaseNow', {
-                        lobbyId: currentLobby.id,
-                        playerId: currentPlayer.id,
-                      });
-                    }}
-                    className="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white font-bold rounded border-2 border-yellow-400 transition-colors"
-                  >
-                    Advance Now (Host)
-                  </button>
-                )}
+            {allAgreed ? (
+              <div className="text-green-400 text-lg font-bold">
+                Consensus Reached! Auto-advancing soon...
               </div>
             ) : (
               <div className="text-orange-400 text-lg">
                 Team Discussion in Progress
+              </div>
+            )}
+            {canRunRound && (
+              <div className="mt-3 space-y-1">
+                <button
+                  disabled={!allAgreed}
+                  onClick={() => {
+                    if (!allAgreed || currentLobby.gamePhase !== 'discussion') return;
+                    socket?.emit('advancePhaseNow', {
+                      lobbyId: currentLobby.id,
+                      playerId: currentPlayer.id,
+                    });
+                  }}
+                  className="min-h-[44px] px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white font-bold rounded border-2 border-yellow-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Advance Now (Host)
+                </button>
+                {!allAgreed && (
+                  <p className="text-xs text-gray-400">Advance Now unlocks when every team agrees.</p>
+                )}
               </div>
             )}
             <p className="text-sm text-gray-400 mt-2">
@@ -167,25 +146,13 @@ export function Discussion() {
             </p>
           </div>
 
-          {/* Host Finalize Estimate Buttons: the host's way out of a discussion
-              the teams can't settle (UAT lead G7J5W0). */}
-          {canRunRound && !hasConsensus && (
-            <div className="mt-4 border-t border-gray-700 pt-4">
-              <div className="text-sm text-gray-400 mb-2 text-center">
-                {uniqueVotedValues.length > 0 ? 'Finalize with a voted value:' : 'Nobody gave a number. Finalize with:'}
-              </div>
-              <div className="flex gap-2 flex-wrap justify-center">
-                {finalizeOptions.map(({ label, estimate }) => (
-                  <button
-                    key={label}
-                    onClick={() => handleFinalize(estimate)}
-                    className="px-4 py-2 bg-yellow-600 hover:bg-yellow-500 text-white rounded font-bold transition-colors"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>
+          {/* Per-team finalize: the host's way out of a discussion the teams can't settle. */}
+          {canRunRound && !allAgreed && (
+            <TeamFinalizePanel
+              statuses={statuses}
+              estimationSettings={currentLobby.estimationSettings}
+              onFinalize={(picks) => socket?.emit('finalize_estimate', picks)}
+            />
           )}
         </div>
       </RetroCard>
@@ -195,12 +162,15 @@ export function Discussion() {
         {/* Developers Team */}
         {currentLobby.teams.developers.length > 0 && (
           <RetroCard title="👨‍💻 Developers">
+            <div className="flex justify-end mb-2">
+              <TeamAgreementBadge team="developers" agreement={statuses.developers} />
+            </div>
             <div className="space-y-3 max-h-64 overflow-y-auto">
               {developersWithVotes.map((player: PlayerWithScore) => (
                 <div 
                   key={player.id}
                   className={`flex items-center justify-between p-3 rounded border ${
-                    devConsensus ? 'bg-green-900/30 border-green-500/30' : 'bg-blue-900/30 border-blue-500/30'
+                    statuses.developers.status === 'agreed' ? 'bg-green-900/30 border-green-500/30' : 'bg-blue-900/30 border-blue-500/30'
                   }`}
                 >
                   <div className="flex items-center gap-3">
@@ -235,12 +205,15 @@ export function Discussion() {
         {/* QA Team */}
         {currentLobby.teams.qa.length > 0 && (
           <RetroCard title="🧪 QA Engineers">
+            <div className="flex justify-end mb-2">
+              <TeamAgreementBadge team="qa" agreement={statuses.qa} />
+            </div>
             <div className="space-y-3 max-h-64 overflow-y-auto">
               {qaWithVotes.map((player: PlayerWithScore) => (
                 <div 
                   key={player.id}
                   className={`flex items-center justify-between p-3 rounded border ${
-                    qaConsensus ? 'bg-green-900/30 border-green-500/30' : 'bg-red-900/30 border-red-500/30'
+                    statuses.qa.status === 'agreed' ? 'bg-green-900/30 border-green-500/30' : 'bg-red-900/30 border-red-500/30'
                   }`}
                 >
                   <div className="flex items-center gap-3">
