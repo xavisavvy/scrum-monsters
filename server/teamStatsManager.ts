@@ -13,7 +13,7 @@ export class TeamStatsManager {
   static updateTeamCompetitionStats(lobby: Lobby, performanceData: TeamPerformanceEntry[]): void {
     if (!lobby.teamCompetition) return;
 
-    // D-02 (Phase 63): the closed ticket's summed value; currentTicket has already advanced when discussion_ended fires.
+    // D-02 (Phase 63): the closed ticket's summed value; the current ticket has already advanced when discussion_ended fires.
     const closed = lobby.completedTickets?.at(-1);
 
     // Update each team's stats
@@ -185,6 +185,7 @@ export class TeamStatsManager {
     team: TeamType;
   }>): TeamPerformanceEntry[] {
     const teamData: { [key in TeamType]?: TeamPerformanceEntry } = {};
+    const closed = lobby.completedTickets?.at(-1);
 
     // Initialize team data
     (['developers', 'qa'] as const).forEach(team => {
@@ -198,7 +199,8 @@ export class TeamStatsManager {
       const participationRate = teamPerformances.length / Math.max(teamPlayers.length, 1);
       
       // Calculate accuracy based on final consensus vs individual estimates (exclude '?' votes)
-      const finalScore = lobby.currentTicket?.storyPoints || 0;
+      // D-03 (Phase 63): each team is measured against its own recorded value (agreed or host pick), not the combined sum.
+      const finalScore = closed?.teamBreakdown?.[team]?.consensusScore ?? 0;
       const numericPerformances = teamPerformances.filter(p => typeof p.score === 'number');
       const accuracy = numericPerformances.length > 0 ? 
         numericPerformances.reduce((sum, p) => {
