@@ -9,6 +9,7 @@ export default [
   {
     ignores: [
       ".claude/**",
+      ".playwright-mcp/**",
       "node_modules/**",
       "dist/**",
       "build/**",
@@ -126,6 +127,9 @@ export default [
         MutationObserver: "readonly",
         requestAnimationFrame: "readonly",
         cancelAnimationFrame: "readonly",
+        FrameRequestCallback: "readonly",
+        Navigator: "readonly",
+        Storage: "readonly",
         performance: "readonly",
         WebSocket: "readonly",
         MessageEvent: "readonly",

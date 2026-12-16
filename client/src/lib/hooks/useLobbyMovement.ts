@@ -147,14 +147,12 @@ export function useLobbyMovement(props: UseLobbyMovementProps): void {
   useEffect(() => {
     if (!isLobby || !(wantsKeys || isJumping)) return;
     startLoop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLobby, wantsKeys, isJumping]);
 
   useEffect(() => {
     if (!isLobby) stopLoop();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isLobby]);
-  useEffect(() => () => stopLoop(), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stopLoop(), []);
 
   /** Fly height counts only while the local player is in flyingPlayers. */
   function liftFor(jumpHeight: number): number {
