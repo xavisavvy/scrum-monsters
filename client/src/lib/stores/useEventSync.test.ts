@@ -178,18 +178,31 @@ describe('useEventSync', () => {
       // Try to process duplicate seq 2
       const processed = handleEvent('test:event', { seq: 2 }, mockSocket);
 
-      expect(processed).toBe(true); // Returns true (no recovery needed)
+      // Review WR-01: a stale event is not applied (it could roll back newer state)
+      expect(processed).toBe(false);
       expect(useEventSync.getState().lastSeq).toBe(3); // lastSeq unchanged
+      expect(mockSocket.emit).not.toHaveBeenCalled(); // and no recovery
     });
 
-    it('returns true for duplicate (no recovery needed)', () => {
+    it('classifies apply / buffered / duplicate (Review WR-01)', () => {
       const mockSocket = { emit: vi.fn() } as any;
-      const { handleEvent } = useEventSync.getState();
+      const { sequenceEvent } = useEventSync.getState();
 
-      handleEvent('test:event', { seq: 1 }, mockSocket);
-      const duplicateResult = handleEvent('test:event', { seq: 1 }, mockSocket);
+      expect(sequenceEvent('test:event', { seq: 1 }, mockSocket)).toBe('apply');
+      expect(sequenceEvent('test:event', { seq: 1 }, mockSocket)).toBe('duplicate');
+      expect(sequenceEvent('test:event', { seq: 0 }, mockSocket)).toBe('duplicate');
+      expect(mockSocket.emit).not.toHaveBeenCalled();
+      expect(sequenceEvent('test:event', { seq: 3 }, mockSocket)).toBe('buffered');
+      expect(mockSocket.emit).toHaveBeenCalledWith('request_missed_events', { lastSeq: 1 });
+    });
 
-      expect(duplicateResult).toBe(true);
+    it('full_state resets lastSeq, so a lower seq after a lobby switch applies', () => {
+      const mockSocket = { emit: vi.fn() } as any;
+      const { sequenceEvent, handleFullStateRefresh } = useEventSync.getState();
+      for (let s = 1; s <= 50; s++) sequenceEvent('test:event', { seq: s }, mockSocket);
+      handleFullStateRefresh({} as any, 3);
+      expect(sequenceEvent('test:event', { seq: 3 }, mockSocket)).toBe('duplicate');
+      expect(sequenceEvent('test:event', { seq: 4 }, mockSocket)).toBe('apply');
     });
   });
 

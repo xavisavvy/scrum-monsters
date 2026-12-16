@@ -17,6 +17,8 @@ export type TypedClientSocket = Socket<ServerToClientEvents, ClientToServerEvent
  */
 /** The onAny listener that consumes seqs no event listener sequenced. */
 let seqBookkeeper: ((event: string, data: unknown) => void) | null = null;
+/** Resets the sequence gate when this socket creates a lobby (see setupEventHandlers). */
+let lobbyCreatedSeqReset: ServerToClientEvents['lobby_created'] | null = null;
 
 export function setupEventHandlers(socket: TypedClientSocket): void {
   // ============================================================================
@@ -250,9 +252,12 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
 
   // v6.0 audit INT-5: stats arrive with the victory / game_over phase change,
   // before those screens mount, so the store holds them for the card.
+  // applyDuplicate: on a reload the server re-sends the summary right after
+  // system:full_state carrying the full_state seq (already seen), and it
+  // replaces the summaries wholesale, so applying it again is safe.
   registerSyncedHandler(socket, 'stats:session_summary', (data) => {
     useGameState.getState().setSessionSummaries(data.summaries);
-  });
+  }, { applyDuplicate: true });
 
   // MIXED: setLobby + requestBattleRemount
   registerSyncedHandler(socket, 'session:ticket_advanced', (data) => {
@@ -819,6 +824,19 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     setLobby(data.lobby);
   });
 
+  // Review WR-01: the sequence gate skips seq <= lastSeq. Joins and reconnects
+  // reset lastSeq through system:full_state, but create_lobby sends none, and a
+  // new lobby's seqs start at 1. Without this, a host who left one lobby and
+  // created another would drop the new lobby's events as duplicates. The
+  // creator's socket joins the room right before lobby_created, so nothing of
+  // the new lobby can arrive before it. Kept by reference: GamePage and
+  // useWebSocket listen to lobby_created too.
+  if (lobbyCreatedSeqReset) socket.off('lobby_created', lobbyCreatedSeqReset);
+  lobbyCreatedSeqReset = ({ lobby }) => {
+    useEventSync.getState().handleFullStateRefresh(lobby, 0);
+  };
+  socket.on('lobby_created', lobbyCreatedSeqReset);
+
   // NON-STANDARD (Phase 54 D-14): unsequenced snapshot for late join / reconnect;
   // replaces all active effects wholesale.
   socket.on('combat:effects_snapshot', (data) => {
@@ -893,6 +911,10 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('combat:effects_snapshot');
   socket.off('lobby:spell_snapshot');
   socket.off('system:missed_events');
+  if (lobbyCreatedSeqReset) {
+    socket.off('lobby_created', lobbyCreatedSeqReset);
+    lobbyCreatedSeqReset = null;
+  }
 
   if (seqBookkeeper) {
     socket.offAny(seqBookkeeper);

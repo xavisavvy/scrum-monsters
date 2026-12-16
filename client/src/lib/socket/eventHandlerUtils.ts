@@ -10,6 +10,27 @@ import { useGameState } from '../stores/useGameState';
  */
 const _registeredEvents: Array<keyof ServerToClientEvents> = [];
 
+export interface SyncedHandlerOptions {
+  /**
+   * Also apply an event whose seq is at or below lastSeq. Only for snapshot
+   * events that replace their state wholesale and that the server re-sends
+   * with an already-seen seq (stats:session_summary rides the full_state seq).
+   */
+  applyDuplicate?: boolean;
+}
+
+function shouldApply(
+  event: string,
+  rawData: unknown,
+  socket: TypedClientSocket,
+  opts: SyncedHandlerOptions | undefined,
+): boolean {
+  const result = useEventSync
+    .getState()
+    .sequenceEvent(event, rawData as Record<string, unknown> & { seq: number }, socket);
+  return result === 'apply' || (result === 'duplicate' && !!opts?.applyDuplicate);
+}
+
 /**
  * Register a socket handler that:
  * 1. Routes data through the seq-guard (handleEvent)
@@ -27,15 +48,14 @@ export function registerSyncedLobbyHandler<E extends keyof ServerToClientEvents>
   socket: TypedClientSocket,
   event: E,
   updater: (data: Parameters<ServerToClientEvents[E]>[0], lobby: Lobby) => Partial<Lobby> | null,
+  opts?: SyncedHandlerOptions,
 ): void {
   // Cast required: TypeScript cannot narrow the generic E inside the callback body
   // when socket.on is typed against a mapped type — see RESEARCH Assumption A2.
   (socket as unknown as { on: (event: string, handler: (data: unknown) => void) => void })
     .on(event as string, (rawData) => {
       const data = rawData as Parameters<ServerToClientEvents[E]>[0];
-      const { handleEvent } = useEventSync.getState();
-      const processed = handleEvent(event, rawData as Record<string, unknown> & { seq: number }, socket);
-      if (processed) {
+      if (shouldApply(event, rawData, socket, opts)) {
         const { currentLobby, setLobby } = useGameState.getState();
         if (currentLobby) {
           const update = updater(data, currentLobby);
@@ -60,15 +80,14 @@ export function registerSyncedHandler<E extends keyof ServerToClientEvents>(
   socket: TypedClientSocket,
   event: E,
   handler: (data: Parameters<ServerToClientEvents[E]>[0]) => void,
+  opts?: SyncedHandlerOptions,
 ): void {
   // Cast required: TypeScript cannot narrow the generic E inside the callback body
   // when socket.on is typed against a mapped type — see RESEARCH Assumption A2.
   (socket as unknown as { on: (event: string, handler: (data: unknown) => void) => void })
     .on(event as string, (rawData) => {
       const data = rawData as Parameters<ServerToClientEvents[E]>[0];
-      const { handleEvent } = useEventSync.getState();
-      const processed = handleEvent(event, rawData as Record<string, unknown> & { seq: number }, socket);
-      if (processed) {
+      if (shouldApply(event, rawData, socket, opts)) {
         handler(data);
       }
     });

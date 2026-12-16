@@ -10,6 +10,15 @@ type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 type WirePayload = Record<string, unknown> & { seq: number };
 
 /**
+ * What the sequence gate decided for one event:
+ * - 'apply': next in order (lastSeq advanced) — apply it now;
+ * - 'buffered': behind a gap — held for the drain, recovery requested;
+ * - 'duplicate': seq <= lastSeq — already applied or superseded by a full_state
+ *   snapshot; applying it again could roll back newer state.
+ */
+export type SeqResult = 'apply' | 'buffered' | 'duplicate';
+
+/**
  * A buffered event. `delivered` marks one whose listeners already ran live but
  * that none of them sequenced (plain socket.on, or no listener at all): the
  * drain steps over it without re-applying it.
@@ -35,6 +44,9 @@ interface EventSyncState {
   isDraining: boolean;
 
   // Event processing and recovery
+  /** Run an event through the sequence gate. See SeqResult. */
+  sequenceEvent: (event: string, data: WirePayload, socket: TypedSocket) => SeqResult;
+  /** True only when the event should be applied now (sequenceEvent === 'apply'). */
   handleEvent: (event: string, data: WirePayload, socket: TypedSocket) => boolean;
   /**
    * Call after every listener of a sequenced event has run. If none of them
@@ -66,13 +78,13 @@ export const useEventSync = create<EventSyncState>()(
     replayDispatch: null,
     isDraining: false,
 
-    handleEvent: (event: string, data: WirePayload, socket: TypedSocket): boolean => {
+    sequenceEvent: (event: string, data: WirePayload, socket: TypedSocket): SeqResult => {
       const { lastSeq, pendingEvents } = get();
       const { seq, ...payload } = data;
 
-      // Duplicate or old event - ignore but return true (no recovery needed)
+      // Duplicate or old event: no recovery needed, and not applied (Review WR-01).
       if (seq <= lastSeq) {
-        return true;
+        return 'duplicate';
       }
 
       // Gap detected - store and trigger recovery
@@ -85,7 +97,7 @@ export const useEventSync = create<EventSyncState>()(
         // Trigger recovery internally
         get().requestMissedEvents(socket, lastSeq);
 
-        return false; // Event not processed yet
+        return 'buffered'; // Event not processed yet
       }
 
       // Expected sequence - process immediately
@@ -94,7 +106,11 @@ export const useEventSync = create<EventSyncState>()(
       // Check if we can now process any queued events
       get().processEventQueue();
 
-      return true; // Event processed successfully
+      return 'apply';
+    },
+
+    handleEvent: (event: string, data: WirePayload, socket: TypedSocket): boolean => {
+      return get().sequenceEvent(event, data, socket) === 'apply';
     },
 
     noteDelivered: (event: string, data: unknown, socket: TypedSocket) => {

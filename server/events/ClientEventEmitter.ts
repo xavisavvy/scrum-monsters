@@ -657,8 +657,9 @@ export class ClientEventEmitter {
 
     // The summary is sent once, on the phase change to victory / game_over.
     // Re-send it on a full-state sync there so a reload keeps the Battle
-    // Report. It carries the full_state seq: the client takes an event at or
-    // below its last seq as already seen and still applies it.
+    // Report. It carries the full_state seq, which the client has already
+    // seen: the client skips such events, except that its
+    // stats:session_summary handler opts in with applyDuplicate.
     if (
       this.getSessionSummaries &&
       (lobby.gamePhase === 'victory' || lobby.gamePhase === 'game_over')

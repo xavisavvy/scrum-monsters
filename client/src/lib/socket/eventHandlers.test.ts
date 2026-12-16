@@ -1165,3 +1165,70 @@ describe('Phase 54 effect events', () => {
     expect(off.off).toHaveBeenCalledWith('combat:effects_snapshot');
   });
 });
+
+// Review WR-01: the sequence gate drops duplicate and stale events instead of
+// re-applying them, without breaking the paths that legitimately reset seq.
+describe('sequence gate: duplicates and stale events are not applied', () => {
+  const baseLobby = () => ({
+    id: 'l', hostId: 'h', players: [],
+    teams: { developers: [], qa: [], spectators: [] },
+    gamePhase: 'lobby', tickets: [], completedTickets: [],
+  }) as any;
+
+  beforeEach(() => {
+    useEventSync.getState().reset();
+    useGameState.setState({ currentLobby: null, currentBoss: null, sessionSummaries: null });
+    teardownSyncedHandlers({ off: () => {} } as any);
+  });
+
+  it('a stale co_hosts_changed / player_connection_changed cannot roll back newer state', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: baseLobby() });
+    handlers.get('session:co_hosts_changed')!({ coHostIds: ['a'], changedPlayerId: 'a', added: true, seq: 1, timestamp: 0 });
+    handlers.get('session:co_hosts_changed')!({ coHostIds: ['a', 'b'], changedPlayerId: 'b', added: true, seq: 2, timestamp: 0 });
+    handlers.get('session:player_connection_changed')!({ playerId: 'a', connected: false, seq: 3, timestamp: 0 });
+    handlers.get('session:player_connection_changed')!({ playerId: 'a', connected: true, seq: 4, timestamp: 0 });
+
+    // Old events delivered again
+    handlers.get('session:co_hosts_changed')!({ coHostIds: ['a'], changedPlayerId: 'a', added: true, seq: 1, timestamp: 0 });
+    handlers.get('session:player_connection_changed')!({ playerId: 'a', connected: false, seq: 3, timestamp: 0 });
+
+    expect(useGameState.getState().currentLobby!.coHostIds).toEqual(['a', 'b']);
+    expect(useGameState.getState().currentLobby!.offlinePlayerIds).toEqual([]);
+    expect(socket.emit).not.toHaveBeenCalledWith('request_missed_events', expect.anything());
+  });
+
+  it('stats:session_summary re-sent with the full_state seq after a reload still applies', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    const summary = { totalVotes: 1, consensusCount: 1, averageVotingSpeedMs: 0, totalDamageDealt: 5, bossesDefeated: 1, revives: 0, deaths: 0, itemsUsed: 0 };
+    handlers.get('system:full_state')!({ lobby: { ...baseLobby(), gamePhase: 'victory' }, seq: 12, timestamp: 0 });
+    handlers.get('stats:session_summary')!({ summaries: { p1: summary }, seq: 12, timestamp: 0 });
+    expect(useGameState.getState().sessionSummaries).toEqual({ p1: summary });
+  });
+
+  it('creating a lobby resets the gate, so the new lobby\'s low seqs apply', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    // Previous lobby left the gate at seq 50.
+    handlers.get('system:full_state')!({ lobby: baseLobby(), seq: 50, timestamp: 0 });
+    expect(useEventSync.getState().lastSeq).toBe(50);
+
+    const created = { ...baseLobby(), id: 'NEW' };
+    handlers.get('lobby_created')!({ lobby: created, inviteLink: 'x' });
+    useGameState.setState({ currentLobby: created });
+    handlers.get('session:co_hosts_changed')!({ coHostIds: ['z'], changedPlayerId: 'z', added: true, seq: 1, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.coHostIds).toEqual(['z']);
+    expect(useEventSync.getState().lastSeq).toBe(1);
+  });
+
+  it('teardown removes only its own lobby_created listener', () => {
+    const { socket } = makeMockSocket();
+    setupEventHandlers(socket);
+    const registered = (socket.on as ReturnType<typeof vi.fn>).mock.calls.find((c) => c[0] === 'lobby_created')![1];
+    teardownEventHandlers(socket);
+    expect(socket.off).toHaveBeenCalledWith('lobby_created', registered);
+    expect(socket.off).not.toHaveBeenCalledWith('lobby_created');
+  });
+});
