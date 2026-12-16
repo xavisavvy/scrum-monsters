@@ -40,6 +40,7 @@ Not in scope: new estimation modes, new settings, Simple-mode screens (Phase 57 
 
 ### Gap closure (added 2026-12-16 after verification)
 - **D-16: When no team is taking part at finalize, the host picks one value for the ticket.** This is the all-skipped case, where voters left or became spectators after the reveal. The host picks one deck value. It is recorded as the ticket's `storyPoints`, and every team shows N/A with `participated: false`. Each skipped team still adds 0 of its own (D-12). This replaces the earlier per-team deck pick for skipped teams (review WR-04), which invented a value for each team.
+- **D-17: When teams already agree at reveal, auto-advance waits for the team attack.** With autoAdvance on, the discussion countdown at reveal starts only after the consensus team-attack countdown has completed and the attack has landed. The attack therefore always hits the current ticket's boss, and auto-advance takes about 15 s instead of 5 s. Closing the ticket early with Advance Now keeps its existing behaviour (user decision, 2026-12-16, plan-check warning on 63-08).
 
 ### Claude's Discretion
 - Exact badge styling, copy for the finalize rows, and where the summed line sits, within the Phase 55 UI-SPEC conventions.
