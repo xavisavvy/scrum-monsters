@@ -8,17 +8,29 @@ import GamePage from './GamePage';
 // Plan 55.1-20: role-change toasts (D-15/D-18).
 vi.mock('sonner', () => ({ toast: toastMock }));
 
-const { mockEmit, mockReconnect, mockSocket, handlers, offCalls, toastMock } = vi.hoisted(() => {
+const { mockEmit, mockReconnect, mockSocket, handlers, offCalls, listeners, toastMock } = vi.hoisted(() => {
   const handlers = new Map<string, (data: any) => void>();
   const offCalls: string[] = [];
+  // Every registered listener per event, with socket.io-client's off()
+  // semantics: off(event) with no handler removes ALL listeners for it.
+  const listeners = new Map<string, Set<(data: any) => void>>();
   return {
     mockEmit: vi.fn(),
     mockReconnect: vi.fn(() => true),
     handlers,
     offCalls,
+    listeners,
     mockSocket: {
-      on: (e: string, h: (d: any) => void) => { handlers.set(e, h); },
-      off: (e: string) => { offCalls.push(e); },
+      on: (e: string, h: (d: any) => void) => {
+        handlers.set(e, h);
+        if (!listeners.has(e)) listeners.set(e, new Set());
+        listeners.get(e)!.add(h);
+      },
+      off: (e: string, h?: (d: any) => void) => {
+        offCalls.push(e);
+        if (h) listeners.get(e)?.delete(h);
+        else listeners.delete(e);
+      },
       connected: true,
     },
     toastMock: Object.assign(vi.fn(), { success: vi.fn(), info: vi.fn(), error: vi.fn() }),
@@ -90,6 +102,7 @@ describe('GamePage role toasts', () => {
   beforeEach(() => {
     handlers.clear();
     offCalls.length = 0;
+    listeners.clear();
     Object.values(toastMock).forEach((f) => (f as any).mockClear?.());
     PlayerNameStorage.saveName('Alice');
   });
@@ -133,5 +146,23 @@ describe('GamePage role toasts', () => {
     unmount();
     expect(offCalls).toContain('session:co_hosts_changed');
     expect(offCalls).toContain('host_transferred');
+  });
+
+  // Review CR-01: the socket is owned by App and outlives GamePage. Unmounting
+  // GamePage must not strip listeners other modules registered on the same
+  // events (App's synced co_hosts_changed state handler, useWebSocket's
+  // lobby_sync, the game_error listeners in useAbilities and friends).
+  it('unmount keeps listeners that other modules registered on the same events', async () => {
+    setViewer(false);
+    const shared = ['session:co_hosts_changed', 'lobby_sync', 'game_error', 'host_transferred'];
+    const foreign = new Map(shared.map((e) => [e, vi.fn()] as const));
+    foreign.forEach((h, e) => mockSocket.on(e, h));
+    const { unmount } = renderPage();
+    await vi.waitFor(() => expect(listeners.get('session:co_hosts_changed')?.size).toBe(2));
+    unmount();
+    for (const [e, h] of foreign) {
+      expect(listeners.get(e)?.has(h), `${e} listener survived`).toBe(true);
+      expect(listeners.get(e)?.size, `${e} only GamePage's listener removed`).toBe(1);
+    }
   });
 });

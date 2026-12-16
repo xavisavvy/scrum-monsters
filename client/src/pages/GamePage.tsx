@@ -6,7 +6,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useItemSync, useItemStore } from '@/lib/stores/useItemStore';
 import { useComboSync } from '@/lib/stores/useComboState';
 import { useAudio } from '@/lib/stores/useAudio';
-import type { GamePhase } from '@shared/gameEvents';
+import type { GamePhase, ServerToClientEvents } from '@shared/gameEvents';
 import { LastLobbyStorage } from '@/lib/utils/lastLobbyStorage';
 import { clearSession } from '@/lib/utils/sessionStorage';
 import { PlayerNameStorage } from '@/lib/utils/playerNameStorage';
@@ -206,7 +206,7 @@ export default function GamePage() {
   useEffect(() => {
     if (!socket) return;
 
-    socket.on('lobby_created', ({ lobby, inviteLink }) => {
+    const onLobbyCreated: ServerToClientEvents['lobby_created'] = ({ lobby, inviteLink }) => {
       useGameState.getState().setLobby(lobby);
       useGameState.getState().setInviteLink(inviteLink);
       const host = lobby.players.find(p => p.isHost);
@@ -214,17 +214,19 @@ export default function GamePage() {
       LastLobbyStorage.saveLastLobby(lobby.id, lobby.name);
       setIsAttemptingJoin(false);
       // Host goes through avatar selection - current phase will render
-    });
+    };
+    socket.on('lobby_created', onLobbyCreated);
 
-    socket.on('lobby_joined', ({ lobby, player }) => {
+    const onLobbyJoined: ServerToClientEvents['lobby_joined'] = ({ lobby, player }) => {
       useGameState.getState().setLobby(lobby);
       useGameState.getState().setPlayer(player);
       LastLobbyStorage.saveLastLobby(lobby.id, lobby.name);
       setIsAttemptingJoin(false);
       // Player will go through avatar selection
-    });
+    };
+    socket.on('lobby_joined', onLobbyJoined);
 
-    socket.on('lobby_sync', ({ lobby, yourPlayer }) => {
+    const onLobbySync: ServerToClientEvents['lobby_sync'] = ({ lobby, yourPlayer }) => {
       useGameState.getState().setLobby(lobby);
       useGameState.getState().setPlayer(yourPlayer);
       setIsAttemptingJoin(false);
@@ -232,9 +234,10 @@ export default function GamePage() {
       // cannot drift on transport upgrade or a late lobby_sync arrival.
       LastLobbyStorage.saveLastLobby(lobby.id, lobby.name);
       // Lobby phase will render based on server state
-    });
+    };
+    socket.on('lobby_sync', onLobbySync);
 
-    socket.on('reconnect_response', ({ result, message, newHost }) => {
+    const onReconnectResponse: ServerToClientEvents['reconnect_response'] = ({ result, message, newHost }) => {
       if (result !== 'success') {
         setIsAttemptingJoin(false);
 
@@ -265,7 +268,8 @@ export default function GamePage() {
           icon: '👑'
         });
       }
-    });
+    };
+    socket.on('reconnect_response', onReconnectResponse);
 
     // Phase 42-02b Task 2: deleted deprecated `lobby_updated` handler
     // (formerly here at lines 188-219). State updates now flow through
@@ -278,20 +282,22 @@ export default function GamePage() {
     // session:avatar_selected handler in eventHandlers.ts already does the
     // same hasSelectedAvatar flip on lobby + currentPlayer.
 
-    socket.on('battle_started', ({ lobby, boss }) => {
+    const onBattleStarted: ServerToClientEvents['battle_started'] = ({ lobby, boss }) => {
       useGameState.getState().setLobby(lobby);
       useGameState.getState().setBoss(boss);
-    });
+    };
+    socket.on('battle_started', onBattleStarted);
 
     // Phase 45-05B L4/L5: legacy boss_attacked / boss_healed handlers removed;
     // combat:boss_damaged + combat:boss_healed in eventHandlers.ts now mirror
     // health to both currentBoss and currentLobby.boss.
 
-    socket.on('quest_abandoned', ({ lobby }) => {
+    const onQuestAbandoned: ServerToClientEvents['quest_abandoned'] = ({ lobby }) => {
       useGameState.getState().setLobby(lobby);
-    });
+    };
+    socket.on('quest_abandoned', onQuestAbandoned);
 
-    socket.on('game_error', ({ message, code }) => {
+    const onGameError: ServerToClientEvents['game_error'] = ({ message, code }) => {
       useGameState.getState().setError(message);
       // Coded errors (e.g. a downed player's rejected attacks) reuse one toast
       // per code, so repeats replace it instead of stacking.
@@ -306,9 +312,10 @@ export default function GamePage() {
         // tripped). The page is leaving, and its state goes with it.
         navigate('/play');
       }
-    });
+    };
+    socket.on('game_error', onGameError);
 
-    socket.on('host_transferred', ({ oldHostId: _oldHostId, newHostId, newHostName, reason: _reason }) => {
+    const onHostTransferred: ServerToClientEvents['host_transferred'] = ({ oldHostId: _oldHostId, newHostId, newHostName, reason: _reason }) => {
       const cp = currentPlayerRef.current;
       if (cp?.id === newHostId) {
         toast.success('You are now the host', {
@@ -321,10 +328,11 @@ export default function GamePage() {
           icon: '👑'
         });
       }
-    });
+    };
+    socket.on('host_transferred', onHostTransferred);
 
     // D-15/D-18: role toasts. State itself is handled in eventHandlers.ts.
-    socket.on('session:co_hosts_changed', ({ changedPlayerId, added }) => {
+    const onCoHostsChanged: ServerToClientEvents['session:co_hosts_changed'] = ({ changedPlayerId, added }) => {
       const cp = currentPlayerRef.current;
       if (!cp) return;
       if (changedPlayerId === cp.id) {
@@ -333,20 +341,24 @@ export default function GamePage() {
         const target = currentLobbyRef.current?.players.find(p => p.id === changedPlayerId);
         if (target) toast.success(`${target.name} is now a co-host`, { duration: 5000 });
       }
-    });
+    };
+    socket.on('session:co_hosts_changed', onCoHostsChanged);
 
     return () => {
-      socket.off('session:co_hosts_changed');
-      socket.off('lobby_created');
-      socket.off('lobby_joined');
-      socket.off('lobby_sync');
-      socket.off('reconnect_response');
-      // Phase 42-02b: lobby_updated handler removed; no listener to detach.
-      // Phase 45-05B: avatar_selected handler removed (see session:avatar_selected).
-      socket.off('battle_started');
-      socket.off('quest_abandoned');
-      socket.off('game_error');
-      socket.off('host_transferred');
+      // Remove only GamePage's own listeners. A bare socket.off(event) strips
+      // every listener for that event, including App's synced state handlers
+      // (session:co_hosts_changed), useWebSocket's lobby_sync and the
+      // game_error listeners in useAbilities / usePendingRequestRecovery.
+      // The socket outlives GamePage, so those must survive an unmount.
+      socket.off('lobby_created', onLobbyCreated);
+      socket.off('lobby_joined', onLobbyJoined);
+      socket.off('lobby_sync', onLobbySync);
+      socket.off('reconnect_response', onReconnectResponse);
+      socket.off('battle_started', onBattleStarted);
+      socket.off('quest_abandoned', onQuestAbandoned);
+      socket.off('game_error', onGameError);
+      socket.off('host_transferred', onHostTransferred);
+      socket.off('session:co_hosts_changed', onCoHostsChanged);
     };
     // Listener registration depends only on `socket` and the static `navigate`.
     // Handlers read latest currentLobby / currentPlayer / lastGamePhase via
