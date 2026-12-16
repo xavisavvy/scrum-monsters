@@ -1572,3 +1572,139 @@ describe('D-17: auto-advance waits for the team attack (gap closure)', () => {
     expect(discussionEnded(emitSpy)).toHaveLength(1);
   });
 });
+
+describe('SC-1: agreement at reveal and roster changes (gap closure)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function battleLobby(opts: LobbyOpts, autoAdvance: boolean | undefined, tickets = 2): Lobby {
+    const lobby = makeLobby({ ...opts, phase: 'battle' });
+    lobby.tickets = Array.from({ length: tickets }, (_, i) => ({ id: `t${i + 1}`, title: `T${i + 1}`, description: '' }));
+    lobby.currentTicket = lobby.tickets[0];
+    lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: tickets, sprite: 's', defeated: false };
+    lobby.estimationSettings = (autoAdvance === undefined ? {} : { autoAdvance }) as Lobby['estimationSettings'];
+    return lobby;
+  }
+  const count = (spy: { mock: { calls: unknown[][] } }, event: string) =>
+    spy.mock.calls.filter(c => c[0] === event).length;
+
+  it('agreement at reveal starts the countdown and closes with 13 (Dev 5,5 + QA 8)', () => {
+    vi.useFakeTimers();
+    const lobby = battleLobby({ dev1: 5, dev2: 5, qa: 8 }, true);
+    const { manager, emitSpy } = makeDeps(lobby, { now: () => Date.now() });
+    manager.revealRound('LOBBY1', 'all_voted');
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    vi.advanceTimersByTime(5_200);
+    expect(lobby.gamePhase).toBe('next_level');
+    expect(lobby.completedTickets[0].storyPoints).toBe(13);
+    expect(count(emitSpy, 'estimation:full_consensus_reached')).toBe(1);
+    const ended = emitSpy.mock.calls.filter(c => c[0] === 'estimation:discussion_ended');
+    expect(ended).toHaveLength(1);
+    expect(ended[0][1]).toMatchObject({ reason: 'consensus', finalEstimate: 13 });
+  });
+
+  it('D-17 at reveal: waits for the team attack, then closes', () => {
+    vi.useFakeTimers();
+    const lobby = battleLobby({ dev1: 5, dev2: 5, qa: 8 }, true);
+    const h = makeDeps(lobby, { now: () => Date.now() });
+    // Stands in for CombatManager's countdown_started.
+    h.deps.eventBus.on('estimation:full_consensus_reached', (p: { lobbyId: string }) => h.manager.handleTeamAttackStarted(p));
+    h.manager.revealRound('LOBBY1', 'all_voted');
+    expect(lobby.consensusCountdown).toBeUndefined();
+    vi.advanceTimersByTime(15_000);
+    expect(lobby.completedTickets).toHaveLength(0);
+    h.manager.handleTeamAttackResolved({ lobbyId: 'LOBBY1' });
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    vi.advanceTimersByTime(5_200);
+    expect(lobby.completedTickets[0].storyPoints).toBe(13);
+    expect(count(h.emitSpy, 'estimation:discussion_ended')).toBe(1);
+  });
+
+  it.each([false, undefined])('autoAdvance %s: no countdown at reveal', (flag) => {
+    vi.useFakeTimers();
+    const lobby = battleLobby({ dev1: 5, dev2: 5, qa: 8 }, flag);
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    manager.revealRound('LOBBY1', 'all_voted');
+    expect(lobby.consensusCountdown).toBeUndefined();
+    vi.advanceTimersByTime(30_000);
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+
+  it('a split at reveal starts no countdown', () => {
+    vi.useFakeTimers();
+    const lobby = battleLobby({ dev1: 3, dev2: 5, qa: 8 }, true);
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    manager.revealRound('LOBBY1', 'all_voted');
+    expect(lobby.consensusCountdown).toBeUndefined();
+  });
+
+  function splitQa(autoAdvance = true): Lobby {
+    // QA team of two: qa 5 / qa2 8 split, Dev agreed on 3.
+    const lobby = makeLobby({ dev1: 3, dev2: 3, qa: 5, phase: 'discussion' });
+    const qa2 = { id: 'qa2', name: 'qa2', team: 'qa', avatar: 'warrior', level: 1, hasSubmittedScore: true, currentScore: 8 } as unknown as Lobby['players'][number];
+    lobby.players.push(qa2);
+    lobby.teams.qa.push(qa2);
+    lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: 2, sprite: 's', defeated: false };
+    lobby.estimationSettings = { autoAdvance } as Lobby['estimationSettings'];
+    return lobby;
+  }
+
+  it('moving the dissenting voter to spectators starts the countdown and keeps their vote', () => {
+    vi.useFakeTimers();
+    const lobby = splitQa();
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    expect(manager.evaluateDiscussion('LOBBY1')?.teamsAgree).toBe(false);
+    const p = lobby.players.find(x => x.id === 'qa2')!;
+    p.team = 'spectators' as never;
+    manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'qa2', oldTeam: 'qa', newTeam: 'spectators' });
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    expect(p.currentScore).toBe(8);
+  });
+
+  it('the same move while a team attack is pending waits for it (D-17)', () => {
+    vi.useFakeTimers();
+    const lobby = splitQa();
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    manager.handleTeamAttackStarted({ lobbyId: 'LOBBY1' });
+    lobby.players.find(x => x.id === 'qa2')!.team = 'spectators' as never;
+    manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'qa2', oldTeam: 'qa', newTeam: 'spectators' });
+    expect(lobby.consensusCountdown).toBeUndefined();
+    manager.handleTeamAttackResolved({ lobbyId: 'LOBBY1' });
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+  });
+
+  it('a team change that breaks agreement clears the countdown', () => {
+    vi.useFakeTimers();
+    const lobby = makeLobby({ dev1: 5, dev2: 13, qa: 5, phase: 'discussion' });
+    lobby.players.find(p => p.id === 'dev2')!.currentScore = 5;
+    lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: 2, sprite: 's', defeated: false };
+    lobby.estimationSettings = { autoAdvance: true } as Lobby['estimationSettings'];
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    const mover = lobby.players.find(p => p.id === 'dev2')!;
+    mover.currentScore = 13;
+    mover.team = 'qa' as never; // QA now split 5 / 13
+    manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'dev2', oldTeam: 'developers', newTeam: 'qa' });
+    expect(lobby.consensusCountdown).toBeUndefined();
+  });
+
+  it('a player leaving re-checks agreement', () => {
+    vi.useFakeTimers();
+    const lobby = splitQa();
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    lobby.players = lobby.players.filter(p => p.id !== 'qa2');
+    manager.handlePlayerLeft({ lobbyId: 'LOBBY1', playerId: 'qa2' });
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+  });
+
+  it('disconnect re-evaluates in discussion only', () => {
+    const lobby = splitQa();
+    const { manager } = makeDeps(lobby);
+    const spy = vi.spyOn(manager, 'evaluateDiscussion');
+    manager.handlePlayerDisconnected({ lobbyId: 'LOBBY1', playerId: 'qa2' });
+    expect(spy).toHaveBeenCalledTimes(1);
+    lobby.gamePhase = 'battle';
+    manager.handlePlayerDisconnected({ lobbyId: 'LOBBY1', playerId: 'qa2' });
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+});

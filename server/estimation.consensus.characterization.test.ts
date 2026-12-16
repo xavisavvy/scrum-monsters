@@ -338,3 +338,56 @@ describe('force reveal with zero votes (D-23)', () => {
     expect(gameErrors(m).length).toBeGreaterThan(0);
   });
 });
+
+describe('SC-1 / D-17: agreement at reveal waits for the team attack, then closes (gap closure)', () => {
+  it('lands the team attack on the current ticket first, then auto-closes with rewards exactly once', () => {
+    build({ autoAdvance: true });
+    vi.advanceTimersByTime(1000);
+    submit('Host', 5);
+    submit('Dev1', 5);
+    submit('Qa1', 8);
+
+    expect(count('combat:countdown_started')).toBe(1);
+    expect(count('estimation:full_consensus_reached')).toBe(1);
+    expect(h.lobby.consensusCountdown?.isActive).not.toBe(true);
+
+    vi.advanceTimersByTime(10_000);
+    expect(h.lobby.gamePhase).toBe('discussion');
+    expect(count('combat:team_attack')).toBe(0);
+    expect(count('estimation:discussion_ended')).toBe(0);
+
+    vi.advanceTimersByTime(1_000);
+    expect(count('combat:team_attack')).toBe(1);
+    expect(h.lobby.gamePhase).toBe('discussion');
+    expect(h.lobby.completedTickets).toHaveLength(0);
+    expect(h.lobby.consensusCountdown?.isActive).toBe(true);
+
+    vi.advanceTimersByTime(5_000);
+    expect(h.lobby.gamePhase).toBe('next_level');
+    expect(h.lobby.completedTickets[0].storyPoints).toBe(13);
+    expect(payloadsOf('estimation:discussion_ended')).toEqual([
+      { lobbyId: h.lobby.id, reason: 'consensus', finalEstimate: 13 },
+    ]);
+    expect(captured.findIndex((c) => c.event === 'combat:team_attack')).toBeLessThan(
+      captured.findIndex((c) => c.event === 'estimation:discussion_ended'),
+    );
+
+    vi.advanceTimersByTime(30_000);
+    expect(count('combat:team_attack')).toBe(1);
+    expect(count('estimation:discussion_ended')).toBe(1);
+    expect(count('estimation:full_consensus_reached')).toBe(1);
+    expect(count('combat:countdown_started')).toBe(1);
+  });
+
+  it('autoAdvance off: the attack lands and the lobby stays in discussion', () => {
+    build();
+    vi.advanceTimersByTime(1000);
+    submit('Host', 5);
+    submit('Dev1', 5);
+    submit('Qa1', 8);
+    vi.advanceTimersByTime(45_000);
+    expect(count('combat:team_attack')).toBe(1);
+    expect(h.lobby.gamePhase).toBe('discussion');
+    expect(count('estimation:discussion_ended')).toBe(0);
+  });
+});

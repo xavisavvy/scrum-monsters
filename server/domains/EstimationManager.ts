@@ -691,6 +691,12 @@ export class EstimationManager {
       gameLogger.error({ err, lobbyId }, 'phase_changed listener failed after reveal');
     }
 
+    // SC-1 (D-04): agreement present at reveal starts the auto-advance countdown, or (D-17) waits
+    // for the consensus team attack when one started; evaluateDiscussion grants no rewards (ESTM-03).
+    this.guard(lobbyId, 'reveal agreement check', () => {
+      this.evaluateDiscussion(lobbyId);
+    });
+
     const total = lobby.players.filter(p => p.team !== 'spectators').length;
     gameLogger.info(
       { lobbyId, ticketId: lobby.currentTicket?.id, reason, voted: voterIds.length, total },
@@ -815,18 +821,33 @@ export class EstimationManager {
     }));
   }
 
+  /** SC-1: roster changes during discussion re-check agreement (guarded; never escapes into the emitter). */
+  private recheckDiscussion(lobbyId: string): void {
+    if (this.deps.getLobby(lobbyId)?.gamePhase !== 'discussion') return;
+    this.guard(lobbyId, 'discussion re-check', () => {
+      this.evaluateDiscussion(lobbyId);
+    });
+  }
+
   handlePlayerLeft(payload: { lobbyId: string; playerId: string }): void {
+    this.recheckDiscussion(payload.lobbyId);
     this.scheduleCompletionRecheck(payload.lobbyId);
   }
 
   handlePlayerDisconnected(payload: { lobbyId: string; playerId: string }): void {
+    this.recheckDiscussion(payload.lobbyId);
     this.scheduleCompletionRecheck(payload.lobbyId);
   }
 
   /** D-18/D-19: a move to Spectators mid-round drops that vote and rechecks. */
   handleTeamChanged(payload: { lobbyId: string; playerId: string; oldTeam: TeamType; newTeam: TeamType }): void {
-    if (payload.newTeam !== 'spectators') return;
     const lobby = this.deps.getLobby(payload.lobbyId);
+    if (lobby?.gamePhase === 'discussion') {
+      // SC-1: the reveal roster plus players[].team decide who counts; the vote stays.
+      this.recheckDiscussion(payload.lobbyId);
+      return;
+    }
+    if (payload.newTeam !== 'spectators') return;
     if (!lobby || lobby.gamePhase !== 'battle') return;
     const player = lobby.players.find(p => p.id === payload.playerId);
     if (player) {
