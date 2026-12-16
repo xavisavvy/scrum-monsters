@@ -99,7 +99,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
-- [ ] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket
+- [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
 
 ### Phase Details
 
@@ -467,7 +467,7 @@ Plans:
 - [x] 63-08-PLAN.md — Gap wave 1: agreement at reveal starts the auto-advance countdown, after the consensus team attack lands when one is pending (~15 s); team change/leave/disconnect re-check; "Auto-advancing soon" only when on (SC-1, WR-02, D-17, ESTM-03)
 - [x] 63-09-PLAN.md — Gap wave 2: server publishes roster-based team statuses (`estimation:discussion_status`, `Lobby.discussionStatus`); Discussion renders from them (WR-01)
 - [x] 63-10-PLAN.md — Gap wave 3: nobody took part -> host picks one ticket value (`storyPoints`), every team N/A; payload, schema, handler and panel together (D-16, WR-04, D-10)
-- [ ] 63-11-PLAN.md — Gap wave 4: AsyncAPI finalize payload, discussion status, `present`; D-16 result-screen tests; full phase gate (WR-03)
+- [x] 63-11-PLAN.md — Gap wave 4: AsyncAPI finalize payload, discussion status, `present`; D-16 result-screen tests; full phase gate (WR-03)
 
 **UI hint**: yes
 
@@ -500,7 +500,7 @@ Plans:
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
-| 63. Per-team Consensus | 10/11 | In Progress|  |
+| 63. Per-team Consensus | 11/11 | Complete   | 2026-12-16 |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
