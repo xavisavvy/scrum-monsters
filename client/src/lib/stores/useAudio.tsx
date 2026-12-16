@@ -98,6 +98,7 @@ interface AudioState {
 const SFX_HIT = 0.3;
 const SFX_BUTTON = 0.5;
 const SFX_EXPLOSION = 0.6;
+const SFX_SUCCESS = 0.5;
 const SFX_LEVEL_UP = 0.7;
 const WALK = 0.3;
 const MENU = 0.4;
@@ -265,6 +266,7 @@ export const useAudio = create<AudioState>((set, get) => ({
       }
       
       successSound.currentTime = 0;
+      successSound.volume = scaled(SFX_SUCCESS, get().effectiveVolume());
       successSound.play().catch(() => {
         // Success sound play prevented - non-critical, silently ignore
       });

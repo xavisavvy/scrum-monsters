@@ -77,6 +77,15 @@ describe('SettingsPopover', () => {
     expect(useQuality.getState().animations).toBe('reduced');
   });
 
+  it('focuses the panel on open, so an arrow key does not move the volume', () => {
+    render(<SettingsPopover />);
+    open();
+    const slider = screen.getByRole('slider', { name: 'Master volume' });
+    expect(document.activeElement).not.toBe(slider);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'ArrowLeft' });
+    expect(useAudio.getState().masterVolume).toBe(0.75);
+  });
+
   it('opens from the store and closes on Escape', () => {
     render(<SettingsPopover />);
     act(() => useQuality.getState().setSettingsOpen(true));

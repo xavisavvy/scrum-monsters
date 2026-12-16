@@ -63,6 +63,14 @@ describe('useAudio master volume', () => {
     clearInterval(useAudio.getState().fadeTimer as unknown as number);
   });
 
+  it('scales the success sound by master volume too', () => {
+    const success = makeAudio();
+    useAudio.setState({ masterVolume: 0.5, successSound: success });
+    useAudio.getState().playSuccess();
+    expect(success.volume).toBeCloseTo(0.25);
+    expect(success.play).toHaveBeenCalledTimes(1);
+  });
+
   it('applies slider changes live, saves, and sets YouTube volume', () => {
     const lobby = makeAudio({ paused: false });
     const yt = { setVolume: vi.fn() };
