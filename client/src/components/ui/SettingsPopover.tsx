@@ -3,6 +3,8 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { RetroButton } from '@/components/ui/retro-button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Slider } from '@/components/ui/slider';
+import { BossMusicSection } from '@/components/ui/BossMusicSection';
+import { useCanPerform } from '@/lib/permissions';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useQuality } from '@/lib/settings/qualitySettings';
 import type { AnimationsMode, QualityChoice } from '@/lib/settings/qualitySettings';
@@ -33,6 +35,7 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
   const setMasterVolume = useAudio((s) => s.setMasterVolume);
   const silent = useAudio((s) => s.effectiveVolume() === 0);
   const [soundOpen, setSoundOpen] = useState(false);
+  const canPlayMusic = useCanPerform('youtube');
 
   const volumeOnly = variant === 'volumeOnly';
   const volumePercent = Math.round(masterVolume * 100);
@@ -58,7 +61,7 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
         side="bottom"
         sideOffset={8}
         collisionPadding={16}
-        className={`w-60 max-w-[calc(100vw-32px)] max-h-[calc(100dvh-128px)] overflow-y-auto bg-[--jrpg-panel-bg] border-2 border-[--jrpg-panel-border] text-white rounded-md p-4 space-y-4 z-[110]${
+        className={`${!volumeOnly && canPlayMusic ? 'w-72' : 'w-60'} max-w-[calc(100vw-32px)] max-h-[calc(100dvh-128px)] overflow-y-auto bg-[--jrpg-panel-bg] border-2 border-[--jrpg-panel-border] text-white rounded-md p-4 space-y-4 z-[110]${
           animations === 'reduced' ? ' data-[state=open]:animate-none' : ''
         }`}
       >
@@ -113,6 +116,8 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
                 Reduced turns off afterimages, screen shake and extra effects.
               </p>
             </section>
+
+            <BossMusicSection onPlayed={() => setSettingsOpen(false)} />
           </>
         )}
       </PopoverContent>

@@ -1,11 +1,17 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { SettingsPopover } from './SettingsPopover';
 import { useQuality } from '@/lib/settings/qualitySettings';
 import { useAudio } from '@/lib/stores/useAudio';
 
+let mockCanPlayMusic = false;
+vi.mock('@/lib/permissions', () => ({
+  useCanPerform: (action: string) => action === 'youtube' && mockCanPlayMusic,
+}));
+
 function reset() {
   localStorage.clear();
+  mockCanPlayMusic = false;
   act(() => {
     useAudio.setState({ masterVolume: 0.75, devMuteOverride: false });
     useQuality.setState({ settingsOpen: false, autoLevel: 'high', animationsOverride: null });
@@ -97,10 +103,28 @@ describe('SettingsPopover', () => {
     expect(screen.getByText('70%')).toBeTruthy();
   });
 
-  it('has no Boss Music row', () => {
+  it('shows no boss music section to a player who is not the host', () => {
     render(<SettingsPopover />);
     open();
     expect(screen.queryByText(/Boss Music/)).toBeNull();
+    expect(screen.queryByPlaceholderText('https://www.youtube.com/watch?v=...')).toBeNull();
+  });
+
+  it('shows the Custom Boss Music section to the host, below Animations', () => {
+    mockCanPlayMusic = true;
+    render(<SettingsPopover />);
+    open();
+    const heading = screen.getByText('Custom Boss Music');
+    expect(screen.getByLabelText('YouTube video URL')).toBeTruthy();
+    const animations = screen.getByRole('radiogroup', { name: 'Animations' });
+    expect(animations.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('volumeOnly never shows the boss music section, even to the host', () => {
+    mockCanPlayMusic = true;
+    render(<SettingsPopover variant="volumeOnly" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sound settings' }));
+    expect(screen.queryByText('Custom Boss Music')).toBeNull();
   });
 
   it('volumeOnly hides Quality and Animations and uses the icon trigger', () => {
