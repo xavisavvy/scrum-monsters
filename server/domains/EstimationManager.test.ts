@@ -737,13 +737,32 @@ describe('computeDiscussionAgreement', () => {
   it('both teams agree on 5', () => {
     const r = computeDiscussionAgreement(makeLobby({ dev1: 5, dev2: 5, qa: 5 }));
     expect(r.teamsAgree).toBe(true);
-    expect(r.agreedScore).toBe(5);
+    // Phase 63 D-01: the agreed score is the sum of the team values (5 + 5).
+    expect(r.agreedScore).toBe(10);
   });
 
-  it('both teams exist but disagree', () => {
+  // Phase 63 D-04: each team agreeing internally is enough, even on different numbers.
+  it('teams that agree on different numbers still agree (Dev 5/5 + QA 3 = 8)', () => {
     const r = computeDiscussionAgreement(makeLobby({ dev1: 5, dev2: 5, qa: 3 }));
+    expect(r.teamsAgree).toBe(true);
+    expect(r.agreedScore).toBe(8);
+    expect(r.teamStatuses.developers).toMatchObject({ status: 'agreed', value: 5 });
+    expect(r.teamStatuses.qa).toMatchObject({ status: 'agreed', value: 3 });
+  });
+
+  // Phase 63 D-05: a split team blocks agreement.
+  it('a split team blocks agreement', () => {
+    const r = computeDiscussionAgreement(makeLobby({ dev1: 5, dev2: 8, qa: 3 }));
     expect(r.teamsAgree).toBe(false);
     expect(r.agreedScore).toBeUndefined();
+  });
+
+  // Phase 63 D-12: a present team that did not vote never blocks.
+  it('a skipped team (members, no votes) does not block agreement', () => {
+    const r = computeDiscussionAgreement(makeLobby({ dev1: 5, dev2: 5 }));
+    expect(r.teamsAgree).toBe(true);
+    expect(r.agreedScore).toBe(5);
+    expect(r.teamStatuses.qa.status).toBe('skipped');
   });
 
   it('only devs exist and agree', () => {
@@ -762,8 +781,10 @@ describe('computeDiscussionAgreement', () => {
 
   it('no teams means no agreement', () => {
     const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5 });
+    // Phase 63 D-15: presence now comes from players[].team, so remove the players too.
     lobby.teams.developers = [];
     lobby.teams.qa = [];
+    lobby.players = lobby.players.filter(p => p.team !== 'developers' && p.team !== 'qa');
     expect(computeDiscussionAgreement(lobby).teamsAgree).toBe(false);
   });
 
@@ -792,13 +813,17 @@ describe('EstimationManager.closeTicket', () => {
 
     expect(lobby.completedTickets).toHaveLength(1);
     expect(lobby.completedTickets[0]).toMatchObject({
-      id: 't1', title: 'T1', description: '', storyPoints: 5,
-      teamBreakdown: { developers: { participated: true, consensusScore: 5 }, qa: { participated: true, consensusScore: 5 } },
+      // Phase 63 D-01: storyPoints is the sum of the team values (5 + 5).
+      id: 't1', title: 'T1', description: '', storyPoints: 10,
+      teamBreakdown: {
+        developers: { participated: true, present: true, consensusScore: 5 },
+        qa: { participated: true, present: true, consensusScore: 5 },
+      },
     });
     expect(typeof lobby.completedTickets[0].completedAt).toBe('string');
     const ended = emitSpy.mock.calls.filter(c => c[0] === 'estimation:discussion_ended');
     expect(ended).toHaveLength(1);
-    expect(ended[0][1]).toEqual({ lobbyId: 'LOBBY1', reason: 'consensus', finalEstimate: 5 });
+    expect(ended[0][1]).toEqual({ lobbyId: 'LOBBY1', reason: 'consensus', finalEstimate: 10 });
     expect(deps.battle.onTicketClosed).toHaveBeenCalledTimes(1);
     expect(deps.battle.onTicketClosed).toHaveBeenCalledWith(lobby, { hasNext: true });
     expect(lobby.gamePhase).toBe('next_level');
@@ -813,45 +838,71 @@ describe('EstimationManager.closeTicket', () => {
   it('host finalize on a split vote uses the pick and reason host_finalized', () => {
     const lobby = discussionLobby({ dev1: 5, dev2: 8, qa: 5 });
     const { emitSpy, manager } = makeDeps(lobby);
-    expect(manager.closeTicket('LOBBY1', 3)).toBe(true);
-    expect(lobby.completedTickets[0].storyPoints).toBe(3);
+    // Phase 63 D-01/D-07: the split Developers team is picked per team and summed with QA.
+    expect(manager.closeTicket('LOBBY1', { developers: 8 })).toBe(true);
+    expect(lobby.completedTickets[0].storyPoints).toBe(13);
+    expect(lobby.completedTickets[0].teamBreakdown.developers.consensusScore).toBe(8);
     const ended = emitSpy.mock.calls.find(c => c[0] === 'estimation:discussion_ended');
-    expect(ended?.[1]).toEqual({ lobbyId: 'LOBBY1', reason: 'host_finalized', finalEstimate: 3 });
+    expect(ended?.[1]).toEqual({ lobbyId: 'LOBBY1', reason: 'host_finalized', finalEstimate: 13 });
   });
 
-  describe('teamBreakdown consensusScore (D-22)', () => {
-    it('is undefined for a split team and keeps the team that agreed', () => {
+  describe('teamBreakdown (Phase 63 D-07/D-12/D-15)', () => {
+    // Phase 63 D-07: supersedes "undefined for a split team"; the host's pick is recorded.
+    it('records the host pick for a split team and keeps the team that agreed', () => {
       const lobby = discussionLobby({ dev1: 3, dev2: 5, qa: 3 });
       const { manager } = makeDeps(lobby);
-      expect(manager.closeTicket('LOBBY1', 3)).toBe(true);
-      expect(lobby.completedTickets[0].storyPoints).toBe(3);
+      expect(manager.closeTicket('LOBBY1', { developers: 5 })).toBe(true);
+      expect(lobby.completedTickets[0].storyPoints).toBe(8);
       expect(lobby.completedTickets[0].teamBreakdown).toEqual({
-        developers: { participated: true, consensusScore: undefined },
-        qa: { participated: true, consensusScore: 3 },
+        developers: { participated: true, present: true, consensusScore: 5 },
+        qa: { participated: true, present: true, consensusScore: 3 },
       });
     });
 
-    it('records the agreed number for a unanimous team and an absent team as not participated', () => {
+    // Phase 63 D-15: an absent team is recorded present:false.
+    it('records the agreed number for a unanimous team and an absent team as not present', () => {
       const lobby = discussionLobby({ dev1: 8, dev2: 8 });
       lobby.teams.qa = [];
       lobby.players = lobby.players.filter(p => p.team !== 'qa');
       const { manager } = makeDeps(lobby);
       expect(manager.closeTicket('LOBBY1')).toBe(true);
+      expect(lobby.completedTickets[0].storyPoints).toBe(8);
       expect(lobby.completedTickets[0].teamBreakdown).toEqual({
-        developers: { participated: true, consensusScore: 8 },
-        qa: { participated: false, consensusScore: undefined },
+        developers: { participated: true, present: true, consensusScore: 8 },
+        qa: { participated: false, present: false, consensusScore: undefined },
       });
     });
 
-    it('all question marks: not participated, no score', () => {
-      const lobby = discussionLobby({ dev1: '?', dev2: '?', qa: '?' });
+    // Phase 63 D-12: present but silent team adds 0 and never blocks.
+    it('a present team that did not vote is skipped: participated false, present true', () => {
+      const lobby = discussionLobby({ dev1: 5, dev2: 5 });
       const { manager } = makeDeps(lobby);
-      expect(manager.closeTicket('LOBBY1', 3)).toBe(true);
+      expect(manager.closeTicket('LOBBY1')).toBe(true);
+      expect(lobby.completedTickets[0].storyPoints).toBe(5);
       expect(lobby.completedTickets[0].teamBreakdown).toEqual({
-        developers: { participated: false, consensusScore: undefined },
-        qa: { participated: false, consensusScore: undefined },
+        developers: { participated: true, present: true, consensusScore: 5 },
+        qa: { participated: false, present: true, consensusScore: undefined },
       });
     });
+
+    // Phase 63 D-09: all-"?" teams take deck picks and now participate.
+    it('all question marks with deck picks: both teams participate with those scores', () => {
+      const lobby = discussionLobby({ dev1: '?', dev2: '?', qa: '?' });
+      const { manager } = makeDeps(lobby);
+      expect(manager.closeTicket('LOBBY1', { developers: 3, qa: 5 })).toBe(true);
+      expect(lobby.completedTickets[0].storyPoints).toBe(8);
+      expect(lobby.completedTickets[0].teamBreakdown).toEqual({
+        developers: { participated: true, present: true, consensusScore: 3 },
+        qa: { participated: true, present: true, consensusScore: 5 },
+      });
+    });
+  });
+
+  it('closes with the summed value when teams agree on different numbers (D-01)', () => {
+    const lobby = discussionLobby({ dev1: 5, dev2: 5, qa: 8 });
+    const { manager } = makeDeps(lobby);
+    expect(manager.closeTicket('LOBBY1')).toBe(true);
+    expect(lobby.completedTickets[0].storyPoints).toBe(13);
   });
 
   it('closing the last ticket goes to victory with hasNext false', () => {
@@ -862,10 +913,11 @@ describe('EstimationManager.closeTicket', () => {
     expect(deps.battle.onTicketClosed).toHaveBeenCalledWith(lobby, { hasNext: false });
   });
 
-  it('no agreement and no finalEstimate returns false and changes nothing', () => {
+  it('a split team with no pick returns false and changes nothing', () => {
     const lobby = discussionLobby({ dev1: 5, dev2: 8, qa: 5 });
     const { deps, emitSpy, manager } = makeDeps(lobby);
     expect(manager.closeTicket('LOBBY1')).toBe(false);
+    expect(manager.closeTicket('LOBBY1', {})).toBe(false);
     expect(lobby.gamePhase).toBe('discussion');
     expect(lobby.completedTickets).toHaveLength(0);
     expect(emitSpy).not.toHaveBeenCalled();
@@ -1043,6 +1095,55 @@ describe('EstimationManager discussion flow (53-10)', () => {
       expect(lobby.completedTickets).toHaveLength(0);
     });
 
+    // Phase 63 D-04: per-team agreement starts the countdown even on different numbers.
+    it('starts on per-team agreement (Dev 5/5 + QA 3) and closes with the sum', () => {
+      vi.useFakeTimers();
+      const lobby = discussion({ dev1: 5, dev2: 5, qa: 3 }, { autoAdvance: true });
+      const { manager } = makeDeps(lobby);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(lobby.consensusCountdown?.isActive).toBe(true);
+      vi.advanceTimersByTime(5_100);
+      expect(lobby.gamePhase).toBe('next_level');
+      expect(lobby.completedTickets[0].storyPoints).toBe(8);
+    });
+
+    // Phase 63 D-05: a team splitting clears an active countdown.
+    it('a team splitting clears an active countdown and nothing closes', () => {
+      vi.useFakeTimers();
+      const lobby = discussion({ dev1: 5, dev2: 5, qa: 3 }, { autoAdvance: true });
+      const { manager } = makeDeps(lobby);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(lobby.consensusCountdown?.isActive).toBe(true);
+      expect(manager.updateDiscussionVote('dev2', 8).ok).toBe(true);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(lobby.consensusCountdown).toBeUndefined();
+      vi.advanceTimersByTime(10_000);
+      expect(lobby.gamePhase).toBe('discussion');
+      expect(lobby.completedTickets).toHaveLength(0);
+    });
+
+    // Phase 63 D-05: a split team starts nothing until it settles.
+    it('a split team starts no countdown until it settles', () => {
+      vi.useFakeTimers();
+      const lobby = discussion({ dev1: 5, dev2: 8, qa: 3 }, { autoAdvance: true });
+      const { manager } = makeDeps(lobby);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(lobby.consensusCountdown).toBeUndefined();
+      expect(manager.updateDiscussionVote('dev2', 5).ok).toBe(true);
+      manager.evaluateDiscussion('LOBBY1');
+      expect(lobby.consensusCountdown?.isActive).toBe(true);
+    });
+
+    // Phase 63 D-04: with autoAdvance off, agreement is reported but no timer runs.
+    it('autoAdvance off with per-team agreement: teamsAgree true, no countdown, no timers', () => {
+      vi.useFakeTimers();
+      const lobby = discussion({ dev1: 5, dev2: 5, qa: 3 });
+      const { manager } = makeDeps(lobby);
+      expect(manager.evaluateDiscussion('LOBBY1')?.teamsAgree).toBe(true);
+      expect(lobby.consensusCountdown).toBeUndefined();
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('beginRound of the next ticket and cleanupLobby stop the interval', () => {
       vi.useFakeTimers();
       const lobby = discussion(undefined, { autoAdvance: true });
@@ -1099,8 +1200,17 @@ describe('EstimationManager discussion flow (53-10)', () => {
       expectNothingClosed(lobby, emitSpy);
     });
 
-    it('Advance Now rejects two teams that each agree on different numbers', () => {
+    // Phase 63 D-04: each team agreeing on its own number is enough; the ticket is the sum.
+    it('Advance Now closes when each team agrees on its own number (D-04)', () => {
       const lobby = discussion({ dev1: 5, dev2: 5, qa: 3 });
+      const { manager } = makeDeps(lobby);
+      expect(manager.advanceNow('LOBBY1')).toBe(true);
+      expect(lobby.completedTickets[0].storyPoints).toBe(8);
+    });
+
+    // Phase 63 D-05: one team agreeing while the other is split is not agreement.
+    it('Advance Now rejects partial agreement (Dev split, QA agreed)', () => {
+      const lobby = discussion({ dev1: 3, dev2: 5, qa: 3 });
       const { emitSpy, manager } = makeDeps(lobby);
       expect(manager.advanceNow('LOBBY1')).toBe(false);
       expectNothingClosed(lobby, emitSpy);
@@ -1130,42 +1240,104 @@ describe('EstimationManager discussion flow (53-10)', () => {
       const { manager } = makeDeps(lobby);
       manager.evaluateDiscussion('LOBBY1');
       expect(manager.advanceNow('LOBBY1')).toBe(true);
-      expect(lobby.completedTickets[0].storyPoints).toBe(5);
+      // Phase 63 D-01: 5 + 5.
+      expect(lobby.completedTickets[0].storyPoints).toBe(10);
       expect(lobby.gamePhase).toBe('next_level');
       expect(vi.getTimerCount()).toBe(0);
     });
   });
 
   describe('hostFinalize', () => {
-    it('not_in_discussion, not_host, invalid_estimate, not_on_deck', () => {
+    // Phase 63 D-07/D-08/D-09: picks are per team.
+    it('not_in_discussion, not_host, pick_required, invalid_estimate, team_locked, not_on_deck', () => {
       const lobby = discussion({ dev1: 5, dev2: 8, qa: 5 });
       const { manager } = makeDeps(lobby);
-      expect(manager.hostFinalize('LOBBY1', 'dev1', 5)).toEqual({ ok: false, reason: 'not_host' });
-      expect(manager.hostFinalize('LOBBY1', 'qa', 3)).toEqual({ ok: false, reason: 'invalid_estimate' });
+      expect(manager.hostFinalize('LOBBY1', 'dev1', {})).toEqual({ ok: false, reason: 'not_host' });
+      expect(manager.hostFinalize('LOBBY1', 'qa', {})).toEqual({ ok: false, reason: 'pick_required' });
+      expect(manager.hostFinalize('LOBBY1', 'qa', { developers: 3 })).toEqual({ ok: false, reason: 'invalid_estimate' });
+      expect(manager.hostFinalize('LOBBY1', 'qa', { developers: 8, qa: 3 })).toEqual({ ok: false, reason: 'team_locked' });
       const q = discussion({ dev1: '?', dev2: '?', qa: '?' });
       const h = makeDeps(q);
-      expect(h.manager.hostFinalize('LOBBY1', 'qa', 7)).toEqual({ ok: false, reason: 'not_on_deck' });
+      expect(h.manager.hostFinalize('LOBBY1', 'qa', { developers: 7, qa: 3 })).toEqual({ ok: false, reason: 'not_on_deck' });
+      expect(h.manager.hostFinalize('LOBBY1', 'qa', { developers: 3 })).toEqual({ ok: false, reason: 'pick_required' });
       q.gamePhase = 'battle';
-      expect(h.manager.hostFinalize('LOBBY1', 'qa', 3)).toEqual({ ok: false, reason: 'not_in_discussion' });
+      expect(h.manager.hostFinalize('LOBBY1', 'qa', { developers: 3, qa: 5 })).toEqual({ ok: false, reason: 'not_in_discussion' });
+    });
+
+    it('tolerates an equal pick for an agreed team (stale-UI race) and sums', () => {
+      const lobby = discussion({ dev1: 5, dev2: 8, qa: 5 });
+      const { manager } = makeDeps(lobby);
+      expect(manager.hostFinalize('LOBBY1', 'qa', { developers: 8, qa: 5 })).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(13);
     });
 
     it('closes with a voted number and reason host_finalized', () => {
       const lobby = discussion({ dev1: 5, dev2: 8, qa: 5 });
       const { emitSpy, manager } = makeDeps(lobby);
-      expect(manager.hostFinalize('LOBBY1', 'qa', 8)).toEqual({ ok: true });
+      expect(manager.hostFinalize('LOBBY1', 'qa', { developers: 8 })).toEqual({ ok: true });
+      // Phase 63 D-01: Dev pick 8 + QA agreed 5.
+      expect(lobby.completedTickets[0].storyPoints).toBe(13);
+      expect(emitSpy.mock.calls.find(c => c[0] === 'estimation:discussion_ended')?.[1])
+        .toMatchObject({ reason: 'host_finalized', finalEstimate: 13 });
+    });
+
+    it('all question marks with spectator host finalizes from the deck', () => {
+      const lobby = discussion({ dev1: '?', dev2: '?', qa: '?', hostId: 'spec' });
+      const { emitSpy, manager } = makeDeps(lobby);
+      expect(manager.hostFinalize('LOBBY1', 'spec', { developers: 3, qa: 5 })).toEqual({ ok: true });
       expect(lobby.completedTickets[0].storyPoints).toBe(8);
+      expect(lobby.gamePhase).toBe('next_level');
       expect(emitSpy.mock.calls.find(c => c[0] === 'estimation:discussion_ended')?.[1])
         .toMatchObject({ reason: 'host_finalized', finalEstimate: 8 });
     });
 
-    it('all question marks with spectator host finalizes', () => {
-      const lobby = discussion({ dev1: '?', dev2: '?', qa: '?', hostId: 'spec' });
+    // Phase 63 D-12: a skipped team takes no pick and never blocks.
+    it('a skipped team is locked out and does not block', () => {
+      const lobby = discussion({ dev1: 5, dev2: 5 });
       const { emitSpy, manager } = makeDeps(lobby);
-      expect(manager.hostFinalize('LOBBY1', 'spec', 3)).toEqual({ ok: true });
-      expect(lobby.completedTickets[0].storyPoints).toBe(3);
-      expect(lobby.gamePhase).toBe('next_level');
+      expect(manager.hostFinalize('LOBBY1', 'qa', { qa: 3 })).toEqual({ ok: false, reason: 'team_locked' });
+      expect(manager.hostFinalize('LOBBY1', 'qa', {})).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(5);
       expect(emitSpy.mock.calls.find(c => c[0] === 'estimation:discussion_ended')?.[1])
-        .toMatchObject({ reason: 'host_finalized', finalEstimate: 3 });
+        .toMatchObject({ reason: 'consensus', finalEstimate: 5 });
+    });
+
+    // Open question 1: nobody voted, so skipped teams pick from the deck (no deadlock).
+    it('no votes at all: the host picks deck values for each skipped team', () => {
+      const lobby = discussion({ hostId: 'spec' });
+      const { manager } = makeDeps(lobby);
+      expect(manager.hostFinalize('LOBBY1', 'spec', {})).toEqual({ ok: false, reason: 'pick_required' });
+      expect(manager.hostFinalize('LOBBY1', 'spec', { developers: 7, qa: 5 })).toEqual({ ok: false, reason: 'not_on_deck' });
+      expect(manager.hostFinalize('LOBBY1', 'spec', { developers: 3, qa: 5 })).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(8);
+    });
+
+    it('no_teams when nobody is on Developers or QA, and the phase stays discussion', () => {
+      const lobby = discussion({ hostId: 'spec' });
+      lobby.players = lobby.players.filter(p => p.team === 'spectators');
+      lobby.teams.developers = [];
+      lobby.teams.qa = [];
+      const { manager } = makeDeps(lobby);
+      expect(manager.hostFinalize('LOBBY1', 'spec', {})).toEqual({ ok: false, reason: 'no_teams' });
+      expect(lobby.gamePhase).toBe('discussion');
+    });
+
+    // Phase 63 D-16: the reveal roster decides who counts.
+    it('uses the reveal roster: a post-reveal joiner is not counted', () => {
+      const lobby = makeLobby({ dev1: undefined, dev2: undefined, qa: 5, phase: 'battle' });
+      lobby.players = lobby.players.filter(p => p.id === 'qa' || p.id === 'spec');
+      lobby.teams.developers = [];
+      lobby.tickets = [{ id: 't1', title: 'T1', description: '' }, { id: 't2', title: 'T2', description: '' }];
+      lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: 2, sprite: 's', defeated: false };
+      const { manager } = makeDeps(lobby);
+      manager.revealRound('LOBBY1', 'all_voted');
+      const joiner = { id: 'late', name: 'late', team: 'developers', avatar: 'warrior', level: 1, hasSubmittedScore: true, currentScore: 13 } as unknown as Lobby['players'][number];
+      lobby.players.push(joiner);
+      lobby.teams.developers.push(joiner);
+      expect(manager.hostFinalize('LOBBY1', 'qa', { developers: 13 })).toEqual({ ok: false, reason: 'team_locked' });
+      expect(manager.hostFinalize('LOBBY1', 'qa', {})).toEqual({ ok: true });
+      expect(lobby.completedTickets[0].storyPoints).toBe(5);
+      expect(lobby.completedTickets[0].teamBreakdown.developers.present).toBe(false);
     });
   });
 });
@@ -1186,7 +1358,7 @@ describe('phase 53 review fixes', () => {
     const lobby = discussionLobby();
     lobby.boss = undefined; // closeTicket refuses a lobby without a boss
     const { manager } = makeDeps(lobby);
-    expect(manager.hostFinalize('LOBBY1', 'qa', 5)).toEqual({ ok: false, reason: 'not_in_discussion' });
+    expect(manager.hostFinalize('LOBBY1', 'qa', {})).toEqual({ ok: false, reason: 'not_in_discussion' });
     expect(lobby.completedTickets).toHaveLength(0);
     expect(lobby.gamePhase).toBe('discussion');
   });
@@ -1198,7 +1370,7 @@ describe('phase 53 review fixes', () => {
 
     expect(h.manager.closeTicket('LOBBY1')).toBe(true);
     expect(h.manager.closeTicket('LOBBY1')).toBe(false);
-    expect(h.manager.hostFinalize('LOBBY1', 'qa', 5)).toEqual({ ok: false, reason: 'not_in_discussion' });
+    expect(h.manager.hostFinalize('LOBBY1', 'qa', {})).toEqual({ ok: false, reason: 'not_in_discussion' });
 
     expect(lobby.completedTickets).toHaveLength(1);
     expect(lobby.gamePhase).toBe('next_level');
