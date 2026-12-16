@@ -145,4 +145,25 @@ describe('join_lobby with a name already in the lobby (socket level)', () => {
     expect((await reconnected).result).toBe('success');
     expect(serverLobby(host.lobby.id).hostId).toBe(hostId);
   });
+
+  it('a same-name join cannot take over an ordinary player in their grace window (WR-03)', async () => {
+    const host = await createLobby('Host');
+    const bobClient = await connect();
+    const bob = await join(bobClient, host.lobby.id, 'Bob');
+    bobClient.disconnect();
+    await waitForDisconnect(bob.player.id);
+
+    const imp = await connect();
+    const res = await join(imp, host.lobby.id, 'Bob');
+    expect(res.player.name).toBe('Bob (2)');
+    expect(res.player.id).not.toBe(bob.player.id);
+    expect(serverLobby(host.lobby.id).players.some((p) => p.id === bob.player.id)).toBe(true);
+
+    // The real Bob's tab comes back: his token still reclaims "Bob".
+    const back = await connect();
+    const reconnected = next(back, 'reconnect_response');
+    back.emit('reconnect_with_token', { reconnectToken: bob.sync.reconnectToken });
+    expect((await reconnected).result).toBe('success');
+    expect(serverLobby(host.lobby.id).players.find((p) => p.id === bob.player.id)?.name).toBe('Bob');
+  });
 });

@@ -288,24 +288,30 @@ export class SessionManager {
       );
     }
 
-    // Check for any existing disconnected players with the same name
-    // This handles the case where reconnect token expired but player is still in lobby
-    // Host and co-host records are never removed here (D-19): they are
-    // reclaimed only through the reconnect token.
+    // A disconnected same-name record whose grace window has expired (the
+    // sweeper has not removed it yet) is replaced, and its avatar and team
+    // carry over. Inside the grace window the record is left alone and the
+    // name counts as taken (Review WR-03): evicting it would revoke the
+    // player's reconnect token and hand their avatar and team to whoever
+    // typed the name. Host and co-host records are never removed here (D-19):
+    // they are reclaimed only through the reconnect token.
+    const now = Date.now();
+    const isRoleHolder = (p: Player) =>
+      p.id === lobby.hostId || (lobby.coHostIds ?? []).includes(p.id);
+    const graceExpired = (p: Player) => {
+      const entry = this.disconnectedPlayers.get(p.id);
+      return !!entry && entry.graceExpiresAt < now;
+    };
     const stalePlayersToRemove = lobby.players.filter(
+      (p) => p.name === playerName && !isRoleHolder(p) && graceExpired(p)
+    );
+    const protectedSameName = lobby.players.some(
       (p) =>
         p.name === playerName &&
         this.disconnectedPlayers.has(p.id) &&
-        p.id !== lobby.hostId &&
-        !(lobby.coHostIds ?? []).includes(p.id)
+        (isRoleHolder(p) || !graceExpired(p))
     );
-    const roleHolderSameName = lobby.players.some(
-      (p) =>
-        p.name === playerName &&
-        this.disconnectedPlayers.has(p.id) &&
-        (p.id === lobby.hostId || (lobby.coHostIds ?? []).includes(p.id))
-    );
-    if (roleHolderSameName) {
+    if (protectedSameName) {
       gameLogger.warn(
         { lobbyId, playerName, reason: 'same_name_without_token' },
         'join_lobby name already in use; created new player'

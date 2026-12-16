@@ -1,7 +1,7 @@
 /**
  * Same-name join takeover regression tests (55.1-17, D-19, S8).
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { SessionManager } from './SessionManager';
 import { ScopedEventBus } from '../events';
 
@@ -88,17 +88,42 @@ describe('SessionManager.joinLobby - same-name takeover (D-19)', () => {
     expect(lobby.coHostIds).toContain(c.id);
   });
 
-  it('still replaces a stale ordinary disconnected player and keeps avatar and team', () => {
+  it('replaces an ordinary disconnected player only after their grace window, keeping avatar and team', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-01T00:00:00Z') });
+    try {
+      const lobby = sm.createLobby('H', 'L');
+      const p = sm.joinLobby(lobby.id, 'P').player;
+      p.avatarClass = 'mage' as any;
+      p.team = 'qa' as any;
+      sm.handlePlayerDisconnect(p.id);
+      // Grace expired, but the sweeper has not removed the record yet.
+      vi.setSystemTime(Date.now() + 11 * 60 * 1000);
+      const res = sm.joinLobby(lobby.id, 'P');
+      expect(res.player.name).toBe('P');
+      expect(res.player.id).not.toBe(p.id);
+      expect(res.player.avatarClass).toBe('mage');
+      expect(lobby.players.filter((x) => x.name === 'P')).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Review WR-03: inside the grace window a token-less same-name join must not
+  // evict the player, take their avatar/team, or revoke their reconnect token.
+  it('keeps an ordinary disconnected player inside the grace window; their token still works', () => {
     const lobby = sm.createLobby('H', 'L');
     const p = sm.joinLobby(lobby.id, 'P').player;
     p.avatarClass = 'mage' as any;
     p.team = 'qa' as any;
-    sm.handlePlayerDisconnect(p.id);
-    const res = sm.joinLobby(lobby.id, 'P');
-    expect(res.player.name).toBe('P');
-    expect(res.player.id).not.toBe(p.id);
-    expect(res.player.avatarClass).toBe('mage');
-    expect(lobby.players.filter((x) => x.name === 'P')).toHaveLength(1);
+    const disc = sm.handlePlayerDisconnect(p.id)!;
+    const imp = sm.joinLobby(lobby.id, 'P').player;
+    expect(imp.name).toBe('P (2)');
+    expect(imp.avatarClass).toBe('warrior');
+    expect(imp.hasSelectedAvatar).toBe(false);
+    expect(lobby.players.some((x) => x.id === p.id)).toBe(true);
+    const rec = sm.attemptPlayerReconnect(disc.reconnectToken);
+    expect(rec.result).toBe('success');
+    expect(lobby.players.find((x) => x.id === p.id)?.name).toBe('P');
   });
 
   it('does not make a joiner host while the host is in the grace window', () => {
