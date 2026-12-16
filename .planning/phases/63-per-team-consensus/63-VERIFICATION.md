@@ -1,85 +1,67 @@
 ---
 phase: 63-per-team-consensus
-verified: 2026-12-16T00:00:00Z
-status: gaps_found
-score: 3/4 roadmap success criteria verified (SC-1 partial)
+verified: 2026-12-16T20:00:00Z
+status: human_needed
+score: 4/4 roadmap success criteria verified in code and tests (2 manual running-game checks outstanding)
 overrides_applied: 0
-gaps:
-  - truth: "SC-1: With both teams present, the discussion countdown starts when each team agrees internally, even if the two teams' values differ"
-    status: partial
-    reason: "The countdown starts only from the update_discussion_vote handler (websocket.ts:856) and advanceNow. EstimationManager.revealRound never calls evaluateDiscussion. If every team already agrees at reveal (for example Dev 5,5,5 and QA 8,8, which D-04 now counts as agreement), no countdown starts. A re-submit of the same vote is rejected as 'unchanged', so nothing can trigger it. The client shows 'Consensus Reached! Auto-advancing soon...' even when autoAdvance is off. Team changes and disconnects during discussion also never re-evaluate. The old rule had the same hole, but the new per-team rule makes agreement at reveal the common case."
-    artifacts:
-      - path: "server/domains/EstimationManager.ts"
-        issue: "revealRound (about L559-630) sets phase and revealRoster but never calls evaluateDiscussion"
-      - path: "client/src/components/game/Discussion.tsx"
-        issue: "L115-118 shows 'Auto-advancing soon...' regardless of estimationSettings.autoAdvance"
-    missing:
-      - "Call this.evaluateDiscussion(lobbyId) at the end of revealRound, after the phase and roster are set"
-      - "Re-evaluate on team change and disconnect while in discussion"
-      - "Show 'Auto-advancing soon' only when autoAdvance is on; otherwise 'Every team agreed. The host can advance.'"
-      - "Add a test: both teams agree at reveal with autoAdvance on, so the countdown starts without any discussion vote"
-deferred: []
+re_verification:
+  previous_status: gaps_found
+  previous_score: 3/4
+  gaps_closed:
+    - "SC-1: countdown starts when every team agrees at reveal (revealRound now calls evaluateDiscussion)"
+    - "WR-01/WR-03/WR-04 of the first review (server-published discussion_status, AsyncAPI, single ticket pick D-16)"
+  gaps_remaining: []
+  regressions: []
+human_verification:
+  - test: "SC-1 / D-17: two-team lobby, Auto Advance on. Dev votes 5,5, QA votes 8. Reveal."
+    expected: "Screen says 'Consensus Reached! Auto-advancing soon...'. The 10 s team-attack countdown runs and the attack hits this ticket's boss first. About 5 s later (about 15 s after reveal) the ticket closes by itself as 'Dev 5 + QA 8 = 13'. It must not close before the attack lands. With Auto Advance off the copy is 'Every team agreed. The host can advance.', the attack still lands, and the ticket waits for the host."
+    why_human: "Needs a running stack with timers, combat and the socket path. The unit tests mock the event bus."
+  - test: "D-16: after reveal, make every voter leave or switch to Spectators while some roster member who never voted remains on a team (all-skipped)."
+    expected: "Host sees one 'Ticket' row; picking 5 closes the ticket; the result shows 'Dev N/A + QA N/A = 5 Story Points'."
+    why_human: "Needs a live lobby with voters changing teams after reveal."
 ---
 
-# Phase 63: Per-team Consensus Verification Report
+# Phase 63: Per-team Consensus Re-verification Report (after gap closure 63-08..63-11)
 
 **Phase Goal:** Developers and QA each reach their own consensus and each team's value is recorded, so a ticket can carry a development estimate and a QA sub-task estimate.
-**Status:** gaps_found (one partial truth, one-line fix). Initial verification.
+**Status:** human_needed. The code and tests support every success criterion, and the previous SC-1 gap is closed. Two behaviours still need a running game.
+**Re-verification:** Yes, after gap closure.
+
+## Automated evidence I ran myself
+
+- `npx tsc --noEmit`: clean.
+- `npx vitest run` on server/domains, shared, client/src/components/game, the consensus characterization test and gameState.discussionFinalize: all pass (1364 tests).
+- No TBD/FIXME/XXX markers in `shared/teamConsensus.ts`, `EstimationManager.ts`, `Discussion.tsx` or the `discussion/` folder.
 
 ## Success criteria
 
 | # | Truth | Status | Evidence |
 |---|-------|--------|----------|
-| 1 | Countdown starts when each team agrees internally, even if values differ | PARTIAL (gap) | The mid-discussion path is verified: `computeDiscussionAgreement` (EstimationManager.ts ~L173) no longer compares across teams. It uses `allParticipatingAgreed` from `shared/teamConsensus.ts`, so Dev 5 + QA 3 agrees. `evaluateDiscussion` starts the countdown only when `autoAdvance` is on, which is the existing D-20 gate. The at-reveal path is not covered: `revealRound` never calls `evaluateDiscussion`. See Gaps. |
-| 2 | Each closed ticket shows both teams' values and the combined value is the sum | VERIFIED | `closeTicket` sets `storyPoints = sumTeamValues(values)` and writes `teamBreakdown.{developers,qa}.consensusScore`. `TicketResultRow` renders "Dev X + QA Y = total" and uses `ticket.storyPoints` as the total. The unit and component tests pass. |
-| 3 | A one-team lobby still works as one shared value | VERIFIED | An absent team gets status `absent` and no pick, so `sumTeamValues` returns that team's value alone. `present:false` hides the missing team in `TicketResultRow` and `VictoryScreen` (D-15). The tests cover it. |
-| 4 | Copy Results, team stats and victory totals use the same rule | VERIFIED for Copy Results and victory totals. Team stats are unit-level only (see Scope). | `formatResults.ts` reads `ticket.storyPoints` (the sum) and `sumStoryPoints`. `VictoryScreen` shows the total from the same sum. `teamStatsManager.ts` L48 reads the closed ticket's `storyPoints` (D-02) and L203 uses the team's own `consensusScore` (D-03). |
+| 1 | With both teams present, the countdown starts when each team agrees internally, even if values differ | VERIFIED in code (live timing is a manual check) | `computeDiscussionAgreement` uses per-team agreement (`allParticipatingAgreed`). **Previous gap closed:** `revealRound` now calls `evaluateDiscussion` after `session:phase_changed` (EstimationManager.ts ~L728-731), inside `guard`. `evaluateDiscussion` is also called on team change, leave and disconnect during discussion (~L861). D-17 is wired: `combat:countdown_started` and `combat:battle_complete` are subscribed in `server/domains/index.ts` L349-355 (and removed on teardown L398-399). `handleTeamAttackStarted` sets `awaitingTeamAttack` plus a 20 s safety timer guarded by `roundId`. `evaluateDiscussion` holds the countdown while `awaitingTeamAttack` is set, and `handleTeamAttackResolved` or the safety timer releases it. The "Auto-advancing soon" copy is gated on `autoAdvance`. |
+| 2 | Each closed ticket shows both teams' values; combined value is the sum | VERIFIED | `closeTicket` stores `storyPoints = sumTeamValues(...)` and per-team `consensusScore`; `TicketResultRow` renders "Dev X + QA Y = total". Tests pass. |
+| 3 | A one-team lobby works as one shared value | VERIFIED | An absent team gets no pick, so `sumTeamValues` returns the other team's value; `present:false` hides it in results (D-15). |
+| 4 | Copy Results, team stats and victory totals use the same rule | VERIFIED for Copy Results and victory totals. Team stats are unit-test only. | `formatResults` and `VictoryScreen` use `ticket.storyPoints` (the sum). `teamStatsManager` reads that sum (D-02) and the team's own value (D-03). **Not live-observable:** `trackPlayerPerformance` is unwired until Phase 62. |
 
-**Scope note (team stats):** D-02/D-03 are proven only by unit tests on static `teamStatsManager` methods. The live path is unwired until Phase 62. This is not claimed as live-observable behavior.
+## Decisions D-01..D-17
 
-## Decision coverage (CONTEXT D-01..D-15)
+D-01 to D-15 stand as in the previous report (unchanged, tests pass). D-04 at-reveal start is now met. D-16 (single ticket pick when no team takes part) and D-17 (auto-advance waits for the team attack) are implemented and tested, with one edge case on D-16 below.
 
-| Decision | Status | Evidence |
-|----------|--------|----------|
-| D-01 sum | Met | `closeTicket` + `sumTeamValues` |
-| D-02 same number everywhere | Met (team stats unit-only) | `formatResults`, `VictoryScreen`, `teamStatsManager` L48 |
-| D-03 accuracy against own team | Met (unit-only) | `teamStatsManager` L203 |
-| D-04 per-team agreement | Met in the vote path; at-reveal start missing (gap) | `teamConsensus.ts`, `computeDiscussionAgreement` |
-| D-05 Advance Now waits | Met | Disabled until `allParticipatingAgreed` (Discussion.tsx); server `advanceNow` needs `agreedScore` |
-| D-06 no lobby setting | Met | No setting was added |
-| D-07 pick only for split teams | Met | `hostFinalize` loop: locked teams refuse a different pick |
-| D-08 voted values only | Met | `votedValues.includes(pick)` |
-| D-09 all-"?" deck pick | Met | `kind === 'deck'` with `isValidEstimationScore` |
-| D-10 team rows + one Finalize button; payload and schema changed | Met | `TeamFinalizePanel`, strict `FinalizeEstimatePayloadSchema {developers?, qa?}`, `gameEvents.ts`, handler |
-| D-11 "Dev 5 + QA 8 = 13" | Met | `TicketResultRow` |
-| D-12 non-voting team adds 0 | Met for normal cases; WR-04 edge below | `skipped` never blocks when another team participates |
-| D-13 Copy Results format | Met | `formatTicketResult` format unchanged, Z = sum |
-| D-14 agreement badge | Met | `TeamAgreementBadge` |
-| D-15 hide missing team | Met | `present` flag, `TicketResultRow`, `VictoryScreen` |
+## Review warnings, judged
 
-Folded todo "Finalize with a voted value" is gone from the client. The test file asserts the old heading is absent. I did not find the todo file in `pending/` or `done/`. Confirm that the orchestrator's move happened.
-
-## Verification run
-
-- `npx tsc --noEmit`: clean.
-- `npx vitest run` on the server domains, consensus characterization, discussionFinalize, teamStatsManager, shared and client game component suites: 77 files, 1319 tests, all pass.
-- 63-03 and 63-06 were landed together (b58c985 is not independently green) by user decision. I judged the final tree, which is green.
-
-## Review warnings, judged against the code
-
-- **WR-02 (a gap, see above).** I confirmed it: the only `evaluateDiscussion` callers are `update_discussion_vote` (websocket.ts:856) and `advanceNow`. This one counts against SC-1.
-- **WR-04 (nobody-voted fallback): Warning, not a blocker.** `getPickKind` turns skipped teams into `deck` picks only when no team participates. Then the host must pick a value for every skipped team, and both are recorded as participated. D-12 says a non-voting team adds 0. A reveal with no voters is blocked (timeout re-arm and `no_votes`), so this state needs voters to leave or switch to spectators after reveal, which is rare. Without a fallback the host could not close the ticket. CONTEXT does not say how to handle an all-skipped ticket, so the exact rule (one pick vs. one per team) needs a user decision. It does not break SC-1 to SC-4 in normal use.
-- **WR-01 (client vs. server roster): Warning.** The client computes statuses from `lobby.teams`; the server uses the reveal roster. A narrow case (a team emptied after reveal, plus a late joiner on the other team) leaves the host's Finalize unable to succeed. It is rare and recoverable (the joiner leaves). A fix is advised before wide use.
-- **WR-03 (AsyncAPI still documents `{estimate}`): Warning.** `specs/asyncapi.yaml` is stale, so external consumers would get rejected. No runtime effect.
-- Info items IN-01 to IN-07 are code quality only. Latent IN-03 (accuracy 0 when a team has no value) is unreachable until Phase 62.
+- **WR-01 (all roster members left or moved to Spectators): Warning, follow-up recommended. It does not break SC-1..SC-4.** I read `needsTicketPick` (`shared/teamConsensus.ts`). It requires at least one `skipped` team. A voter who leaves or moves to Spectators makes their team `absent`, not `skipped`, so the all-absent discussion has no Advance Now, no panel, `no_teams` from `hostFinalize` and no countdown. This is a real partial miss of D-16's stated intent ("voters left or became spectators after the reveal"), because D-16 only works for the case where a never-voting roster member is still on a team. The only exit is abandon or return to lobby, so no data is corrupted and the host is never silently wrong. It needs an unusual sequence (every voter leaves, or the host facilitates as a spectator and voters drop). The fix is small: make `needsTicketPick` true whenever no team participates, and put the check before the `no_teams` refusal. Pin the test that currently asserts `needsTicketPick(st([])) === false` and add a server test. I recommend a follow-up gap-closure plan or a decision to accept it. I did not mark it a blocker because the success criteria and the normal flow are met.
+- **WR-02 (stale spectator vote carries into the next ticket): Warning, mostly pre-existing.** `beginRound` skips spectators when it resets votes. SC-1 makes keeping a spectator's vote through discussion deliberate, which widens the effect. It then affects an early reveal and the scores of the next ticket only if that player switches back to a team during the next battle. It does not break SC-1..SC-4 or a D-xx decision. The fix is a one-line change (reset all players' votes at round start) and is worth taking with WR-01.
+- Info items are code quality only.
 
 ## Anti-patterns
 
-No TBD/FIXME/XXX markers were checked beyond the review's files. I found no stubs: the panel, badge and manager logic are substantive and wired into `Discussion.tsx` and the handlers.
+No stubs found. The panel, badge and manager logic are substantive and wired.
 
 ## Gaps Summary
 
-One real gap blocks a clean pass: SC-1 is not fully met because agreement already present at reveal never starts the countdown. It is a small, localized fix plus a test and a copy tweak. WR-01, WR-03 and WR-04 are warnings that need triage (WR-04 needs a product decision).
+No blocking gaps. The previous SC-1 at-reveal gap is **closed**. Outstanding items:
+1. Two manual checks in 63-VALIDATION.md (above); the D-17 check includes the ~15 s total and "attack first" ordering.
+2. Warnings WR-01 and WR-02 as follow-ups.
+3. Team stats remain unit-only until Phase 62.
 
 ---
 
