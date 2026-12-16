@@ -99,7 +99,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
-- [ ] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket
+- [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
 
 ### Phase Details
 
@@ -460,7 +460,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 63-07-PLAN.md — Wave 4 (after 63-06): Discussion.tsx on the shared rule, gated Advance Now, folded todo closed (D-04, D-05, D-10, D-14)
+- [x] 63-07-PLAN.md — Wave 4 (after 63-06): Discussion.tsx on the shared rule, gated Advance Now, folded todo closed (D-04, D-05, D-10, D-14)
 
 **UI hint**: yes
 
@@ -493,7 +493,7 @@ Plans:
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
-| 63. Per-team Consensus | 6/7 | In Progress|  |
+| 63. Per-team Consensus | 7/7 | Complete   | 2026-12-16 |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
