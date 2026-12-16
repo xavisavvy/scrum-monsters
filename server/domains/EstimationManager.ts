@@ -96,7 +96,14 @@ interface RoundState {
   consensusCountdown?: ReturnType<typeof setInterval>;
   /** D-16: ids of non-spectator players present at reveal (membership only, not votes, D-02). */
   revealRoster?: Set<string>;
+  /** D-17: the consensus team attack started at reveal has not landed yet; the discussion auto-advance countdown waits for it. */
+  awaitingTeamAttack?: boolean;
+  /** D-17: releases awaitingTeamAttack if combat:battle_complete never arrives. Guarded by roundId. */
+  teamAttackSafety?: ReturnType<typeof setTimeout>;
 }
+
+/** D-17 safety net: longer than CombatManager's 10 s team-attack countdown plus its 0.5 s attack delay. */
+const TEAM_ATTACK_SAFETY_MS = 20_000;
 
 export type DiscussionVoteResult =
   | { ok: true; lobby: Lobby }
@@ -211,6 +218,8 @@ export class EstimationManager {
     if (state.votingTimeout) clearTimeout(state.votingTimeout);
     state.votingTimeout = undefined;
     this.clearCountdownHandle(state);
+    state.awaitingTeamAttack = false;
+    this.clearTeamAttackSafety(state);
     state.revealRoster = undefined;
     state.roundId += 1;
     state.ticketId = lobby.currentTicket.id;
@@ -343,6 +352,57 @@ export class EstimationManager {
     state.consensusCountdown = undefined;
   }
 
+  private clearTeamAttackSafety(state: RoundState): void {
+    if (state.teamAttackSafety) clearTimeout(state.teamAttackSafety);
+    state.teamAttackSafety = undefined;
+  }
+
+  /**
+   * D-17: combat:countdown_started fires synchronously inside revealRound's
+   * estimation:full_consensus_reached emit, after gamePhase is already 'discussion'.
+   * Guarded, and backed by a TEAM_ATTACK_SAFETY_MS timer in case combat:battle_complete never arrives.
+   */
+  handleTeamAttackStarted(payload: { lobbyId: string }): void {
+    const lobbyId = payload.lobbyId;
+    this.guard(lobbyId, 'team attack started', () => {
+      const lobby = this.deps.getLobby(lobbyId);
+      if (lobby?.gamePhase !== 'discussion') return;
+      const state = this.rounds.get(lobbyId) ?? { roundId: 0, ticketId: lobby.currentTicket?.id };
+      this.rounds.set(lobbyId, state);
+      state.awaitingTeamAttack = true;
+      this.clearTeamAttackSafety(state);
+      const roundId = state.roundId;
+      state.teamAttackSafety = setTimeout(
+        () => this.guard(lobbyId, 'team attack safety timer', () => this.onTeamAttackSafety(lobbyId, roundId)),
+        TEAM_ATTACK_SAFETY_MS,
+      );
+    });
+  }
+
+  private onTeamAttackSafety(lobbyId: string, roundId: number): void {
+    const current = this.rounds.get(lobbyId);
+    if (!current || current.roundId !== roundId || !current.awaitingTeamAttack) return;
+    current.teamAttackSafety = undefined;
+    current.awaitingTeamAttack = false;
+    gameLogger.warn({ lobbyId }, 'Team attack did not resolve; releasing auto-advance');
+    this.evaluateDiscussion(lobbyId);
+  }
+
+  /**
+   * D-17: combat:battle_complete (emitted only after applyTeamAttack) releases the waiting
+   * auto-advance countdown. A no-op unless a team attack is pending, so battle_complete never
+   * ends or starts a discussion on its own (hotfix 2026-12-11).
+   */
+  handleTeamAttackResolved(payload: { lobbyId: string }): void {
+    const state = this.rounds.get(payload.lobbyId);
+    if (!state?.awaitingTeamAttack) return;
+    this.clearTeamAttackSafety(state);
+    state.awaitingTeamAttack = false;
+    this.guard(payload.lobbyId, 'team attack resolved', () => {
+      this.evaluateDiscussion(payload.lobbyId);
+    });
+  }
+
   /** Stops the auto-advance tick and drops lobby.consensusCountdown. */
   private clearCountdown(lobbyId: string): void {
     const state = this.rounds.get(lobbyId);
@@ -389,7 +449,9 @@ export class EstimationManager {
     const agreement = computeDiscussionAgreement(lobby, state?.revealRoster);
 
     if (agreement.teamsAgree && lobby.boss && lobby.currentTicket && lobby.estimationSettings?.autoAdvance) {
-      if (!lobby.consensusCountdown?.isActive) {
+      // D-17: wait for the consensus team attack to land before auto-advancing; Advance Now is
+      // unaffected (it only needs the returned agreement).
+      if (!lobby.consensusCountdown?.isActive && !state?.awaitingTeamAttack) {
         const countdownSeconds = lobby.consensusSettings?.countdownSeconds || 5;
         lobby.consensusCountdown = { isActive: true, remainingSeconds: countdownSeconds, startedAt: this.now() };
         this.startCountdown(lobbyId);
@@ -528,7 +590,14 @@ export class EstimationManager {
 
   /** Leaving 'battle' ends the round's timer. */
   handlePhaseChanged(payload: { lobbyId: string; newPhase: GamePhase }): void {
-    if (payload.newPhase !== 'discussion') this.clearCountdown(payload.lobbyId);
+    if (payload.newPhase !== 'discussion') {
+      this.clearCountdown(payload.lobbyId);
+      const s = this.rounds.get(payload.lobbyId);
+      if (s) {
+        s.awaitingTeamAttack = false;
+        this.clearTeamAttackSafety(s);
+      }
+    }
     if (payload.newPhase === 'battle') return;
     this.clearVotingTimeout(payload.lobbyId);
     const lobby = this.deps.getLobby(payload.lobbyId);
@@ -549,6 +618,8 @@ export class EstimationManager {
   cleanupLobby(lobbyId: string): void {
     this.clearVotingTimeout(lobbyId);
     this.clearCountdown(lobbyId);
+    const roundState = this.rounds.get(lobbyId);
+    if (roundState) this.clearTeamAttackSafety(roundState);
     this.rounds.delete(lobbyId);
   }
 

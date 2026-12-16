@@ -1446,3 +1446,129 @@ describe('phase 53 review fixes', () => {
     manager.cleanupLobby('LOBBY1');
   });
 });
+
+describe('D-17: auto-advance waits for the team attack (gap closure)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function discussionD17(opts: LobbyOpts = { dev1: 5, dev2: 5, qa: 5 }, autoAdvance = true): Lobby {
+    const lobby = makeLobby({ ...opts, phase: 'discussion' });
+    lobby.tickets = [
+      { id: 't1', title: 'T1', description: '' },
+      { id: 't2', title: 'T2', description: '' },
+    ];
+    lobby.currentTicket = lobby.tickets[0];
+    lobby.boss = { id: 'b', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: 2, sprite: 's', defeated: false };
+    lobby.estimationSettings = { autoAdvance } as Lobby['estimationSettings'];
+    return lobby;
+  }
+
+  const discussionEnded = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls.filter(c => c[0] === 'estimation:discussion_ended');
+
+  it('a pending team attack holds the countdown; battle_complete releases it', () => {
+    vi.useFakeTimers();
+    const lobby = discussionD17();
+    const { manager, emitSpy } = makeDeps(lobby, { now: () => Date.now() });
+    manager.handleTeamAttackStarted({ lobbyId: 'LOBBY1' });
+    expect(manager.evaluateDiscussion('LOBBY1')?.teamsAgree).toBe(true);
+    expect(lobby.consensusCountdown).toBeUndefined();
+    vi.advanceTimersByTime(15_000);
+    expect(discussionEnded(emitSpy)).toHaveLength(0);
+    expect(lobby.gamePhase).toBe('discussion');
+
+    manager.handleTeamAttackResolved({ lobbyId: 'LOBBY1' });
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    vi.advanceTimersByTime(5_200);
+    expect(lobby.completedTickets).toHaveLength(1);
+    expect(discussionEnded(emitSpy)).toHaveLength(1);
+  });
+
+  it('Advance Now still closes at once while the attack is pending', () => {
+    const lobby = discussionD17();
+    const { manager } = makeDeps(lobby);
+    manager.handleTeamAttackStarted({ lobbyId: 'LOBBY1' });
+    expect(manager.advanceNow('LOBBY1')).toBe(true);
+    expect(lobby.completedTickets).toHaveLength(1);
+  });
+
+  it('a split during the pending attack never starts the countdown; the flag is cleared once resolved', () => {
+    vi.useFakeTimers();
+    const lobby = discussionD17();
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    manager.handleTeamAttackStarted({ lobbyId: 'LOBBY1' });
+    manager.updateDiscussionVote('dev1', 8);
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown).toBeUndefined();
+    manager.handleTeamAttackResolved({ lobbyId: 'LOBBY1' });
+    expect(lobby.consensusCountdown).toBeUndefined();
+    manager.updateDiscussionVote('dev1', 5);
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+  });
+
+  it('handleTeamAttackResolved with nothing pending is a no-op', () => {
+    const lobby = discussionD17();
+    const { manager, emitSpy } = makeDeps(lobby);
+    manager.handleTeamAttackResolved({ lobbyId: 'LOBBY1' });
+    expect(lobby.consensusCountdown).toBeUndefined();
+    expect(emitSpy).not.toHaveBeenCalled();
+  });
+
+  it('handleTeamAttackStarted outside discussion sets nothing', () => {
+    const lobby = discussionD17();
+    lobby.gamePhase = 'battle';
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    manager.handleTeamAttackStarted({ lobbyId: 'LOBBY1' });
+    lobby.gamePhase = 'discussion';
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    vi.useRealTimers();
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('a phase change out of discussion clears the pending flag', () => {
+    vi.useFakeTimers();
+    const lobby = discussionD17();
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    manager.handleTeamAttackStarted({ lobbyId: 'LOBBY1' });
+    manager.handlePhaseChanged({ lobbyId: 'LOBBY1', newPhase: 'next_level' });
+    lobby.gamePhase = 'discussion';
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('beginRound clears the pending flag', () => {
+    vi.useFakeTimers();
+    const lobby = discussionD17();
+    const { manager } = makeDeps(lobby, { now: () => Date.now() });
+    manager.handleTeamAttackStarted({ lobbyId: 'LOBBY1' });
+    lobby.gamePhase = 'battle';
+    expect(manager.beginRound('LOBBY1', 0)).toBe(true);
+    lobby.gamePhase = 'discussion';
+    // beginRound reset the votes; restore agreement so only the flag could hold the countdown back.
+    for (const p of lobby.players) if (p.team !== 'spectators') p.currentScore = 5;
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('D-17 safety: battle_complete never arrives', () => {
+    vi.useFakeTimers();
+    const lobby = discussionD17();
+    const { manager, emitSpy } = makeDeps(lobby, { now: () => Date.now() });
+    manager.handleTeamAttackStarted({ lobbyId: 'LOBBY1' });
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown).toBeUndefined();
+    vi.advanceTimersByTime(19_900);
+    expect(lobby.consensusCountdown).toBeUndefined();
+    expect(lobby.completedTickets).toHaveLength(0);
+    vi.advanceTimersByTime(200);
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    vi.advanceTimersByTime(5_200);
+    expect(lobby.completedTickets).toHaveLength(1);
+    expect(discussionEnded(emitSpy)).toHaveLength(1);
+    manager.handleTeamAttackResolved({ lobbyId: 'LOBBY1' });
+    expect(discussionEnded(emitSpy)).toHaveLength(1);
+  });
+});

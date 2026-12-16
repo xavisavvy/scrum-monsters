@@ -52,12 +52,14 @@ function makeMockDeps(testBus: ScopedEventBus) {
       handlePlayerLeft: vi.fn(),
       handlePlayerDisconnected: vi.fn(),
       handleTeamChanged: vi.fn(),
+      handleTeamAttackStarted: vi.fn(),
+      handleTeamAttackResolved: vi.fn(),
     } as unknown as import('./EstimationManager').EstimationManager,
     effectStore: new EffectStore(),
   };
 }
 
-describe('wireDomains — dispose removes all 9 listeners', () => {
+describe('wireDomains — dispose removes all 11 listeners', () => {
   let testBus: ScopedEventBus;
   let dispose: (() => void) | undefined;
 
@@ -66,7 +68,7 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
     dispose = undefined;
   });
 
-  it('registers listeners for each of the 9 events', () => {
+  it('registers listeners for each of the 11 events', () => {
     testBus = new ScopedEventBus();
     const handle = wireDomains(makeMockDeps(testBus));
     dispose = handle.dispose;
@@ -80,6 +82,9 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
     expect(testBus.listenerCount('session:player_left')).toBe(2);
     expect(testBus.listenerCount('session:team_changed')).toBe(1);
     expect(testBus.listenerCount('session:player_disconnected')).toBe(1);
+    // D-17: auto-advance waits for the consensus team attack
+    expect(testBus.listenerCount('combat:countdown_started')).toBe(1);
+    expect(testBus.listenerCount('combat:battle_complete')).toBe(1);
     // The remaining 4 events have 1 listener each
     expect(testBus.listenerCount('estimation:discussion_ended')).toBe(1);
     expect(testBus.listenerCount('item:effect_applied')).toBe(1);
@@ -113,10 +118,26 @@ describe('wireDomains — dispose removes all 9 listeners', () => {
     expect(testBus.listenerCount('session:player_left')).toBe(0);
     expect(testBus.listenerCount('session:team_changed')).toBe(0);
     expect(testBus.listenerCount('session:player_disconnected')).toBe(0);
+    expect(testBus.listenerCount('combat:countdown_started')).toBe(0);
+    expect(testBus.listenerCount('combat:battle_complete')).toBe(0);
     expect(testBus.listenerCount('session:phase_changed')).toBe(0);
     expect(testBus.listenerCount('combat:team_attack')).toBe(0);
     expect(testBus.listenerCount('combat:boss_healed')).toBe(0);
     expect(testBus.listenerCount('combat:minion_heal_boss')).toBe(0);
+  });
+
+  it('D-17: combat events reach the estimation manager', () => {
+    testBus = new ScopedEventBus();
+    const deps = makeMockDeps(testBus);
+    const handle = wireDomains(deps);
+    dispose = handle.dispose;
+
+    testBus.emit('combat:countdown_started', { lobbyId: 'X', durationSeconds: 10, startedAt: 1 });
+    expect(deps.estimationManager.handleTeamAttackStarted).toHaveBeenCalledWith(
+      expect.objectContaining({ lobbyId: 'X' }),
+    );
+    testBus.emit('combat:battle_complete', { lobbyId: 'X' });
+    expect(deps.estimationManager.handleTeamAttackResolved).toHaveBeenCalledWith({ lobbyId: 'X' });
   });
 
   it('keeps lobby.boss.currentHealth in step with the combat boss after a team attack, heal or hit', () => {

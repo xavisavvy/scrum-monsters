@@ -344,6 +344,16 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
   };
   bus.on('session:player_disconnected', onPlayerDisconnectedEstimation);
 
+  // D-17: auto-advance at reveal waits for the consensus team attack.
+  const onTeamAttackStartedEstimation = (payload: { lobbyId: string }) => {
+    ctx.estimationManager.handleTeamAttackStarted(payload);
+  };
+  bus.on('combat:countdown_started', onTeamAttackStartedEstimation);
+  const onTeamAttackResolvedEstimation = (payload: { lobbyId: string }) => {
+    ctx.estimationManager.handleTeamAttackResolved(payload);
+  };
+  bus.on('combat:battle_complete', onTeamAttackResolvedEstimation);
+
   // 6. Award items on ticket completion (discussion_ended = ticket done)
   const onDiscussionEndedItems = (payload: { lobbyId: string }) => {
     const lobby = ctx.sessionManager.getLobby(payload.lobbyId);
@@ -385,6 +395,8 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
       bus.off('session:player_left', onPlayerLeftEstimation);
       bus.off('session:team_changed', onTeamChangedEstimation);
       bus.off('session:player_disconnected', onPlayerDisconnectedEstimation);
+      bus.off('combat:countdown_started', onTeamAttackStartedEstimation);
+      bus.off('combat:battle_complete', onTeamAttackResolvedEstimation);
       bus.off('estimation:discussion_ended', onDiscussionEndedItems);
       for (const ev of bossHpEvents) bus.off(ev, syncBossHpProjection);
       combatEffects.dispose();

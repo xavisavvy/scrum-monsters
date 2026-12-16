@@ -9,7 +9,9 @@
  * estimation:discussion_ended, which pushed the lobby to next_level.
  *
  * EstimationManager is gone and gameState drives discussion, so
- * battle_complete must stay a no-op for estimation.
+ * battle_complete must never end or start a discussion on its own. Since D-17 (Phase 63) it only
+ * releases an auto-advance countdown that a consensus team attack was holding back
+ * (EstimationManager.handleTeamAttackResolved, a no-op when nothing is pending).
  */
 import { describe, it, expect } from 'vitest';
 import { eventBus } from './index.js';
