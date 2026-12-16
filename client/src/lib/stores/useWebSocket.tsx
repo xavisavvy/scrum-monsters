@@ -38,7 +38,13 @@ interface WebSocketState {
 
   // Core connection methods
   connect: () => void;
-  disconnect: () => void;
+  /**
+   * Close the socket. By default this also forgets the stored lobby session
+   * (reconnect token, snapshot, last lobby). Pass `keepSession: true` when the
+   * socket is only being torn down to be rebuilt, so the next connect can
+   * still rejoin as the same player.
+   */
+  disconnect: (options?: { keepSession?: boolean }) => void;
   emit: (event: string, data?: unknown) => void;
 
   // Reconnection methods
@@ -411,20 +417,24 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
     set({ socket });
   },
 
-  disconnect: () => {
+  disconnect: (options) => {
     const { socket, reconnection, heartbeatInterval } = get();
-    
+
     // Clear any retry timeout
     if (reconnection.retryTimeout) {
       clearTimeout(reconnection.retryTimeout);
     }
-    
+
     // Clear heartbeat
     if (heartbeatInterval) {
       clearInterval(heartbeatInterval);
     }
-    
+
     if (socket) {
+      // Detach our handlers first, as connect() does. Otherwise this
+      // deliberate close fires the 'disconnect' handler, which schedules an
+      // auto-reconnect that later replaces whatever socket exists by then.
+      socket.removeAllListeners();
       socket.disconnect();
       set({ 
         socket: null, 
@@ -439,6 +449,11 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
       });
     }
     
+    // A rebuild keeps the stored session: without the token the next page
+    // load sends a bare join_lobby, and the server's same-name rule makes the
+    // player a new "Name (2)".
+    if (options?.keepSession) return;
+
     // Clear stored reconnection data atomically.
     clearSession();
     set({ lastLobbySnapshot: null });
