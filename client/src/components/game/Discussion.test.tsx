@@ -328,3 +328,59 @@ describe('Discussion roster roles', () => {
     expect(screen.queryByRole('button', { name: /Player actions for/ })).toBeNull();
   });
 });
+
+describe('WR-01: statuses come from the server roster (gap closure)', () => {
+  const mk = (id: string, team: string, currentScore?: number | '?') => ({
+    id, name: id, team, avatar: 'warrior', isHost: false,
+    hasSubmittedScore: currentScore !== undefined,
+    ...(currentScore !== undefined ? { currentScore } : {}),
+  });
+  const st = (status: string, value?: number, votedValues: number[] = []) => ({ status, ...(value !== undefined ? { value } : {}), votedValues });
+
+  function renderWith(dev: ReturnType<typeof mk>[], qa: ReturnType<typeof mk>[], discussionStatus?: unknown) {
+    const host = { id: 'host', name: 'Host', team: 'spectators', avatar: 'paladin', isHost: true };
+    useGameState.setState({
+      currentPlayer: host as any,
+      currentLobby: {
+        id: 'lobby-1',
+        gamePhase: 'discussion',
+        hostId: 'host',
+        players: [host, ...dev, ...qa],
+        teams: { developers: dev, qa, spectators: [host] },
+        currentTicket: { id: 't1', title: 'TICKET-1', description: 'desc' },
+        ...(discussionStatus ? { discussionStatus } : {}),
+      } as any,
+    });
+    return render(<Discussion />);
+  }
+
+  it('renders the published statuses instead of the local computation', () => {
+    renderWith(
+      [mk('d1', 'developers', 3), mk('d2', 'developers', 5)],
+      [],
+      { ticketId: 't1', teamStatuses: { developers: st('agreed', 5, [5]), qa: st('absent') } },
+    );
+    expect(screen.getByTestId('agreement-badge-developers').textContent).toBe('Agreed: 5');
+    expect((screen.getByRole('button', { name: 'Advance Now (Host)' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByText('Finalize with a voted value:')).toBeNull();
+  });
+
+  it('deadlock case: QA absent on the roster shows no QA badge or finalize row despite a late joiner', () => {
+    renderWith(
+      [mk('d1', 'developers')],
+      [mk('late', 'qa')],
+      { ticketId: 't1', teamStatuses: { developers: st('skipped'), qa: st('absent') } },
+    );
+    expect(screen.queryByTestId('agreement-badge-qa')).toBeNull();
+    expect(screen.queryByTestId('finalize-row-qa')).toBeNull();
+  });
+
+  it('ignores a status published for a different ticket', () => {
+    renderWith(
+      [mk('d1', 'developers', 3), mk('d2', 'developers', 5)],
+      [],
+      { ticketId: 'old', teamStatuses: { developers: st('agreed', 5, [5]), qa: st('absent') } },
+    );
+    expect(screen.getByTestId('agreement-badge-developers').textContent).toBe('Split');
+  });
+});

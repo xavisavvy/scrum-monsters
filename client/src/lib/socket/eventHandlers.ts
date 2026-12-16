@@ -380,6 +380,12 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     }
   });
 
+  // WR-01: the server's roster-based per-team statuses; Discussion renders from these.
+  registerSyncedLobbyHandler(socket, 'estimation:discussion_status', (data, lobby) => ({
+    ...lobby,
+    discussionStatus: { ticketId: data.ticketId, teamStatuses: data.teamStatuses },
+  }));
+
   // ============================================================================
   // COMBAT DOMAIN EVENTS
   // ============================================================================

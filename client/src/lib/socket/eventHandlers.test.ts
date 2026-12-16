@@ -1232,3 +1232,30 @@ describe('sequence gate: duplicates and stale events are not applied', () => {
     expect(socket.off).not.toHaveBeenCalledWith('lobby_created');
   });
 });
+
+describe('WR-01: estimation:discussion_status', () => {
+  beforeEach(() => {
+    useEventSync.getState().reset();
+    useGameState.setState({ currentLobby: null, currentBoss: null, currentPlayer: null });
+  });
+
+  it('stores the published statuses on the lobby and ignores a duplicate seq', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    const lobby = { id: 'lobby-1', hostId: 'h', players: [], teams: { developers: [], qa: [], spectators: [] }, gamePhase: 'discussion', tickets: [], completedTickets: [] } as unknown as Lobby;
+    useGameState.setState({ currentLobby: lobby });
+    const teamStatuses = {
+      developers: { status: 'agreed', value: 5, votedValues: [5] },
+      qa: { status: 'absent', votedValues: [] },
+    };
+    const h = handlers.get('estimation:discussion_status')!;
+    h({ ticketId: 't1', teamStatuses, seq: 1, timestamp: 0 });
+    const after = useGameState.getState().currentLobby!;
+    expect(after.discussionStatus).toEqual({ ticketId: 't1', teamStatuses });
+    expect(after.id).toBe('lobby-1');
+    expect(after.gamePhase).toBe('discussion');
+
+    h({ ticketId: 't2', teamStatuses, seq: 1, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.discussionStatus!.ticketId).toBe('t1');
+  });
+});

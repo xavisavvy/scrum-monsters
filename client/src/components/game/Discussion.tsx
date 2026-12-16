@@ -82,7 +82,12 @@ export function Discussion() {
   const qaWithVotes = withVotes(currentLobby.teams.qa);
 
   // Same rule the server uses (D-04), fed from the same rosters the cards list.
-  const statuses = computeTeamStatuses([...currentLobby.teams.developers, ...currentLobby.teams.qa]);
+  // WR-01: the server publishes statuses from the reveal roster; the local computation only
+  // covers the moment before the first estimation:discussion_status arrives.
+  const published = currentLobby.discussionStatus;
+  const statuses = published && published.ticketId === currentTicket.id
+    ? published.teamStatuses
+    : computeTeamStatuses([...currentLobby.teams.developers, ...currentLobby.teams.qa]);
   const allAgreed = allParticipatingAgreed(statuses);
   const autoAdvance = currentLobby.estimationSettings?.autoAdvance === true;
 
