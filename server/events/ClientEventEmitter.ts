@@ -447,10 +447,11 @@ export class ClientEventEmitter {
       });
     });
 
-    this.eventBus.on('combat:cleanup_complete', (payload) => {
-      // Cleanup sequencer - NO client emit
-      this.sequencer.cleanup(payload.lobbyId);
-    });
+    // combat:cleanup_complete deliberately does NOT reset the sequencer. Combat
+    // cleanup runs on every new boss (battle start, restart, Next Ticket) while
+    // the lobby and its connected clients live on. Restarting seq at 1 there made
+    // every client drop the following events as duplicates (seq <= lastSeq), so
+    // screens froze until a reload. Only session:lobby_destroyed resets it.
 
     // =============================================================================
     // Progression Events

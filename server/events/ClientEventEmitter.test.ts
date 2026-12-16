@@ -616,28 +616,44 @@ describe('ClientEventEmitter', () => {
       expect(missed).toBeNull();
     });
 
-    it('cleans up on combat:cleanup_complete', () => {
+    it('keeps seq running across combat:cleanup_complete (new boss in the same lobby)', () => {
       eventBus.emit('combat:boss_damaged', {
         lobbyId: 'TEST-LOBBY',
         playerId: 'player-1',
         damage: 15,
         bossHealth: 85,
       });
+      eventBus.emit('combat:boss_damaged', {
+        lobbyId: 'TEST-LOBBY',
+        playerId: 'player-1',
+        damage: 10,
+        bossHealth: 75,
+      });
 
-      // Emit cleanup complete
+      // A new boss runs combat cleanup while clients stay connected.
       eventBus.emit('combat:cleanup_complete', {
         lobbyId: 'TEST-LOBBY',
       });
 
-      // Should have NO Socket.IO emission for cleanup_complete
-      const cleanupEvents = emittedEvents.filter(
-        (e) => e.event === 'combat:cleanup_complete'
-      );
-      expect(cleanupEvents).toHaveLength(0);
+      eventBus.emit('combat:boss_damaged', {
+        lobbyId: 'TEST-LOBBY',
+        playerId: 'player-1',
+        damage: 5,
+        bossHealth: 95,
+      });
 
-      // Sequencer should be cleaned up
+      // Still no wire emission for cleanup_complete itself
+      expect(emittedEvents.filter((e) => e.event === 'combat:cleanup_complete')).toHaveLength(0);
+
+      // seq keeps counting: a reset to 1 would make clients drop the event as a duplicate
+      const seqs = emittedEvents
+        .filter((e) => e.event === 'combat:boss_damaged')
+        .map((e) => (e.data as { seq: number }).seq);
+      expect(seqs).toEqual([1, 2, 3]);
+
+      // Events from before the cleanup are still recoverable
       const missed = emitter.getMissedEvents('TEST-LOBBY', 0);
-      expect(missed).toBeNull();
+      expect(missed?.map((m) => m.seq)).toEqual([1, 2, 3]);
     });
 
     it('explicit cleanup() method works', () => {
