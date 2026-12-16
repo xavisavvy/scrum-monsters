@@ -74,8 +74,10 @@ const proceed = (h: EstimationHarness) => {
   handleProceedNextLevel(h.socketFor(h.hostId).socket as never, h.deps);
   combatManager.stopAttackLoops(h.lobby.id);
 };
-const finalize = (h: EstimationHarness, estimate: number) =>
-  handleFinalizeEstimate(h.socketFor(h.hostId).socket as never, { estimate }, { estimationManager });
+// Phase 63 D-04/D-10: finalize now carries per-team picks. Every voter in these
+// scenarios voted 5, so every team agrees and an empty pick set closes the ticket.
+const finalize = (h: EstimationHarness, picks: { developers?: number; qa?: number } = {}) =>
+  handleFinalizeEstimate(h.socketFor(h.hostId).socket as never, picks, { estimationManager });
 const player = (h: EstimationHarness, name: string) =>
   h.lobby.players.find((p) => p.id === h.ids[name]);
 const phase = (h: EstimationHarness) => h.lobby.gamePhase;
@@ -119,7 +121,7 @@ describe('estimation characterization (53-02)', () => {
       start(h);
       for (const n of ['Host', 'Dev1', 'Dev2', 'Qa1']) vote(h, n, 5);
       expect(phase(h)).toBe('discussion');
-      finalize(h, 5);
+      finalize(h);
       expect(phase(h)).toBe('next_level');
 
       vi.advanceTimersByTime(20_000);
@@ -153,7 +155,7 @@ describe('estimation characterization (53-02)', () => {
       expect(h.lobby.battleStartTime).toBe(T0.getTime());
       expect(h.lobby.battleModifier).toBe(0);
       for (const n of ['Host', 'Dev1', 'Dev2', 'Qa1']) vote(h, n, 5);
-      finalize(h, 5);
+      finalize(h);
       h.lobby.battleModifier = 7;
       vi.advanceTimersByTime(20_000);
       proceed(h);
@@ -167,7 +169,7 @@ describe('estimation characterization (53-02)', () => {
       h = setup();
       start(h);
       for (const n of ['Host', 'Dev1', 'Dev2', 'Qa1']) vote(h, n, 5);
-      finalize(h, 5);
+      finalize(h);
       proceed(h);
       expect(phase(h)).toBe('battle');
       vote(h, 'Dev1');
@@ -183,7 +185,7 @@ describe('estimation characterization (53-02)', () => {
       vi.advanceTimersByTime(10_000);
       forceReveal(h);
       expect(phase(h)).toBe('discussion');
-      finalize(h, 5);
+      finalize(h);
       expect(phase(h)).toBe('next_level');
       vi.advanceTimersByTime(10_000);
       proceed(h);
@@ -249,7 +251,7 @@ describe('estimation characterization (53-02)', () => {
       vote(h, 'Dev1');
       vi.advanceTimersByTime(1 * MIN + 10);
       expect(phase(h)).toBe('discussion');
-      finalize(h, 5);
+      finalize(h);
       proceed(h);
       vote(h, 'Dev1');
       vi.advanceTimersByTime(4 * MIN);

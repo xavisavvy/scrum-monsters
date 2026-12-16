@@ -133,9 +133,10 @@ function splitVotes(path: Path): Partial<Record<Names, Vote>> {
   return path === 'submit' ? { Host: 3, Dev1: 5, Qa1: 3 } : { Host: 3, Dev1: 5 };
 }
 
-function finalize(harness: EstimationHarness, playerId: string, estimate: number) {
+// Phase 63 D-10: finalize carries per-team picks instead of one estimate.
+function finalize(harness: EstimationHarness, playerId: string, picks: { developers?: number; qa?: number }) {
   const m = harness.socketFor(playerId);
-  handleFinalizeEstimate(m.socket as never, { estimate }, { estimationManager: harness.deps.estimationManager as never });
+  handleFinalizeEstimate(m.socket as never, picks, { estimationManager: harness.deps.estimationManager as never });
   return m;
 }
 
@@ -266,7 +267,7 @@ describe('ESTM-05 spectator host', () => {
     revealAllQuestionMarks();
     expect(count('estimation:full_consensus_reached')).toBe(0);
 
-    const m = finalize(h, h.hostId, 3);
+    const m = finalize(h, h.hostId, { developers: 3 }); // Phase 63 D-09: deck pick for the all-'?' team
 
     expect(gameErrors(m)).toHaveLength(0);
     expect(h.lobby.gamePhase).toBe('next_level');
@@ -278,7 +279,7 @@ describe('ESTM-05 spectator host', () => {
 
   it('rejects an estimate that is not on the deck and stays in discussion', () => {
     revealAllQuestionMarks();
-    const m = finalize(h, h.hostId, 7);
+    const m = finalize(h, h.hostId, { developers: 7 });
     expect(gameErrors(m)).toEqual([
       { event: 'game_error', data: { message: 'Pick a value from the estimation deck.' } },
     ]);
