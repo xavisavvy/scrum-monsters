@@ -132,3 +132,58 @@ describe.each([
     expect(queryByTestId('boss-slowed-chip')).toBeNull();
   });
 });
+
+describe('boss card bottom variable', () => {
+  const VAR = '--boss-card-bottom';
+  let bottom = 211;
+  let rectSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    bottom = 211;
+    useGameState.setState({ bossCrit: null, activeEffects: {}, attackAnimations: [] });
+    rectSpy = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      () => ({ bottom, top: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect,
+    );
+  });
+  afterEach(() => {
+    rectSpy.mockRestore();
+    vi.unstubAllGlobals();
+    document.documentElement.style.removeProperty(VAR);
+  });
+
+  it('publishes the fullscreen card bottom and clears it on unmount', () => {
+    const { unmount } = render(<BossDisplay boss={boss} fullscreen />);
+    expect(document.documentElement.style.getPropertyValue(VAR)).toBe('211px');
+    unmount();
+    expect(document.documentElement.style.getPropertyValue(VAR)).toBe('');
+  });
+
+  it('republishes when the card resizes', () => {
+    let cb: (() => void) | null = null;
+    class FakeRO {
+      constructor(c: () => void) {
+        cb = c;
+      }
+      observe() {}
+      disconnect() {}
+    }
+    vi.stubGlobal('ResizeObserver', FakeRO);
+    render(<BossDisplay boss={boss} fullscreen />);
+    bottom = 243;
+    act(() => {
+      cb?.();
+    });
+    expect(document.documentElement.style.getPropertyValue(VAR)).toBe('243px');
+  });
+
+  it('never sets the variable for the non-fullscreen view', () => {
+    render(<BossDisplay boss={boss} />);
+    expect(document.documentElement.style.getPropertyValue(VAR)).toBe('');
+  });
+
+  it('still publishes once without ResizeObserver', () => {
+    vi.stubGlobal('ResizeObserver', undefined);
+    expect(() => render(<BossDisplay boss={boss} fullscreen />)).not.toThrow();
+    expect(document.documentElement.style.getPropertyValue(VAR)).toBe('211px');
+  });
+});

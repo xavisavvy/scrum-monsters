@@ -71,8 +71,26 @@ body {
   min-height: 100dvh;
 }
 
+/* ===== Battle side panel frame (55.1 UAT test 2, option (a)) ===== */
+/* The frame starts 12px below the fullscreen boss card (BossDisplay publishes the
+   card's bottom edge as --boss-card-bottom) so the open panel never covers the HP
+   bar, and ends 10vh above the bottom as before. clamp() resolves to
+   max(10vh, min(card + 12px, 90vh - 240px)): with no boss card (variable unset)
+   the frame sits at 10vh like the old layout, and short screens keep at least
+   240px of panel height. 1280x800 gives about 223..720, 1920x1080 about 191..972. */
+.battle-sidebar-frame {
+  top: clamp(10vh, calc(var(--boss-card-bottom, 0px) + 12px), calc(90vh - 240px));
+  bottom: 10vh;
+}
+
 /* ===== Orientation: Portrait Mobile ===== */
 @media (orientation: portrait) and (max-width: 767px) {
+  /* Restore the old frame geometry so the bottom-sheet toggle does not move */
+  .battle-sidebar-frame {
+    top: 10vh !important;
+    bottom: 10vh !important;
+  }
+
   /* Sidebar becomes bottom sheet */
   .battle-sidebar {
     position: fixed !important;
@@ -144,6 +162,8 @@ body {
   .battle-sidebar {
     width: 35vw !important;
     max-height: 90vh;
-    margin-top: 5vh !important;
+    /* The frame owns vertical placement now; the old 5vh margin pushed the h-full
+       panel past the frame's bottom. */
+    margin-top: 0 !important;
   }
 }

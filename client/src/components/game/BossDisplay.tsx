@@ -96,6 +96,9 @@ function SlowedChip() {
   );
 }
 
+/** CSS custom property on <html>: bottom edge (px) of the fullscreen boss card. */
+export const BOSS_CARD_BOTTOM_VAR = '--boss-card-bottom';
+
 interface BossDisplayProps {
   boss: Boss;
   onAttack?: () => void;
@@ -112,6 +115,25 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastProcessedAttackId = useRef<string | null>(null);
   const deathAnimationRef = useRef<NodeJS.Timeout | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+
+  // Publish the card's real bottom edge so the battle side panel can start below it.
+  useLayoutEffect(() => {
+    const card = cardRef.current;
+    if (!fullscreen || !card) return;
+    const root = document.documentElement;
+    const publish = () =>
+      root.style.setProperty(BOSS_CARD_BOTTOM_VAR, `${Math.ceil(card.getBoundingClientRect().bottom)}px`);
+    publish();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
+    observer?.observe(card);
+    window.addEventListener('resize', publish);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', publish);
+      root.style.removeProperty(BOSS_CARD_BOTTOM_VAR);
+    };
+  }, [fullscreen]);
 
   // Phase 54 D-11: gold CRIT! popup over the boss; seeded so remounts don't replay.
   const bossCrit = useGameState(s => s.bossCrit);
@@ -472,7 +494,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
         {renderBossSprite()}
         
         {/* Fullscreen UI Overlay */}
-        <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-20">
+        <div ref={cardRef} className="fixed top-4 left-1/2 transform -translate-x-1/2 z-20">
           <div className="text-center bg-black bg-opacity-70 rounded-lg p-4 border-2 border-gray-600">
             <h2 className="text-2xl font-bold retro-text-glow mb-2">
               {boss.name}

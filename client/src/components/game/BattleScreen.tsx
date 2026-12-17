@@ -90,7 +90,9 @@ export function BattleScreen() {
     const showFullscreen = fullscreenUntilVoted && !hasVoted && isSmallScreen;
 
     return (
-    <div className="fixed right-0 top-0 z-50" style={{ height: '80vh', marginTop: '10vh' }}>
+    // Vertical placement is owned by .battle-sidebar-frame in mobile.css: it starts
+    // below the boss card (55.1 UAT test 2, option (a)).
+    <div className="battle-sidebar-frame fixed right-0 z-50">
       {/* Sidebar Panel */}
       <div
         className={`battle-sidebar bg-black bg-opacity-95 border-l-2 border-retro-border border-t-2 border-b-2 h-full transition-all duration-300 ease-in-out overflow-hidden shadow-2xl ${
@@ -108,8 +110,8 @@ export function BattleScreen() {
         onClick={() => setSidebarExpanded(!sidebarExpanded)}
         className="battle-sidebar-toggle absolute bg-black bg-opacity-95 border-2 border-retro-accent rounded-l-lg p-3 hover:bg-opacity-100 hover:border-retro-accent-bright transition-all duration-300 shadow-2xl"
         style={{ 
-          left: sidebarExpanded ? '-48px' : '-48px', // Always positioned at left edge of sidebar
-          top: '60px' // Position below boss music controls
+          left: '-48px', // Always positioned at left edge of sidebar
+          top: '12px' // Sits at the panel's top-left edge
         }}
         data-no-shoot
         title={sidebarExpanded ? 'Hide Sidebar' : 'Show Sidebar'}
