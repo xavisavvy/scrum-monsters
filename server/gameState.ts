@@ -265,8 +265,8 @@ export class GameStateManager {
 
     if (tickets.length === 0) return null;
 
-    // start_battle is a lobby action: mid-game it would reset ticketIndex and recreate the
-    // boss while keeping completedTickets.
+    // start_battle is a lobby action: mid-game it would reset ticketIndex, recreate the
+    // boss and wipe completedTickets.
     if (lobby.gamePhase !== 'lobby') {
       return { error: 'The battle can only be started from the lobby.' };
     }
@@ -281,6 +281,10 @@ export class GameStateManager {
     // A new game: the end screens' session stats start from zero (lifetime
     // stats in storage are kept).
     statsTracker.resetSession(lobby.id);
+    // returnToLobby keeps the last game's completedTickets; a new game must not
+    // inherit them, or closeTicket's index arithmetic skips tickets and the end
+    // screens count the old game. battle_started sends the reset lobby to clients.
+    lobby.completedTickets = [];
 
     // Initialize game state. The first boss is created by EstimationManager.beginRound
     // through the battle seam (bossFactory).
@@ -350,7 +354,7 @@ export class GameStateManager {
     lobby.gamePhase = 'lobby';
     lobby.currentTicket = undefined;
     lobby.boss = undefined;
-    // Note: Keep completedTickets to preserve victory progress
+    // completedTickets stays until the next start_battle, which clears it.
 
     // Reset player states for next session
     estimationManager.resetVotes(lobby.id);

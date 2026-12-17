@@ -72,6 +72,28 @@ describe('GameState.startBattle phase guard (WR-04)', () => {
     expect(statsTracker.getSessionSummary(lobbyId, HOST)).toBeNull();
   });
 
+  // Milestone audit F1: returnToLobby keeps completedTickets for the end screen, so a
+  // replay used to start with the last game's tickets still marked done. closeTicket
+  // then advanced by completedTickets.length (skipping or ending early) and the
+  // victory totals counted the old game too.
+  it('starts a replay after Back to Lobby with no completed tickets', () => {
+    const lobby = makeLobby('victory');
+    lobby.completedTickets = [{ id: 't1' }, { id: 't2' }] as unknown as Lobby['completedTickets'];
+    expect(gameState.returnToLobby(HOST)).not.toBeNull();
+    expect(lobby.completedTickets).toHaveLength(2);
+
+    gameState.startBattle(HOST, lobby.tickets);
+
+    expect(lobby.completedTickets).toEqual([]);
+    expect(lobby.currentTicket?.id).toBe('t1');
+  });
+
+  it('keeps completed tickets when start_battle is rejected mid-game', () => {
+    const lobby = makeLobby('next_level');
+    gameState.startBattle(HOST, lobby.tickets);
+    expect(lobby.completedTickets).toEqual([{ id: 't1' }]);
+  });
+
   it('keeps session stats when start_battle is rejected mid-game', () => {
     const lobby = makeLobby('battle');
     eventBus.emit('estimation:vote_cast', { lobbyId, playerId: HOST, team: 'developers', hasVoted: true } as never);
