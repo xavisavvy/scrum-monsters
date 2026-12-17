@@ -158,6 +158,14 @@ body {
     padding: 4px 12px;
   }
 
+  /* Too short to fit the panel below the boss card: keep the old 10vh..90vh frame
+     (80vh of panel) instead of the clamp's 240px floor, which would only shrink the
+     panel and still overlap the card. */
+  .battle-sidebar-frame {
+    top: 10vh !important;
+    bottom: 10vh !important;
+  }
+
   /* Narrower sidebar to give more game world space */
   .battle-sidebar {
     width: 35vw !important;
