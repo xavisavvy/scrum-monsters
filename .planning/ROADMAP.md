@@ -278,7 +278,7 @@ Plans:
   7. A saved volume slider (default 75%) controls all game, lobby and YouTube audio
   8. A host can promote another player to host and add or remove co-hosts; host-only actions go through one permission check, and a same-name join cannot take over a host or co-host
 
-**Plans:** 28/29 plans complete
+**Plans:** 29/29 plans complete
 **UI hint**: yes
 
 Plans:
@@ -296,7 +296,7 @@ Plans:
 - [x] 55.1-11-PLAN.md — Wave 4: perf AFTER numbers + visual check + deploy decision (checkpoint, D-06)
 - [x] 55.1-27-PLAN.md — Wave 4 gap closure: hue animation off the root, Reduced GameButton, damage-number cap, ignore self-inflicted WebGL loss (S1, S2)
 - [x] 55.1-28-PLAN.md — Wave 4 gap closure: narrow store selectors so battle events stop re-rendering the whole tree (S1)
-- [ ] 55.1-29-PLAN.md — Gap closure (UAT test 2): start the battle side panel below the boss card so the HP bar stays visible (S5)
+- [x] 55.1-29-PLAN.md — Gap closure (UAT test 2): start the battle side panel below the boss card so the HP bar stays visible (S5)
 - [x] 55.1-12-PLAN.md — Wave 5: emitGameError helper, warn logs, game_error counter (S6)
 - [x] 55.1-13-PLAN.md — Wave 5: voting-time boss HP formula + simulator voting-round band (D-09)
 - [x] 55.1-14-PLAN.md — Wave 5: co-host domain, handoff, succession, offline tracking (D-15..D-18)
@@ -493,7 +493,7 @@ Plans:
 | 53. Estimation Extraction & Per-Ticket Timeout | 12/12 | Complete | 2026-12-12 |
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
-| 55.1. Live Playtest Fixes (INSERTED) | 28/28 | Complete    | 2026-12-16 |
+| 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete   | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
