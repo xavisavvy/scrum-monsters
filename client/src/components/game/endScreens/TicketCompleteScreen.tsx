@@ -6,6 +6,7 @@ import { useViewport } from '@/lib/hooks/useViewport';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { AbandonQuestModal } from '../AbandonQuestModal';
+import { END_SESSION_MODAL } from '../gameModeCopy';
 import { EndScreenShell, type EndScreenSlotProps } from './EndScreenShell';
 import { TicketResultRow } from './TicketResultRow';
 import { asTicketList, formatTicketResult } from './formatResults';
@@ -133,6 +134,13 @@ export function TicketCompleteScreen(props: EndScreenSlotProps & { abandonLabel?
           abandonRef.current?.focus();
         }}
         onConfirm={() => emit('abandon_quest')}
+        {...(props.abandonLabel
+          ? {
+              title: END_SESSION_MODAL.title,
+              body: END_SESSION_MODAL.body,
+              confirmLabel: END_SESSION_MODAL.confirmLabel,
+            }
+          : {})}
       />
     </EndScreenShell>
   );

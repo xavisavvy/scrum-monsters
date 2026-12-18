@@ -15,7 +15,7 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useLobbyTheme } from '@/lib/hooks/useLobbyTheme';
 import { LobbyGameModeBar } from './GameModeBadge';
-import { getStartButtonLabel } from './gameModeCopy';
+import { LOBBY_COPY, getStartButtonLabel } from './gameModeCopy';
 import { getGameMode } from '@shared/gameMode';
 import { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import { TEAM_NAMES, AVATAR_CLASSES, TeamType, JiraTicket, TimerSettings, JiraSettings, EstimationSettings, Player, AvatarClass } from '@/lib/gameTypes';
@@ -988,6 +988,9 @@ export function Lobby() {
     );
   }
 
+  const gameMode = getGameMode(currentLobby);
+  const lobbyCopy = LOBBY_COPY[gameMode];
+
   // Determine screen shake animation based on intensity
   const shakeAnimation = screenShake > 0 ? `screenShake${screenShake} 0.1s ease-in-out` : 'none';
 
@@ -1127,7 +1130,7 @@ export function Lobby() {
         <div className="grid lg:grid-cols-2 gap-4 sm:gap-6">
           {/* Teams Section - Combined team selection and roster */}
           <div className="space-y-4 min-w-0">
-            <RetroCard title="Battle Teams">
+            <RetroCard title={lobbyCopy.teamsTitle}>
               <p className="text-sm text-gray-400 mb-4">
                 Click a team to join. Your current team is highlighted.
               </p>
@@ -1227,7 +1230,7 @@ export function Lobby() {
 
           {/* Tickets Section */}
           <div className="min-w-0">
-            <RetroCard title="Battle Objectives">
+            <RetroCard title={lobbyCopy.ticketsTitle}>
               {canManageTickets && (
                 <div className="mb-4">
                   <div className="flex gap-2 mb-2">
@@ -1297,7 +1300,7 @@ export function Lobby() {
               
               {tickets.length === 0 && (
                 <p className="text-center text-gray-400 py-8">
-                  {canManageTickets ? 'Add tickets to begin the battle' : 'Waiting for host to add tickets...'}
+                  {canManageTickets ? lobbyCopy.hostAddTickets : 'Waiting for host to add tickets...'}
                 </p>
               )}
               
@@ -1308,7 +1311,7 @@ export function Lobby() {
                     className="w-full"
                     variant="accent"
                   >
-                    {getStartButtonLabel(getGameMode(currentLobby), tickets.length)}
+                    {getStartButtonLabel(gameMode, tickets.length)}
                   </RetroButton>
                 </div>
               )}
@@ -1322,7 +1325,7 @@ export function Lobby() {
           </p>
           {!canRunRound && (
             <p className="text-sm text-gray-400 mt-2">
-              Waiting for host to start the battle...
+              {lobbyCopy.waitingForHostStart}
             </p>
           )}
         </div>

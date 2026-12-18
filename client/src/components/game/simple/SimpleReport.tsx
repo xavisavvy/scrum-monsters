@@ -31,7 +31,7 @@ export function SimpleReport() {
             {hasSpeed ? (
               `${(speedMs / 1000).toFixed(1)}s`
             ) : (
-              <span className="text-gray-400" aria-label="No votes cast" title="No votes cast this session">
+              <span className="text-gray-400" aria-label="No voting speed recorded" title="No voting speed recorded this session">
                 --
               </span>
             )}

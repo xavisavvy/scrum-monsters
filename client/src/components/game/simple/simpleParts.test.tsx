@@ -157,7 +157,15 @@ describe('SimpleHostBar', () => {
     render(<SimpleHostBar />);
     fireEvent.click(screen.getByText('End Session'));
     expect(mockEmit).not.toHaveBeenCalledWith('abandon_quest');
-    fireEvent.click(screen.getByText(/Yes|Abandon Quest$|Confirm/, { selector: 'button' }));
+    // WR-06: session wording, not quest wording.
+    expect(screen.getByText(/End this session\?/)).toBeTruthy();
+    expect(screen.getByText('Progress on the remaining tickets is discarded.')).toBeTruthy();
+    expect(screen.queryByText(/abandon this quest/)).toBeNull();
+    const nav = screen.getByRole('navigation', { name: 'Host controls' });
+    const confirm = screen
+      .getAllByRole('button', { name: 'End Session' })
+      .find((b) => !nav.contains(b));
+    fireEvent.click(confirm!);
     expect(mockEmit.mock.calls.filter((c) => c[0] === 'abandon_quest')).toHaveLength(1);
   });
 

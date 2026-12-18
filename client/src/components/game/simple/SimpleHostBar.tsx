@@ -5,6 +5,7 @@ import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { RetroButton } from '@/components/ui/retro-button';
 import { AbandonQuestModal } from '../AbandonQuestModal';
+import { END_SESSION_MODAL } from '../gameModeCopy';
 
 /**
  * Sticky host/co-host controls for the Simple screen (Phase 56 D-09).
@@ -81,6 +82,9 @@ export function SimpleHostBar() {
           endRef.current?.focus();
         }}
         onConfirm={() => emit('abandon_quest')}
+        title={END_SESSION_MODAL.title}
+        body={END_SESSION_MODAL.body}
+        confirmLabel={END_SESSION_MODAL.confirmLabel}
       />
     </>
   );

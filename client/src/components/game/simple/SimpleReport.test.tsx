@@ -50,12 +50,12 @@ describe('SimpleReport', () => {
     expect(screen.getByText('12.3s')).toBeTruthy();
   });
 
-  it('shows -- with an accessible label when no votes were cast', () => {
+  it('shows -- with an accessible label when no voting speed was recorded', () => {
     seed({ ...base, totalVotes: 0, averageVotingSpeedMs: 0 });
     const { container } = render(<SimpleReport />);
-    const dash = screen.getByLabelText('No votes cast');
+    const dash = screen.getByLabelText('No voting speed recorded');
     expect(dash.textContent).toBe('--');
-    expect(dash.getAttribute('title')).toBe('No votes cast this session');
+    expect(dash.getAttribute('title')).toBe('No voting speed recorded this session');
     expect(container.textContent).not.toContain('0.0s');
     expect(container.textContent).not.toContain('NaN');
   });
@@ -63,7 +63,7 @@ describe('SimpleReport', () => {
   it('shows -- when votes exist but there is no timing sample', () => {
     seed({ ...base, totalVotes: 2, averageVotingSpeedMs: 0 });
     const { container } = render(<SimpleReport />);
-    expect(screen.getByLabelText('No votes cast').textContent).toBe('--');
+    expect(screen.getByLabelText('No voting speed recorded').textContent).toBe('--');
     expect(container.textContent).not.toContain('0.0s');
   });
 

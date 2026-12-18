@@ -259,7 +259,15 @@ describe('TicketCompleteScreen abandonLabel', () => {
     expect(screen.queryByRole('button', { name: 'Abandon Quest' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'End Session' }));
     expect(mockEmit).not.toHaveBeenCalledWith('abandon_quest');
-    fireEvent.click(screen.getByRole('button', { name: 'Abandon Quest' }));
+    // WR-06: the confirm dialog uses session wording, not quest wording.
+    expect(screen.getByText(/End this session\?/)).toBeTruthy();
+    expect(screen.getByText('Progress on the remaining tickets is discarded.')).toBeTruthy();
+    expect(screen.queryByText(/abandon this quest/)).toBeNull();
+    const nav = screen.getByRole('navigation', { name: 'Actions' });
+    const confirm = screen
+      .getAllByRole('button', { name: 'End Session' })
+      .find((b) => !nav.contains(b));
+    fireEvent.click(confirm!);
     expect(mockEmit).toHaveBeenCalledWith('abandon_quest');
   });
 });
