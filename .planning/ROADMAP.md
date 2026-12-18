@@ -334,12 +334,12 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 56-02-PLAN.md — `GameModeProfile` seam (Battle/Simple), no item drops or combo ultimate in Simple (wave 2)
-- [ ] 56-03-PLAN.md — Boss-optional ticket close/auto-advance, no party wipe for Simple, real per-player voting speed in StatsTracker (D-24) (wave 2)
-- [ ] 56-04-PLAN.md — Host/co-host lobby-phase mode switch, Ready clear, combat-only event guard (wave 2)
-- [ ] 56-05-PLAN.md — Client presets remember the mode; store merges mode and local Ready (wave 2)
-- [ ] 56-06-PLAN.md — Simple ticket card, who-has-voted list, host bar, deck-only ScoreSubmission (wave 2)
-- [ ] 56-07-PLAN.md — SimpleReport with real voting speed, End Session label, shared useLobbyTheme hook (wave 2)
+- [x] 56-02-PLAN.md — `GameModeProfile` seam (Battle/Simple), no item drops or combo ultimate in Simple (wave 2)
+- [x] 56-03-PLAN.md — Boss-optional ticket close/auto-advance, no party wipe for Simple, real per-player voting speed in StatsTracker (D-24) (wave 2)
+- [x] 56-04-PLAN.md — Host/co-host lobby-phase mode switch, Ready clear, combat-only event guard (wave 2)
+- [x] 56-05-PLAN.md — Client presets remember the mode; store merges mode and local Ready (wave 2)
+- [x] 56-06-PLAN.md — Simple ticket card, who-has-voted list, host bar, deck-only ScoreSubmission (wave 2)
+- [x] 56-07-PLAN.md — SimpleReport with real voting speed, End Session label, shared useLobbyTheme hook (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -518,7 +518,7 @@ Plans:
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
-| 56. Game Mode Flag & Profile | 1/10 | In Progress|  |
+| 56. Game Mode Flag & Profile | 7/10 | In Progress|  |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
