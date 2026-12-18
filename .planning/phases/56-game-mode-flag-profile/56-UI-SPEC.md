@@ -192,7 +192,7 @@ Rendered where Battle renders `SessionStatsCard` on `VictoryScreen` and `GameOve
   - `Votes` : `summary.totalVotes`
   - `Consensus` : `summary.consensusCount`
   - `Avg. vote speed` : `{(averageVotingSpeedMs / 1000).toFixed(1)}s` when `averageVotingSpeedMs > 0`, else `--`
-- **"--" rendering:** value text is exactly `--` (two hyphen-minus characters, same as `SessionStatsCard` today), Display size, `text-gray-400`, with `aria-label="Not available"` and `title="Voting speed isn't tracked yet"`. Never render `0.0s` or `NaN`. Tile is still shown (no layout shift).
+- **"--" rendering:** value text is exactly `--` (two hyphen-minus characters, same as `SessionStatsCard` today), Display size, `text-gray-400`, with `aria-label="No votes cast"` and `title="No votes cast"`. Shown only when the player cast no votes (`totalVotes === 0`); voting speed is computed for real per D-24, so any voter gets a real value. Never render `0.0s` or `NaN`. Tile is still shown (no layout shift).
 - Hidden in Simple: damage dealt, bosses defeated, revives, deaths, items used.
 - Victory neutral content: title `Victory!`, headline `All Objectives Complete!`, totals line unchanged; subhead slot empty (renders nothing). Game over (host ended session): title `Session ended`, neutral line `The host ended the session`.
 - Host bar and non-host bar per 55-UI-SPEC (Back to Lobby / Leave Game).
@@ -234,7 +234,7 @@ Rendered where Battle renders `SessionStatsCard` on `VictoryScreen` and `GameOve
 | Empty state body | The session ended before any ticket was estimated. Head back to the lobby to start a new one. |
 | Summary card title | Session Summary |
 | Summary tiles | Votes / Consensus / Avg. vote speed |
-| Voting speed unavailable | `--` (title: Voting speed isn't tracked yet) |
+| Voting speed when no votes were cast | `--` (title and aria-label: No votes cast) |
 | Error state (screen crashed) | Something went wrong showing this screen. Reload the page to rejoin the game. |
 | Destructive confirmation: End Session | Reuse `AbandonQuestModal` copy unchanged; confirm button stays danger variant. Cancel keeps the session running. |
 

@@ -71,6 +71,10 @@ Not in scope:
 ### Who counts as "host" (decided after research, 2026-12-17)
 - **D-23:** In D-10, D-13, D-14, D-15 and D-18, "host" means **the host and co-hosts**: anyone allowed `canPerform('lobby_settings')`, the same permission every other lobby setting uses. Do **not** add a new entry to `HOST_ONLY_ACTIONS`. Players who are neither host nor co-host see the badge and hint only.
 
+### Decided after plan check (2026-12-17)
+- **D-24:** **Compute voting speed for real**, in both modes. `StatsTracker` records the time from round start (`lobby.votingStartedAt`) to each player's vote and keeps a per-player running average in `SessionSummary.averageVotingSpeedMs`. The Battle and Simple summaries then show a real value. Show `--` only when a player cast no votes. This fulfils D-21's "voting speed" instead of leaving a permanent `--`.
+- **D-25:** In a Simple lobby the lobby start button reads **"Start Estimating! (N tickets)"**. Battle keeps **"Begin Battle! (N tickets)"**.
+
 ### Carried forward (already locked)
 - Battle is the default mode, and only the host can change it (PROJECT.md, SIMPLE-01).
 - Class mastery XP counts in Simple (SIMPLE-08), even though mastery effects only matter in Battle.

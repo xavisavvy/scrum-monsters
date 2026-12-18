@@ -325,7 +325,31 @@ Plans:
   3. Voting, consensus and participation XP, class mastery XP and lifetime stats still count in Simple mode
   4. A player who reconnects sees the correct mode
 
-**Plans**: TBD
+**Plans**: 10 plans in 4 waves
+
+Plans:
+**Wave 1**
+
+- [ ] 56-01-PLAN.md — Shared game-mode contract: `GameMode`, required `Lobby.gameMode`, `update_game_mode` schema, create-lobby default, fixture type-check sweep (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 56-02-PLAN.md — `GameModeProfile` seam (Battle/Simple), no item drops or combo ultimate in Simple (wave 2)
+- [ ] 56-03-PLAN.md — Boss-optional ticket close/auto-advance, no party wipe for Simple, real per-player voting speed in StatsTracker (D-24) (wave 2)
+- [ ] 56-04-PLAN.md — Host/co-host lobby-phase mode switch, Ready clear, combat-only event guard (wave 2)
+- [ ] 56-05-PLAN.md — Client presets remember the mode; store merges mode and local Ready (wave 2)
+- [ ] 56-06-PLAN.md — Simple ticket card, who-has-voted list, host bar, deck-only ScoreSubmission (wave 2)
+- [ ] 56-07-PLAN.md — SimpleReport with real voting speed, End Session label, shared useLobbyTheme hook (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 56-08-PLAN.md — Server integration proofs: Simple flow, XP/stats incl. voting speed, stale combat, reconnect (wave 3)
+- [ ] 56-09-PLAN.md — SimpleScreen + GamePage routing, Simple end screens, switch toast (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 56-10-PLAN.md — Mode badge, hint and toggle in the lobby header and Lobby Settings; "Start Estimating!" label for Simple (D-25) (wave 4)
+
 **UI hint**: yes
 
 ### Phase 57: Simple Mode Round Table

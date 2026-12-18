@@ -412,17 +412,20 @@ Not a library phase; no deprecated approach is involved. The only "currency" not
 | A4 | The interim Simple backdrop uses the tavern CSS textures and not `TavernScene`, because of `canvasIndependence.test.ts`. The user's D-02 says "tavern" without specifying WebGL. | Pitfall 8 | If the user wants the particle lighting, `canvasIndependence.test.ts` must be amended to allow `SimpleScreen.tsx`. |
 | A5 | No XP-layer `boss_damage`/`revival` source filter is added; Simple is protected structurally (no `CombatState`, `on()` guard, stale-state cleanup). CONTEXT lists the filter as discretionary defence in depth. | Pattern 2, Pitfall 2 | If a future throw/item path reuses damage events, XP could leak; revisit in Phase 58. |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Co-host mode switching (A1).**
    - What we know: permissions model, pinned tests, CONTEXT wording.
    - What's unclear: whether "host" in D-14/D-10 deliberately excludes co-hosts.
    - Recommendation: default to `lobby_settings` (co-host allowed) and confirm in the plan-phase check; the host-only variant is a 3-line change plus one test edit.
+   - **RESOLVED:** user confirmed host and co-hosts (CONTEXT D-23).
 2. **Voting speed in the Simple summary (Pitfall 13).**
    - What we know: field exists, always 0, renders "--".
    - What's unclear: whether D-21's "voting speed" should be real.
    - Recommendation: ship `SimpleReport` with Votes + Consensus + speed (shows "--" until computed) and log a follow-up; do not expand this phase.
+   - **RESOLVED:** user chose to compute voting speed in this phase, for both modes (CONTEXT D-24).
 3. **Start button / Ready copy for Simple** ("Start Battle" in `Lobby.tsx`). Not in the decisions. Recommendation: leave as is for Phase 56, mention to Phase 57.
+   - **RESOLVED:** user chose "Start Estimating! (N tickets)" for Simple lobbies in this phase; Battle unchanged (CONTEXT D-25). The current label is "Begin Battle!" (`Lobby.tsx` ~L1322).
 
 ## Environment Availability
 
