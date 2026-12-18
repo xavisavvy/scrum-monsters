@@ -16,6 +16,7 @@
 
 import type { Server } from 'socket.io';
 import type { Lobby, TeamType, TimerSettings, EstimationSettings } from '../../shared/gameEvents';
+import type { GameMode } from '../../shared/gameMode';
 import { gameState } from '../gameState';
 import {
   combatManager,
@@ -81,10 +82,12 @@ export function createEstimationHarness(opts: {
   ticketCount?: number;
   timerSettings?: TimerSettings;
   estimationSettings?: Partial<EstimationSettings>;
+  gameMode?: GameMode;
 }): EstimationHarness {
   const lobby = sessionManager.createLobby(
     opts.host.name,
     `Characterization ${Math.random().toString(36).slice(2, 8)}`,
+    opts.gameMode ? { gameMode: opts.gameMode } : undefined,
   );
   const hostId = lobby.hostId;
   const ids: Record<string, string> = { [opts.host.name]: hostId };
