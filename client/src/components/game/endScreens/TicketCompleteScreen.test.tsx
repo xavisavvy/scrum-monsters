@@ -241,3 +241,25 @@ describe('TicketCompleteScreen action bar', () => {
     expect(screen.getByRole('button', { name: 'Next Ticket' })).toBeTruthy();
   });
 });
+
+describe('TicketCompleteScreen abandonLabel', () => {
+  beforeEach(() => {
+    mockEmit.mockClear();
+  });
+
+  it('defaults to Abandon Quest', () => {
+    seed();
+    render(<TicketCompleteScreen />);
+    expect(screen.getByRole('button', { name: 'Abandon Quest' })).toBeTruthy();
+  });
+
+  it('uses the custom label and still confirms before emitting', () => {
+    seed();
+    render(<TicketCompleteScreen abandonLabel="End Session" />);
+    expect(screen.queryByRole('button', { name: 'Abandon Quest' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'End Session' }));
+    expect(mockEmit).not.toHaveBeenCalledWith('abandon_quest');
+    fireEvent.click(screen.getByRole('button', { name: 'Abandon Quest' }));
+    expect(mockEmit).toHaveBeenCalledWith('abandon_quest');
+  });
+});

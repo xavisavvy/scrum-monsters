@@ -19,7 +19,7 @@ import { useCopyFeedback, COPY_FAILED_MESSAGE } from './useCopyFeedback';
 export const NEXT_TICKET_RETRY_MS = 4000;
 
 /** next_level screen: "Objective Complete!" (D-01). Mode-neutral; Battle supplies slots (D-03). */
-export function TicketCompleteScreen(props: EndScreenSlotProps) {
+export function TicketCompleteScreen(props: EndScreenSlotProps & { abandonLabel?: string }) {
   const { currentLobby, currentPlayer } = useGameState();
   const canRunRound = useCanPerform('run_round');
   const { emit } = useWebSocket();
@@ -85,7 +85,7 @@ export function TicketCompleteScreen(props: EndScreenSlotProps) {
         className="sm:ml-auto"
         onClick={() => setShowAbandonModal(true)}
       >
-        Abandon Quest
+        {props.abandonLabel ?? 'Abandon Quest'}
       </RetroButton>
       {failed && (
         <p role="alert" className="w-full text-center text-xs text-red-400">
