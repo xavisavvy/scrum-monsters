@@ -16,6 +16,8 @@ import { getGameMeta } from '@/components/seo/metaConfig';
 import { TutorialOverlay } from '@/components/tutorial/TutorialOverlay';
 import { YoutubeAudioPlayer } from '@/components/ui/YoutubeAudioPlayer';
 import { QualityRuntime } from '@/lib/settings/QualityRuntime';
+import { SimpleReport } from '@/components/game/simple/SimpleReport';
+import { useLobbyTheme } from '@/lib/hooks/useLobbyTheme';
 import {
   BattleTicketArt,
   BattleTicketHeadline,
@@ -30,6 +32,7 @@ import {
 const Lobby = lazy(() => import('@/components/game/Lobby').then(m => ({ default: m.Lobby })));
 const AvatarSelection = lazy(() => import('@/components/game/AvatarSelection').then(m => ({ default: m.AvatarSelection })));
 const BattleScreen = lazy(() => import('@/components/game/BattleScreen').then(m => ({ default: m.BattleScreen })));
+const SimpleScreen = lazy(() => import('@/components/game/simple/SimpleScreen').then(m => ({ default: m.SimpleScreen })));
 const TicketCompleteScreen = lazy(() => import('@/components/game/endScreens/TicketCompleteScreen').then(m => ({ default: m.TicketCompleteScreen })));
 const VictoryScreen = lazy(() => import('@/components/game/endScreens/VictoryScreen').then(m => ({ default: m.VictoryScreen })));
 const GameOverScreen = lazy(() => import('@/components/game/endScreens/GameOverScreen').then(m => ({ default: m.GameOverScreen })));
@@ -91,6 +94,8 @@ export default function GamePage() {
   const lobbyName = useGameState(s => s.currentLobby?.name);
   const completedTicketCount = useGameState(s => s.currentLobby?.completedTickets?.length ?? 0);
   const currentTicketId = useGameState(s => s.currentLobby?.currentTicket?.id);
+  // Routing keys off the server's gameMode only, never off boss presence.
+  const isSimple = useGameState(s => s.currentLobby?.gameMode === 'simple');
   const needsAvatarSelectionFlag = useGameState(
     s => !!s.currentPlayer && s.currentPlayer.hasSelectedAvatar === false,
   );
@@ -101,6 +106,12 @@ export default function GamePage() {
   const isBattleUnmounting = useGameState(s => s.isBattleUnmounting);
 
   const fadeOutMenuMusic = useAudio(s => s.fadeOutMenuMusic);
+
+  // D-07: GamePage stays mounted across phases, so the tavern track plays
+  // continuously through Simple rounds and their end screens. Lobby.tsx owns it
+  // in the lobby phase.
+  const simpleMusicActive = isSimple && !!lobbyPhase && lobbyPhase !== 'lobby' && lobbyPhase !== 'avatar_selection';
+  useLobbyTheme(simpleMusicActive);
 
   // Item and combo listeners live here rather than in BattleScreen: that
   // remounts on every phase change, and items are awarded at ticket close,
@@ -345,6 +356,24 @@ export default function GamePage() {
     };
     socket.on('session:co_hosts_changed', onCoHostsChanged);
 
+    // State merge lives in eventHandlers.ts. Only update_game_mode puts gameMode
+    // on this event, so hydrate/reconnect never toasts; the fixed id stops a
+    // replayed event from stacking a second toast.
+    const onSettingsUpdated: ServerToClientEvents['session:settings_updated'] = (data) => {
+      if (!data.gameMode) return;
+      const label = data.gameMode === 'simple' ? 'Simple' : 'Battle';
+      const title = data.changedByName
+        ? `${data.changedByName} switched to ${label} mode`
+        : `The game mode changed to ${label}`;
+      toast(title, {
+        id: 'game-mode-switched',
+        description: 'Ready was cleared. Ready up again.',
+        duration: 5000,
+        ...(window.matchMedia?.('(max-width: 639px)').matches ? { position: 'bottom-center' as const } : {}),
+      });
+    };
+    socket.on('session:settings_updated', onSettingsUpdated);
+
     return () => {
       // Remove only GamePage's own listeners. A bare socket.off(event) strips
       // every listener for that event, including App's synced state handlers
@@ -360,6 +389,7 @@ export default function GamePage() {
       socket.off('game_error', onGameError);
       socket.off('host_transferred', onHostTransferred);
       socket.off('session:co_hosts_changed', onCoHostsChanged);
+      socket.off('session:settings_updated', onSettingsUpdated);
     };
     // Listener registration depends only on `socket` and the static `navigate`.
     // Handlers read latest currentLobby / currentPlayer / lastGamePhase via
@@ -412,6 +442,12 @@ export default function GamePage() {
     }
 
     if (phase === 'next_level') {
+      if (isSimple) {
+        return renderEndScreen(
+          <TicketCompleteScreen key={`ticket-complete-${completedTicketCount}`} abandonLabel="End Session" />,
+          phase
+        );
+      }
       return renderEndScreen(
         <TicketCompleteScreen
           key={`ticket-complete-${completedTicketCount}`}
@@ -423,6 +459,9 @@ export default function GamePage() {
     }
 
     if (phase === 'victory') {
+      if (isSimple) {
+        return renderEndScreen(<VictoryScreen report={<SimpleReport />} />, phase);
+      }
       return renderEndScreen(
         <VictoryScreen
           art={<BattleVictoryArt />}
@@ -434,6 +473,15 @@ export default function GamePage() {
     }
 
     if (phase === 'game_over') {
+      if (isSimple) {
+        return renderEndScreen(
+          <GameOverScreen
+            headline={<p className="text-sm text-gray-300">The host ended the session</p>}
+            report={<SimpleReport />}
+          />,
+          phase
+        );
+      }
       return renderEndScreen(
         <GameOverScreen
           art={<BattleDefeatArt />}
@@ -445,6 +493,26 @@ export default function GamePage() {
     }
 
     if (['battle', 'scoring', 'reveal', 'discussion'].includes(phase)) {
+      // Simple lobbies never mount BattleScreen or show the battle splash.
+      if (isSimple) {
+        return (
+          <Suspense fallback={<GameLoadingFallback />}>
+            <ErrorBoundary
+              resetKey={phase}
+              fallback={
+                <div className="retro-container bg-gray-900 flex items-center justify-center h-screen">
+                  <div className="text-center text-sm text-red-400">
+                    Something went wrong showing this screen. Reload the page to rejoin the game.
+                  </div>
+                </div>
+              }
+            >
+              <SimpleScreen key={`simple-${currentTicketId || 'none'}`} />
+            </ErrorBoundary>
+          </Suspense>
+        );
+      }
+
       if (isBattleUnmounting) {
         return (
           <div className="retro-container bg-gray-900 flex items-center justify-center h-screen">
