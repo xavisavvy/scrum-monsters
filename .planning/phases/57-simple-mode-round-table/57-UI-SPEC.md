@@ -190,7 +190,7 @@ Panel content (`bg-gray-800 border rounded p-2`):
 4. Host/co-host only: `Finalize 8` button (`RetroButton size="sm"`, 44px high), prefilled with the result. A small select (existing `TeamFinalizePanel` control) lets them choose another card; the button label follows (`Finalize 5`). Non-hosts see no button; they see `TeamAgreementBadge` state if one exists. Finalized team: the button becomes the text `✅ Finalized: 8` (Label 700) and, for hosts, a `Change` secondary button (existing behaviour of `TeamFinalizePanel`).
 Break line (D-12): centered in the table centre after reveal: `☕ 2 want a break` / `☕ 1 wants a break`. Hidden at 0. It does not change consensus; ☕ and ? are ignored in the result.
 
-Calculation contract (pure, tested): numeric scales per D-18 (median of numbers, round up to the next card on the active scale; if the median is above the largest card, use the largest); T-shirt per D-19 (middle of sorted sizes, larger of the two middles when even). Consensus is full agreement among countable votes (>= 2 votes, one distinct value). One countable vote = "Nearest", never consensus.
+Calculation contract (pure, tested): numeric scales per D-18 (median of numbers, round up to the next card on the active scale; if the median is above the largest card, use the largest); T-shirt per D-19 (middle of sorted sizes, larger of the two middles when even). Consensus is agreement among countable votes (one distinct value), matching the server's team-agreement rule; a single countable vote is consensus (CONTEXT D-30).
 
 ### 7. Host bar (D-21, D-22, D-23, D-26)
 
@@ -233,6 +233,7 @@ A `RetroCard`-like strip below the table: label `Watching` (Label 700), then eac
 |---------|------|
 | Primary CTA (host, voting) | **Reveal cards** |
 | Primary CTA (host, per team) | **Finalize {N}** (e.g. `Finalize 8`) |
+| Primary CTA (host, all picks) | **Finalize ticket**: in the host bar during discussion when teams disagree, enabled once every team taking part has a pick; sends one `finalize_estimate` (CONTEXT D-28). A picked half shows `Picked: 8` and its button becomes `Change`. |
 | Primary CTA (host, ticket) | **Advance Now** (moved from Discussion's "Advance Now (Host)") |
 | Voter CTA | **Cast vote** / **Change vote** |
 | Destructive CTA | **End Session** (unchanged) |

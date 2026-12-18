@@ -70,6 +70,25 @@ Requirements: SIMPLE-03, -04, -05, -06, -07, -09, -10, -11.
 - **D-26:** **Voting timer (SIMPLE-09) runs out:** the cards flip with whatever votes are in, even with auto-reveal off, as the timer setting already promises. Non-voters show an empty slot.
 - **D-27:** **Hidden safety timeout with the timer off:** a Simple round with manual reveal must not be auto-revealed while the team is still talking. Keep only the existing "re-arm while no votes yet" behaviour, so an empty round doesn't hang forever.
 
+### Decided after research (2026-12-18)
+- **D-28:** **Per-team finalize is picked on the client and sent in one confirm.**
+  - Each half's "Finalize {N}" button sets that team's value. It is prefilled with the consensus or nearest card, can be changed, and marks the team as picked.
+  - Once every team taking part has a pick, one "Finalize ticket" control sends a single `finalize_estimate` with all the picks.
+  - No new server state or event.
+  - This refines D-21.
+- **D-29:** **In Simple lobbies only, the host may finalize a split team to any card on the active scale**, not only a value someone voted. This lets the nearest-card prefill (D-18/D-19) be accepted. Battle keeps today's "must be a voted value" rule in `hostFinalize`.
+- **D-30:** **A team with only one counted vote shows as consensus** ("Consensus 8" with ✅), matching the server's agreement rule, and Advance Now unlocks. This overrides the UI-SPEC's "one vote = Nearest" edge case.
+- **D-31:** **In Simple, a Developers ↔ QA switch mid-round clears that player's vote**, the same as a move to Spectators. They vote again on the new side. This makes D-07's "vote cleared" true for every team change in Simple. Battle is unchanged.
+- **D-32:** **Fix the pre-reveal vote leaks in every mode, not only Simple.** Research found three live leaks:
+  - `redactLobbyForWire` strips `players[]` but not `lobby.teams.*[]`;
+  - `player_joined` broadcasts the raw lobby;
+  - the voter's own `currentScore` comes back in `lobby_sync.yourPlayer`, `reconnect_response` and `lobby_joined.player`.
+
+  These are fixed first, with a payload-scan contract test that fails today. SIMPLE-04 depends on it.
+- **D-33:** **Seat menu:** the existing `PlayerActionsMenu` is host-only and has no kick. A seat opens that menu as it is, for the host only. Co-host access and kick are not added in this phase. This refines D-09.
+- **D-34:** **No new player cap.** Nothing enforces a lobby maximum today. Seat geometry must handle any seat index; past the stool ring, extra seats wrap onto further stool positions. Enforcing 32 is out of scope.
+- **D-35:** **Seat storage:** `Player.seatIndex`, assigned in `SessionManager`, on join, on same-name rejoin (the old seat is the preferred one) and in `applyTeamChange`. It is carried on the `session:player_joined` and `session:team_changed` payloads. Redis lobby caching is unused, so no hydrate path needs it.
+
 ### Carried forward (already locked)
 - Phase 56 D-01: the Simple screen is its own component, mounted from `GamePage`. Don't add Simple branches inside `BattleScreen`. Phase 57 swaps its middle for the table.
 - Phase 56 D-04/D-05: no avatar movement and no combat UI in Simple.
