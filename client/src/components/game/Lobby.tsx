@@ -13,7 +13,9 @@ import { TavernScene } from './TavernScene';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
-import { useAudio } from '@/lib/stores/useAudio';
+import { useLobbyTheme } from '@/lib/hooks/useLobbyTheme';
+import { LobbyGameModeBar, getStartButtonLabel } from './GameModeBadge';
+import { getGameMode } from '@shared/gameMode';
 import { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import { TEAM_NAMES, AVATAR_CLASSES, TeamType, JiraTicket, TimerSettings, JiraSettings, EstimationSettings, Player, AvatarClass } from '@/lib/gameTypes';
 import { LobbySettingsStorage } from '@/lib/utils/lobbySettingsStorage';
@@ -269,25 +271,10 @@ export function Lobby() {
   // Ref for currentLobby (declared here because it depends on useGameState)
   const currentLobbyRef = React.useRef(currentLobby);
   React.useEffect(() => { currentLobbyRef.current = currentLobby; }, [currentLobby]);
-  const setLobbyMusic = useAudio((s) => s.setLobbyMusic);
-  const playLobbyMusic = useAudio((s) => s.playLobbyMusic);
-  const stopLobbyMusic = useAudio((s) => s.stopLobbyMusic);
-
   // Removed old charge system variables - using simple jump instead
 
-  // Lobby background music
-  useEffect(() => {
-    if (currentLobby?.gamePhase === 'lobby') {
-      const lobbyAudio = new Audio('/sounds/lobby-theme.mp3');
-      lobbyAudio.preload = 'auto';
-      setLobbyMusic(lobbyAudio);
-      playLobbyMusic();
-
-      return () => {
-        stopLobbyMusic();
-      };
-    }
-  }, [currentLobby?.gamePhase, setLobbyMusic, playLobbyMusic, stopLobbyMusic]);
+  // Lobby background music (D-07: shared hook)
+  useLobbyTheme(currentLobby?.gamePhase === 'lobby');
 
   // Auto-apply saved team preference when joining lobby
   useEffect(() => {
@@ -1058,6 +1045,7 @@ export function Lobby() {
               {canEditSettings && <span className="text-sm opacity-50">✏️</span>}
             </h1>
           )}
+          <LobbyGameModeBar />
           <div className="flex items-center justify-center gap-2">
             <p className="text-gray-400">
               Lobby Code: <span className="retro-text-glow-light text-xl font-mono">{currentLobby.id}</span>
@@ -1319,7 +1307,7 @@ export function Lobby() {
                     className="w-full"
                     variant="accent"
                   >
-                    Begin Battle! ({tickets.length} ticket{tickets.length !== 1 ? 's' : ''})
+                    {getStartButtonLabel(getGameMode(currentLobby), tickets.length)}
                   </RetroButton>
                 </div>
               )}

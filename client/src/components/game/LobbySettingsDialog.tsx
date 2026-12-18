@@ -12,6 +12,9 @@ import { ESTIMATION_SCALES } from '@/lib/gameTypes';
 import { useState } from 'react';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 import { useCanPerform } from '@/lib/permissions';
+import { getGameMode } from '@shared/gameMode';
+import { GameModeToggle } from './GameModeToggle';
+import { GameModeBadge, GAME_MODE_HINTS } from './GameModeBadge';
 
 /**
  * Jira base URL input (WR-03). The server only stores an empty value or an
@@ -93,6 +96,11 @@ export function LobbySettingsDialog({
   const canEdit = useCanPerform('lobby_settings');
   if (!canEdit) return null;
 
+  // The dialog is only opened from Lobby.tsx (lobby phase), so today the locked
+  // branch is reached only in tests. It stays as the cheap, defensive D-17 state;
+  // the server's game_mode_locked check is the authority.
+  const locked = currentLobby.gamePhase !== 'lobby';
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogTrigger asChild>
@@ -110,6 +118,24 @@ export function LobbySettingsDialog({
 
         {/* Estimation Timer Section */}
         <div className="space-y-6">
+          <div>
+            <h3 className="text-lg font-semibold text-gray-200 mb-4">Game Mode</h3>
+            {canEdit ? (
+              <GameModeToggle
+                disabled={locked}
+                describedById={locked ? 'gameModeLockedReason' : undefined}
+              />
+            ) : (
+              <GameModeBadge showHint={false} />
+            )}
+            <p className="text-xs text-gray-400 mt-2">{GAME_MODE_HINTS[getGameMode(currentLobby)]}</p>
+            {locked && (
+              <p id="gameModeLockedReason" className="text-xs text-gray-400 mt-1">
+                🔒 Locked until the game ends
+              </p>
+            )}
+          </div>
+
           <div>
             <h3 className="text-lg font-semibold text-gray-200 mb-4">Estimation Timer</h3>
             <div className="space-y-4">

@@ -1,4 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const emitSpy = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/stores/useWebSocket', () => ({
+  useWebSocket: () => ({ emit: emitSpy, socket: { on: vi.fn(), off: vi.fn() } }),
+}));
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+
 import { render, screen, fireEvent } from '@testing-library/react';
 import { JiraBaseUrlField, LobbySettingsDialog } from './LobbySettingsDialog';
 import { useGameState } from '@/lib/stores/useGameState';
@@ -203,5 +210,56 @@ describe('LobbySettingsDialog — permission hook gate (D-17)', () => {
   it('renders nothing for an ordinary player', () => {
     const { container } = renderDialog('p2');
     expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('LobbySettingsDialog — Game Mode section', () => {
+  function renderOpen(gamePhase: string) {
+    useGameState.setState({
+      currentPlayer: { id: 'host', name: 'host' } as any,
+      currentLobby: {
+        id: 'l', hostId: 'host', coHostIds: [], players: [], gamePhase,
+        gameMode: 'battle', timerSettings: { enabled: false, durationMinutes: 5 },
+        jiraSettings: {}, estimationSettings: { scaleType: 'fibonacci' },
+      } as any,
+    });
+    return render(
+      <LobbySettingsDialog
+        currentLobby={useGameState.getState().currentLobby as Lobby}
+        currentPlayer={useGameState.getState().currentPlayer as Player}
+        onTimerUpdate={vi.fn()}
+        onJiraUpdate={vi.fn()}
+        onEstimationUpdate={vi.fn()}
+        open={true}
+        onOpenChange={vi.fn()}
+      />
+    );
+  }
+
+  beforeEach(() => emitSpy.mockClear());
+
+  it('shows Game Mode as the first section, enabled in the lobby', () => {
+    renderOpen('lobby');
+    const h3s = screen.getAllByRole('heading', { level: 3 });
+    expect(h3s[0].textContent).toBe('Game Mode');
+    const group = screen.getByRole('radiogroup', { name: 'Game mode' });
+    expect(group.getAttribute('aria-disabled')).toBeNull();
+    expect(screen.queryByText(/Locked until the game ends/)).toBeNull();
+    expect(screen.getByText('Fight bosses as you estimate.')).toBeTruthy();
+  });
+
+  it('is locked with a linked reason outside the lobby phase', () => {
+    renderOpen('battle');
+    const group = screen.getByRole('radiogroup', { name: 'Game mode' });
+    expect(group.getAttribute('aria-disabled')).toBe('true');
+    const reason = document.getElementById(group.getAttribute('aria-describedby') as string);
+    expect(reason?.textContent).toBe('🔒 Locked until the game ends');
+    for (const r of screen.getAllByRole('radio')) expect((r as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('emits update_game_mode immediately on selection', () => {
+    renderOpen('lobby');
+    fireEvent.click(screen.getByRole('radio', { name: '🃏 Simple' }));
+    expect(emitSpy).toHaveBeenCalledWith('update_game_mode', { gameMode: 'simple' });
   });
 });
