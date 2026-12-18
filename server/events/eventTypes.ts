@@ -153,6 +153,10 @@ export interface EstimationVoteCastPayload {
   playerId: string;
   vote: number | '?';
   team: TeamType;
+  /** When this round's voting opened (ms epoch, EstimationManager clock). */
+  votingStartedAt?: number;
+  /** When this first vote was cast (same clock); StatsTracker averages votedAt - votingStartedAt (D-24). */
+  votedAt?: number;
 }
 
 /** Emitted when both teams reach consensus */

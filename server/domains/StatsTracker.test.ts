@@ -570,4 +570,76 @@ describe('StatsTracker', () => {
       expect(summary3!.consensusCount).toBe(1);
     });
   });
+
+  // ===========================================================================
+  // D-24: voting speed
+  // ===========================================================================
+
+  describe('D-24: voting speed', () => {
+    const cast = (playerId: string, extra: Record<string, number> = {}) =>
+      eventBus.emit('estimation:vote_cast', {
+        lobbyId: 'lobby1',
+        playerId,
+        vote: 5,
+        team: 'developers',
+        ...extra,
+      });
+
+    it('averages (votedAt - votingStartedAt) across rounds', () => {
+      cast('p1', { votingStartedAt: 0, votedAt: 2000 });
+      cast('p1', { votingStartedAt: 10_000, votedAt: 14_000 });
+      const s = tracker.getSessionSummary('lobby1', 'p1');
+      expect(s!.averageVotingSpeedMs).toBe(3000);
+      expect(s!.totalVotes).toBe(2);
+    });
+
+    it('keeps speeds per player', () => {
+      cast('p1', { votingStartedAt: 0, votedAt: 2000 });
+      cast('p2', { votingStartedAt: 0, votedAt: 1000 });
+      expect(tracker.getSessionSummary('lobby1', 'p1')!.averageVotingSpeedMs).toBe(2000);
+      expect(tracker.getSessionSummary('lobby1', 'p2')!.averageVotingSpeedMs).toBe(1000);
+    });
+
+    it('counts a vote without timestamps but adds no speed sample', () => {
+      cast('p1');
+      const s = tracker.getSessionSummary('lobby1', 'p1');
+      expect(s!.totalVotes).toBe(1);
+      expect(s!.averageVotingSpeedMs).toBe(0);
+    });
+
+    it('ignores a sample where votedAt < votingStartedAt', () => {
+      cast('p1', { votingStartedAt: 5000, votedAt: 4000 });
+      expect(tracker.getSessionSummary('lobby1', 'p1')!.averageVotingSpeedMs).toBe(0);
+    });
+
+    it('rounds the average to whole milliseconds', () => {
+      cast('p1', { votingStartedAt: 0, votedAt: 1 });
+      cast('p1', { votingStartedAt: 0, votedAt: 2 });
+      expect(tracker.getSessionSummary('lobby1', 'p1')!.averageVotingSpeedMs).toBe(2);
+    });
+
+    it('resetSession clears old samples', () => {
+      cast('p1', { votingStartedAt: 0, votedAt: 9000 });
+      tracker.resetSession('lobby1');
+      cast('p1', { votingStartedAt: 0, votedAt: 500 });
+      expect(tracker.getSessionSummary('lobby1', 'p1')!.averageVotingSpeedMs).toBe(500);
+    });
+
+    it('persists the average on victory only for players with samples', () => {
+      cast('p1', { votingStartedAt: 0, votedAt: 2000 });
+      cast('p2');
+      eventBus.emit('session:phase_changed', { lobbyId: 'lobby1', oldPhase: 'discussion', newPhase: 'victory' });
+      const calls = (storage.updateUserStats as any).mock.calls;
+      const p1 = calls.find((c: any[]) => c[0] === 1)![1];
+      const p2 = calls.find((c: any[]) => c[0] === 2)![1];
+      expect(p1.averageVotingSpeedMs).toBe(2000);
+      expect('averageVotingSpeedMs' in p2).toBe(false);
+    });
+
+    it('carries the average in stats:session_complete', () => {
+      cast('p1', { votingStartedAt: 0, votedAt: 2000 });
+      eventBus.emit('session:phase_changed', { lobbyId: 'lobby1', oldPhase: 'discussion', newPhase: 'victory' });
+      expect(emittedEvents['stats:session_complete'][0].summaries['p1'].averageVotingSpeedMs).toBe(2000);
+    });
+  });
 });

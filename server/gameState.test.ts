@@ -282,3 +282,28 @@ describe('initializeCombatForTicket: one boss-HP model (attack path)', () => {
     expect(next.bossHealth).toBe(combatManager.getCombatState(lobbyId)!.boss!.hp);
   });
 });
+
+describe('Phase 56: Simple lobbies never game over', () => {
+  function partyDownLobby(mode: 'battle' | 'simple'): string {
+    const lobby = buildDiscussionLobby(undefined);
+    lobby.gamePhase = 'battle';
+    lobby.gameMode = mode;
+    lobby.playerCombatStates.d1.isDowned = true;
+    lobby.playerCombatStates.q1.isDowned = true;
+    return injectLobby(lobby);
+  }
+
+  it('a Battle lobby with every fighter downed goes to game_over', () => {
+    const id = partyDownLobby('battle');
+    gameState.handleCombatPlayerDowned(id, 'd1', 10);
+    expect(gs.lobbies.get(id).gamePhase).toBe('game_over');
+    clearLobby(id);
+  });
+
+  it('a Simple lobby with the same downed state stays in battle', () => {
+    const id = partyDownLobby('simple');
+    gameState.handleCombatPlayerDowned(id, 'd1', 10);
+    expect(gs.lobbies.get(id).gamePhase).toBe('battle');
+    clearLobby(id);
+  });
+});

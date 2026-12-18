@@ -1,5 +1,6 @@
 import { Lobby, JiraTicket, TeamType, AvatarClass, RingAttack, RingAttackProjectile } from '../shared/gameEvents.js';
 import { canPerform } from '../shared/permissions.js';
+import { isSimpleMode } from '../shared/gameMode.js';
 import { TeamStatsManager } from './teamStatsManager.js';
 import { randomBytes, randomInt } from 'crypto';
 import { cacheLobby, deleteCachedLobby, isRedisConnected } from './redis.js';
@@ -105,6 +106,7 @@ export class GameStateManager {
 
   /** Move a battle into game_over once, announcing it on the eventBus. */
   private endBattleIfPartyDown(lobby: Lobby): boolean {
+    if (isSimpleMode(lobby)) return false; // Phase 56: Simple has no combat, so no party wipe
     if (lobby.gamePhase !== 'battle' || !this.checkGameOver(lobby)) return false;
     const oldPhase = lobby.gamePhase;
     lobby.gamePhase = 'game_over';

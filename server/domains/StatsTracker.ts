@@ -58,6 +58,9 @@ export class StatsTracker {
   // Track voters per lobby for consensus events
   private lobbyVoters = new Map<string, Set<string>>();
 
+  // D-24: per-player voting speed samples (lobbyId -> playerId -> sum and count of ms)
+  private votingSpeedSamples = new Map<string, Map<string, { totalMs: number; count: number }>>();
+
   // Players whose death was counted when their battle ended in game_over, so
   // the down timer that may still fire afterwards does not count it again.
   private deathsCountedAtGameOver = new Map<string, Set<string>>();
@@ -102,6 +105,26 @@ export class StatsTracker {
 
     // Increment totalVotes
     summary.totalVotes++;
+
+    // D-24: one speed sample per player per round (vote_cast fires on the
+    // first vote only). Timestamps are optional, so older emitters add none.
+    const { votingStartedAt, votedAt } = payload;
+    if (
+      typeof votingStartedAt === 'number' &&
+      typeof votedAt === 'number' &&
+      votedAt >= votingStartedAt
+    ) {
+      let lobbySamples = this.votingSpeedSamples.get(lobbyId);
+      if (!lobbySamples) {
+        lobbySamples = new Map();
+        this.votingSpeedSamples.set(lobbyId, lobbySamples);
+      }
+      const sample = lobbySamples.get(playerId) ?? { totalMs: 0, count: 0 };
+      sample.totalMs += votedAt - votingStartedAt;
+      sample.count++;
+      lobbySamples.set(playerId, sample);
+      summary.averageVotingSpeedMs = Math.round(sample.totalMs / sample.count);
+    }
 
     // Track voter for consensus events
     let voters = this.lobbyVoters.get(lobbyId);
@@ -248,8 +271,9 @@ export class StatsTracker {
       return;
     }
 
-    // For each player, compute final consensusRate. averageVotingSpeedMs stays
-    // at its default: nothing marks when voting starts.
+    // For each player, compute final consensusRate. averageVotingSpeedMs is the
+    // running average kept in handleVoteCast (D-24); it is persisted only when
+    // the player has timed votes, so a stored value is never overwritten with 0.
     for (const [playerId, summary] of lobbyStats.entries()) {
       // Calculate consensus rate
       let consensusRate = 0;
@@ -263,7 +287,9 @@ export class StatsTracker {
         if (userId) {
           this.storage.updateUserStats(userId, {
             consensusRate,
-            averageVotingSpeedMs: summary.averageVotingSpeedMs,
+            ...(summary.averageVotingSpeedMs > 0
+              ? { averageVotingSpeedMs: summary.averageVotingSpeedMs }
+              : {}),
           }).catch((err) => {
             dbLogger.error({ err, playerId }, 'Failed to persist computed stats');
           });
@@ -328,6 +354,7 @@ export class StatsTracker {
   resetSession(lobbyId: string): void {
     this.sessionStats.delete(lobbyId);
     this.lobbyVoters.delete(lobbyId);
+    this.votingSpeedSamples.delete(lobbyId);
     this.deathsCountedAtGameOver.delete(lobbyId);
   }
 

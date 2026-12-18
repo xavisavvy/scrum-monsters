@@ -25,6 +25,7 @@ import type {
   CompletedTicket,
 } from '../../shared/gameEvents';
 import { canPerform } from '../../shared/permissions';
+import { isSimpleMode } from '../../shared/gameMode';
 import { isValidEstimationScore } from '../../shared/gameEvents';
 import { TIMER_DURATION_MINUTES, DEFAULT_VOTING_TIMEOUT_MINUTES } from '../../shared/socket-schemas';
 import { recordRoundConsensus, recordVote, recordVotingComplete } from '../metrics';
@@ -244,6 +245,7 @@ export class EstimationManager {
       'Round begun',
     );
 
+    // In Simple lobbies gamePhase 'battle' means 'round in progress'; the mode profile behind deps.battle creates no boss (Phase 56).
     // D-07: boss creation and combat init come last (reset votes -> clocks -> arm -> seam).
     this.deps.battle.onRoundBegin(lobby, ticketIndex);
     return true;
@@ -258,8 +260,9 @@ export class EstimationManager {
    */
   closeTicket(lobbyId: string, picks?: FinalizePicks): boolean {
     const lobby = this.deps.getLobby(lobbyId);
-    // Today's early return: a lobby without a boss or ticket never closes.
-    if (!lobby || !lobby.boss || !lobby.currentTicket || lobby.gamePhase !== 'discussion') return false;
+    // A Battle lobby without a boss never closes (Phase 53 characterization).
+    // Simple lobbies have no boss by design (Phase 56).
+    if (!lobby || (!lobby.boss && !isSimpleMode(lobby)) || !lobby.currentTicket || lobby.gamePhase !== 'discussion') return false;
 
     const { teamStatuses } = computeDiscussionAgreement(lobby, this.rounds.get(lobbyId)?.revealRoster);
 
@@ -466,7 +469,7 @@ export class EstimationManager {
       }
     }
 
-    if (agreement.teamsAgree && lobby.boss && lobby.currentTicket && lobby.estimationSettings?.autoAdvance) {
+    if (agreement.teamsAgree && (lobby.boss || isSimpleMode(lobby)) && lobby.currentTicket && lobby.estimationSettings?.autoAdvance) {
       // D-17: wait for the consensus team attack to land before auto-advancing; Advance Now is
       // unaffected (it only needs the returned agreement).
       if (!lobby.consensusCountdown?.isActive && !state?.awaitingTeamAttack) {
@@ -773,6 +776,8 @@ export class EstimationManager {
           playerId,
           vote: score,
           team: player.team,
+          // D-24: only the first vote of a round emits, so a changed vote never adds a speed sample.
+          ...(lobby.votingStartedAt ? { votingStartedAt: lobby.votingStartedAt, votedAt: this.now() } : {}),
         });
       } catch (err) {
         gameLogger.error({ err, playerId, lobbyId: lobby.id }, 'estimation:vote_cast listener failed');

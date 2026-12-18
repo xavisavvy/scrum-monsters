@@ -508,7 +508,10 @@ describe('completion and recheck', () => {
       manager.castVote('dev1', 8);
       const casts = emitSpy.mock.calls.filter(c => c[0] === 'estimation:vote_cast');
       expect(casts).toHaveLength(1);
-      expect(casts[0][1]).toEqual({ lobbyId: 'LOBBY1', playerId: 'dev1', vote: 5, team: 'developers' });
+      expect(casts[0][1]).toEqual({
+        lobbyId: 'LOBBY1', playerId: 'dev1', vote: 5, team: 'developers',
+        votingStartedAt: 100_000, votedAt: 100_000,
+      });
       manager.cleanupLobby('LOBBY1');
     });
 
@@ -1845,5 +1848,101 @@ describe('WR-01: roster-based discussion status (gap closure)', () => {
     manager.revealRound('LOBBY1', 'all_voted');
     manager.beginRound('LOBBY1', 0);
     expect(lobby.discussionStatus).toBeUndefined();
+  });
+});
+
+describe('Phase 56: Simple lobbies (no boss)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function simpleLobby(tickets = 2, autoAdvance = true): Lobby {
+    const lobby = makeLobby({ dev1: 5, dev2: 5, qa: 5, phase: 'discussion' });
+    lobby.tickets = Array.from({ length: tickets }, (_, i) => ({ id: `t${i + 1}`, title: `T${i + 1}`, description: '' }));
+    lobby.currentTicket = lobby.tickets[0];
+    lobby.boss = undefined;
+    lobby.gameMode = 'simple';
+    lobby.estimationSettings = { autoAdvance } as Lobby['estimationSettings'];
+    return lobby;
+  }
+
+  it('closeTicket closes with no boss and moves to next_level', () => {
+    const lobby = simpleLobby();
+    const { deps, manager } = makeDeps(lobby);
+    expect(manager.closeTicket('LOBBY1')).toBe(true);
+    expect(lobby.completedTickets).toHaveLength(1);
+    expect(lobby.gamePhase).toBe('next_level');
+    expect(deps.battle.onTicketClosed).toHaveBeenCalledTimes(1);
+  });
+
+  it('closeTicket on the last ticket moves to victory', () => {
+    const lobby = simpleLobby(1);
+    const { manager } = makeDeps(lobby);
+    expect(manager.closeTicket('LOBBY1')).toBe(true);
+    expect(lobby.gamePhase).toBe('victory');
+  });
+
+  it('hostFinalize succeeds with no boss', () => {
+    const lobby = simpleLobby();
+    const { manager } = makeDeps(lobby);
+    expect(manager.hostFinalize('LOBBY1', 'qa', {})).toEqual({ ok: true });
+  });
+
+  it('autoAdvance starts the countdown immediately (no team attack wait) and closes the ticket', () => {
+    vi.useFakeTimers();
+    const lobby = simpleLobby();
+    const { manager } = makeDeps(lobby);
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown?.isActive).toBe(true);
+    vi.advanceTimersByTime(5_000 + 100);
+    expect(lobby.completedTickets).toHaveLength(1);
+    expect(lobby.gamePhase).toBe('next_level');
+  });
+
+  it('a Battle lobby without a boss still refuses to close', () => {
+    const lobby = simpleLobby();
+    lobby.gameMode = 'battle';
+    const { manager } = makeDeps(lobby);
+    expect(manager.closeTicket('LOBBY1')).toBe(false);
+    manager.evaluateDiscussion('LOBBY1');
+    expect(lobby.consensusCountdown?.isActive).toBeFalsy();
+  });
+});
+
+describe('D-24: vote_cast timestamps', () => {
+  afterEach(() => vi.useRealTimers());
+
+  function round(clock: { t: number }, votingStartedAt?: number) {
+    vi.useFakeTimers();
+    const lobby = makeLobby({ phase: 'battle', votingStartedAt: null });
+    lobby.estimationSettings = { scaleType: 'fibonacci' } as Lobby['estimationSettings'];
+    const h = makeDeps(lobby, { now: () => clock.t });
+    clock.t = 10_000;
+    h.manager.beginRound('LOBBY1', 0);
+    if (votingStartedAt === undefined) delete (lobby as { votingStartedAt?: number }).votingStartedAt;
+    return { lobby, ...h };
+  }
+
+  it('first vote carries votingStartedAt and votedAt; a re-vote emits nothing', () => {
+    const clock = { t: 0 };
+    const { emitSpy, manager } = round(clock, 10_000);
+    clock.t = 12_500;
+    manager.castVote('dev1', 5);
+    clock.t = 13_000;
+    manager.castVote('dev1', 8);
+    const casts = emitSpy.mock.calls.filter(c => c[0] === 'estimation:vote_cast');
+    expect(casts).toHaveLength(1);
+    expect(casts[0][1]).toEqual({
+      lobbyId: 'LOBBY1', playerId: 'dev1', vote: 5, team: 'developers',
+      votingStartedAt: 10_000, votedAt: 12_500,
+    });
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('omits both fields when the lobby has no votingStartedAt', () => {
+    const clock = { t: 0 };
+    const { emitSpy, manager } = round(clock);
+    manager.castVote('dev1', 5);
+    const casts = emitSpy.mock.calls.filter(c => c[0] === 'estimation:vote_cast');
+    expect(casts[0][1]).toEqual({ lobbyId: 'LOBBY1', playerId: 'dev1', vote: 5, team: 'developers' });
+    manager.cleanupLobby('LOBBY1');
   });
 });
