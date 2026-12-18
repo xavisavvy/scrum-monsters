@@ -34,6 +34,7 @@ function buildDiscussionLobby(autoAdvance: boolean | undefined): Lobby {
     teams: { developers: ['d1'], qa: ['q1'], spectators: [] } as any,
     tickets: [],
     gamePhase: 'discussion',
+    gameMode: 'battle',
     completedTickets: [],
     teamCompetition: {
       developers: { totalStoryPoints: 0, ticketsCompleted: 0, averageEstimationTime: 0, consensusRate: 0, accuracyScore: 0, participationRate: 0, achievements: [], currentStreak: 0, bestStreak: 0 },
