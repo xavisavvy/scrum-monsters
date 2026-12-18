@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { LobbySettingsStorage } from './lobbySettingsStorage';
 import { EstimationSettingsSchema } from '@shared/socket-schemas';
 
@@ -65,5 +65,52 @@ describe('EstimationSettingsSchema autoAdvance (Phase 42-02a / FIX-05)', () => {
         autoAdvance: 'oops' as any,
       }),
     ).toThrow();
+  });
+});
+
+describe('LobbySettingsStorage gameMode (Phase 56 / D-11)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('defaults to battle on a fresh browser', () => {
+    expect(LobbySettingsStorage.loadSettings().gameMode).toBe('battle');
+  });
+
+  it('round-trips updateGameMode and preserves other categories', () => {
+    LobbySettingsStorage.updateEstimationSettings({ scaleType: 'doubling', autoAdvance: true });
+    LobbySettingsStorage.updateGameMode('simple');
+    const s = LobbySettingsStorage.loadSettings();
+    expect(s.gameMode).toBe('simple');
+    expect(s.estimationSettings?.scaleType).toBe('doubling');
+    expect(s.timerSettings).toBeDefined();
+    expect(s.jiraSettings).toBeDefined();
+  });
+
+  it.each(['chess', 42])('falls back to battle for corrupt value %s', (bad) => {
+    localStorage.setItem('scrum-monsters-lobby-settings', JSON.stringify({ gameMode: bad }));
+    expect(LobbySettingsStorage.loadSettings().gameMode).toBe('battle');
+  });
+
+  describe('cookie fallback', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const store = LobbySettingsStorage as any;
+    beforeEach(() => {
+      store.useLocalStorage = false;
+      LobbySettingsStorage.clearSettings();
+    });
+    afterEach(() => {
+      LobbySettingsStorage.clearSettings();
+      store.useLocalStorage = true;
+    });
+
+    it('writes sm-lobby-mode and loads it back, then clears it', () => {
+      LobbySettingsStorage.saveSettings({ gameMode: 'simple' });
+      expect(document.cookie).toContain('sm-lobby-mode=simple');
+      expect(LobbySettingsStorage.loadSettings().gameMode).toBe('simple');
+      LobbySettingsStorage.clearSettings();
+      expect(document.cookie).not.toContain('sm-lobby-mode');
+      expect(LobbySettingsStorage.loadSettings().gameMode).toBe('battle');
+    });
   });
 });

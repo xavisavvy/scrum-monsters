@@ -1,9 +1,11 @@
 import { TimerSettings, JiraSettings, EstimationSettings } from '@shared/gameEvents';
+import { GAME_MODES, DEFAULT_GAME_MODE, type GameMode } from '@shared/gameMode';
 
 export interface LobbySettingsPresets {
   timerSettings?: TimerSettings;
   jiraSettings?: JiraSettings;
   estimationSettings?: EstimationSettings;
+  gameMode?: GameMode;
 }
 
 const STORAGE_KEY = 'scrum-monsters-lobby-settings';
@@ -91,6 +93,12 @@ export class LobbySettingsStorage {
     this.saveSettings(current);
   }
 
+  static updateGameMode(gameMode: GameMode): void {
+    const current = this.loadSettings();
+    current.gameMode = gameMode;
+    this.saveSettings(current);
+  }
+
   /**
    * Get default settings when none are saved
    */
@@ -106,7 +114,8 @@ export class LobbySettingsStorage {
       estimationSettings: {
         scaleType: 'fibonacci',
         autoAdvance: false
-      }
+      },
+      gameMode: DEFAULT_GAME_MODE
     };
   }
 
@@ -146,7 +155,10 @@ export class LobbySettingsStorage {
         autoAdvance: typeof settings.estimationSettings?.autoAdvance === 'boolean'
           ? settings.estimationSettings.autoAdvance
           : false
-      }
+      },
+      gameMode: (GAME_MODES as readonly string[]).includes(settings.gameMode)
+        ? settings.gameMode
+        : defaults.gameMode
     };
   }
 
@@ -168,6 +180,9 @@ export class LobbySettingsStorage {
     if (settings.estimationSettings) {
       document.cookie = `${COOKIE_PREFIX}estimation=${encodeURIComponent(JSON.stringify(settings.estimationSettings))}${cookieOptions}`;
     }
+    if (settings.gameMode) {
+      document.cookie = `${COOKIE_PREFIX}mode=${encodeURIComponent(settings.gameMode)}${cookieOptions}`;
+    }
   }
 
   private static loadFromCookies(): LobbySettingsPresets {
@@ -185,6 +200,7 @@ export class LobbySettingsStorage {
       if (cookies.timer) settings.timerSettings = JSON.parse(cookies.timer);
       if (cookies.jira) settings.jiraSettings = JSON.parse(cookies.jira);
       if (cookies.estimation) settings.estimationSettings = JSON.parse(cookies.estimation);
+      if (cookies.mode) settings.gameMode = cookies.mode as GameMode;
     } catch (error) {
       console.warn('Failed to parse settings from cookies:', error);
     }
@@ -197,5 +213,6 @@ export class LobbySettingsStorage {
     document.cookie = `${COOKIE_PREFIX}timer=; expires=${pastDate}; path=/`;
     document.cookie = `${COOKIE_PREFIX}jira=; expires=${pastDate}; path=/`;
     document.cookie = `${COOKIE_PREFIX}estimation=; expires=${pastDate}; path=/`;
+    document.cookie = `${COOKIE_PREFIX}mode=; expires=${pastDate}; path=/`;
   }
 }
