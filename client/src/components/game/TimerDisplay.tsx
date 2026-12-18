@@ -1,7 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 
-export function TimerDisplay() {
+/**
+ * `inline`: render in the page flow (Simple screen) instead of pinned to the
+ * top-left corner, where it covered the ticket card on narrow screens.
+ */
+export function TimerDisplay({ inline = false }: { inline?: boolean } = {}) {
   const currentTimer = useGameState(s => s.currentLobby?.currentTimer);
   const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
   const timerEnabled = useGameState(s => s.currentLobby?.timerSettings?.enabled);
@@ -42,19 +46,17 @@ export function TimerDisplay() {
   const isUrgent = remainingTime < 60000; // Less than 1 minute
   const isCritical = remainingTime < 30000; // Less than 30 seconds
   
+  const tone = isCritical
+    ? 'bg-red-900 border-red-500 text-red-100 animate-pulse'
+    : isUrgent
+      ? 'bg-yellow-900 border-yellow-500 text-yellow-100'
+      : 'bg-blue-900 border-blue-500 text-blue-100';
+
   return (
     <div
       data-testid="voting-timer"
-      className={`
-        fixed top-6 left-6 z-50 px-4 py-2 rounded-lg border-2 font-mono text-lg font-bold
-        ${isCritical
-          ? 'bg-red-900 border-red-500 text-red-100 animate-pulse'
-          : isUrgent
-            ? 'bg-yellow-900 border-yellow-500 text-yellow-100'
-            : 'bg-blue-900 border-blue-500 text-blue-100'
-        }
-      `}
-      style={{
+      className={`${inline ? 'w-fit' :'fixed top-6 left-6 z-50'} px-4 py-2 rounded-lg border-2 font-mono text-lg font-bold ${tone}`}
+      style={inline ? undefined : {
         top: 'calc(1.5rem + env(safe-area-inset-top, 0px))',
         left: 'calc(1.5rem + env(safe-area-inset-left, 0px))'
       }}

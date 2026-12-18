@@ -1,7 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CinematicBackground } from '@/components/ui/CinematicBackground';
 import { MusicControls } from '@/components/ui/MusicControls';
+import { PILL_BAR_CLASS, PILL_BAR_PADDING, usePillBar } from '@/lib/hooks/usePillBar';
 
 /** Battle-mode slots (D-03). Every end screen accepts all four; absent slots render nothing. */
 export type EndScreenSlotProps = {
@@ -12,14 +13,10 @@ export type EndScreenSlotProps = {
 };
 
 /**
- * CSS variables published while an end screen is up. The app-wide connection
- * pill reads them to sit inside the action bar, vertically centred, instead of
- * floating over the buttons or the cards above the bar. The bar reserves room
- * for the pill on both sides (`--pill-room`), so its buttons stay centred and
- * never run under it.
+ * CSS variables published while an end screen is up (see usePillBar): the
+ * connection pill sits inside the action bar instead of over its buttons.
  */
-export const END_SCREEN_BAR_VAR = '--end-screen-bar-h';
-export const END_SCREEN_PILL_SHIFT_VAR = '--end-screen-pill-shift';
+export { END_SCREEN_BAR_VAR, END_SCREEN_PILL_SHIFT_VAR } from '@/lib/hooks/usePillBar';
 
 /** Fade-in props for the shell content (D-19). Instant when reduced motion is on. */
 export function getEndScreenFade(reduced: boolean) {
@@ -45,22 +42,7 @@ interface EndScreenShellProps {
 export function EndScreenShell({ title, testId, actions, children }: EndScreenShellProps) {
   const reduced = useReducedMotion() ?? false;
   const navRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const nav = navRef.current;
-    const root = document.documentElement;
-    if (!nav) return;
-    const publish = () => root.style.setProperty(END_SCREEN_BAR_VAR, `${nav.offsetHeight}px`);
-    publish();
-    root.style.setProperty(END_SCREEN_PILL_SHIFT_VAR, '50%');
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
-    observer?.observe(nav);
-    return () => {
-      observer?.disconnect();
-      root.style.removeProperty(END_SCREEN_BAR_VAR);
-      root.style.removeProperty(END_SCREEN_PILL_SHIFT_VAR);
-    };
-  }, []);
+  usePillBar(navRef);
 
   return (
     <main
@@ -83,14 +65,12 @@ export function EndScreenShell({ title, testId, actions, children }: EndScreenSh
         <nav
           ref={navRef}
           aria-label="Actions"
-          // --pill-room: the connection pill's width plus gaps (icon only below sm).
-          className="sticky bottom-0 z-30 w-full border-t-2 border-[#333366] [--pill-room:56px] sm:[--pill-room:136px]"
+          className={`sticky bottom-0 z-30 w-full border-t-2 border-[#333366] ${PILL_BAR_CLASS}`}
           style={{
             backgroundColor: '#16213e',
             paddingTop: '8px',
             paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
-            paddingLeft: 'max(16px, env(safe-area-inset-left), var(--pill-room))',
-            paddingRight: 'max(16px, env(safe-area-inset-right), var(--pill-room))',
+            ...PILL_BAR_PADDING,
           }}
         >
           <div className="max-w-4xl mx-auto flex flex-wrap items-center justify-center gap-2">

@@ -43,6 +43,17 @@ describe('TimerDisplay', () => {
     expect(screen.getByTestId('voting-timer').textContent).toContain('04:56');
   });
 
+  it('is pinned to the corner by default and in the page flow when inline', () => {
+    seed({});
+    const { unmount } = render(<TimerDisplay />);
+    expect(screen.getByTestId('voting-timer').className).toContain('fixed');
+    unmount();
+    render(<TimerDisplay inline />);
+    const inline = screen.getByTestId('voting-timer');
+    expect(inline.className).not.toContain('fixed');
+    expect(inline.getAttribute('style')).toBeNull();
+  });
+
   it('renders nothing outside battle', () => {
     seed({ phase: 'discussion' });
     render(<TimerDisplay />);

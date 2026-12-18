@@ -3,6 +3,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
+import { PILL_BAR_CLASS, PILL_BAR_PADDING, usePillBar } from '@/lib/hooks/usePillBar';
 import { RetroButton } from '@/components/ui/retro-button';
 import { AbandonQuestModal } from '../AbandonQuestModal';
 import { END_SESSION_MODAL } from '../gameModeCopy';
@@ -21,33 +22,34 @@ export function SimpleHostBar() {
   const { viewportHeight } = useViewport();
   const [showModal, setShowModal] = useState(false);
   const endRef = useRef<HTMLButtonElement>(null);
+  const navRef = useRef<HTMLElement>(null);
 
-  if (!lobby || (!canRunRound && !canEndGame)) return null;
+  const phase = lobby?.gamePhase;
+  const showReveal = !!lobby && canRunRound && phase === 'battle';
+  const showEnd = !!lobby && canEndGame && (phase === 'battle' || phase === 'discussion');
+  // The connection pill sits inside this bar, not over End Session.
+  usePillBar(navRef, showReveal || showEnd);
 
-  const phase = lobby.gamePhase;
+  if (!lobby || (!showReveal && !showEnd)) return null;
+
   const size = viewportHeight < 500 ? 'sm' : 'md';
   const submitted = (lobby.players ?? []).filter(
     (p) => p.team !== 'spectators' && p.hasSubmittedScore,
   ).length;
-
-  const showReveal = canRunRound && phase === 'battle';
-  const showEnd = canEndGame && (phase === 'battle' || phase === 'discussion');
-
-  if (!showReveal && !showEnd) return null;
 
   const btn = 'min-h-[44px] flex-1 sm:flex-none';
 
   return (
     <>
     <nav
+      ref={navRef}
       aria-label="Host controls"
-      className="sticky bottom-0 z-30 w-full border-t-2 border-[#333366]"
+      className={`sticky bottom-0 z-30 w-full border-t-2 border-[#333366] ${PILL_BAR_CLASS}`}
       style={{
         backgroundColor: '#16213e',
         paddingTop: '8px',
         paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
-        paddingLeft: 'max(16px, env(safe-area-inset-left))',
-        paddingRight: 'max(16px, env(safe-area-inset-right))',
+        ...PILL_BAR_PADDING,
       }}
     >
       <div className="max-w-3xl mx-auto flex flex-wrap justify-center gap-2">

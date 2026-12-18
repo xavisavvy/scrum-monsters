@@ -93,7 +93,7 @@ describe('EndScreenShell', () => {
     expect(nav.className).toContain('[--pill-room:56px]');
     expect(nav.className).toContain('sm:[--pill-room:136px]');
     // happy-dom drops max()/var() padding values, so pin them in the source.
-    const src = readFileSync(resolve(__dirname, 'EndScreenShell.tsx'), 'utf8');
+    const src = readFileSync(resolve(__dirname, '../../../lib/hooks/usePillBar.ts'), 'utf8');
     expect(src).toContain("paddingLeft: 'max(16px, env(safe-area-inset-left), var(--pill-room))'");
     expect(src).toContain("paddingRight: 'max(16px, env(safe-area-inset-right), var(--pill-room))'");
   });

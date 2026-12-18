@@ -175,6 +175,24 @@ describe('SimpleHostBar', () => {
     expect(container.innerHTML).toBe('');
   });
 
+  it('publishes its height so the connection pill sits inside the bar', () => {
+    seedHost('battle', 'host');
+    const root = document.documentElement;
+    const { unmount } = render(<SimpleHostBar />);
+    const nav = screen.getByRole('navigation', { name: 'Host controls' });
+    expect(nav.className).toContain('[--pill-room:56px]');
+    expect(root.style.getPropertyValue('--end-screen-bar-h')).toMatch(/^\d+px$/);
+    expect(root.style.getPropertyValue('--end-screen-pill-shift')).toBe('50%');
+    unmount();
+    expect(root.style.getPropertyValue('--end-screen-bar-h')).toBe('');
+  });
+
+  it('non-host leaves the pill variables alone', () => {
+    seedHost('battle', 'player');
+    render(<SimpleHostBar />);
+    expect(document.documentElement.style.getPropertyValue('--end-screen-bar-h')).toBe('');
+  });
+
   it('has no combat buttons', () => {
     seedHost('battle', 'host');
     render(<SimpleHostBar />);

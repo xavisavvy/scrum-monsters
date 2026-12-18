@@ -9,13 +9,14 @@ import { useCanPerform } from '@/lib/permissions';
  * Settings popover (BossMusicSection); there is no separate Music Settings
  * button any more (walkthrough feedback 2026-12-15).
  */
-export function MusicControls() {
+export function MusicControls({ showStatus = true }: { showStatus?: boolean } = {}) {
   const isYoutubeAudioActive = useAudio(s => s.isYoutubeAudioActive);
   const isHost = useCanPerform('youtube');
 
   return (
     <div className="flex items-center gap-2">
-      {isHost ? (
+      {/* The status line is about the host's custom boss music (YouTube). */}
+      {!showStatus ? null : isHost ? (
         isYoutubeAudioActive && <span className="text-sm text-gray-300">🎵 Music playing</span>
       ) : (
         /* Non-host: read-only status indicator */

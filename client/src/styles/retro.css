@@ -540,7 +540,9 @@ html[data-animations="reduced"] .retro-text-glow-light {
 
 @media (max-width: 767px) {
   .fibonacci-grid {
-    grid-template-columns: repeat(4, 1fr);
+    /* minmax(0, ...): a column may shrink below its button's padded width,
+       so the right column never pokes past the card on a 375px phone. */
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 6px;
   }
 }
@@ -559,6 +561,8 @@ html[data-animations="reduced"] .retro-text-glow-light {
 @media (max-width: 767px) {
   .fibonacci-button {
     aspect-ratio: auto;
+    padding-left: 4px;
+    padding-right: 4px;
   }
 }
 

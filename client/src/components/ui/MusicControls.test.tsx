@@ -150,6 +150,14 @@ describe('MusicControls', () => {
       expect(screen.getByText('Music stopped')).toBeTruthy();
     });
 
+    it('hides the status line with showStatus={false} (Simple screen)', () => {
+      mockIsHost = false;
+      mockIsYoutubeAudioActive = false;
+      render(<MusicControls showStatus={false} />);
+      expect(screen.queryByText(/Music playing|Music stopped/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Mute all sound' })).toBeTruthy();
+    });
+
     it('shows "Music playing" when isYoutubeAudioActive is true', () => {
       mockIsHost = false;
       mockIsYoutubeAudioActive = true;

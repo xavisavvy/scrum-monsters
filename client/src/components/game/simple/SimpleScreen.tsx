@@ -92,21 +92,23 @@ export function SimpleScreen() {
   return (
     <main data-testid="simple-screen" className="relative min-h-dvh overflow-y-auto">
       <TavernBackdrop short={short} />
-      {!short && (
-        <div
-          className="fixed z-40"
-          style={{ top: 'max(16px, env(safe-area-inset-top))', right: 'max(16px, env(safe-area-inset-right))' }}
-        >
-          <MusicControls />
-        </div>
-      )}
       <motion.div
-        className={`relative z-20 max-w-3xl mx-auto space-y-4 pb-32 ${short ? 'p-4' : 'p-6'}`}
+        className={`relative z-20 max-w-3xl mx-auto space-y-4 pb-32 ${short ? 'p-4' : 'p-4 sm:p-6'}`}
         initial={{ opacity: reduceMotion ? 1 : 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: reduceMotion ? 0 : 0.25 }}
       >
-        {short && <MusicControls />}
+        {/* In the page flow, so neither covers the ticket card on a phone.
+            The music status line is about Battle's custom boss music. */}
+        <div
+          className="flex items-center justify-between gap-2"
+          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+        >
+          <TimerDisplay inline />
+          <div className="ml-auto">
+            <MusicControls showStatus={false} />
+          </div>
+        </div>
         <SimpleTicketCard />
         <p aria-live="polite" className="text-xs text-gray-400 text-center">
           {status}
@@ -114,7 +116,6 @@ export function SimpleScreen() {
         {phase === 'discussion' && !canRunRound && (
           <p className="text-xs text-gray-400 text-center">Waiting for host…</p>
         )}
-        <TimerDisplay />
         {voting ? (
           <>
             {!isSpectator && <ScoreSubmission variant="simple" />}
