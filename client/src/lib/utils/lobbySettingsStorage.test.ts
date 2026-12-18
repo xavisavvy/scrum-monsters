@@ -112,5 +112,18 @@ describe('LobbySettingsStorage gameMode (Phase 56 / D-11)', () => {
       expect(document.cookie).not.toContain('sm-lobby-mode');
       expect(LobbySettingsStorage.loadSettings().gameMode).toBe('battle');
     });
+
+    it.each(['chess', 'Simple', ''])('falls back to battle for bad mode cookie %j (WR-05)', (bad) => {
+      document.cookie = `sm-lobby-mode=${encodeURIComponent(bad)}; path=/`;
+      expect(LobbySettingsStorage.loadSettings().gameMode).toBe('battle');
+    });
+
+    it('keeps a valid mode cookie and sanitizes the others', () => {
+      document.cookie = 'sm-lobby-mode=simple; path=/';
+      document.cookie = `sm-lobby-timer=${encodeURIComponent('{"enabled":"yes"}')}; path=/`;
+      const loaded = LobbySettingsStorage.loadSettings();
+      expect(loaded.gameMode).toBe('simple');
+      expect(typeof loaded.timerSettings?.enabled).toBe('boolean');
+    });
   });
 });
