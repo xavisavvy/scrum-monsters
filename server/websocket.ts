@@ -38,7 +38,8 @@ import {
 import { redactLobbyForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
 import { createProjectileRelayLimiter } from './projectileRelayThrottle.js';
-import { handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers.js';
+import { isCombatEventBlocked } from '../shared/gameMode.js';
+import { handleUpdateGameMode, handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers.js';
 import { handleTransferHost, handleAddCoHost, handleRemoveCoHost } from './websocket.hostHandlers.js';
 import { canPerform } from '../shared/permissions.js';
 import { handleDevGrantClassXP } from './devClassXPGrant.js';
@@ -60,6 +61,7 @@ const WS_RATE_LIMITS: Readonly<Record<string, RateLimitConfig>> = {
   update_jira_settings: { capacity: 20, refillPerSec: 2 },
   update_timer_settings: { capacity: 20, refillPerSec: 2 },
   update_estimation_settings: { capacity: 20, refillPerSec: 2 },
+  update_game_mode: { capacity: 10, refillPerSec: 1 },
   youtube_play: { capacity: 20, refillPerSec: 2 },
   transfer_host: { capacity: 5, refillPerSec: 0.5 },
   add_co_host: { capacity: 5, refillPerSec: 0.5 },
@@ -335,6 +337,13 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // lobby that is still receiving client events.
         if (socket.data.lobbyId) {
           sessionManager.recordLobbyActivity(socket.data.lobbyId);
+        }
+        // SIMPLE-02: one guard for every combat-only client event (shared/gameMode.ts
+        // COMBAT_ONLY_EVENTS). Dropped silently, like the cosmetic relay drop in
+        // player_projectile, so a stale client cannot spam game_error toasts.
+        if (socket.data.lobbyId && isCombatEventBlocked(event as string, sessionManager.getLobby(socket.data.lobbyId))) {
+          socketLogger.debug({ event, socketId: socket.id }, 'Combat-only event dropped in Simple lobby');
+          return;
         }
         // Crash guard: a throw inside any handler must never become an uncaught
         // exception that takes down the whole server. CombatError (and subclasses)
@@ -1222,6 +1231,10 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       } catch (err) {
         emitGameError(socket, (err as Error).message, { event: 'update_estimation_settings', reason: 'rejected' });
       }
+    });
+
+    on('update_game_mode', (data) => {
+      handleUpdateGameMode(socket, data, { sessionManager, combatManager, emitFineGrained });
     });
 
     // Reconnection handler
