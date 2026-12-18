@@ -365,9 +365,40 @@ Plans:
   4. Players can change a vote before reveal, play '?' and break cards, re-vote and move to the next ticket; the host can enable the voting timer and auto-reveal
   5. The table is usable on a phone in portrait and landscape with 8+ players, 44px tap targets and reduced motion respected
 
-**Plans**: TBD
+**Plans**: 12 plans in 6 waves
 **UI hint**: yes
 **Research flag**: Deeper research during planning (DOM layout geometry, mobile performance budget on a real phone, framer-motion `preserve-3d` flip behaviour)
+
+Plans:
+**Wave 1**
+
+- [ ] 57-01-PLAN.md — Close the pre-reveal vote leaks (teams[*], player_joined, yourPlayer) with a real-socket payload-scan contract test (D-32)
+- [ ] 57-02-PLAN.md — Break-vote literal, nearest-card/spread maths and seat geometry as pure tested helpers
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 57-03-PLAN.md — Shared contracts: Player.seatIndex, 'break' vote type, autoReveal setting, reveal countdown event, reveal reason; widen all vote types
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 57-04-PLAN.md — Server-assigned stable seats in SessionManager, carried on session events
+- [ ] 57-05-PLAN.md — EstimationRules mode seam: manual reveal, 3 s auto-reveal countdown, 15 s reconnect grace, timer gates
+- [ ] 57-06-PLAN.md — Client store wiring (seats, Simple vote clear, countdown) and the Simple-only auto-reveal setting
+- [ ] 57-07-PLAN.md — Table primitives: flip SeatCard, TableSeat, nameplate, spectator bench, sr-only voter list
+- [ ] 57-08-PLAN.md — Simple hand deck: break card, quiet change vote, post-reveal re-vote, phone grid
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 57-09-PLAN.md — Server Simple rules: break vote gate, any-card split finalize (D-29), vote clear on team switch (D-31)
+- [ ] 57-10-PLAN.md — SimpleTable composition and per-team results with staged finalize picks
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 57-11-PLAN.md — SimpleScreen swap to the table and hand; host bar Reveal cards / Advance Now / Finalize ticket
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 57-12-PLAN.md — E2E layout/reveal/a11y checks with socket bots and the phone walkthrough checkpoint
 
 ### Phase 58: Throwing
 

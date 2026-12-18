@@ -56,6 +56,28 @@ Filled in by the planner, one row per task. The requirement-to-test map it draws
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
+### Plan/task coverage (filled by the planner, 2026-12-18)
+
+| Row | Covered by | Test file(s) |
+|-----|------------|--------------|
+| SIMPLE-03 seats (server) | 57-04 T1 | `server/domains/SessionManager.seats.test.ts` (new) |
+| SIMPLE-03 geometry | 57-02 T2 | `client/src/components/game/simple/table/tableGeometry.test.ts` (new) |
+| SIMPLE-03 seatIndex on the wire / client | 57-04 T2, 57-06 T1 | `server/events/ClientEventEmitter.test.ts`, `client/src/lib/socket/eventHandlers.test.ts` |
+| SIMPLE-04 / D-32 payload scan | 57-01 T1-T2, 57-09 T2 (break) | `server/voteSecrecy.contract.test.ts` (new), `server/events/ClientEventEmitter.test.ts` |
+| SIMPLE-05 nearest card / D-30 | 57-02 T1, 57-10 T1 | `shared/nearestCard.test.ts` (new), `client/src/components/game/simple/table/TeamHalfResult.test.tsx` (new) |
+| SIMPLE-05 SeatCard states | 57-07 T1, 57-10 T2 | `client/src/components/game/simple/table/SeatCard.test.tsx` (new), `SimpleTable.test.tsx` (new) |
+| SIMPLE-06 break card | 57-03 T1, 57-09 T1 | `shared/teamConsensus.test.ts`, `shared/socket-schemas.test.ts`, `server/domains/EstimationManager.test.ts` |
+| SIMPLE-06 / D-29 / D-31 / D-11 / D-20 | 57-08 T1, 57-09 T1, 57-06 T1 | `client/src/components/game/simple/SimpleHand.test.tsx` (new), `server/domains/EstimationManager.test.ts`, `client/src/lib/socket/eventHandlers.test.ts` |
+| SIMPLE-07 spectators | 57-04 T1, 57-07 T2, 57-11 T2 | `SessionManager.seats.test.ts`, `tablePrimitives.test.tsx` (new), `client/src/components/game/simple/SimpleScreen.test.tsx` |
+| SIMPLE-09 timer | 57-05 T3, 57-06 T2, 57-12 T1 (@slow) | `server/domains/EstimationManager.test.ts`, `LobbySettingsDialog.test.tsx`, `e2e/simple-table.spec.ts` |
+| SIMPLE-10 reveal policy / grace | 57-05 T1-T3 | `server/domains/EstimationManager.test.ts`, `server/domains/modes/modes.test.ts` |
+| SIMPLE-10 setting | 57-03 T1, 57-06 T2 | `shared/socket-schemas.test.ts`, `client/src/lib/utils/lobbySettingsStorage.test.ts`, `client/src/components/game/LobbySettingsDialog.test.tsx` |
+| SIMPLE-10 host bar / countdown UI | 57-06 T1, 57-11 T1 | `client/src/lib/hooks/useRevealCountdown.test.ts` (new), `client/src/components/game/simple/simpleParts.test.tsx` |
+| SIMPLE-11 e2e + a11y | 57-12 T1 | `e2e/simple-table.spec.ts` + `e2e/helpers/simple-table.ts` (new; helper is its own file rather than lobby-flow.ts) |
+| SIMPLE-11 manual phone check | 57-12 T2 (checkpoint) | Walkthrough "Stop N of M" |
+
+Note: the pre-commit hook runs the full `npm test`, so RED steps are run and recorded but never committed red; each task commits test and fix together.
+
 ---
 
 ## Wave 0 Requirements
