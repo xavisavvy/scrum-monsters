@@ -33,6 +33,7 @@ import {
   PlayerNotHostError,
 } from '../errors/SessionErrors';
 import { canPerform } from '../../shared/permissions';
+import { DEFAULT_GAME_MODE, type GameMode } from '../../shared/gameMode';
 
 const LOBBY_CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 function generateSecureLobbyCode(): string {
@@ -66,6 +67,7 @@ export interface CreateLobbyOptions {
   timerSettings?: TimerSettings;
   jiraSettings?: JiraSettings;
   estimationSettings?: EstimationSettings;
+  gameMode?: GameMode;
 }
 
 /**
@@ -178,6 +180,7 @@ export class SessionManager {
       tickets: [],
       completedTickets: [],
       gamePhase: 'lobby',
+      gameMode: options?.gameMode ?? DEFAULT_GAME_MODE,
       playerCombatStates: {
         [hostId]: {
           maxHp: 100,

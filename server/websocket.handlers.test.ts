@@ -155,6 +155,47 @@ describe('handleCreateLobby', () => {
     expect(deps.gameState.syncPlayerToLobby).toHaveBeenCalledWith(fakeHostId, fakeLobby);
   });
 
+  it('creates a Simple lobby when initialSettings.gameMode is simple', async () => {
+    const { socket, emitted } = makeMockSocket();
+    const fakeLobby = {
+      id: 'LOBBY4',
+      hostId: 'host-id-4',
+      gameMode: 'simple',
+      players: [{ id: 'host-id-4', name: 'Eve' }],
+    };
+    const deps = makeMockDeps();
+    vi.mocked(deps.sessionManager.createLobby).mockReturnValue(fakeLobby as unknown as ReturnType<typeof deps.sessionManager.createLobby>);
+
+    await handleCreateLobby(socket as unknown as Parameters<typeof handleCreateLobby>[0], {
+      lobbyName: 'Simple',
+      hostName: 'Eve',
+      initialSettings: { gameMode: 'simple' },
+    }, deps);
+
+    expect(deps.sessionManager.createLobby).toHaveBeenCalledWith('Eve', 'Simple', { gameMode: 'simple' });
+    const created = emitted.find(e => e.event === 'lobby_created');
+    expect((created!.data as { lobby: { gameMode: string } }).lobby.gameMode).toBe('simple');
+  });
+
+  it('creates a Battle lobby when no initialSettings are sent', async () => {
+    const { socket } = makeMockSocket();
+    const fakeLobby = {
+      id: 'LOBBY5',
+      hostId: 'host-id-5',
+      gameMode: 'battle',
+      players: [{ id: 'host-id-5', name: 'Fay' }],
+    };
+    const deps = makeMockDeps();
+    vi.mocked(deps.sessionManager.createLobby).mockReturnValue(fakeLobby as unknown as ReturnType<typeof deps.sessionManager.createLobby>);
+
+    await handleCreateLobby(socket as unknown as Parameters<typeof handleCreateLobby>[0], {
+      lobbyName: 'Default',
+      hostName: 'Fay',
+    }, deps);
+
+    expect(deps.sessionManager.createLobby).toHaveBeenCalledWith('Fay', 'Default', undefined);
+  });
+
   it('emits game_error when sessionManager.createLobby throws', async () => {
     const { socket, emitted } = makeMockSocket();
     const deps = makeMockDeps();

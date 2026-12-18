@@ -284,7 +284,8 @@ export default function GamePage() {
 
     const onBattleStarted: ServerToClientEvents['battle_started'] = ({ lobby, boss }) => {
       useGameState.getState().setLobby(lobby);
-      useGameState.getState().setBoss(boss);
+      // Simple lobbies start a round with no boss (Phase 56).
+      if (boss) useGameState.getState().setBoss(boss);
     };
     socket.on('battle_started', onBattleStarted);
 
