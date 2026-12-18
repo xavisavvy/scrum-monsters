@@ -127,6 +127,7 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 - ✓ One server-side estimation owner (EstimationManager); every ticket gets its voting timeout, sized by the host's timer setting; dead duplicate paths deleted; mid-battle joins never move a lobby to discussion (ESTM-01..06) — v6.1 Phase 53
 - ✓ Live playtest fixes: saved Low/Medium/High/Auto quality with FPS, projectile and particle caps; WebGL loss recovery plus device telemetry; smooth walk+jump and interpolated remote avatars; spell effects re-sent on rejoin; class-aware boss HP and capped minion heals and damage; every `game_error` logged with its reason; one saved master volume (default 75%) and a single mute; host transfer, co-hosts and one `canPerform` permission check — v6.1 Phase 55.1 (5 human items open in 55.1-HUMAN-UAT.md)
 - ✓ Per-team consensus: Developers and QA each agree within their own team (values may differ), each team's value is recorded per ticket and `storyPoints` is their sum; the host finalizes per team, or picks one ticket value when no team is taking part; auto-advance waits for the team attack — v6.1 Phase 63 (all 3 live checks passed 2026-12-16)
+- ✓ Game mode flag: the host picks Battle or Simple in the lobby (header toggle or Lobby Settings; locked once the game starts, remembered as the host's preset); Simple lobbies never create a boss or combat state, a single server guard drops combat events, and voting, consensus, participation and class XP plus lifetime stats still count (SIMPLE-01, 02, 08) — v6.1 Phase 56 (4/4 human checks passed 2026-12-18)
 
 ### Active
 
@@ -313,6 +314,7 @@ v6.1 requirements are defined in `.planning/REQUIREMENTS.md`. Themes:
 | Perf guardrails as acceptance criteria (v6.0) | Refactors must not add re-renders to 60fps loops | ✓ Good |
 | Extract only verified god-component seams (v6.0) | Three proposed seams were debunked and left alone | ✓ Good |
 | One `canPerform` check for host and co-host roles (v6.1 Phase 55.1) | Roles derive from hostId/coHostIds; no inline `hostId ===` checks, and client and server share the rule | ✓ Good |
+| Game mode as a per-lobby profile, `Record<GameMode, GameModeProfile>` (v6.1 Phase 56) | Battle and Simple differ in one plugged-in profile on the estimation seam, plus one combat-event guard, instead of `if (simple)` checks spread through the code | ✓ Good |
 | Per-team consensus, ticket total = sum of team values (v6.1 Phase 63) | A ticket carries a Dev estimate and a QA sub-task estimate; teams may agree on different values; absent teams show N/A and add nothing | ✓ Good |
 | Quality tiers over a fixed budget (v6.1 Phase 55.1) | Low caps FPS at 30 and trims projectiles and particles; Auto steps down, never up | — Pending (dev-build stutter bar failed; user to record override or re-measure on a prod build) |
 

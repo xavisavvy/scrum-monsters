@@ -32,13 +32,13 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 ### Simple Mode
 
 - [x] **SIMPLE-01**: The host can switch a lobby between Battle and Simple in lobby settings before the first ticket starts; every player sees the current mode, and it is locked once the game starts
-- [ ] **SIMPLE-02**: In a Simple lobby no boss appears and no combat timers, combat events or combat-only XP happen on any ticket
+- [x] **SIMPLE-02**: In a Simple lobby no boss appears and no combat timers, combat events or combat-only XP happen on any ticket
 - [ ] **SIMPLE-03**: Players sit around a round table in the tavern at server-assigned seats that survive reconnects and don't shift when others join or leave
 - [ ] **SIMPLE-04**: A player's card appears face-down at their seat once they vote, and no client receives vote values before the reveal (reconnect snapshots included)
 - [ ] **SIMPLE-05**: On reveal the cards flip and the table shows the vote spread and the consensus or nearest card
 - [ ] **SIMPLE-06**: Players can change their vote before the reveal, play '?' and break cards, re-vote and move to the next ticket
 - [ ] **SIMPLE-07**: Spectators have a place at the table with no combat role
-- [ ] **SIMPLE-08**: Voting, consensus and participation XP, class mastery XP and lifetime stats count in Simple mode; combat-only XP does not
+- [x] **SIMPLE-08**: Voting, consensus and participation XP, class mastery XP and lifetime stats count in Simple mode; combat-only XP does not
 - [ ] **SIMPLE-09**: The host can turn on the optional voting timer in a Simple lobby
 - [ ] **SIMPLE-10**: The host can turn on auto-reveal once everyone has voted (off by default)
 - [ ] **SIMPLE-11**: The table works on phones in portrait and landscape with 8+ players and 44px tap targets, and respects reduced motion
@@ -144,8 +144,8 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | FLOW-08 | Phase 55 | Complete |
 | FLOW-09 | Phase 55 | Complete |
 | SIMPLE-01 | Phase 56 | Complete |
-| SIMPLE-02 | Phase 56 | Pending |
-| SIMPLE-08 | Phase 56 | Pending |
+| SIMPLE-02 | Phase 56 | Complete |
+| SIMPLE-08 | Phase 56 | Complete |
 | SIMPLE-03 | Phase 57 | Pending |
 | SIMPLE-04 | Phase 57 | Pending |
 | SIMPLE-05 | Phase 57 | Pending |
