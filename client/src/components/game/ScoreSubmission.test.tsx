@@ -41,3 +41,23 @@ describe('ScoreSubmission Force Reveal gate', () => {
     expect(screen.queryByText(/Force Reveal Scores/)).toBeNull();
   });
 });
+
+describe('ScoreSubmission variant="simple"', () => {
+  it('renders only the deck for a developer', () => {
+    seed('host');
+    render(<ScoreSubmission variant="simple" />);
+    expect(screen.getByText('Submit Your Estimate')).toBeTruthy();
+    expect(screen.queryByText('Current Objective')).toBeNull();
+    expect(screen.queryByText('Team Battle Status')).toBeNull();
+    expect(screen.queryByText(/Force Reveal/)).toBeNull();
+  });
+
+  it('renders nothing for a spectator', () => {
+    seed('player');
+    useGameState.setState({
+      currentPlayer: { id: 'p1', name: 'Me', team: 'spectators', avatar: 'wizard' } as any,
+    });
+    const { container } = render(<ScoreSubmission variant="simple" />);
+    expect(container.innerHTML).toBe('');
+  });
+});

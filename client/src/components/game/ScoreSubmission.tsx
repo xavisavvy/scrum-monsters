@@ -13,7 +13,11 @@ const voteCardSpring = { type: 'spring' as const, stiffness: 300, damping: 20 };
 const selectedGlow = { scale: 1.05, boxShadow: '0 0 20px rgba(234, 179, 8, 0.6)' };
 const unselectedGlow = { scale: 1, boxShadow: '0 0 0px rgba(0, 0, 0, 0)' };
 
-export function ScoreSubmission() {
+/**
+ * variant 'simple' renders only the card deck (Phase 56 D-02): the Simple screen
+ * has its own ticket card, voter list and host bar. Default 'battle' is unchanged.
+ */
+export function ScoreSubmission({ variant = 'battle' }: { variant?: 'battle' | 'simple' } = {}) {
   const [selectedScore, setSelectedScore] = useState<number | string | '?' | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const emit = useWebSocket(s => s.emit);
@@ -68,10 +72,14 @@ export function ScoreSubmission() {
   const totalPlayers = players?.filter(p => p.team !== 'spectators').length || 0;
 
   if (!currentTicket || !hasPlayer) return null;
+  const simple = variant === 'simple';
+  // D-06: spectators have no deck in Simple mode.
+  if (simple && playerTeam === 'spectators') return null;
 
   return (
     <div className="space-y-6">
       {/* Ticket Information */}
+      {!simple && (
       <RetroCard title="Current Objective">
         <div className="space-y-2">
           <h3 className="text-lg font-bold text-yellow-400">
@@ -93,9 +101,10 @@ export function ScoreSubmission() {
           </p>
         </div>
       </RetroCard>
+      )}
 
       {/* Spectator Message */}
-      {playerTeam === 'spectators' && (
+      {!simple && playerTeam === 'spectators' && (
         <RetroCard title="Spectator View">
           <div className="text-center space-y-4">
             <div className="text-yellow-400 text-lg font-bold">
@@ -186,6 +195,7 @@ export function ScoreSubmission() {
       )}
 
       {/* Team Submission Status */}
+      {!simple && (
       <RetroCard title="Team Battle Status">
         <div className="space-y-4">
           <div className="grid grid-cols-2 gap-4">
@@ -257,6 +267,7 @@ export function ScoreSubmission() {
           )}
         </div>
       </RetroCard>
+      )}
     </div>
   );
 }
