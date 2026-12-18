@@ -68,6 +68,9 @@ Not in scope:
 - **D-21:** The Simple end-of-session summary shows **estimation stats only**: votes, consensus count and voting speed. It hides damage, bosses defeated, revives, deaths and items. Use the Phase 55 neutral core with no Battle slot. Phase 57 adds Simple flavour.
 - **D-22:** Lifetime/account progress counts **the same as Battle, minus combat**. Account XP, class mastery XP, votes and consensus accrue. Combat totals (damage, bosses) just don't move. **No separate "Simple games played" counter.**
 
+### Who counts as "host" (decided after research, 2026-12-17)
+- **D-23:** In D-10, D-13, D-14, D-15 and D-18, "host" means **the host and co-hosts**: anyone allowed `canPerform('lobby_settings')`, the same permission every other lobby setting uses. Do **not** add a new entry to `HOST_ONLY_ACTIONS`. Players who are neither host nor co-host see the badge and hint only.
+
 ### Carried forward (already locked)
 - Battle is the default mode, and only the host can change it (PROJECT.md, SIMPLE-01).
 - Class mastery XP counts in Simple (SIMPLE-08), even though mastery effects only matter in Battle.
