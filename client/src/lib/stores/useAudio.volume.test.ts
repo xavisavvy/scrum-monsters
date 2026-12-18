@@ -106,6 +106,26 @@ describe('useAudio master volume', () => {
     expect(lobby.play).toHaveBeenCalled();
   });
 
+  it('unmuting starts lobby music that was requested while muted', () => {
+    const lobby = makeAudio();
+    useAudio.setState({ lobbyMusic: lobby, masterVolume: 0, isMuted: true });
+    useAudio.getState().playLobbyMusic();
+    expect(lobby.play).not.toHaveBeenCalled();
+    useAudio.getState().setMasterVolume(0.6);
+    expect(lobby.play).toHaveBeenCalledTimes(1);
+    expect(lobby.loop).toBe(true);
+    expect(lobby.volume).toBeCloseTo(0.24);
+  });
+
+  it('unmuting does not start lobby music after it was stopped', () => {
+    const lobby = makeAudio();
+    useAudio.setState({ lobbyMusic: lobby, masterVolume: 0, isMuted: true });
+    useAudio.getState().playLobbyMusic();
+    useAudio.getState().stopLobbyMusic();
+    useAudio.getState().setMasterVolume(0.6);
+    expect(lobby.play).not.toHaveBeenCalled();
+  });
+
   it('dev override mutes without touching the saved value; slider clears it', () => {
     const hit = makeAudio();
     useAudio.setState({ devMuteOverride: true, isMuted: true, hitSound: hit });

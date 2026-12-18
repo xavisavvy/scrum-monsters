@@ -120,6 +120,10 @@ let lastNonZeroVolume = initialSettings.masterVolume > 0 ? initialSettings.maste
 // True while fadeOutBossMusic's interval owns fadeTimer. A mute that cancels that interval
 // finishes the fade-out itself (pause), so unmuting can't bring back post-battle boss music.
 let bossFadingOut = false;
+// True between playLobbyMusic and stopLobbyMusic, even while muted. playLobbyMusic
+// skips play() at volume 0, so without this an unmute after a muted start would
+// leave the lobby/tavern track (and a whole Simple session) silent.
+let lobbyMusicWanted = false;
 
 export const useAudio = create<AudioState>((set, get) => ({
   backgroundMusic: null,
@@ -228,7 +232,8 @@ export const useAudio = create<AudioState>((set, get) => ({
       }
       if (lobbyMusic) {
         const wasPlaying = !lobbyMusic.paused || lobbyMusic.currentTime > 0;
-        if (wasPlaying) {
+        if (wasPlaying || lobbyMusicWanted) {
+          lobbyMusic.loop = true;
           lobbyMusic.play().catch(() => {
             // Lobby music play prevented - non-critical, silently ignore
           });
@@ -718,6 +723,7 @@ export const useAudio = create<AudioState>((set, get) => ({
 
   playLobbyMusic: () => {
     const { lobbyMusic } = get();
+    lobbyMusicWanted = !!lobbyMusic;
     if (lobbyMusic && get().effectiveVolume() > 0) {
       lobbyMusic.loop = true;
       lobbyMusic.volume = scaled(LOBBY, get().effectiveVolume());
@@ -729,6 +735,7 @@ export const useAudio = create<AudioState>((set, get) => ({
 
   stopLobbyMusic: () => {
     const { lobbyMusic } = get();
+    lobbyMusicWanted = false;
     if (lobbyMusic) {
       lobbyMusic.pause();
       lobbyMusic.currentTime = 0;
