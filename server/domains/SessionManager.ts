@@ -953,6 +953,34 @@ export class SessionManager {
   }
 
   /**
+   * D-14/D-23: host or co-host, lobby phase only. Broadcasts are emitted by the
+   * socket handler, not here. A real switch clears every Ready flag (D-16).
+   */
+  updateGameMode(
+    playerId: string,
+    gameMode: GameMode
+  ): { lobby: Lobby; changed: boolean; clearedReadyIds: string[] } {
+    const lobby = this.getPlayerLobby(playerId);
+    if (!lobby) throw new PlayerNotFoundError(playerId);
+    if (!canPerform(lobby, playerId, 'lobby_settings')) throw new PlayerNotHostError(playerId);
+    if (lobby.gamePhase !== 'lobby') {
+      throw new SessionError('GAME_MODE_LOCKED', 'Mode can only be changed in the lobby.');
+    }
+    if ((lobby.gameMode ?? DEFAULT_GAME_MODE) === gameMode) {
+      return { lobby, changed: false, clearedReadyIds: [] };
+    }
+    lobby.gameMode = gameMode;
+    const clearedReadyIds: string[] = [];
+    for (const p of lobby.players) {
+      if (p.isReady) {
+        clearedReadyIds.push(p.id);
+        p.isReady = false;
+      }
+    }
+    return { lobby, changed: true, clearedReadyIds };
+  }
+
+  /**
    * Updates team assignments based on current player team values
    */
   private updateTeamAssignments(lobby: Lobby): void {

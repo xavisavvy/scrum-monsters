@@ -30,6 +30,8 @@ import { findNextLevelTicket } from './ticketProgression.js';
 import { canPerform } from '../shared/permissions.js';
 import type { FinalizeEstimatePayload } from '../shared/socket-schemas.js';
 import { emitGameError } from './socketErrors.js';
+import type { GameMode } from '../shared/gameMode.js';
+import { PlayerNotHostError } from './errors/SessionErrors.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, {}, {
   playerId?: string;
@@ -629,5 +631,75 @@ export function handleForceReveal(socket: AppSocket, deps: EstimationHandlerDeps
   const result = deps.estimationManager.forceReveal(playerId);
   if (!result.ok) {
     emitGameError(socket, FORCE_REVEAL_REJECTIONS[result.reason], { event: 'force_reveal', reason: 'rejected' });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// update_game_mode (Phase 56, D-13..D-16)
+// ---------------------------------------------------------------------------
+
+export const GAME_MODE_ERRORS = {
+  locked: 'Mode can only be changed in the lobby.',
+  forbidden: 'Only the host or a co-host can change the game mode.',
+  failed: "Couldn't change the game mode. Try again.",
+} as const;
+
+export function handleUpdateGameMode(
+  socket: AppSocket,
+  data: { gameMode: GameMode },
+  deps: {
+    sessionManager: Pick<SessionManager, 'updateGameMode'>;
+    combatManager: Pick<CombatManager, 'cleanupLobby'>;
+    emitFineGrained: (lobbyId: string, event: keyof ServerToClientEvents, data: Record<string, unknown>) => void;
+  },
+): void {
+  const playerId = socket.data.playerId;
+  if (!playerId) {
+    emitGameError(
+      socket,
+      { message: GAME_MODE_ERRORS.failed, code: 'game_mode_failed' },
+      { event: 'update_game_mode', reason: 'not_in_lobby' },
+    );
+    return;
+  }
+
+  try {
+    const { lobby, changed, clearedReadyIds } = deps.sessionManager.updateGameMode(playerId, data.gameMode);
+    if (!changed) return;
+    // Pitfall 2: wipe stale Battle combat when entering Simple.
+    if (data.gameMode === 'simple') deps.combatManager.cleanupLobby(lobby.id);
+    const changedByName = lobby.players.find((p) => p.id === playerId)?.name;
+    deps.emitFineGrained(lobby.id, 'session:settings_updated', {
+      gameMode: lobby.gameMode,
+      ...(changedByName ? { changedByName } : {}),
+    });
+    for (const id of clearedReadyIds) {
+      deps.emitFineGrained(lobby.id, 'session:player_ready_changed', { playerId: id, isReady: false });
+    }
+    gameLogger.info(
+      { playerId, lobbyId: lobby.id, gameMode: lobby.gameMode, cleared: clearedReadyIds.length },
+      'Game mode changed',
+    );
+  } catch (err) {
+    if (err instanceof PlayerNotHostError) {
+      emitGameError(
+        socket,
+        { message: GAME_MODE_ERRORS.forbidden, code: 'game_mode_forbidden' },
+        { event: 'update_game_mode', reason: 'rejected' },
+      );
+    } else if (err instanceof SessionError && err.code === 'GAME_MODE_LOCKED') {
+      emitGameError(
+        socket,
+        { message: GAME_MODE_ERRORS.locked, code: 'game_mode_locked' },
+        { event: 'update_game_mode', reason: 'rejected' },
+      );
+    } else {
+      socketLogger.error({ err, playerId }, 'update_game_mode failed');
+      emitGameError(
+        socket,
+        { message: GAME_MODE_ERRORS.failed, code: 'game_mode_failed' },
+        { event: 'update_game_mode', reason: 'internal' },
+      );
+    }
   }
 }
