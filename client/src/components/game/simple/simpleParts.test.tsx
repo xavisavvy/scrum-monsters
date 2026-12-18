@@ -144,19 +144,12 @@ describe('SimpleHostBar', () => {
     expect((screen.getByText('Force Reveal') as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it('discussion: Finalize Estimate emits advancePhaseNow when agreed', () => {
+  it('discussion: no duplicate Finalize Estimate button (WR-04)', () => {
     seedHost('discussion', 'host', true);
     render(<SimpleHostBar />);
-    const b = screen.getByText('Finalize Estimate') as HTMLButtonElement;
-    expect(b.disabled).toBe(false);
-    fireEvent.click(b);
-    expect(mockSocketEmit).toHaveBeenCalledWith('advancePhaseNow', { lobbyId: 'L1', playerId: 'p1' });
-  });
-
-  it('discussion: Finalize Estimate disabled when not agreed', () => {
-    seedHost('discussion', 'host', false);
-    render(<SimpleHostBar />);
-    expect((screen.getByText('Finalize Estimate') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByText('Finalize Estimate')).toBeNull();
+    expect(screen.getByText('End Session')).toBeTruthy();
+    expect(screen.queryByText('Force Reveal')).toBeNull();
   });
 
   it('End Session confirms before emitting abandon_quest', () => {

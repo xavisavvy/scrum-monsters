@@ -121,7 +121,7 @@ export function SimpleScreen() {
             <SimpleVoterList voters={voters} />
           </>
         ) : (
-          <Discussion />
+          <Discussion hideObjectiveCard />
         )}
       </motion.div>
       <SimpleHostBar />

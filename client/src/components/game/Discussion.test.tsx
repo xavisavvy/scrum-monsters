@@ -425,3 +425,35 @@ describe('WR-01: statuses come from the server roster (gap closure)', () => {
     expect(screen.getByTestId('agreement-badge-developers').textContent).toBe('Split');
   });
 });
+
+describe('Discussion hideObjectiveCard (WR-04)', () => {
+  function seedDiscussion() {
+    const me = { id: 'p1', name: 'Me', team: 'developers', avatar: 'wizard', isHost: true, currentScore: 8, hasSubmittedScore: true };
+    useGameState.setState({
+      currentPlayer: me as any,
+      currentLobby: {
+        id: 'lobby-1',
+        gamePhase: 'discussion',
+        hostId: 'p1',
+        players: [me],
+        teams: { developers: [me], qa: [], spectators: [] },
+        currentTicket: { id: 't1', title: 'TICKET-1', description: 'desc' },
+      } as any,
+    });
+  }
+
+  it('shows the Current Objective card by default (Battle unchanged)', () => {
+    seedDiscussion();
+    render(<Discussion />);
+    expect(screen.getByText('Current Objective')).toBeTruthy();
+    expect(screen.getByText('Advance Now (Host)')).toBeTruthy();
+  });
+
+  it('hides only the objective card when hideObjectiveCard is set', () => {
+    seedDiscussion();
+    render(<Discussion hideObjectiveCard />);
+    expect(screen.queryByText('Current Objective')).toBeNull();
+    expect(screen.getByText('Team Discussion')).toBeTruthy();
+    expect(screen.getByText('Advance Now (Host)')).toBeTruthy();
+  });
+});

@@ -12,7 +12,11 @@ vi.mock('@/lib/stores/useWebSocket', () => ({
   },
 }));
 vi.mock('@/components/game/Discussion', () => ({ Discussion: () => <div data-testid="discussion" /> }));
-vi.mock('../Discussion', () => ({ Discussion: () => <div data-testid="discussion" /> }));
+vi.mock('../Discussion', () => ({
+  Discussion: ({ hideObjectiveCard }: { hideObjectiveCard?: boolean }) => (
+    <div data-testid="discussion" data-hide-objective={String(!!hideObjectiveCard)} />
+  ),
+}));
 vi.mock('@/components/ui/MusicControls', () => ({ MusicControls: () => null }));
 vi.mock('framer-motion', async (orig) => ({
   ...(await orig<typeof import('framer-motion')>()),
@@ -81,6 +85,8 @@ describe('SimpleScreen', () => {
     seed({ phase: 'discussion' });
     render(<SimpleScreen />);
     expect(screen.getByTestId('discussion')).toBeTruthy();
+    // WR-04: SimpleTicketCard already shows the ticket, so Discussion hides its own card.
+    expect(screen.getByTestId('discussion').getAttribute('data-hide-objective')).toBe('true');
     expect(screen.getByText('Votes are in. Discuss and agree on an estimate.')).toBeTruthy();
     expect(screen.getByText('Waiting for host…')).toBeTruthy();
     expect(screen.queryByText('Submit Your Estimate')).toBeNull();

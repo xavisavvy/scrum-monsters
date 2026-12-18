@@ -43,7 +43,7 @@ function VoteTally({ players, teamLabel }: { players: PlayerWithScore[]; teamLab
   );
 }
 
-export function Discussion() {
+export function Discussion({ hideObjectiveCard = false }: { hideObjectiveCard?: boolean } = {}) {
   const { currentLobby, currentPlayer } = useGameState();
   const { emit, socket } = useWebSocket();
   const canRunRound = useCanPerform('run_round');
@@ -93,26 +93,28 @@ export function Discussion() {
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
-      {/* Current Ticket */}
-      <RetroCard title="Current Objective">
-        <div className="space-y-2">
-          <h3 className="text-lg font-bold text-yellow-400">
-            {isSafeJiraBaseUrl(currentLobby.jiraSettings?.baseUrl) ? (
-              <a
-                href={`${currentLobby.jiraSettings.baseUrl}${currentTicket.title}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-yellow-400 hover:text-yellow-300 hover:underline"
-              >
-                {currentTicket.title}
-              </a>
-            ) : (
-              currentTicket.title
-            )}
-          </h3>
-          <p className="text-sm text-gray-400">{currentTicket.description}</p>
-        </div>
-      </RetroCard>
+      {/* Current Ticket. Simple mode shows it in SimpleTicketCard instead. */}
+      {!hideObjectiveCard && (
+        <RetroCard title="Current Objective">
+          <div className="space-y-2">
+            <h3 className="text-lg font-bold text-yellow-400">
+              {isSafeJiraBaseUrl(currentLobby.jiraSettings?.baseUrl) ? (
+                <a
+                  href={`${currentLobby.jiraSettings.baseUrl}${currentTicket.title}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-yellow-400 hover:text-yellow-300 hover:underline"
+                >
+                  {currentTicket.title}
+                </a>
+              ) : (
+                currentTicket.title
+              )}
+            </h3>
+            <p className="text-sm text-gray-400">{currentTicket.description}</p>
+          </div>
+        </RetroCard>
+      )}
 
       {/* Discussion Status */}
       <RetroCard title="Team Discussion">
