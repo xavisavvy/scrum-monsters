@@ -4,6 +4,7 @@ import { Lobby, Player, Boss, AttackAnimation } from '../gameTypes';
 import { withTeamsDerived } from '../withTeamsDerived';
 import type { ServerToClientEvents, ActiveEffectSnapshot } from '@shared/gameEvents';
 import type { ActiveEffectType } from '@shared/abilityTypes';
+import type { GameMode } from '@shared/gameMode';
 
 /** Per-player session stats from stats:session_summary, keyed by playerId. */
 export type SessionSummaries = Parameters<ServerToClientEvents['stats:session_summary']>[0]['summaries'];
@@ -138,6 +139,8 @@ interface GameState {
    * victory or game-over screen mounts a listener of its own (v6.0 audit INT-5).
    */
   sessionSummaries: SessionSummaries | null;
+  /** Game mode the host requested and the server has not yet confirmed (WR-02). */
+  pendingGameMode: GameMode | null;
   /**
    * Set by the Leave Game flow before it navigates away. GamePage's auto-join
    * effect checks it so a phase change or store reset that lands while the
@@ -180,6 +183,7 @@ interface GameState {
   // disposes the old <BattleScreen> tree before the new key mounts).
   requestBattleRemount: () => void;
   setSessionSummaries: (summaries: SessionSummaries | null) => void;
+  setPendingGameMode: (mode: GameMode | null) => void;
   setLeavingLobby: (leaving: boolean) => void;
   clearAll: () => void;
 }
@@ -208,6 +212,7 @@ export const useGameState = create<GameState>()(
     battleRemountKey: 0,
     isBattleUnmounting: false,
     sessionSummaries: null,
+    pendingGameMode: null,
     isLeavingLobby: false,
 
     setLobby: (lobby) => set({ currentLobby: withTeamsDerived(lobby) }),
@@ -354,6 +359,7 @@ export const useGameState = create<GameState>()(
     },
 
     setSessionSummaries: (summaries) => set({ sessionSummaries: summaries }),
+    setPendingGameMode: (mode) => set({ pendingGameMode: mode }),
 
     setLeavingLobby: (leaving) => set({ isLeavingLobby: leaving }),
 
@@ -380,6 +386,7 @@ export const useGameState = create<GameState>()(
       battleRemountKey: 0,
       isBattleUnmounting: false,
       sessionSummaries: null,
+      pendingGameMode: null,
       isLeavingLobby: false,
     })
   }))

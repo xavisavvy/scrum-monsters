@@ -18,6 +18,7 @@ import { YoutubeAudioPlayer } from '@/components/ui/YoutubeAudioPlayer';
 import { QualityRuntime } from '@/lib/settings/QualityRuntime';
 import { SimpleReport } from '@/components/game/simple/SimpleReport';
 import { useLobbyTheme } from '@/lib/hooks/useLobbyTheme';
+import { failGameModeRequest } from '@/lib/utils/gameModeRequest';
 import {
   BattleTicketArt,
   BattleTicketHeadline,
@@ -310,6 +311,8 @@ export default function GamePage() {
     socket.on('quest_abandoned', onQuestAbandoned);
 
     const onGameError: ServerToClientEvents['game_error'] = ({ message, code }) => {
+      // WR-02: any rejection (rate_limited, invalid_payload, game_mode_*) ends a pending mode switch.
+      failGameModeRequest();
       useGameState.getState().setError(message);
       // Coded errors (e.g. a downed player's rejected attacks) reuse one toast
       // per code, so repeats replace it instead of stacking.

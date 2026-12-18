@@ -4,6 +4,7 @@ import { useGameState, BOSS_EFFECT_KEY } from '../stores/useGameState';
 import { useAudio } from '../stores/useAudio';
 import { Lobby, Player, Boss, TeamType, AvatarClass, GamePhase, JiraTicket, TimerSettings, JiraSettings, EstimationSettings, ServerToClientEvents, ClientToServerEvents } from '@shared/gameEvents';
 import { registerSyncedLobbyHandler, registerSyncedHandler, teardownSyncedHandlers } from './eventHandlerUtils';
+import { confirmGameMode } from '../utils/gameModeRequest';
 import { deliverSpellSnapshot } from '../lobby/spellSnapshotBuffer';
 
 // Phase 45-05: typed socket so payload shapes are inferred from the
@@ -242,13 +243,18 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     name: data.name
   }));
 
-  registerSyncedLobbyHandler(socket, 'session:settings_updated', (data, lobby) => ({
-    ...lobby,
-    ...(data.timerSettings && { timerSettings: data.timerSettings as TimerSettings }),
-    ...(data.jiraSettings && { jiraSettings: data.jiraSettings as JiraSettings }),
-    ...(data.estimationSettings && { estimationSettings: data.estimationSettings as EstimationSettings }),
-    ...(data.gameMode && { gameMode: data.gameMode }),
-  }));
+  registerSyncedLobbyHandler(socket, 'session:settings_updated', (data, lobby) => {
+    // WR-02: save the D-11 preset when the server confirms a mode this client
+    // requested, even if the request already timed out.
+    if (data.gameMode) confirmGameMode(data.gameMode, data.changedByName);
+    return {
+      ...lobby,
+      ...(data.timerSettings && { timerSettings: data.timerSettings as TimerSettings }),
+      ...(data.jiraSettings && { jiraSettings: data.jiraSettings as JiraSettings }),
+      ...(data.estimationSettings && { estimationSettings: data.estimationSettings as EstimationSettings }),
+      ...(data.gameMode && { gameMode: data.gameMode }),
+    };
+  });
 
   // MIXED: full-state replace (no currentLobby guard — data.lobby IS the new lobby)
   registerSyncedHandler(socket, 'session:game_reset', (data) => {

@@ -13,11 +13,19 @@ vi.mock('@/lib/stores/useWebSocket', () => ({
   useWebSocket: () => ({ emit, socket }),
 }));
 const toastError = vi.fn();
-vi.mock('sonner', () => ({ toast: { error: (...a: unknown[]) => toastError(...a) } }));
+const toastDismiss = vi.fn();
+vi.mock('sonner', () => ({
+  toast: { error: (...a: unknown[]) => toastError(...a), dismiss: (...a: unknown[]) => toastDismiss(...a) },
+}));
 
 import { GameModeToggle } from './GameModeToggle';
 import { useGameState } from '@/lib/stores/useGameState';
 import { LobbySettingsStorage } from '@/lib/utils/lobbySettingsStorage';
+import {
+  confirmGameMode,
+  failGameModeRequest,
+  resetGameModeRequest,
+} from '@/lib/utils/gameModeRequest';
 
 function seed(viewerId: string, gameMode: 'battle' | 'simple' = 'battle') {
   useGameState.setState({
@@ -40,6 +48,8 @@ describe('GameModeToggle', () => {
     emit.mockClear();
     toastError.mockClear();
     updateSpy = vi.spyOn(LobbySettingsStorage, 'updateGameMode').mockImplementation(() => {});
+    resetGameModeRequest();
+    useGameState.setState({ pendingGameMode: null });
     seed('host');
   });
   afterEach(() => {
@@ -95,15 +105,53 @@ describe('GameModeToggle', () => {
     expect(updateSpy).not.toHaveBeenCalled();
   });
 
-  it('a game_mode_* game_error ends pending without a toast', () => {
+  it('any game_error while pending ends it with no second toast', () => {
     render(<GameModeToggle />);
     fireEvent.click(screen.getByRole('radio', { name: '🃏 Simple' }));
-    act(() => handlers.game_error({ message: 'x', code: 'game_mode_locked' }));
+    // GamePage calls this for every game_error (rate_limited, invalid_payload, game_mode_*).
+    act(() => failGameModeRequest());
     expect(screen.getByRole('radiogroup').getAttribute('aria-busy')).toBe('false');
     act(() => {
       vi.advanceTimersByTime(5000);
     });
     expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it('shares pending between two mounted toggles', () => {
+    render(
+      <>
+        <div data-testid="a"><GameModeToggle /></div>
+        <div data-testid="b"><GameModeToggle /></div>
+      </>,
+    );
+    const radios = screen.getAllByRole('radio', { name: '🃏 Simple' });
+    fireEvent.click(radios[0]);
+    fireEvent.click(radios[1]);
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(useGameState.getState().pendingGameMode).toBe('simple');
+    screen.getAllByRole('radiogroup').forEach((g) => expect(g.getAttribute('aria-busy')).toBe('true'));
+  });
+
+  it('a late confirmation after the timeout saves the preset', () => {
+    render(<GameModeToggle />);
+    fireEvent.click(screen.getByRole('radio', { name: '🃏 Simple' }));
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(toastError).toHaveBeenCalledTimes(1);
+    expect(useGameState.getState().pendingGameMode).toBeNull();
+    // session:settings_updated handler -> confirmGameMode, then the lobby flips.
+    act(() => {
+      confirmGameMode('simple', 'host');
+      seed('host', 'simple');
+    });
+    expect(updateSpy).toHaveBeenCalledWith('simple');
+    expect(toastDismiss).toHaveBeenCalledWith('game-mode-error');
+  });
+
+  it('ignores a confirmation for a mode this client did not request', () => {
+    confirmGameMode('simple', 'someone-else');
+    expect(updateSpy).not.toHaveBeenCalled();
   });
 
   it('disabled blocks clicks and links the reason', () => {

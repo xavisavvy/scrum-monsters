@@ -1283,6 +1283,22 @@ describe('Phase 56-05: gameMode merge and local Ready sync', () => {
     expect('changedByName' in lobby).toBe(false);
   });
 
+  it('settings_updated saves the preset for a mode this client requested, even after a timeout (WR-02)', async () => {
+    const { LobbySettingsStorage } = await import('../utils/lobbySettingsStorage');
+    const { requestGameMode, resetGameModeRequest } = await import('../utils/gameModeRequest');
+    const spy = vi.spyOn(LobbySettingsStorage, 'updateGameMode').mockImplementation(() => {});
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: mk(), currentPlayer: player('me', true) });
+    // Request, then clear pending as the timeout does; the confirmation arrives late.
+    requestGameMode('simple', () => {});
+    useGameState.getState().setPendingGameMode(null);
+    handlers.get('session:settings_updated')!({ gameMode: 'simple', changedByName: 'me', seq: 1, timestamp: 0 });
+    expect(spy).toHaveBeenCalledWith('simple');
+    resetGameModeRequest();
+    spy.mockRestore();
+  });
+
   it('settings_updated without gameMode leaves it untouched', () => {
     const { socket, handlers } = makeMockSocket();
     setupEventHandlers(socket);

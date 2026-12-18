@@ -1,14 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { useEffect, useRef } from 'react';
 import { GAME_MODES, getGameMode, type GameMode } from '@shared/gameMode';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
-import { LobbySettingsStorage } from '@/lib/utils/lobbySettingsStorage';
+import { confirmGameMode, requestGameMode } from '@/lib/utils/gameModeRequest';
 import { GAME_MODE_LABELS } from './gameModeCopy';
-
-const CONFIRM_TIMEOUT_MS = 3000;
-const FAILED_MESSAGE = "Couldn't change the game mode. Try again.";
 
 /**
  * Battle | Simple segmented radiogroup. The selected segment follows the
@@ -25,56 +21,20 @@ export function GameModeToggle({
 }) {
   const canEdit = useCanPerform('lobby_settings');
   const currentMode = useGameState((s) => getGameMode(s.currentLobby));
-  const { emit, socket } = useWebSocket();
-  const [pending, setPending] = useState<GameMode | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { emit } = useWebSocket();
+  const pending = useGameState((s) => s.pendingGameMode);
   const buttonRefs = useRef<Array<HTMLButtonElement | null>>([]);
-
-  const clearTimer = useCallback(() => {
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  useEffect(() => clearTimer, [clearTimer]);
 
   // Server confirmed the switch: remember it with the presets (D-11).
   useEffect(() => {
-    if (pending && currentMode === pending) {
-      clearTimer();
-      setPending(null);
-      LobbySettingsStorage.updateGameMode(pending);
-    }
-  }, [currentMode, pending, clearTimer]);
-
-  // A game_mode_* rejection ends the pending state. GamePage shows the toast.
-  useEffect(() => {
-    if (!socket) return;
-    const handler = (data: { code?: string }) => {
-      if (data?.code?.startsWith('game_mode_')) {
-        clearTimer();
-        setPending(null);
-      }
-    };
-    socket.on('game_error', handler);
-    return () => {
-      socket.off('game_error', handler);
-    };
-  }, [socket, clearTimer]);
+    if (pending && currentMode === pending) confirmGameMode(pending);
+  }, [currentMode, pending]);
 
   if (!canEdit) return null;
 
   const request = (mode: GameMode) => {
     if (disabled || pending || mode === currentMode) return;
-    setPending(mode);
-    emit('update_game_mode', { gameMode: mode });
-    clearTimer();
-    timerRef.current = setTimeout(() => {
-      timerRef.current = null;
-      setPending(null);
-      toast.error(FAILED_MESSAGE, { id: 'game-mode-error', duration: 5000 });
-    }, CONFIRM_TIMEOUT_MS);
+    requestGameMode(mode, () => emit('update_game_mode', { gameMode: mode }));
   };
 
   const onKeyDown = (e: React.KeyboardEvent, index: number) => {
