@@ -61,6 +61,11 @@ export class StatsTracker {
   // D-24: per-player voting speed samples (lobbyId -> playerId -> sum and count of ms)
   private votingSpeedSamples = new Map<string, Map<string, { totalMs: number; count: number }>>();
 
+  // WR-03: lifetime voting-speed average and vote count as they stood before
+  // this session's first persist, so a later persist in the same session
+  // (several victories) blends against the same baseline instead of double-counting.
+  private speedBaselines = new Map<string, Map<string, { avgMs: number; votes: number }>>();
+
   // Players whose death was counted when their battle ended in game_over, so
   // the down timer that may still fire afterwards does not count it again.
   private deathsCountedAtGameOver = new Map<string, Set<string>>();
@@ -285,14 +290,12 @@ export class StatsTracker {
       if (this.storage) {
         const userId = this.getUserId(lobbyId, playerId);
         if (userId) {
-          this.storage.updateUserStats(userId, {
-            consensusRate,
-            ...(summary.averageVotingSpeedMs > 0
-              ? { averageVotingSpeedMs: summary.averageVotingSpeedMs }
-              : {}),
-          }).catch((err) => {
-            dbLogger.error({ err, playerId }, 'Failed to persist computed stats');
-          });
+          const sampleCount = this.votingSpeedSamples.get(lobbyId)?.get(playerId)?.count ?? 0;
+          this.persistComputedStats(lobbyId, playerId, userId, summary, consensusRate, sampleCount).catch(
+            (err) => {
+              dbLogger.error({ err, playerId }, 'Failed to persist computed stats');
+            },
+          );
         }
       }
     }
@@ -355,6 +358,7 @@ export class StatsTracker {
     this.sessionStats.delete(lobbyId);
     this.lobbyVoters.delete(lobbyId);
     this.votingSpeedSamples.delete(lobbyId);
+    this.speedBaselines.delete(lobbyId);
     this.deathsCountedAtGameOver.delete(lobbyId);
   }
 
@@ -382,6 +386,53 @@ export class StatsTracker {
     }
 
     return summary;
+  }
+
+  /**
+   * Persist consensusRate and the lifetime voting-speed average (WR-03).
+   * `averageVotingSpeedMs` is a lifetime column, so the session average is
+   * blended in weighted by vote counts rather than overwriting it. No schema
+   * change: the weight for the stored value is the player's vote count from
+   * before this session. totalVotes is incremented per vote while the session
+   * runs, so the stored count already includes this session's votes and they
+   * are subtracted back out to get the prior count.
+   */
+  private async persistComputedStats(
+    lobbyId: string,
+    playerId: string,
+    userId: number,
+    summary: SessionSummary,
+    consensusRate: number,
+    sampleCount: number,
+  ): Promise<void> {
+    const sessionVotes = summary.totalVotes;
+    const update: { consensusRate: number; averageVotingSpeedMs?: number } = { consensusRate };
+
+    if (summary.averageVotingSpeedMs > 0 && sampleCount > 0) {
+      let lobbyBaselines = this.speedBaselines.get(lobbyId);
+      if (!lobbyBaselines) {
+        lobbyBaselines = new Map();
+        this.speedBaselines.set(lobbyId, lobbyBaselines);
+      }
+      let baseline = lobbyBaselines.get(playerId);
+      if (!baseline) {
+        const stored = await this.storage!.getUserStats(userId);
+        baseline = {
+          avgMs: stored?.averageVotingSpeedMs ?? 0,
+          votes: Math.max(0, (stored?.totalVotes ?? 0) - sessionVotes),
+        };
+        lobbyBaselines.set(playerId, baseline);
+      }
+      update.averageVotingSpeedMs =
+        baseline.avgMs > 0 && baseline.votes > 0
+          ? Math.round(
+              (baseline.avgMs * baseline.votes + summary.averageVotingSpeedMs * sampleCount) /
+                (baseline.votes + sampleCount),
+            )
+          : summary.averageVotingSpeedMs;
+    }
+
+    await this.storage!.updateUserStats(userId, update);
   }
 
   /**

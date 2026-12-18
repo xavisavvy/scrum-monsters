@@ -34,6 +34,7 @@ describe('StatsTracker', () => {
     storage = {
       incrementUserStat: vi.fn().mockResolvedValue(undefined),
       updateUserStats: vi.fn().mockResolvedValue(undefined),
+      getUserStats: vi.fn().mockResolvedValue(undefined),
     } as any;
 
     // Mock getUserId
@@ -625,10 +626,11 @@ describe('StatsTracker', () => {
       expect(tracker.getSessionSummary('lobby1', 'p1')!.averageVotingSpeedMs).toBe(500);
     });
 
-    it('persists the average on victory only for players with samples', () => {
+    it('persists the average on victory only for players with samples', async () => {
       cast('p1', { votingStartedAt: 0, votedAt: 2000 });
       cast('p2');
       eventBus.emit('session:phase_changed', { lobbyId: 'lobby1', oldPhase: 'discussion', newPhase: 'victory' });
+      await vi.waitFor(() => expect(storage.updateUserStats).toHaveBeenCalledTimes(2));
       const calls = (storage.updateUserStats as any).mock.calls;
       const p1 = calls.find((c: any[]) => c[0] === 1)![1];
       const p2 = calls.find((c: any[]) => c[0] === 2)![1];
@@ -640,6 +642,54 @@ describe('StatsTracker', () => {
       cast('p1', { votingStartedAt: 0, votedAt: 2000 });
       eventBus.emit('session:phase_changed', { lobbyId: 'lobby1', oldPhase: 'discussion', newPhase: 'victory' });
       expect(emittedEvents['stats:session_complete'][0].summaries['p1'].averageVotingSpeedMs).toBe(2000);
+    });
+
+    // WR-03: the stored column is lifetime, so the session average is blended in.
+    describe('lifetime blending (WR-03)', () => {
+      const victory = () =>
+        eventBus.emit('session:phase_changed', { lobbyId: 'lobby1', oldPhase: 'discussion', newPhase: 'victory' });
+      const persisted = (userId: number) =>
+        (storage.updateUserStats as any).mock.calls.filter((c: any[]) => c[0] === userId).map((c: any[]) => c[1]);
+
+      it('weights the stored average by the vote count from before this session', async () => {
+        // 50 earlier votes at 4000ms; this session adds 1 vote at 30000ms.
+        // totalVotes already includes the session vote by the time the phase changes.
+        (storage.getUserStats as any).mockResolvedValue({ averageVotingSpeedMs: 4000, totalVotes: 51 });
+        cast('p1', { votingStartedAt: 0, votedAt: 30_000 });
+        victory();
+        await vi.waitFor(() => expect(persisted(1)).toHaveLength(1));
+        // (4000 * 50 + 30000 * 1) / 51 = 4509.8
+        expect(persisted(1)[0].averageVotingSpeedMs).toBe(4510);
+      });
+
+      it('uses the session value when there is no previous average', async () => {
+        (storage.getUserStats as any).mockResolvedValue({ averageVotingSpeedMs: 0, totalVotes: 2 });
+        cast('p1', { votingStartedAt: 0, votedAt: 2000 });
+        cast('p1', { votingStartedAt: 0, votedAt: 4000 });
+        victory();
+        await vi.waitFor(() => expect(persisted(1)).toHaveLength(1));
+        expect(persisted(1)[0].averageVotingSpeedMs).toBe(3000);
+      });
+
+      it('uses the session value when the player had no previous votes', async () => {
+        (storage.getUserStats as any).mockResolvedValue({ averageVotingSpeedMs: 9999, totalVotes: 1 });
+        cast('p1', { votingStartedAt: 0, votedAt: 2000 });
+        victory();
+        await vi.waitFor(() => expect(persisted(1)).toHaveLength(1));
+        expect(persisted(1)[0].averageVotingSpeedMs).toBe(2000);
+      });
+
+      it('does not double-count when the same session persists twice', async () => {
+        (storage.getUserStats as any).mockResolvedValue({ averageVotingSpeedMs: 4000, totalVotes: 51 });
+        cast('p1', { votingStartedAt: 0, votedAt: 30_000 });
+        victory();
+        await vi.waitFor(() => expect(persisted(1)).toHaveLength(1));
+        // Storage now holds the blended value; a second victory must reuse the baseline.
+        (storage.getUserStats as any).mockResolvedValue({ averageVotingSpeedMs: 4510, totalVotes: 51 });
+        victory();
+        await vi.waitFor(() => expect(persisted(1)).toHaveLength(2));
+        expect(persisted(1)[1].averageVotingSpeedMs).toBe(4510);
+      });
     });
   });
 });
