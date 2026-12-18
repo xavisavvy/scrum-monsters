@@ -342,19 +342,28 @@ T-shirt variant takes size-order indices (`sorted[floor(n/2)]`).
 | A4 | 15 s grace and 3 s countdown are fixed by UI-SPEC/CONTEXT (D-23/D-24, UI-SPEC "Reconnect grace: 15 seconds") | Pattern 2 | Low |
 | A5 | Seat assignment regardless of mode is acceptable | Pattern 1 | Low |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+All resolved by the user on 2026-12-18; see 57-CONTEXT.md D-28..D-35.
 
 1. **Per-team "Finalize N" (D-21) vs atomic server finalize.**
+   - **RESOLVED:** D-28 (option a, client-staged picks, one `finalize_estimate`).
    - Known: `finalize_estimate` needs all required picks and closes the ticket; `TeamFinalizePanel` has one arithmetic button and no per-team finalized/"Change" state; the server has no per-team lock.
    - Unclear: whether per-team buttons should (a) stage a client-side pick per half and fire one `finalize_estimate` when every required team is staged (agreed teams need no pick), or (b) add server per-team state.
    - Recommendation: (a), client-only, no server change. A team with status `agreed` shows "Consensus N (locked)"; a `split`/`unsure` team's button stages its pick locally ("Finalize 5" -> "Finalized: 5 / Change"); the last required staging sends `finalize_estimate`. When every team agreed, Advance Now (host bar) closes. Needs user confirmation because the copy "Finalize N" implies immediate close.
 2. **Nearest-card prefill vs "split-team pick must be a voted value" (Pitfall 2).**
+   - **RESOLVED:** D-29 (any card on the scale, Simple only; Battle unchanged).
    - Recommendation: in Simple lobbies relax `hostFinalize`'s `voted` check to "any on-deck numeric value" (still `isValidEstimationScore`), and mirror it in the table's pick select; Battle unchanged. Alternative: restrict the select to the team's voted values and show nearest only as a label. Needs confirmation (it changes a Phase 63 rule, D-08, for Simple).
 3. **"Consensus" label with one countable vote.** UI-SPEC section 6 says one vote = "Nearest", never consensus, but `computeTeamAgreement` returns `agreed` for a single voter, so Advance Now unlocks while the label says "Nearest" (confusing in 2-player tests). Recommendation: derive the label from the shared agreement status so label and Advance Now cannot disagree (single vote = consensus), or change the shared rule (broader). Needs a decision.
+   - **RESOLVED:** D-30 (single counted vote = consensus, matching the server rule).
 4. **D-09 "host and co-hosts get the player actions menu".** `PlayerActionsMenu` is gated by `manage_co_hosts`, which is host-only (`HOST_ONLY_ACTIONS`, `shared/permissions.ts`), and has no kick. Recommendation: reuse as-is (host only) and drop "kick" from copy; co-hosts get no seat menu in this phase.
+   - **RESOLVED:** D-33 (reuse `PlayerActionsMenu` as-is, host only, no kick).
 5. **D-07 vote-clear semantics** (Pitfall 9): confirm dev<->qa switches keep the vote (current behaviour) or should clear it.
+   - **RESOLVED:** D-31 (Simple clears the vote on any team change).
 6. **Player cap.** Not enforced anywhere (Pattern 5). Make geometry total; ask whether to enforce 32 in `joinLobby` (out of the listed scope).
+   - **RESOLVED:** D-34 (geometry is total; no cap enforced this phase).
 7. **Real-device perf.** No phone measurement was possible here; plan a manual/Playwright mobile-emulation check at 32 seats (Validation Architecture, manual-only).
+   - **RESOLVED:** manual-only check in the Phase 57 walkthrough (57-VALIDATION.md Manual-Only Verifications; plan 57-12 checkpoint).
 
 ## Environment Availability
 
