@@ -343,8 +343,8 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 56-08-PLAN.md — Server integration proofs: Simple flow, XP/stats incl. voting speed, stale combat, reconnect (wave 3)
-- [ ] 56-09-PLAN.md — SimpleScreen + GamePage routing, Simple end screens, switch toast (wave 3)
+- [x] 56-08-PLAN.md — Server integration proofs: Simple flow, XP/stats incl. voting speed, stale combat, reconnect (wave 3)
+- [x] 56-09-PLAN.md — SimpleScreen + GamePage routing, Simple end screens, switch toast (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -518,7 +518,7 @@ Plans:
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
-| 56. Game Mode Flag & Profile | 7/10 | In Progress|  |
+| 56. Game Mode Flag & Profile | 9/10 | In Progress|  |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
