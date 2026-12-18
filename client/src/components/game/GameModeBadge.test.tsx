@@ -6,7 +6,8 @@ vi.mock('@/lib/stores/useWebSocket', () => ({
 }));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 
-import { GameModeBadge, LobbyGameModeBar, getStartButtonLabel } from './GameModeBadge';
+import { GameModeBadge, LobbyGameModeBar } from './GameModeBadge';
+import { getStartButtonLabel } from './gameModeCopy';
 import { useGameState } from '@/lib/stores/useGameState';
 
 function seed(viewerId: string, gameMode?: 'battle' | 'simple') {

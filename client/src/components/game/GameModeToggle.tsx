@@ -5,7 +5,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
 import { LobbySettingsStorage } from '@/lib/utils/lobbySettingsStorage';
-import { GAME_MODE_LABELS } from './GameModeBadge';
+import { GAME_MODE_LABELS } from './gameModeCopy';
 
 const CONFIRM_TIMEOUT_MS = 3000;
 const FAILED_MESSAGE = "Couldn't change the game mode. Try again.";

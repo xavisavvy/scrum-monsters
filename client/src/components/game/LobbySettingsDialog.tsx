@@ -14,7 +14,8 @@ import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 import { useCanPerform } from '@/lib/permissions';
 import { getGameMode } from '@shared/gameMode';
 import { GameModeToggle } from './GameModeToggle';
-import { GameModeBadge, GAME_MODE_HINTS } from './GameModeBadge';
+import { GameModeBadge } from './GameModeBadge';
+import { GAME_MODE_HINTS } from './gameModeCopy';
 
 /**
  * Jira base URL input (WR-03). The server only stores an empty value or an
