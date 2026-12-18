@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: planning
-stopped_at: Phase 57 context gathered
-last_updated: "2026-12-18T21:16:19.053Z"
+stopped_at: Phase 57 UI-SPEC approved
+last_updated: "2026-12-18T22:00:27.568Z"
 last_activity: 2026-12-18
 progress:
   total_phases: 12
@@ -105,9 +105,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-18T21:16:19.045Z
-Stopped at: Phase 57 context gathered
-Resume file: .planning/phases/57-simple-mode-round-table/57-CONTEXT.md
+Last session: 2026-12-18T22:00:27.560Z
+Stopped at: Phase 57 UI-SPEC approved
+Resume file: .planning/phases/57-simple-mode-round-table/57-UI-SPEC.md
 Next action: /gsd:execute-phase 56
 
 ---
