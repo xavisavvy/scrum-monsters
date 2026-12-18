@@ -24,6 +24,10 @@
 import { z } from 'zod';
 import type { ClientToServerEvents } from './gameEvents';
 import { isSafeJiraBaseUrl } from './jiraUrl';
+import { GAME_MODES } from './gameMode';
+
+/** Battle or Simple (Phase 56) */
+export const GameModeSchema = z.enum(GAME_MODES);
 
 // ============================================
 // Core Type Schemas (matching gameEvents.ts)
@@ -231,6 +235,7 @@ export const CreateLobbyPayloadSchema = z.object({
         .string()
         .regex(/^[a-zA-Z0-9-]{3,30}$/)
         .optional(),
+      gameMode: GameModeSchema.optional(),
     })
     .optional(),
 });
@@ -494,6 +499,9 @@ export const UpdateEstimationSettingsPayloadSchema = z.object({
   estimationSettings: EstimationSettingsSchema,
 });
 
+/** Switch Battle/Simple (host or co-host, lobby phase only; server re-checks) */
+export const UpdateGameModePayloadSchema = z.object({ gameMode: GameModeSchema });
+
 /** Dev-only class XP grant (server refuses outside development/test) */
 export const DevGrantClassXPPayloadSchema = z.object({
   tier: z.enum(['Expert', 'Master']),
@@ -607,6 +615,7 @@ export type SubmitScorePayload = z.infer<typeof SubmitScorePayloadSchema>;
 export type UpdateDiscussionVotePayload = z.infer<typeof UpdateDiscussionVotePayloadSchema>;
 export type AttackBossPayload = z.infer<typeof AttackBossPayloadSchema>;
 export type PlayerPerformancePayload = z.infer<typeof PlayerPerformancePayloadSchema>;
+export type UpdateGameModePayload = z.infer<typeof UpdateGameModePayloadSchema>;
 export type UpdateTimerSettingsPayload = z.infer<typeof UpdateTimerSettingsPayloadSchema>;
 export type YoutubePlayPayload = z.infer<typeof YoutubePlayPayloadSchema>;
 export type AdvancePhaseNowPayload = z.infer<typeof AdvancePhaseNowPayloadSchema>;
@@ -748,6 +757,7 @@ export const ClientEventSchemas = {
   battle_emote: BattleEmotePayloadSchema,
   return_to_lobby: EmptyPayloadSchema,
   update_estimation_settings: UpdateEstimationSettingsPayloadSchema,
+  update_game_mode: UpdateGameModePayloadSchema,
   use_ability: UseAbilityPayloadSchema,
   dev_grant_class_xp: DevGrantClassXPPayloadSchema,
   use_item: UseItemPayloadSchema,

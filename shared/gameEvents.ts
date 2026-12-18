@@ -4,6 +4,7 @@ import type { ItemType } from './itemTypes';
 import type { ActiveEffectType } from './abilityTypes';
 import type { LobbySpellSnapshotEntry } from './lobbySpells';
 import type { TeamStatuses } from './teamConsensus';
+import type { GameMode } from './gameMode';
 
 /**
  * Per-team statuses the server computed from the reveal roster (Phase 63 WR-01).
@@ -100,6 +101,8 @@ export interface Lobby {
   currentTicket?: JiraTicket;
   tickets: JiraTicket[];
   gamePhase: GamePhase;
+  /** Battle or Simple (Phase 56). Required so every Lobby builder is compile-checked; read it through getGameMode/isSimpleMode. In Simple, gamePhase 'battle' means 'round in progress' (phase strings are reused, not renamed). */
+  gameMode: GameMode;
   boss?: Boss;
   completedTickets: CompletedTicket[];
   teamCompetition: TeamCompetition;
@@ -304,6 +307,7 @@ export interface ClientToServerEvents {
       jiraSettings?: JiraSettings;
       estimationSettings?: EstimationSettings;
       customLobbyId?: string;
+      gameMode?: GameMode;
     };
   }) => void;
   join_lobby: (data: { lobbyId: string; playerName: string }) => void;
@@ -380,6 +384,7 @@ export interface ClientToServerEvents {
   return_to_lobby: () => void;
   // Settings update
   update_estimation_settings: (data: { estimationSettings: EstimationSettings }) => void;
+  update_game_mode: (data: { gameMode: GameMode }) => void;
   // Class abilities
   use_ability: (data: { abilityId: string }) => void;
   // dev-only; server refuses outside development/test (UAT gap 2026-12-10)
@@ -433,7 +438,7 @@ export interface ServerToClientEvents {
   // game_over, modifier_updated, voting_timeout, player_disconnected,
   // player_state_updated, player_attacked removed — superseded by fine-grained
   // session:* / combat:* / estimation:* events.
-  battle_started: (data: { lobby: Lobby; boss: Boss }) => void;
+  battle_started: (data: { lobby: Lobby; boss?: Boss }) => void;
   // Phase 45-05B L4/L5: legacy boss_attacked / boss_healed removed; superseded
   // by combat:boss_damaged / combat:boss_healed (fine-grained block below).
   quest_abandoned: (data: { lobby: Lobby }) => void;
@@ -484,7 +489,10 @@ export interface ServerToClientEvents {
   'session:tickets_updated': (data: Sequenced<{ tickets: JiraTicket[] }>) => void;
   'session:player_ready_changed': (data: Sequenced<{ playerId: string; isReady: boolean }>) => void;
   'session:lobby_renamed': (data: Sequenced<{ name: string }>) => void;
-  'session:settings_updated': (data: Sequenced<{ timerSettings?: TimerSettings; jiraSettings?: JiraSettings; estimationSettings?: EstimationSettings }>) => void;
+  // gameMode is present only when sent by update_game_mode; changedByName is the
+  // switcher's display name for the "{Name} switched to ... mode" toast (the name
+  // travels on the event so the client never looks up a possibly-stale player list).
+  'session:settings_updated': (data: Sequenced<{ timerSettings?: TimerSettings; jiraSettings?: JiraSettings; estimationSettings?: EstimationSettings; gameMode?: GameMode; changedByName?: string }>) => void;
   'session:game_reset': (data: Sequenced<{ lobby: Lobby }>) => void;
   'session:ticket_advanced': (data: Sequenced<{ currentTicket: JiraTicket }>) => void;
 

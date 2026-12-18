@@ -34,6 +34,7 @@ describe('ClientEventSchemas contract (M-2)', () => {
       ['join_lobby', { lobbyId: 'ABC123', playerName: 'Bob' }],
       ['assign_team', { playerId: 'p1', team: 'developers' }],
       ['change_own_team', { team: 'qa' }],
+      ['update_game_mode', { gameMode: 'simple' }],
       ['submit_score', { score: 8 }],
       ['submit_score', { score: '?' }],
       ['lobby_player_pos', { x: 12.5, y: 80, direction: 'left' }],
@@ -54,6 +55,7 @@ describe('ClientEventSchemas contract (M-2)', () => {
       ['join_lobby', { lobbyId: 'ABC' }],                          // missing playerName
       ['assign_team', { playerId: 'p1', team: 'ghosts' }],         // invalid team
       ['change_own_team', {}],                                     // missing team
+      ['update_game_mode', { gameMode: 'chess' }],                 // unknown mode
       ['submit_score', { score: {} }],                             // wrong type
       ['lobby_player_pos', { x: 'nope', y: 80 }],                  // wrong type
       ['finalize_estimate', { estimate: 5 }],                      // Phase 63 D-10: old shape

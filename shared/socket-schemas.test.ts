@@ -3,8 +3,35 @@ import { FinalizeEstimatePayloadSchema, TargetPlayerPayloadSchema, ClientEventSc
 import { isSafeJiraBaseUrl } from './jiraUrl';
 
 describe('ClientEventSchemas', () => {
-  it('has exactly 46 entries (parity with ClientToServerEvents)', () => {
-    expect(Object.keys(ClientEventSchemas).length).toBe(49);
+  it('has exactly 50 entries (parity with ClientToServerEvents)', () => {
+    expect(Object.keys(ClientEventSchemas).length).toBe(50);
+  });
+});
+
+describe('update_game_mode schema', () => {
+  const schema = ClientEventSchemas.update_game_mode;
+  it('accepts battle and simple', () => {
+    expect(schema.safeParse({ gameMode: 'battle' }).success).toBe(true);
+    expect(schema.safeParse({ gameMode: 'simple' }).success).toBe(true);
+  });
+  it('rejects anything else', () => {
+    expect(schema.safeParse({ gameMode: 'BATTLE' }).success).toBe(false);
+    expect(schema.safeParse({ gameMode: 'chess' }).success).toBe(false);
+    expect(schema.safeParse({}).success).toBe(false);
+    expect(schema.safeParse(undefined).success).toBe(false);
+  });
+});
+
+describe('create_lobby initialSettings.gameMode', () => {
+  const schema = ClientEventSchemas.create_lobby;
+  const base = { lobbyName: 'L', hostName: 'H' };
+  it('keeps simple (not stripped)', () => {
+    const r = schema.safeParse({ ...base, initialSettings: { gameMode: 'simple' } });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.initialSettings?.gameMode).toBe('simple');
+  });
+  it('rejects unknown modes', () => {
+    expect(schema.safeParse({ ...base, initialSettings: { gameMode: 'chess' } }).success).toBe(false);
   });
 });
 
