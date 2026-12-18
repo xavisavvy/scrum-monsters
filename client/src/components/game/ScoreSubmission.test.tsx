@@ -61,3 +61,24 @@ describe('ScoreSubmission variant="simple"', () => {
     expect(container.innerHTML).toBe('');
   });
 });
+
+describe('ScoreSubmission after a reload', () => {
+  it.each(['battle', 'simple'] as const)(
+    '%s: a player the server marks as voted sees the submitted panel, not the deck',
+    (variant) => {
+      seed('player');
+      const me = { id: 'p1', name: 'Me', team: 'developers', avatar: 'wizard', hasSubmittedScore: true };
+      const s = useGameState.getState();
+      useGameState.setState({
+        currentPlayer: me as any,
+        currentLobby: { ...s.currentLobby!, players: [me, s.currentLobby!.players[1]] } as any,
+      });
+      render(<ScoreSubmission variant={variant} />);
+      expect(screen.queryByText('Submit Your Estimate')).toBeNull();
+      expect(screen.getByText('Estimate Submitted!')).toBeTruthy();
+      // The value is redacted until reveal, so no empty "Your estimate:".
+      expect(screen.getByText('Your vote is in.')).toBeTruthy();
+      expect(screen.queryByText(/Your estimate:/)).toBeNull();
+    },
+  );
+});

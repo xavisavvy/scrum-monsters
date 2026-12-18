@@ -45,6 +45,10 @@ export function ScoreSubmission({ variant = 'battle' }: { variant?: 'battle' | '
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerHasSubmitted]);
 
+  // The server's flag survives a reload; local state alone came back false and
+  // re-showed the deck to a player who had already voted (walkthrough Stop 9).
+  const submitted = hasSubmitted || !!playerHasSubmitted;
+
   const handleScoreSubmit = () => {
     if (selectedScore === null) return;
 
@@ -121,7 +125,7 @@ export function ScoreSubmission({ variant = 'battle' }: { variant?: 'battle' | '
       )}
 
       {/* Score Selection - Only for developers and QA */}
-      {(playerTeam === 'developers' || playerTeam === 'qa') && !hasSubmitted && (
+      {(playerTeam === 'developers' || playerTeam === 'qa') && !submitted && (
         <RetroCard title="Submit Your Estimate">
           <div className="space-y-4">
             <p className="text-center text-sm">
@@ -177,16 +181,21 @@ export function ScoreSubmission({ variant = 'battle' }: { variant?: 'battle' | '
       )}
 
       {/* Submitted Score Status - Only for developers and QA */}
-      {(playerTeam === 'developers' || playerTeam === 'qa') && hasSubmitted && (
+      {(playerTeam === 'developers' || playerTeam === 'qa') && submitted && (
         <RetroCard title="Estimate Submitted">
           <div className="text-center space-y-4">
             <div className="text-2xl">✅</div>
             <div className="text-lg font-bold text-green-400">
               Estimate Submitted!
             </div>
-            <p className="text-sm">
-              Your estimate: <span className="text-yellow-400 font-bold">{selectedScore}</span>
-            </p>
+            {/* Votes stay secret until reveal, even to their owner after a reload. */}
+            {selectedScore !== null ? (
+              <p className="text-sm">
+                Your estimate: <span className="text-yellow-400 font-bold">{selectedScore}</span>
+              </p>
+            ) : (
+              <p className="text-sm">Your vote is in.</p>
+            )}
             <p className="text-xs text-gray-400">
               Waiting for other team members...
             </p>
@@ -243,7 +252,7 @@ export function ScoreSubmission({ variant = 'battle' }: { variant?: 'battle' | '
             )}
           </div>
 
-          {(playerTeam === 'developers' || playerTeam === 'qa') && hasSubmitted && (
+          {(playerTeam === 'developers' || playerTeam === 'qa') && submitted && (
             <p className="text-center text-green-400 text-sm">
               ✓ Your estimate has been submitted!
             </p>
