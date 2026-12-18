@@ -330,7 +330,7 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 56-01-PLAN.md — Shared game-mode contract: `GameMode`, required `Lobby.gameMode`, `update_game_mode` schema, create-lobby default, fixture type-check sweep (wave 1)
+- [x] 56-01-PLAN.md — Shared game-mode contract: `GameMode`, required `Lobby.gameMode`, `update_game_mode` schema, create-lobby default, fixture type-check sweep (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -518,7 +518,7 @@ Plans:
 | 54. Ability-Effect Consumers & Fight Simulator | 14/14 | Complete    | 2026-12-13 |
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
-| 56. Game Mode Flag & Profile | 0/TBD | Not started | - |
+| 56. Game Mode Flag & Profile | 1/10 | In Progress|  |
 | 57. Simple Mode Round Table | 0/TBD | Not started | - |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
