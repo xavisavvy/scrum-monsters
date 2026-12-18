@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { useGameState } from '@/lib/stores/useGameState';
+import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { MusicControls } from '@/components/ui/MusicControls';
@@ -55,7 +55,7 @@ export function SimpleScreen() {
   const offlinePlayerIds = useGameState((s) => s.currentLobby?.offlinePlayerIds);
   const currentPlayerId = useGameState((s) => s.currentPlayer?.id);
   const team = useGameState((s) => s.currentPlayer?.team);
-  const hasSubmitted = useGameState((s) => !!s.currentPlayer?.hasSubmittedScore);
+  const hasSubmitted = useGameState(selectOwnHasSubmitted);
   const canRunRound = useCanPerform('run_round');
   const { viewportHeight } = useViewport();
   const reduceMotion = useReducedMotion();

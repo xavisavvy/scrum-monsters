@@ -15,7 +15,7 @@ import { TeamPerformanceTracker } from './TeamPerformanceTracker';
 import { TeamCelebration } from './TeamCelebration';
 import { TeamCompetitionModal } from './TeamCompetitionModal';
 import { TimerDisplay } from './TimerDisplay';
-import { useGameState } from '@/lib/stores/useGameState';
+import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useViewport } from '@/lib/hooks/useViewport';
@@ -67,7 +67,7 @@ export function BattleScreen() {
   const hasPlayer = useGameState(s => s.currentPlayer !== null);
   const playerTeam = useGameState(s => s.currentPlayer?.team);
   const playerAvatar = useGameState(s => s.currentPlayer?.avatar);
-  const hasSubmittedScore = useGameState(s => s.currentPlayer?.hasSubmittedScore ?? false);
+  const hasSubmittedScore = useGameState(selectOwnHasSubmitted);
   const socket = useWebSocket(s => s.socket);
   const fadeInBossMusic = useAudio(s => s.fadeInBossMusic);
   const stopBossMusic = useAudio(s => s.stopBossMusic);

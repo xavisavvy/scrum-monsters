@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
-import { useGameState } from '@/lib/stores/useGameState';
+import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
@@ -31,7 +31,7 @@ export function ScoreSubmission({ variant = 'battle' }: { variant?: 'battle' | '
   const hasPlayer = useGameState(s => s.currentPlayer !== null);
   const playerTeam = useGameState(s => s.currentPlayer?.team);
   const canRunRound = useCanPerform('run_round');
-  const playerHasSubmitted = useGameState(s => s.currentPlayer?.hasSubmittedScore);
+  const playerHasSubmitted = useGameState(selectOwnHasSubmitted);
   const prefersReducedMotion = useReducedMotion();
 
 

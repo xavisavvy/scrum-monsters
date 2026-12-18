@@ -188,6 +188,15 @@ interface GameState {
   clearAll: () => void;
 }
 
+/**
+ * Whether the current player has voted this round, read from the lobby's
+ * player list. Vote events (vote_cast, ticket_advanced) update that list;
+ * `currentPlayer` is only refreshed by a full resync, so its
+ * hasSubmittedScore goes stale (walkthrough 56, Stops 6 and 10).
+ */
+export const selectOwnHasSubmitted = (s: { currentLobby: Lobby | null; currentPlayer: Player | null }): boolean =>
+  !!s.currentLobby?.players?.find((p) => p.id === s.currentPlayer?.id)?.hasSubmittedScore;
+
 export const useGameState = create<GameState>()(
   subscribeWithSelector((set, get) => ({
     currentLobby: null,

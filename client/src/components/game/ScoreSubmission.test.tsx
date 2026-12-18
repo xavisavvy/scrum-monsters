@@ -82,3 +82,17 @@ describe('ScoreSubmission after a reload', () => {
     },
   );
 });
+
+describe('ScoreSubmission reads the voted flag from the lobby', () => {
+  it('a stale currentPlayer.hasSubmittedScore from the last ticket does not hide the deck', () => {
+    seed('player');
+    // currentPlayer still says "voted" from the previous ticket, but the
+    // lobby list (reset by session:ticket_advanced) says not yet.
+    useGameState.setState({
+      currentPlayer: { id: 'p1', name: 'Me', team: 'developers', avatar: 'wizard', hasSubmittedScore: true } as any,
+    });
+    render(<ScoreSubmission variant="simple" />);
+    expect(screen.getByText('Submit Your Estimate')).toBeTruthy();
+    expect(screen.queryByText('Estimate Submitted!')).toBeNull();
+  });
+});
