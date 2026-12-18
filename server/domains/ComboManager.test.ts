@@ -17,6 +17,7 @@ describe('ComboManager', () => {
   let mockCombatManager: any;
   let mockGetPlayerClass: (lobbyId: string, playerId: string) => AvatarClass | null;
   let mockGetVotingStartTime: (lobbyId: string) => number | null;
+  let mockHasCombat: ReturnType<typeof vi.fn>;
   let emittedEvents: Map<string, any[]>;
 
   beforeEach(() => {
@@ -53,11 +54,14 @@ describe('ComboManager', () => {
 
     mockGetVotingStartTime = vi.fn(() => Date.now() - 30000); // 30s ago by default
 
+    mockHasCombat = vi.fn(() => true);
+
     const deps: ComboManagerDeps = {
       eventBus,
       combatManager: mockCombatManager,
       getPlayerClass: mockGetPlayerClass,
       getVotingStartTime: mockGetVotingStartTime,
+      hasCombat: mockHasCombat as (lobbyId: string) => boolean,
     };
 
     comboManager = new ComboManager(deps);
@@ -749,6 +753,44 @@ describe('ComboManager', () => {
   // =============================================================================
   // Cleanup Tests (3 tests)
   // =============================================================================
+
+  describe('D-20: no combat (Simple)', () => {
+    it('emits no consensus ultimate and does not apply damage, and does not spend the guard', () => {
+      mockHasCombat.mockReturnValue(false);
+      const payload = { lobbyId: 'simple-lobby', ticketId: 'ticket-1' } as EstimationFullConsensusReachedPayload;
+
+      eventBus.emit('estimation:full_consensus_reached', payload);
+      expect(emittedEvents.get('combo:consensus_ultimate') || []).toHaveLength(0);
+      expect(mockCombatManager.applyComboMultiplier).not.toHaveBeenCalled();
+
+      mockHasCombat.mockReturnValue(true);
+      eventBus.emit('estimation:full_consensus_reached', payload);
+      expect(emittedEvents.get('combo:consensus_ultimate') || []).toHaveLength(1);
+    });
+
+    it('triggers no combo from matching ability:used events', () => {
+      mockHasCombat.mockReturnValue(false);
+      const lobbyId = 'simple-lobby';
+      eventBus.emit('ability:used', {
+        lobbyId,
+        playerId: 'player1',
+        abilityId: 'warrior_shield_bash',
+        abilityName: 'Shield Bash',
+        effectType: 'damage',
+        targetType: 'boss',
+      } as AbilityUsedPayload);
+      vi.advanceTimersByTime(1000);
+      eventBus.emit('ability:used', {
+        lobbyId,
+        playerId: 'player2',
+        abilityId: 'cleric_greater_heal',
+        abilityName: 'Greater Heal',
+        effectType: 'heal',
+        targetType: 'single',
+      } as AbilityUsedPayload);
+      expect(emittedEvents.get('combo:triggered') || []).toHaveLength(0);
+    });
+  });
 
   describe('Cleanup', () => {
     it('resetCombos clears all state for lobby', () => {

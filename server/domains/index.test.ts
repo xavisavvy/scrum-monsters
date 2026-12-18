@@ -201,3 +201,40 @@ describe('wireDomains — dispose removes all 11 listeners', () => {
     expect(bus2.listenerCount('combat:battle_initialized')).toBe(0);
   });
 });
+
+describe('D-19: item drops by mode', () => {
+  let dispose: (() => void) | undefined;
+
+  afterEach(() => {
+    dispose?.();
+    dispose = undefined;
+  });
+
+  function run(gameMode: 'simple' | 'battle' | undefined): number {
+    const testBus = new ScopedEventBus();
+    const deps = makeMockDeps(testBus);
+    const lobby = {
+      id: 'L',
+      ...(gameMode ? { gameMode } : {}),
+      players: [
+        { id: 'p1', team: 'developers' },
+        { id: 's1', team: 'spectators' },
+      ],
+    };
+    (deps.sessionManager.getLobby as ReturnType<typeof vi.fn>).mockImplementation(() => lobby);
+    const handle = wireDomains(deps);
+    dispose = handle.dispose;
+    testBus.emit('estimation:discussion_ended', { lobbyId: 'L' } as never);
+    return (deps.itemManager.awardItem as ReturnType<typeof vi.fn>).mock.calls.length;
+  }
+
+  it('awards no items in a Simple lobby', () => {
+    expect(run('simple')).toBe(0);
+  });
+
+  it('awards one item per non-spectator in Battle (and when mode is missing)', () => {
+    expect(run('battle')).toBe(1);
+    dispose?.();
+    expect(run(undefined)).toBe(1);
+  });
+});

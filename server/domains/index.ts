@@ -19,7 +19,7 @@ import { ComboManager } from './ComboManager';
 import { ItemManager } from './ItemManager';
 import { StatsTracker } from './StatsTracker';
 import { EstimationManager } from './EstimationManager';
-import { createBossFromTickets, initializeCombatForTicket } from '../bossFactory';
+import { createModeProfiles, selectModeProfile } from './modes';
 import { Server } from 'socket.io';
 import type { GamePhase, ServerToClientEvents, TeamType } from '../../shared/gameEvents';
 import { storage } from '../storage';
@@ -165,6 +165,8 @@ function countActiveParticipants(lobby: { players: { team: string }[] }): number
   return Math.max(1, lobby.players.filter(p => p.team === 'developers' || p.team === 'qa').length);
 }
 
+const modeProfiles = createModeProfiles({ combatManager, countActiveParticipants });
+
 const estimationManager = new EstimationManager({
   eventBus,
   getLobby: (id) => sessionManager.getLobby(id),
@@ -172,30 +174,12 @@ const estimationManager = new EstimationManager({
   emitToLobby: emitToLobbyIfReady,
   combat: { stopAttackLoops: (id) => combatManager.stopAttackLoops(id) },
   isPlayerDisconnected: (id) => sessionManager.isPlayerDisconnected(id),
+  // Phase 56: mode profile seam (Battle = boss + combat, Simple = none)
   battle: {
-    // Round start: first boss (or a missing one) + live combat for the ticket.
-    onRoundBegin: (lobby, ticketIndex) => {
-      // D-22: the spectator damage/heal modifier counts from the current ticket's start.
-      lobby.battleModifier = 0;
-      lobby.battleStartTime = Date.now();
-      if (ticketIndex === 0 || !lobby.boss) {
-        lobby.boss = createBossFromTickets(lobby.tickets.slice(ticketIndex), countActiveParticipants(lobby));
-      }
-      initializeCombatForTicket(lobby, ticketIndex, combatManager);
-    },
-    // Ticket close: defeat the boss; pre-create the next one when a ticket remains.
-    onTicketClosed: (lobby, { hasNext }) => {
-      if (lobby.boss) {
-        lobby.boss.currentHealth = 0;
-        lobby.boss.defeated = true;
-      }
-      if (hasNext) {
-        lobby.boss = createBossFromTickets(
-          lobby.tickets.slice(lobby.completedTickets.length),
-          countActiveParticipants(lobby),
-        );
-      }
-    },
+    onRoundBegin: (lobby, ticketIndex) =>
+      selectModeProfile(modeProfiles, lobby).onRoundBegin(lobby, ticketIndex),
+    onTicketClosed: (lobby, info) =>
+      selectModeProfile(modeProfiles, lobby).onTicketClosed(lobby, info),
   },
 });
 
@@ -230,6 +214,9 @@ const comboManager = new ComboManager({
   // When this ticket's voting started; gameState sets it when a round begins.
   getVotingStartTime: (lobbyId: string) =>
     sessionManager.getLobby(lobbyId)?.votingStartedAt ?? null,
+  // D-20: no combos or consensus ultimate in lobbies without combat (Simple).
+  hasCombat: (lobbyId: string) =>
+    selectModeProfile(modeProfiles, sessionManager.getLobby(lobbyId)).usesCombat,
 });
 
 const itemManager = new ItemManager({
@@ -358,6 +345,8 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
   const onDiscussionEndedItems = (payload: { lobbyId: string }) => {
     const lobby = ctx.sessionManager.getLobby(payload.lobbyId);
     if (!lobby) return;
+    // D-19: no per-ticket combat item drops in Simple (read the lobby, not the phase)
+    if (!selectModeProfile(modeProfiles, lobby).awardsTicketItems) return;
     // Award 1 random item to each player in the lobby
     for (const player of lobby.players) {
       if (player.team === 'spectators') continue; // Spectators don't get items

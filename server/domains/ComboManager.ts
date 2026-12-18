@@ -36,6 +36,8 @@ export interface ComboManagerDeps {
   };
   getPlayerClass: (lobbyId: string, playerId: string) => AvatarClass | null;
   getVotingStartTime: (lobbyId: string) => number | null;
+  /** D-20: false for lobbies without combat (Simple); combos and the consensus ultimate are skipped. */
+  hasCombat: (lobbyId: string) => boolean;
 }
 
 /**
@@ -86,6 +88,9 @@ export class ComboManager {
    */
   private handleAbilityUsed(payload: AbilityUsedPayload): void {
     const { lobbyId, playerId } = payload;
+
+    // D-20: no combos without combat
+    if (!this.deps.hasCombat(lobbyId)) return;
 
     // Get player class
     const playerClass = this.deps.getPlayerClass(lobbyId, playerId);
@@ -230,6 +235,9 @@ export class ComboManager {
    */
   private handleFullConsensus(payload: EstimationFullConsensusReachedPayload): void {
     const { lobbyId, ticketId } = payload;
+
+    // D-20: no combat (Simple) -> skip before the guard so the ultimate is not marked spent
+    if (!this.deps.hasCombat(lobbyId)) return;
 
     // Build guard key
     const guardKey = `${lobbyId}:${ticketId}`;
