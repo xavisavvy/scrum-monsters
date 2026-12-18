@@ -1259,3 +1259,62 @@ describe('WR-01: estimation:discussion_status', () => {
     expect(useGameState.getState().currentLobby!.discussionStatus!.ticketId).toBe('t1');
   });
 });
+
+describe('Phase 56-05: gameMode merge and local Ready sync', () => {
+  const player = (id: string, isReady: boolean) => ({ id, name: id, isReady }) as unknown as Lobby['players'][number];
+  const mk = () => ({
+    id: 'lobby-1', hostId: 'h', gameMode: 'battle',
+    players: [player('me', true), player('other', true)],
+    teams: { developers: [], qa: [], spectators: [] }, gamePhase: 'lobby', tickets: [], completedTickets: [],
+  }) as unknown as Lobby;
+
+  beforeEach(() => {
+    useEventSync.getState().reset();
+    useGameState.setState({ currentLobby: null, currentBoss: null, currentPlayer: null });
+  });
+
+  it('settings_updated merges gameMode without leaking changedByName', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: mk() });
+    handlers.get('session:settings_updated')!({ gameMode: 'simple', changedByName: 'Ana', seq: 1, timestamp: 0 });
+    const lobby = useGameState.getState().currentLobby!;
+    expect(lobby.gameMode).toBe('simple');
+    expect('changedByName' in lobby).toBe(false);
+  });
+
+  it('settings_updated without gameMode leaves it untouched', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: mk() });
+    handlers.get('session:settings_updated')!({ estimationSettings: { scaleType: 'doubling', autoAdvance: false }, seq: 1, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.gameMode).toBe('battle');
+  });
+
+  it('player_ready_changed for the local player updates currentPlayer too', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: mk(), currentPlayer: player('me', true) });
+    handlers.get('session:player_ready_changed')!({ playerId: 'me', isReady: false, seq: 1, timestamp: 0 });
+    const st = useGameState.getState();
+    expect(st.currentPlayer!.isReady).toBe(false);
+    expect(st.currentLobby!.players.find(p => p.id === 'me')!.isReady).toBe(false);
+  });
+
+  it('player_ready_changed for another player keeps currentPlayer reference', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    const me = player('me', true);
+    useGameState.setState({ currentLobby: mk(), currentPlayer: me });
+    handlers.get('session:player_ready_changed')!({ playerId: 'other', isReady: false, seq: 1, timestamp: 0 });
+    const st = useGameState.getState();
+    expect(st.currentPlayer).toBe(me);
+    expect(st.currentLobby!.players.find(p => p.id === 'other')!.isReady).toBe(false);
+  });
+
+  it('player_ready_changed with no lobby does not throw', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    expect(() => handlers.get('session:player_ready_changed')!({ playerId: 'me', isReady: false, seq: 1, timestamp: 0 })).not.toThrow();
+  });
+});

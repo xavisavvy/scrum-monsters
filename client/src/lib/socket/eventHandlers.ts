@@ -221,12 +221,21 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     tickets: data.tickets as JiraTicket[]
   }));
 
-  registerSyncedLobbyHandler(socket, 'session:player_ready_changed', (data, lobby) => ({
-    ...lobby,
-    players: lobby.players.map(p =>
-      p.id === data.playerId ? { ...p, isReady: !!data.isReady } : p
-    ),
-  }));
+  // D-16 / RESEARCH Pitfall 6: LobbyReadyButton reads currentPlayer.isReady, so a
+  // server-side Ready clear (mode switch) must update it too.
+  registerSyncedHandler(socket, 'session:player_ready_changed', (data) => {
+    const { currentLobby, currentPlayer, setLobby, setPlayer } = useGameState.getState();
+    if (!currentLobby) return;
+    setLobby({
+      ...currentLobby,
+      players: currentLobby.players.map(p =>
+        p.id === data.playerId ? { ...p, isReady: !!data.isReady } : p
+      ),
+    });
+    if (currentPlayer && currentPlayer.id === data.playerId) {
+      setPlayer({ ...currentPlayer, isReady: !!data.isReady });
+    }
+  });
 
   registerSyncedLobbyHandler(socket, 'session:lobby_renamed', (data, lobby) => ({
     ...lobby,
@@ -238,6 +247,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     ...(data.timerSettings && { timerSettings: data.timerSettings as TimerSettings }),
     ...(data.jiraSettings && { jiraSettings: data.jiraSettings as JiraSettings }),
     ...(data.estimationSettings && { estimationSettings: data.estimationSettings as EstimationSettings }),
+    ...(data.gameMode && { gameMode: data.gameMode }),
   }));
 
   // MIXED: full-state replace (no currentLobby guard — data.lobby IS the new lobby)
