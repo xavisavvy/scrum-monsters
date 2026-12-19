@@ -332,6 +332,14 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
     ctx.estimationManager.handlePlayerDisconnected(payload);
   };
   bus.on('session:player_disconnected', onPlayerDisconnectedEstimation);
+  const onPlayerJoinedEstimation = (payload: { lobbyId: string; playerId: string }) => {
+    ctx.estimationManager.handlePlayerJoined(payload);
+  };
+  bus.on('session:player_joined', onPlayerJoinedEstimation);
+  const onPlayerConnectionChangedEstimation = (payload: { lobbyId: string; playerId: string; connected: boolean }) => {
+    ctx.estimationManager.handlePlayerConnectionChanged(payload);
+  };
+  bus.on('session:player_connection_changed', onPlayerConnectionChangedEstimation);
 
   // D-17: auto-advance at reveal waits for the consensus team attack.
   const onTeamAttackStartedEstimation = (payload: { lobbyId: string }) => {
@@ -386,6 +394,8 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
       bus.off('session:player_left', onPlayerLeftEstimation);
       bus.off('session:team_changed', onTeamChangedEstimation);
       bus.off('session:player_disconnected', onPlayerDisconnectedEstimation);
+      bus.off('session:player_joined', onPlayerJoinedEstimation);
+      bus.off('session:player_connection_changed', onPlayerConnectionChangedEstimation);
       bus.off('combat:countdown_started', onTeamAttackStartedEstimation);
       bus.off('combat:battle_complete', onTeamAttackResolvedEstimation);
       bus.off('estimation:discussion_ended', onDiscussionEndedItems);

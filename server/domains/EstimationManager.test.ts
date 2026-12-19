@@ -2357,3 +2357,164 @@ describe('break vote, split finalize and team switch rules (Phase 57)', () => {
     manager.cleanupLobby('LOBBY1');
   });
 });
+
+describe('WR-01: grace recheck across round boundaries (gap closure)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function setup() {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const lobby = makeLobby({ votingStartedAt: null });
+    (lobby as { gameMode?: string }).gameMode = 'simple';
+    lobby.estimationSettings = { autoReveal: true } as Lobby['estimationSettings'];
+    const disconnected = new Set<string>();
+    const h = makeDeps(lobby, {
+      getEstimationRules: l => simpleEstimationRules(l),
+      isPlayerDisconnected: id => disconnected.has(id),
+    });
+    return { lobby, disconnected, ...h };
+  }
+
+  it('WR-01a: a voter dropped in discussion no longer stalls the next round', async () => {
+    const h = setup();
+    h.lobby.gamePhase = 'discussion';
+    h.disconnected.add('qa');
+    h.manager.handlePlayerDisconnected({ lobbyId: h.lobby.id, playerId: 'qa', disconnectedAt: Date.now() });
+    await vi.advanceTimersByTimeAsync(5_000);
+    h.lobby.gamePhase = 'battle';
+    h.manager.beginRound(h.lobby.id, 1);
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.lobby.revealCountdown).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(h.lobby.revealCountdown).toBeDefined();
+    expect(h.deps.emitToLobby).toHaveBeenCalledWith('LOBBY1', 'estimation:reveal_countdown', { remainingMs: 3000 });
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(h.lobby.gamePhase).toBe('discussion');
+  });
+
+  it('WR-01b: a voter dropped in battle shortly before the reveal does not stall the next round', async () => {
+    const h = setup();
+    h.manager.beginRound(h.lobby.id, 0);
+    h.disconnected.add('qa');
+    h.manager.handlePlayerDisconnected({ lobbyId: h.lobby.id, playerId: 'qa', disconnectedAt: Date.now() });
+    await vi.advanceTimersByTimeAsync(5_000);
+    h.manager.beginRound(h.lobby.id, 1);
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    await vi.advanceTimersByTimeAsync(11_000);
+    expect(h.lobby.revealCountdown).toBeDefined();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(h.lobby.gamePhase).toBe('discussion');
+  });
+
+  it('WR-01c: a voter already past grace at beginRound arms no timer and the last vote completes directly', async () => {
+    const h = setup();
+    h.disconnected.add('qa');
+    h.manager.handlePlayerDisconnected({ lobbyId: h.lobby.id, playerId: 'qa', disconnectedAt: Date.now() - 20_000 });
+    h.manager.beginRound(h.lobby.id, 0);
+    expect(vi.getTimerCount()).toBe(1); // only the voting timeout
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.lobby.revealCountdown).toBeDefined();
+  });
+
+  it('WR-01d: connected voters get no grace timer', () => {
+    const h = setup();
+    h.manager.beginRound(h.lobby.id, 0);
+    expect(vi.getTimerCount()).toBe(1);
+  });
+});
+
+describe('WR-02: dead countdown is cancelled (gap closure)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function setup() {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const lobby = makeLobby({ votingStartedAt: null });
+    (lobby as { gameMode?: string }).gameMode = 'simple';
+    lobby.estimationSettings = { autoReveal: true } as Lobby['estimationSettings'];
+    const disconnected = new Set<string>();
+    const h = makeDeps(lobby, {
+      getEstimationRules: l => simpleEstimationRules(l),
+      isPlayerDisconnected: id => disconnected.has(id),
+    });
+    h.manager.beginRound(lobby.id, 0);
+    return { lobby, disconnected, ...h };
+  }
+
+  async function runningCountdown(h: ReturnType<typeof setup>) {
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    h.manager.castVote('qa', 5);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.lobby.revealCountdown).toBeDefined();
+  }
+
+  async function expectCancelled(h: ReturnType<typeof setup>) {
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.deps.emitToLobby).toHaveBeenCalledWith('LOBBY1', 'estimation:reveal_countdown', { remainingMs: null });
+    expect(h.lobby.revealCountdown).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(h.lobby.gamePhase).toBe('battle');
+  }
+
+  it('WR-02a: a joining voter cancels the countdown', async () => {
+    const h = setup();
+    await runningCountdown(h);
+    h.lobby.players.push({ id: 'new', name: 'new', team: 'developers', hasSubmittedScore: false } as never);
+    h.manager.handlePlayerJoined({ lobbyId: h.lobby.id, playerId: 'new' });
+    await expectCancelled(h);
+  });
+
+  it('WR-02b: a team switch that clears a vote cancels the countdown', async () => {
+    const h = setup();
+    await runningCountdown(h);
+    h.manager.handleTeamChanged({ lobbyId: h.lobby.id, playerId: 'dev1', oldTeam: 'developers', newTeam: 'qa' });
+    await expectCancelled(h);
+  });
+
+  it('WR-02c: a past-grace absent voter reconnecting cancels the countdown', async () => {
+    const h = setup();
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    h.disconnected.add('qa');
+    h.manager.handlePlayerDisconnected({ lobbyId: h.lobby.id, playerId: 'qa', disconnectedAt: Date.now() - 20_000 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.lobby.revealCountdown).toBeDefined();
+    h.disconnected.delete('qa');
+    h.manager.handlePlayerConnectionChanged({ lobbyId: h.lobby.id, playerId: 'qa', connected: true });
+    await expectCancelled(h);
+  });
+
+  it('WR-02d: every vote cleared cancels the countdown', async () => {
+    const h = setup();
+    await runningCountdown(h);
+    for (const p of h.lobby.players) {
+      p.currentScore = undefined;
+      p.hasSubmittedScore = false;
+    }
+    h.manager.scheduleCompletionRecheck(h.lobby.id);
+    await expectCancelled(h);
+  });
+
+  it('Battle: a join mid-round emits nothing', async () => {
+    vi.useFakeTimers();
+    const lobby = makeLobby({ votingStartedAt: null });
+    const h = makeDeps(lobby);
+    h.manager.beginRound(lobby.id, 0);
+    h.manager.castVote('dev1', 5);
+    h.deps.emitToLobby.mockClear();
+    h.manager.handlePlayerJoined({ lobbyId: lobby.id, playerId: 'dev1' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.deps.emitToLobby).not.toHaveBeenCalled();
+    expect(lobby.gamePhase).toBe('battle');
+  });
+});
