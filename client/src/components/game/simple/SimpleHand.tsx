@@ -10,6 +10,11 @@ import { BREAK_VOTE, BREAK_VOTE_GLYPH, BREAK_VOTE_LABEL } from '@shared/voteValu
 
 type HandOption = number | string;
 
+/** How long an unconfirmed vote may show as cast before the hand reverts to server state (WR-04). */
+export const VOTE_CONFIRM_TIMEOUT_MS = 3000;
+
+const JOINED_LATE_NOTE = 'You joined during this ticket. You can vote on the next one.';
+
 /** Map a revealed vote back to the hand card that produced it. */
 function optionForVote(
   vote: unknown,
@@ -50,25 +55,86 @@ export function SimpleHand() {
 
   const [selected, setSelected] = useState<HandOption | null>(null);
   const [voted, setVoted] = useState<HandOption | null>(null);
+  // A first battle vote awaiting the server's echo (estimation:vote_cast).
+  const [pendingFirst, setPendingFirst] = useState(false);
+  // A discussion re-vote awaiting the server's echo (estimation:discussion_vote_updated).
+  const [pendingDisc, setPendingDisc] = useState<HandOption | null>(null);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const prevSubmitted = useRef(!!ownHasSubmitted);
+  const sawBattleFor = useRef<string | undefined>(undefined);
 
   // A new ticket starts from a clean hand.
   useEffect(() => {
     setSelected(null);
     setVoted(null);
+    setPendingFirst(false);
+    setPendingDisc(null);
   }, [ticketId]);
+
+  // Remember that this hand was present for the ticket's battle (i.e. as a voter).
+  useEffect(() => {
+    if (gamePhase === 'battle') sawBattleFor.current = ticketId;
+  }, [gamePhase, ticketId]);
+
+  // Server confirmed the first vote, or cleared it (D-31 team switch).
+  useEffect(() => {
+    const now = !!ownHasSubmitted;
+    if (now) setPendingFirst(false);
+    if (prevSubmitted.current && !now && gamePhase === 'battle') {
+      setVoted(null);
+      setSelected(null);
+      setPendingFirst(false);
+    }
+    prevSubmitted.current = now;
+  }, [ownHasSubmitted, gamePhase]);
+
+  // An unconfirmed first vote stops showing as cast.
+  useEffect(() => {
+    if (!pendingFirst) return;
+    const t = setTimeout(() => {
+      setPendingFirst(false);
+      setVoted(null);
+    }, VOTE_CONFIRM_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [pendingFirst]);
+
+  // The server's own score changed: it has answered our discussion re-vote.
+  useEffect(() => {
+    setPendingDisc(null);
+  }, [ownScore]);
+
+  useEffect(() => {
+    if (pendingDisc === null) return;
+    const t = setTimeout(() => setPendingDisc(null), VOTE_CONFIRM_TIMEOUT_MS);
+    return () => clearTimeout(t);
+  }, [pendingDisc]);
 
   if (!ticketId || playerTeam === 'spectators') return null;
 
   const options: HandOption[] = [...getScoringOptions(estimationSettings), '?', BREAK_VOTE];
   const active = gamePhase === 'battle' || gamePhase === 'discussion';
 
+  const inDiscussion = gamePhase === 'discussion';
   // Votes are public in discussion: preselect the player's own revealed card.
-  const revealed =
-    gamePhase === 'discussion' ? optionForVote(ownScore, options, estimationSettings) : null;
-  const baseline = voted ?? revealed;
+  const revealed = inDiscussion ? optionForVote(ownScore, options, estimationSettings) : null;
+  const baseline = inDiscussion
+    ? (pendingDisc ?? revealed)
+    : ownHasSubmitted || pendingFirst
+      ? voted
+      : null;
   const current = selected ?? baseline;
-  const hasVoted = voted !== null || !!ownHasSubmitted || gamePhase === 'discussion';
+  const hasVoted = inDiscussion
+    ? ownScore !== undefined || pendingDisc !== null
+    : !!ownHasSubmitted || pendingFirst;
+  const joinedLate = inDiscussion && sawBattleFor.current !== ticketId && ownScore === undefined;
+
+  if (joinedLate) {
+    return (
+      <p className="text-center text-sm text-muted-foreground" data-hint-target="vote-cards">
+        {JOINED_LATE_NOTE}
+      </p>
+    );
+  }
 
   const confirmLabel = hasVoted ? 'Change vote' : 'Cast vote';
   const confirmDisabled = !active || selected === null || selected === baseline;
@@ -86,7 +152,11 @@ export function SimpleHand() {
     }
     const event = gamePhase === 'discussion' ? 'update_discussion_vote' : 'submit_score';
     emit(event, { score: toSubmittedScore(selected, estimationSettings) });
-    setVoted(selected);
+    if (inDiscussion) setPendingDisc(selected);
+    else {
+      if (!ownHasSubmitted) setPendingFirst(true);
+      setVoted(selected);
+    }
     setSelected(null);
   };
 
