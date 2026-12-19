@@ -155,6 +155,16 @@ describe('TableSeat', () => {
   });
 });
 
+describe('TableSeat compact', () => {
+  it('puts the actions button on the outer side of the avatar, not in the name row', () => {
+    const dev = render(<TableSeat {...base} compact canManage position={{ ...pos, angle: 20 }} />);
+    expect(dev.getByTestId('seat-actions').style.right).toBe('100%');
+    dev.unmount();
+    const qa = render(<TableSeat {...base} compact canManage position={{ ...pos, angle: 160 }} />);
+    expect(qa.getByTestId('seat-actions').style.left).toBe('100%');
+  });
+});
+
 describe('SpectatorBench', () => {
   const specs = [
     { id: 's1', name: 'Wat', avatarClass: 'wizard' as any, isSelf: false, isOffline: false },
