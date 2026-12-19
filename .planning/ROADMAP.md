@@ -365,7 +365,7 @@ Plans:
   4. Players can change a vote before reveal, play '?' and break cards, re-vote and move to the next ticket; the host can enable the voting timer and auto-reveal
   5. The table is usable on a phone in portrait and landscape with 8+ players, 44px tap targets and reduced motion respected
 
-**Plans**: 12 plans in 6 waves
+**Plans**: 19 plans (12 in 6 waves, plus 7 gap-closure plans in 4 waves)
 **UI hint**: yes
 **Research flag**: Deeper research during planning (DOM layout geometry, mobile performance budget on a real phone, framer-motion `preserve-3d` flip behaviour)
 
@@ -399,6 +399,25 @@ Plans:
 **Wave 6** *(blocked on Wave 5 completion)*
 
 - [x] 57-12-PLAN.md — E2E layout/reveal/a11y checks with socket bots and the phone walkthrough checkpoint
+
+**Gap closure Wave 1** *(SIMPLE-11 / SC-5 and review warnings)*
+
+- [ ] 57-13-PLAN.md — Seat geometry rework with a drawn-box model: single phone column, stool rows below the oval, no seat above the top clearance or off screen (WR-06)
+- [ ] 57-14-PLAN.md — Server auto-reveal fixes: grace recheck across round boundaries (WR-01), dead countdown cancelled (WR-02), autoReveal locked outside the lobby (WR-03)
+- [ ] 57-15-PLAN.md — Simple hand reconciled with server vote state (WR-04) and a legible ☕ BreakGlyph
+
+**Gap closure Wave 2** *(blocked on Gap closure Wave 1)*
+
+- [ ] 57-16-PLAN.md — Table box sized from the geometry (stool rows, top clearance) and a shorter phone oval for few players
+- [ ] 57-17-PLAN.md — Simple-screen polish: revealed ☕, full spectator names, quiet Online pill, Simple auto-advance wording
+
+**Gap closure Wave 3** *(blocked on Gap closure Wave 2)*
+
+- [ ] 57-18-PLAN.md — Ungated e2e overlap checks for 8/16/32 voters at six sizes, deterministic bots (WR-07), SIMPLE-11 complete
+
+**Gap closure Wave 4** *(blocked on Gap closure Wave 3)*
+
+- [ ] 57-19-PLAN.md — Real-phone walkthrough: address-bar scroll recheck and a 14+ voter table
 
 ### Phase 58: Throwing
 
