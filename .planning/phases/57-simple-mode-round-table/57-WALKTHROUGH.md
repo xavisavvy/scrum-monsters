@@ -24,7 +24,7 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 | 3 | Reveal with motion on | Host taps "Reveal cards", reduced motion off | None yet | Pass: staggered flip, all face-up 1.0 s after the tap (captured headless; see notes) |
 | 4 | Discussion, ☕, re-vote, finalize | After reveal | None yet | Pass. Observation: empty lower half of the phone oval with 4 per side (the 1 px overflow was a misreading, see notes) |
 | 5 | Landscape 667x375 and desktop 1280 | Back to Lobby, start ticket 1 again, all vote, reveal, resize | Landscape phone unusable; desktop cards cover names. User: fix both now | Fixed in 7432be4a and 9389dbd4 (also a layout hook that never updated after a reload) |
-| 6 | User's own phone over the LAN | LAN dev URL | | |
+| 6 | The user's own phone over the LAN | http://192.168.0.161:5002/play (QR code), join 4FUQMM | Joined as "Phone test" on the Developers side, online; no issues reported. Before it: the screen-reader reveal line named the wrong nearest card. User: fix it now | No change for the phone; announcement fixed in 4d3e78a4 |
 
 ## Notes
 
