@@ -212,7 +212,7 @@ export function SimpleTable() {
           className="relative mx-auto"
           style={{
             aspectRatio: String(baseRatio / scale),
-            // svh, not dvh: dvh grows when a phone's address bar slides away on
+            // svh, the small viewport unit: the dynamic one grows when a phone's address bar slides away on
             // scroll, which resized the oval and moved every seat mid-scroll.
             maxHeight: portrait ? `calc(60svh * ${scale})` : undefined,
           }}
@@ -220,13 +220,15 @@ export function SimpleTable() {
           <div
             role="group"
             aria-label="Round table"
-            className="absolute left-0 top-0 w-full"
+            className="absolute left-0 top-0 w-full pointer-events-none"
             style={{ height: `${100 / scale}%` }}
           >
             <div
               aria-hidden="true"
-              className="absolute inset-0 pointer-events-none"
+              data-testid="table-oval"
+              className="absolute left-0 right-0 top-0 pointer-events-none"
               style={{
+                height: `${ovalPct}%`,
                 borderRadius: '50%',
                 background: '#16213e',
                 border: '4px solid #333366',

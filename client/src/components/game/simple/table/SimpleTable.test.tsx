@@ -308,6 +308,55 @@ describe('SimpleTable box sizing', () => {
   });
 });
 
+describe('SimpleTable phone oval shrink', () => {
+  const ovalHeight = () => parseFloat(screen.getByTestId('table-oval').style.height);
+
+  it('4 per team: oval is at most 75% and the group ignores pointer events', () => {
+    withPhone(() => {
+      seed([...team('developers', 4, 'd'), ...team('qa', 4, 'q')], {}, 'd0');
+      render(<SimpleTable />);
+      expect(ovalHeight()).toBeLessThanOrEqual(75);
+      expect(boxOf().group.className).toContain('pointer-events-none');
+    });
+  });
+
+  it('6 per team, a stool seat, or an empty table: full height oval', () => {
+    withPhone(() => {
+      seed([...team('developers', 6, 'd'), ...team('qa', 6, 'q')], {}, 'd0');
+      const { unmount } = render(<SimpleTable />);
+      expect(ovalHeight()).toBe(100);
+      unmount();
+      seed([...team('developers', 4, 'd'), pl('d6', 'developers', { seatIndex: 6 })], {}, 'd0');
+      const second = render(<SimpleTable />);
+      expect(ovalHeight()).toBe(100);
+      second.unmount();
+      seed([pl('d0', 'developers')], {}, 'd0');
+      render(<SimpleTable />);
+      expect(ovalHeight()).toBe(100);
+    });
+  });
+
+  it('wide: oval is always full height', () => {
+    seed(team('developers', 2, 'd'), {}, 'd0');
+    render(<SimpleTable />);
+    expect(ovalHeight()).toBe(100);
+  });
+
+  it('seats stay put when the oval grows from 4 to 5 per team', () => {
+    withPhone(() => {
+      const base = [...team('developers', 4, 'd'), ...team('qa', 4, 'q')];
+      seed(base, {}, 'd0');
+      const { rerender } = render(<SimpleTable />);
+      const before = base.map((p) => seatOf(p.id)?.getAttribute('style'));
+      const h = ovalHeight();
+      act(() => seed([...base, pl('d4', 'developers', { seatIndex: 4 })], {}, 'd0'));
+      rerender(<SimpleTable />);
+      expect(ovalHeight()).toBeGreaterThan(h);
+      expect(base.map((p) => seatOf(p.id)?.getAttribute('style'))).toEqual(before);
+    });
+  });
+});
+
 describe('statuses sanity', () => {
   it('caps the phone oval with svh, so a hiding address bar does not resize it', () => {
     const height = window.innerHeight;
