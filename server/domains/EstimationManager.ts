@@ -258,6 +258,7 @@ export class EstimationManager {
     lobby.revealReason = undefined;
 
     const timeoutMs = this.armVotingTimeout(lobby, state);
+    this.rearmGraceRechecks(lobby);
     gameLogger.info(
       { lobbyId, ticketIndex, ticketId: state.ticketId, roundId: state.roundId, timeoutMs },
       'Round begun',
@@ -980,9 +981,12 @@ export class EstimationManager {
       const lobby = this.deps.getLobby(lobbyId);
       if (!lobby || lobby.gamePhase !== 'battle') return;
       const anyVote = lobby.players.some(p => p.team !== 'spectators' && p.hasSubmittedScore);
-      if (!anyVote) return;
-      const rule = this.checkCompletion(lobby);
-      if (!rule) return;
+      const rule = anyVote ? this.checkCompletion(lobby) : null;
+      if (!rule) {
+        // WR-02: completion no longer holds, so a running countdown is dead.
+        if (current.revealCountdown || lobby.revealCountdown) this.cancelRevealCountdown(lobbyId, true);
+        return;
+      }
       gameLogger.info({ lobbyId, rule }, 'Completion recheck satisfied');
       this.onCompletion(lobby, 'recheck');
     }));
@@ -1009,8 +1013,33 @@ export class EstimationManager {
     this.scheduleGraceRecheck(payload.lobbyId);
   }
 
+  /** WR-02: a joining voter can break completion during the countdown. */
+  handlePlayerJoined(payload: { lobbyId: string; playerId: string }): void {
+    this.scheduleCompletionRecheck(payload.lobbyId);
+  }
+
+  /** WR-02: a reconnect can break completion (past-grace voter is present again). */
+  handlePlayerConnectionChanged(payload: { lobbyId: string; playerId: string; connected: boolean }): void {
+    if (!payload.connected) return;
+    this.disconnectedAt.delete(payload.playerId);
+    this.scheduleCompletionRecheck(payload.lobbyId);
+  }
+
+  /** WR-01 (T-57-48): at round start, re-arm one recheck per still-disconnected voter for the remaining grace. */
+  private rearmGraceRechecks(lobby: Lobby): void {
+    const grace = this.rules(lobby).reconnectGraceMs;
+    if (grace <= 0) return;
+    const now = this.now();
+    for (const p of lobby.players) {
+      if (p.team === 'spectators' || !this.deps.isPlayerDisconnected(p.id)) continue;
+      const since = this.disconnectedAt.get(p.id) ?? now;
+      const remaining = since + grace - now;
+      if (remaining > 0) this.scheduleGraceRecheck(lobby.id, remaining + 1);
+    }
+  }
+
   /** D-24: one-shot recheck once the reconnect grace has elapsed (T-57-18: one per disconnect, cleared at round boundaries). */
-  private scheduleGraceRecheck(lobbyId: string): void {
+  private scheduleGraceRecheck(lobbyId: string, delayMs?: number): void {
     const lobby = this.deps.getLobby(lobbyId);
     const state = this.rounds.get(lobbyId);
     if (!lobby || !state || lobby.gamePhase !== 'battle') return;
@@ -1027,7 +1056,7 @@ export class EstimationManager {
         if (l.gamePhase !== 'battle' || l.currentTicket?.id !== ticketId) return;
         this.scheduleCompletionRecheck(lobbyId);
       });
-    }, grace + 1);
+    }, delayMs ?? grace + 1);
     set.add(handle);
   }
 

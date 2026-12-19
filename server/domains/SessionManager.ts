@@ -993,6 +993,13 @@ export class SessionManager {
     const lobby = this.getPlayerLobby(playerId);
     if (!lobby) throw new PlayerNotFoundError(playerId);
     if (!canPerform(lobby, playerId, 'lobby_settings')) throw new PlayerNotHostError(playerId);
+    // WR-03 / T-57-47: auto-reveal is a round-level rule, so it only changes in the lobby.
+    if (
+      lobby.gamePhase !== 'lobby' &&
+      (estimationSettings.autoReveal ?? false) !== (lobby.estimationSettings?.autoReveal ?? false)
+    ) {
+      throw new SessionError('ESTIMATION_SETTINGS_LOCKED', 'Auto-reveal can only be changed in the lobby.');
+    }
     lobby.estimationSettings = estimationSettings;
     return lobby;
   }
