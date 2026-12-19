@@ -1334,3 +1334,96 @@ describe('Phase 56-05: gameMode merge and local Ready sync', () => {
     expect(() => handlers.get('session:player_ready_changed')!({ playerId: 'me', isReady: false, seq: 1, timestamp: 0 })).not.toThrow();
   });
 });
+
+describe('Phase 57-06: seats, Simple vote clear, reveal countdown and reason', () => {
+  beforeEach(() => {
+    useEventSync.getState().reset();
+    useGameState.setState({ currentLobby: null, currentBoss: null, currentPlayer: null });
+  });
+
+  function seedSimple(gamePhase: string, gameMode: 'simple' | 'battle' = 'simple'): Lobby {
+    const p1 = { id: 'p1', name: 'P1', team: 'developers', isHost: false, avatar: 'warrior', avatarClass: 'warrior', hasSubmittedScore: true, currentScore: 5, level: 1 };
+    return {
+      id: 'lobby-1', hostId: 'host', gameMode,
+      players: [p1],
+      teams: { developers: [p1], qa: [], spectators: [] },
+      gamePhase, tickets: [], completedTickets: [],
+    } as unknown as Lobby;
+  }
+
+  it('session:player_joined copies seatIndex into players and teams', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: seedSimple('lobby') });
+    handlers.get('session:player_joined')!({ playerId: 'p2', playerName: 'P2', team: 'qa', seatIndex: 1, seq: 1, timestamp: 0 });
+    const lobby = useGameState.getState().currentLobby!;
+    expect(lobby.players.find(p => p.id === 'p2')!.seatIndex).toBe(1);
+    expect(lobby.teams.qa.find(p => p.id === 'p2')!.seatIndex).toBe(1);
+  });
+
+  it('session:team_changed applies seatIndex and moves the player between teams', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: seedSimple('lobby') });
+    handlers.get('session:team_changed')!({ playerId: 'p1', oldTeam: 'developers', newTeam: 'qa', seatIndex: 0, seq: 1, timestamp: 0 });
+    const lobby = useGameState.getState().currentLobby!;
+    expect(lobby.players[0].team).toBe('qa');
+    expect(lobby.players[0].seatIndex).toBe(0);
+    expect(lobby.teams.qa[0].seatIndex).toBe(0);
+    expect(lobby.teams.developers).toHaveLength(0);
+  });
+
+  it('Simple battle: any team change clears the vote everywhere', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    const lobby = seedSimple('battle');
+    useGameState.setState({ currentLobby: lobby, currentPlayer: lobby.players[0] });
+    handlers.get('session:team_changed')!({ playerId: 'p1', oldTeam: 'developers', newTeam: 'qa', seq: 1, timestamp: 0 });
+    const next = useGameState.getState().currentLobby!;
+    expect(next.players[0].hasSubmittedScore).toBe(false);
+    expect(next.players[0].currentScore).toBeUndefined();
+    expect(next.teams.qa[0].hasSubmittedScore).toBe(false);
+    expect(useGameState.getState().currentPlayer!.hasSubmittedScore).toBe(false);
+  });
+
+  it('Battle lobby: developers to qa keeps the vote; to spectators clears it', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: seedSimple('battle', 'battle') });
+    handlers.get('session:team_changed')!({ playerId: 'p1', oldTeam: 'developers', newTeam: 'qa', seq: 1, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.players[0].hasSubmittedScore).toBe(true);
+    handlers.get('session:team_changed')!({ playerId: 'p1', oldTeam: 'qa', newTeam: 'spectators', seq: 2, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.players[0].hasSubmittedScore).toBe(false);
+  });
+
+  it('Simple discussion: team change keeps the vote', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: seedSimple('discussion') });
+    handlers.get('session:team_changed')!({ playerId: 'p1', oldTeam: 'developers', newTeam: 'qa', seq: 1, timestamp: 0 });
+    const p = useGameState.getState().currentLobby!.players[0];
+    expect(p.hasSubmittedScore).toBe(true);
+    expect(p.currentScore).toBe(5);
+  });
+
+  it('estimation:reveal_countdown sets and clears lobby.revealCountdown', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: seedSimple('battle') });
+    const now = Date.now();
+    handlers.get('estimation:reveal_countdown')!({ remainingMs: 3000, seq: 1, timestamp: 0 });
+    const cd = useGameState.getState().currentLobby!.revealCountdown!;
+    expect(cd.durationMs).toBe(3000);
+    expect(Math.abs(cd.startedAt - now)).toBeLessThan(1000);
+    handlers.get('estimation:reveal_countdown')!({ remainingMs: null, seq: 2, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.revealCountdown).toBeUndefined();
+  });
+
+  it('estimation:votes_revealed stores the reveal reason', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({ currentLobby: seedSimple('battle') });
+    handlers.get('estimation:votes_revealed')!({ votes: { p1: 5 }, team: 'developers', reason: 'timeout', seq: 1, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.revealReason).toBe('timeout');
+  });
+});
