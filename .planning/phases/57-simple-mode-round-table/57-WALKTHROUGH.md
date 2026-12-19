@@ -44,5 +44,11 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 - Stop 2 checks that passed: status "Everyone has voted. Reveal when you're ready."; all 8 seats face-down
   (`data-state=hidden`) with no auto-reveal; "Reveal cards" pulses (framer-motion scale 1 to 1.05, ~1 s) with
   a green ring; the screen-reader count speaks at quarter steps and at "8 of 8 voted" (by design).
+- **Open (regression from 81d65f93):** with the phone cards moved toward the centre line, the two card
+  columns leave a 58 px gap at 375 px (cards at x 127-159 and 217-249), and the centre text ("8 of 8 voted",
+  "☕ 1 wants a break", 128 px wide) now sits on top of the third and fourth rows of cards. The phone oval is
+  too narrow for avatar + name row (116 px with the host actions button) + card + centre text.
+- The 15-minute round timer expired during the Stop 2 fixes and revealed the round ("Time's up. Cards
+  revealed."); Stop 3 needs a new round.
 - The spectator bench nameplate truncates "Watcher" to "Watc…".
 - The ☕ hand card renders as a small faint cup glyph in the pixel font.
