@@ -319,7 +319,7 @@ describe('LobbySettingsDialog — Simple auto-reveal setting (SIMPLE-10)', () =>
 
   it('keeps autoReveal when the scale changes', () => {
     const update = renderSettings('simple', 'lobby', { scaleType: 'fibonacci', autoReveal: true, autoAdvance: true });
-    fireEvent.change(document.querySelector('select[name="estimationScaleType"]') as HTMLSelectElement, { target: { value: 'doubling' } });
+    fireEvent.change(document.querySelector('select[name="estimationScaleType"]') as Element, { target: { value: 'doubling' } });
     expect(update).toHaveBeenCalledWith(
       expect.objectContaining({ scaleType: 'doubling', autoReveal: true, autoAdvance: true }),
     );

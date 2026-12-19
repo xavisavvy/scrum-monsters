@@ -51,7 +51,7 @@ describe('TeamHalfResult', () => {
     expect(screen.getByText('No estimate')).toBeTruthy();
     const btn = screen.getByRole('button', { name: 'Finalize' }) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('');
+    expect(screen.getByRole('combobox')).toHaveProperty('value', '');
   });
 
   it('absent team renders nothing', () => {
