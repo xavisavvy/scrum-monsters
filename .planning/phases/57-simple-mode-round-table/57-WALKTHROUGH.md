@@ -12,6 +12,8 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 - The browser pane's app setting **Animations** was "Reduced" (left from an earlier session); switched to
   **Full** for Stop 3. Restore it to Reduced in ⚙️ Settings after the walkthrough.
 - Ticket 1 was finalized (Dev 8, QA 5) to reach a fresh round on ticket 2 for Stop 3.
+- For Stop 5: "Back to Lobby" after the session ended, the estimation timer turned off in Lobby Settings,
+  and ticket 1 started again (all voted, revealed).
 
 ## Stops
 
@@ -21,7 +23,7 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 | 2 | Everyone voted, manual reveal | All 8 vote | Face-down cards covered the nameplates (regression from the Stop 1 fix) | Fixed: phone cards sit straight beside the seat, clear of the name row |
 | 3 | Reveal with motion on | Host taps "Reveal cards", reduced motion off | None yet | Pass: staggered flip, all face-up 1.0 s after the tap (captured headless; see notes) |
 | 4 | Discussion, ☕, re-vote, finalize | After reveal | None yet | Pass. Observations: empty lower half of the phone oval with 4 per side; 1 px sideways overflow at 375 px (see notes) |
-| 5 | Landscape 667x375 and desktop 1280 | Resize | | |
+| 5 | Landscape 667x375 and desktop 1280 | Back to Lobby, start ticket 1 again, all vote, reveal, resize | None yet | Fail at both sizes: landscape phone unusable (known gap, worse than logged); desktop cards cover four names (pre-existing since 57-10) |
 | 6 | User's own phone over the LAN | LAN dev URL | | |
 
 ## Notes
@@ -93,3 +95,15 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
   not seen in the voting state checks. Belongs with the geometry gap.
 - The host bar is `sticky bottom-0` inside a container, but the window scrolls, so on phones it sits at the
   end of the page (228 px tall in discussion) rather than staying on screen.
+- Stop 5, 667x375 (landscape phone), revealed: the container is under 640 px, so the portrait layout is
+  used, but 60dvh caps the oval at 225 x 135 px. The two card columns (54 px out from each side) land on top
+  of each other, hiding most of the Developers cards, and every avatar sits on the nameplate of the seat
+  below. 42 collisions. Worse than the Stop 1 note, because the redo's 54 px card offset now crosses the
+  centre line in a 135 px oval. Needs the layout picked by available height or aspect ratio (wide layout
+  on short, wide screens), not width alone.
+- Stop 5, 1280x800, revealed: the wide oval is 928 x 464 and the centre line "☕ 1 wants a break" sits inside
+  it. The cards of the top seats (Host, Ada, Cleo, Eli) cover their own nameplates, the "DEVELOPERS" label
+  runs into the host's nameplate, and the page is 1 px too wide (1281 at 1280). Not caused by the walkthrough
+  fixes: before 5b5a7643 the wide card already sat 36 px from a 60 px avatar's centre along the seat angle,
+  which reaches the name row for top seats. The e2e overlap check is gated to phone portrait, so it never
+  looked at the wide layout.
