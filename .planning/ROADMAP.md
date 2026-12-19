@@ -408,8 +408,8 @@ Plans:
 
 **Gap closure Wave 2** *(blocked on Gap closure Wave 1)*
 
-- [ ] 57-16-PLAN.md — Table box sized from the geometry (stool rows, top clearance) and a shorter phone oval for few players
-- [ ] 57-17-PLAN.md — Simple-screen polish: revealed ☕, full spectator names, quiet Online pill, Simple auto-advance wording
+- [x] 57-16-PLAN.md — Table box sized from the geometry (stool rows, top clearance) and a shorter phone oval for few players
+- [x] 57-17-PLAN.md — Simple-screen polish: revealed ☕, full spectator names, quiet Online pill, Simple auto-advance wording
 
 **Gap closure Wave 3** *(blocked on Gap closure Wave 2)*
 
@@ -569,7 +569,7 @@ Plans:
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
-| 57. Simple Mode Round Table | 15/19 | In Progress|  |
+| 57. Simple Mode Round Table | 17/19 | In Progress|  |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
