@@ -16,6 +16,8 @@ import {
   getFlipDelayMs,
   getFlipRanks,
   getSeatPosition,
+  getTableExtentPct,
+  TABLE_TOP_CLEARANCE_PX,
   type SeatPosition,
   type SeatTeam,
 } from './tableGeometry';
@@ -147,12 +149,17 @@ export function SimpleTable() {
   const votedCount = voters.filter((p) => p.hasSubmittedScore).length;
   const empty = seated.length === 0 && spectators.length === 0;
 
-  // Rows below the table (stool rows) extend the box; keep room for them.
-  const maxY = seated.reduce((m, s) => Math.max(m, s.position.y), 100);
-  const extraPct = Math.max(0, maxY - 100 + 14);
+  // The box grows (or, on a phone with few players, the oval shrinks) from the
+  // tested geometry; the coordinate box keeps its size so no seat moves (D-02).
   const portrait = layout === 'portrait';
   const baseRatio = portrait ? 3 / 5 : compact ? 1.6 : 2;
-  const scale = 1 + extraPct / 100;
+  const { ovalPct, bottomPct } = getTableExtentPct(
+    seated.map((s) => ({ seatIndex: s.player.seatIndex as number, y: s.position.y })),
+    layout,
+    compact,
+  );
+  const scale = bottomPct / 100;
+  const topClearancePx = TABLE_TOP_CLEARANCE_PX[layout];
 
   const centre = (
     <>
@@ -178,11 +185,12 @@ export function SimpleTable() {
     <div className="space-y-3" data-testid="simple-table">
       <div ref={containerRef} className={portrait ? 'px-10' : 'px-6'}>
         {
-          // The team labels sit above the oval where no seat or card can cover them.
-          // Wide top seats rise about 25px above the rim, hence the larger gap.
+          // The team labels sit above the oval where no seat or card can cover
+          // them. The gap is the clearance the geometry test checks seats against.
           <div
             aria-hidden="true"
-            className={`flex font-bold uppercase text-gray-300 ${portrait ? 'mb-1 text-[10px]' : 'mb-8 text-xs'}`}
+            className={`flex font-bold uppercase text-gray-300 ${portrait ? 'text-[10px]' : 'text-xs'}`}
+            style={portrait ? { marginBottom: 4 } : { marginBottom: topClearancePx }}
             data-testid="table-team-labels"
           >
             <span className="w-1/2 text-center">Developers</span>
@@ -192,7 +200,11 @@ export function SimpleTable() {
         {portrait && (
           // The phone oval is too narrow for a centre line between the two
           // card columns, so the count and break line sit above it.
-          <div className="mb-2 text-center text-sm text-gray-200" data-testid="table-centre">
+          <div
+            className="text-center text-sm text-gray-200"
+            style={{ marginBottom: topClearancePx }}
+            data-testid="table-centre"
+          >
             {centre}
           </div>
         )}
