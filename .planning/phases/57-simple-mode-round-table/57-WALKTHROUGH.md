@@ -146,3 +146,16 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
   A unit test pins the unit (it fails on dvh). The pane confirms the cap applies at 375x812; a headless
   browser has no address bar, so the scroll itself needs a recheck on a real phone. The page's
   `min-h-dvh` only changes empty space below the content and was left alone.
+
+## Gap closure walkthrough (57-13..57-18)
+
+- Date: 2026-12-19. Reviewed: plans 57-13 to 57-18 (seat geometry, table sizing, reveal and hand fixes, Simple-screen
+  polish, ungated e2e). Plan 57-19 checkpoint.
+- Server: in-memory dev server on port 5002 (`dev-inmemory`), restarted at HEAD 46ee7710 so the server code is current.
+- Lobby: "Gap Closure Walkthrough", code FCQHF5. Host in the browser pane (Developers); bots from a scratchpad controller
+  (socket.io-client, not in the repo): 7 voters plus "Watcher" on the bench, topped up with long-named bots for Stops 3-4.
+  The player cap is 32, so the 32-voter stop drops the spectator.
+- Phone: http://192.168.0.161:5002/play (same QR code as Stop 6 above), join with FCQHF5.
+
+| # | Screen | How to reach | Feedback | Outcome |
+|---|--------|--------------|----------|---------|
