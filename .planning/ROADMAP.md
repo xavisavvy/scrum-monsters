@@ -413,7 +413,7 @@ Plans:
 
 **Gap closure Wave 3** *(blocked on Gap closure Wave 2)*
 
-- [ ] 57-18-PLAN.md — Ungated e2e overlap checks for 8/16/32 voters at six sizes, deterministic bots (WR-07), SIMPLE-11 complete
+- [x] 57-18-PLAN.md — Ungated e2e overlap checks for 8/16/32 voters at six sizes, deterministic bots (WR-07), SIMPLE-11 complete
 
 **Gap closure Wave 4** *(blocked on Gap closure Wave 3)*
 
@@ -569,7 +569,7 @@ Plans:
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
-| 57. Simple Mode Round Table | 17/19 | In Progress|  |
+| 57. Simple Mode Round Table | 18/19 | In Progress|  |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
