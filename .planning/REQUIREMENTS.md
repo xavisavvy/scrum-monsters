@@ -36,11 +36,11 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 - [x] **SIMPLE-03**: Players sit around a round table in the tavern at server-assigned seats that survive reconnects and don't shift when others join or leave
 - [x] **SIMPLE-04**: A player's card appears face-down at their seat once they vote, and no client receives vote values before the reveal (reconnect snapshots included)
 - [x] **SIMPLE-05**: On reveal the cards flip and the table shows the vote spread and the consensus or nearest card
-- [ ] **SIMPLE-06**: Players can change their vote before the reveal, play '?' and break cards, re-vote and move to the next ticket
+- [x] **SIMPLE-06**: Players can change their vote before the reveal, play '?' and break cards, re-vote and move to the next ticket
 - [ ] **SIMPLE-07**: Spectators have a place at the table with no combat role
 - [x] **SIMPLE-08**: Voting, consensus and participation XP, class mastery XP and lifetime stats count in Simple mode; combat-only XP does not
 - [ ] **SIMPLE-09**: The host can turn on the optional voting timer in a Simple lobby
-- [ ] **SIMPLE-10**: The host can turn on auto-reveal once everyone has voted (off by default)
+- [x] **SIMPLE-10**: The host can turn on auto-reveal once everyone has voted (off by default)
 - [x] **SIMPLE-11**: The table works on phones in portrait and landscape with 8+ players and 44px tap targets, and respects reduced motion
 
 ### Throwing
@@ -149,10 +149,10 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | SIMPLE-03 | Phase 57 | Complete |
 | SIMPLE-04 | Phase 57 | Complete |
 | SIMPLE-05 | Phase 57 | Complete |
-| SIMPLE-06 | Phase 57 | Pending |
+| SIMPLE-06 | Phase 57 | Complete |
 | SIMPLE-07 | Phase 57 | Pending |
 | SIMPLE-09 | Phase 57 | Pending |
-| SIMPLE-10 | Phase 57 | Pending |
+| SIMPLE-10 | Phase 57 | Complete |
 | SIMPLE-11 | Phase 57 | Complete |
 | THROW-01 | Phase 58 | Pending |
 | THROW-02 | Phase 58 | Pending |

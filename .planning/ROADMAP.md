@@ -377,7 +377,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 57-03-PLAN.md — Shared contracts: Player.seatIndex, 'break' vote type, autoReveal setting, reveal countdown event, reveal reason; widen all vote types
+- [x] 57-03-PLAN.md — Shared contracts: Player.seatIndex, 'break' vote type, autoReveal setting, reveal countdown event, reveal reason; widen all vote types
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -550,7 +550,7 @@ Plans:
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
-| 57. Simple Mode Round Table | 2/12 | In Progress|  |
+| 57. Simple Mode Round Table | 3/12 | In Progress|  |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
