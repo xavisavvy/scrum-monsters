@@ -528,7 +528,11 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
       }
 
       // Start the battle (synchronous - relies on socket.io event ordering)
-      deps.io.to(updatedLobby.id).emit('battle_started', { lobby: updatedLobby, boss: updatedLobby.boss });
+      // Redacted although beginRound has just reset every vote (T-57-05):
+      // secrecy must not hang on that ordering.
+      deps.io
+        .to(updatedLobby.id)
+        .emit('battle_started', { lobby: redactLobbyForWire(updatedLobby), boss: updatedLobby.boss });
     }
   } else {
     gameLogger.warn('startBattle returned null/undefined');

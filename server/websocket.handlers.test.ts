@@ -617,7 +617,16 @@ describe('estimation round handlers (53-01)', () => {
       handleStartBattle(m.socket as never, s.deps);
       expect(s.gs.startBattle).toHaveBeenCalledWith('host', lobby.tickets);
       expect(s.em.beginRound).toHaveBeenCalledWith('L1', 0);
-      expect(s.roomEmit).toHaveBeenCalledWith('battle_started', { lobby, boss });
+      expect(s.roomEmit).toHaveBeenCalledWith('battle_started', {
+        lobby: expect.objectContaining({ id: 'L1', gamePhase: 'battle' }),
+        boss,
+      });
+      // T-57-05: redacted even if a vote survived (beginRound is mocked here).
+      const sent = s.roomEmit.mock.calls.find((c: unknown[]) => c[0] === 'battle_started')![1] as {
+        lobby: Lobby;
+      };
+      expect(sent.lobby.players.map((p) => p.currentScore)).toEqual([undefined, undefined]);
+      expect(sent.lobby.players.map((p) => p.hasSubmittedScore)).toEqual([true, true]);
       expect(order(s.gs.startBattle)).toBeLessThan(order(s.em.beginRound));
       expect(order(s.em.beginRound)).toBeLessThan(order(s.roomEmit));
     });
