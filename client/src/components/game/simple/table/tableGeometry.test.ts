@@ -4,6 +4,11 @@ import {
   getSeatPosition,
   getFlipRanks,
   getFlipDelayMs,
+  getSeatRects,
+  getSeatSize,
+  getTableExtentPct,
+  SEAT_METRICS,
+  PORTRAIT_OVAL_MIN_PCT,
   TABLE_SEATS_PER_TEAM,
   type SeatTeam,
   type TableLayout,
@@ -145,5 +150,69 @@ describe('getFlipDelayMs', () => {
     expect(getFlipDelayMs(3, 8)).toBe(300 + 3 * 40);
     expect(getFlipDelayMs(31, 32)).toBeCloseTo(300 + 31 * 18.75);
     expect(getFlipDelayMs(31, 32)).toBeLessThan(900);
+  });
+});
+
+describe('seat box model', () => {
+  const box = { w: 928, h: 464 };
+  it('sizes the rects from SEAT_METRICS with the card toward the centre line', () => {
+    const pos = { x: 20, y: 50, angle: 0, ring: 0 };
+    const r = getSeatRects(pos, 'wide', box, { canManage: false });
+    const m = SEAT_METRICS.wide;
+    expect(r.avatar.right - r.avatar.left).toBe(m.avatarPx);
+    expect(r.card.right - r.card.left).toBe(m.cardW);
+    expect(r.card.bottom - r.card.top).toBe(m.cardH);
+    const cx = 0.2 * box.w;
+    expect((r.card.left + r.card.right) / 2).toBeCloseTo(cx + m.cardDx);
+    expect(r.actions).toBeUndefined();
+    expect(r.row.right - r.row.left).toBe(m.nameMaxPx);
+  });
+  it('mirrors a QA seat about the centre line', () => {
+    const dev = getSeatRects({ x: 20, y: 40, angle: 10, ring: 0 }, 'wide', box, { canManage: true });
+    const qa = getSeatRects({ x: 80, y: 40, angle: 170, ring: 0 }, 'wide', box, { canManage: true });
+    expect(qa.card.left).toBeCloseTo(box.w - dev.card.right);
+    expect(qa.avatar.left).toBeCloseTo(box.w - dev.avatar.right);
+    expect(qa.actions!.left).toBeCloseTo(box.w - dev.actions!.right);
+    expect(qa.row.left).toBeCloseTo(box.w - dev.row.right);
+  });
+  it('widens the wide row by the actions button only for the host', () => {
+    const pos = { x: 20, y: 40, angle: 10, ring: 0 };
+    const host = getSeatRects(pos, 'wide', box, { canManage: true });
+    expect(host.row.right - host.row.left).toBe(72 + 44);
+    expect(host.actions!.bottom - host.actions!.top).toBe(44);
+  });
+  it('puts the portrait actions button on the outer side of the avatar', () => {
+    const r = getSeatRects({ x: 4, y: 30, angle: 20, ring: 0 }, 'portrait', { w: 240, h: 400 }, { canManage: true });
+    expect(r.actions!.right).toBeCloseTo(r.avatar.left);
+  });
+  it('maps layout and compact to a seat size', () => {
+    expect(getSeatSize('portrait', true)).toBe('portrait');
+    expect(getSeatSize('wide', true)).toBe('compact');
+    expect(getSeatSize('wide', false)).toBe('wide');
+  });
+  describe('getTableExtentPct', () => {
+    it('is 100 for wide and for an empty table', () => {
+      expect(getTableExtentPct([], 'portrait', false)).toEqual({ ovalPct: 100, bottomPct: 100 });
+      const e = getTableExtentPct([{ seatIndex: 0, y: 3 }], 'wide', false);
+      expect(e.ovalPct).toBe(100);
+      expect(e.bottomPct).toBe(100);
+    });
+    it('extends below the oval for stool rows', () => {
+      const e = getTableExtentPct([{ seatIndex: 10, y: 140 }], 'wide', true);
+      expect(e.ovalPct).toBe(100);
+      expect(e.bottomPct).toBeGreaterThan(140);
+    });
+    it('shrinks the portrait oval when only the top rim rows are used', () => {
+      const few = getTableExtentPct([{ seatIndex: 1, y: 29 }], 'portrait', false);
+      expect(few.ovalPct).toBeLessThan(100);
+      expect(few.ovalPct).toBeGreaterThanOrEqual(PORTRAIT_OVAL_MIN_PCT);
+      expect(getTableExtentPct([{ seatIndex: 0, y: 15 }], 'portrait', false).ovalPct).toBe(PORTRAIT_OVAL_MIN_PCT);
+      expect(getTableExtentPct([{ seatIndex: 5, y: 85 }], 'portrait', false).ovalPct).toBe(100);
+      expect(getTableExtentPct([{ seatIndex: 6, y: 99 }], 'portrait', false).ovalPct).toBe(100);
+    });
+    it('does not depend on list order', () => {
+      const a = [{ seatIndex: 0, y: 15 }, { seatIndex: 3, y: 57 }];
+      expect(getTableExtentPct([...a].reverse(), 'portrait', false)).toEqual(getTableExtentPct(a, 'portrait', false));
+    });
   });
 });

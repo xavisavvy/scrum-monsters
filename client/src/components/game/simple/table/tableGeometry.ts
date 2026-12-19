@@ -163,3 +163,141 @@ export function getFlipRanks(seats: ReadonlyArray<{ id: string; x: number; y: nu
 export function getFlipDelayMs(rank: number, count: number): number {
   return FLIP_BEAT_MS + rank * Math.min(40, 600 / Math.max(1, count));
 }
+
+// ---------------------------------------------------------------------------
+// Seat drawn-box model (57-13). Mirrors what TableSeat renders so layout tests
+// can measure real boxes (avatar, name row, card, host actions button) rather
+// than seat centres.
+// ---------------------------------------------------------------------------
+
+export type SeatSize = 'portrait' | 'compact' | 'wide';
+
+export function getSeatSize(layout: TableLayout, compact: boolean): SeatSize {
+  if (layout === 'portrait') return 'portrait';
+  return compact ? 'compact' : 'wide';
+}
+
+export interface SeatMetrics {
+  avatarPx: number;
+  nameRowPx: number;
+  /** Widest nameplate (long names truncate here). */
+  nameMaxPx: number;
+  /** Narrower nameplate on phones under 361px (portrait only). */
+  nameMaxNarrowPx: number;
+  cardW: number;
+  cardH: number;
+  /** Card offset from the avatar centre toward the centre line. */
+  cardDx: number;
+  /** Card vertical offset from the avatar centre (negative = lifted). */
+  cardDy: number;
+  actionsPx: number;
+  actionsAt: 'avatar-side' | 'row-end';
+}
+
+export const SEAT_METRICS: Record<SeatSize, SeatMetrics> = {
+  portrait: {
+    avatarPx: 28, nameRowPx: 18, nameMaxPx: 72, nameMaxNarrowPx: 64,
+    cardW: 32, cardH: 44, cardDx: 54, cardDy: 0, actionsPx: 44, actionsAt: 'avatar-side',
+  },
+  compact: {
+    avatarPx: 40, nameRowPx: 18, nameMaxPx: 72, nameMaxNarrowPx: 72,
+    cardW: 32, cardH: 44, cardDx: 42, cardDy: -4, actionsPx: 44, actionsAt: 'row-end',
+  },
+  wide: {
+    avatarPx: 48, nameRowPx: 18, nameMaxPx: 72, nameMaxNarrowPx: 72,
+    cardW: 40, cardH: 56, cardDx: 50, cardDy: -6, actionsPx: 44, actionsAt: 'row-end',
+  },
+};
+
+/**
+ * Gap SimpleTable keeps between the element above the oval (wide team labels,
+ * portrait centre text) and the oval itself. Nothing may rise above it.
+ */
+export const TABLE_TOP_CLEARANCE_PX: Record<TableLayout, number> = { wide: 32, portrait: 8 };
+/** Wide layouts only: the centre line inside the oval. */
+export const CENTRE_TEXT_BOX_PX = { w: 176, h: 24 };
+
+/** Lowest drawn part below a seat centre, percent of the smallest box height. */
+export const ROW_TAIL_PCT: Record<SeatSize, number> = { portrait: 8, compact: 14, wide: 11 };
+/** Smallest visible portrait oval, percent of the full coordinate box. */
+export const PORTRAIT_OVAL_MIN_PCT = 50;
+
+export interface Rect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+export interface SeatRects {
+  avatar: Rect;
+  row: Rect;
+  card: Rect;
+  actions?: Rect;
+}
+
+function rect(left: number, top: number, w: number, h: number): Rect {
+  return { left, top, right: left + w, bottom: top + h };
+}
+
+/** Drawn boxes of one seat, in px from the table box's top-left. */
+export function getSeatRects(
+  position: SeatPosition,
+  size: SeatSize,
+  box: { w: number; h: number },
+  opts: { canManage: boolean; nameMaxPx?: number },
+): SeatRects {
+  const m = SEAT_METRICS[size];
+  const cx = (position.x / 100) * box.w;
+  const cy = (position.y / 100) * box.h;
+  const side = Math.cos((position.angle * Math.PI) / 180) >= 0 ? 1 : -1;
+  const seatH = Math.max(44, m.avatarPx + m.nameRowPx);
+  const seatTop = cy - seatH / 2;
+  const avatar = rect(cx - m.avatarPx / 2, seatTop, m.avatarPx, m.avatarPx);
+  const avatarCy = seatTop + m.avatarPx / 2;
+  const rowEnd = m.actionsAt === 'row-end' && opts.canManage;
+  const rowW = (opts.nameMaxPx ?? m.nameMaxPx) + (rowEnd ? m.actionsPx : 0);
+  const row = rect(cx - rowW / 2, seatTop + m.avatarPx, rowW, m.nameRowPx);
+  const card = rect(
+    cx + side * m.cardDx - m.cardW / 2,
+    avatarCy + m.cardDy - m.cardH / 2,
+    m.cardW,
+    m.cardH,
+  );
+  let actions: Rect | undefined;
+  if (opts.canManage) {
+    if (m.actionsAt === 'avatar-side') {
+      const left = side === 1 ? avatar.left - m.actionsPx : avatar.right;
+      actions = rect(left, avatarCy - m.actionsPx / 2, m.actionsPx, m.actionsPx);
+    } else {
+      const left = side === 1 ? row.left : row.right - m.actionsPx;
+      actions = rect(left, row.top + m.nameRowPx / 2 - m.actionsPx / 2, m.actionsPx, m.actionsPx);
+    }
+  }
+  return { avatar, row, card, actions };
+}
+
+/**
+ * Vertical extent of the table, from which seats are occupied (never from list
+ * order, so nobody moves: D-02). Percent of the full coordinate box:
+ * ovalPct is how much of it the visible oval fills; bottomPct is where the
+ * lowest drawn seat part ends (at least ovalPct).
+ */
+export function getTableExtentPct(
+  seats: ReadonlyArray<{ seatIndex: number; y: number }>,
+  layout: TableLayout,
+  compact: boolean,
+): { ovalPct: number; bottomPct: number } {
+  if (seats.length === 0) return { ovalPct: 100, bottomPct: 100 };
+  const size = getSeatSize(layout, compact);
+  let maxIndex = 0;
+  let maxY = 0;
+  for (const s of seats) {
+    maxIndex = Math.max(maxIndex, sanitizeIndex(s.seatIndex));
+    maxY = Math.max(maxY, s.y);
+  }
+  let ovalPct = 100;
+  if (layout === 'portrait' && maxIndex < TABLE_SEATS_PER_TEAM) {
+    ovalPct = Math.min(100, Math.max(PORTRAIT_OVAL_MIN_PCT, 15 + 14 * maxIndex + 15));
+  }
+  return { ovalPct, bottomPct: Math.max(ovalPct, maxY + ROW_TAIL_PCT[size]) };
+}
