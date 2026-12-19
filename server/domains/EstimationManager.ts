@@ -104,6 +104,8 @@ interface RoundState {
   consensusCountdown?: ReturnType<typeof setInterval>;
   /** D-23: Simple auto-reveal countdown handle. Guarded by roundId + ticketId. */
   revealCountdown?: ReturnType<typeof setTimeout>;
+  /** D-24: one-shot grace rechecks, one per disconnect. Guarded by roundId + ticketId. */
+  graceRechecks?: Set<ReturnType<typeof setTimeout>>;
   /** D-16: ids of non-spectator players present at reveal (membership only, not votes, D-02). */
   revealRoster?: Set<string>;
   /** D-17: the consensus team attack started at reveal has not landed yet; the discussion auto-advance countdown waits for it. */
@@ -207,6 +209,8 @@ export function computeDiscussionAgreement(lobby: Lobby, roster?: ReadonlySet<st
 export class EstimationManager {
   private readonly deps: EstimationManagerDeps;
   private readonly rounds = new Map<string, RoundState>();
+  /** D-24: when each player's disconnect was seen (playerId -> epoch ms). */
+  private readonly disconnectedAt = new Map<string, number>();
 
   constructor(deps: EstimationManagerDeps) {
     this.deps = deps;
@@ -233,6 +237,7 @@ export class EstimationManager {
     state.votingTimeout = undefined;
     this.clearCountdownHandle(state);
     this.cancelRevealCountdown(lobbyId, false);
+    this.clearGraceRechecks(lobbyId);
     state.awaitingTeamAttack = false;
     this.clearTeamAttackSafety(state);
     state.revealRoster = undefined;
@@ -624,6 +629,12 @@ export class EstimationManager {
       gameLogger.info({ lobbyId, roundId }, 'Voting timeout re-armed: no votes yet');
       return;
     }
+    // D-27: with the timer off, a Simple round never reveals on its own.
+    if (!lobby.timerSettings?.enabled && !this.rules(lobby).timeoutRevealsWhenTimerOff) {
+      this.armVotingTimeout(lobby, state);
+      gameLogger.info({ lobbyId, roundId }, 'Voting timeout re-armed: timer off (Simple, D-27)');
+      return;
+    }
     this.revealRound(lobbyId, 'timeout');
   }
 
@@ -647,6 +658,7 @@ export class EstimationManager {
     }
     if (payload.newPhase === 'battle') return;
     this.cancelRevealCountdown(payload.lobbyId, false);
+    this.clearGraceRechecks(payload.lobbyId);
     this.clearVotingTimeout(payload.lobbyId);
     const lobby = this.deps.getLobby(payload.lobbyId);
     if (lobby) lobby.currentTimer = undefined;
@@ -666,6 +678,7 @@ export class EstimationManager {
   cleanupLobby(lobbyId: string): void {
     this.clearVotingTimeout(lobbyId);
     this.cancelRevealCountdown(lobbyId, false);
+    this.clearGraceRechecks(lobbyId);
     this.clearCountdown(lobbyId);
     const roundState = this.rounds.get(lobbyId);
     if (roundState) this.clearTeamAttackSafety(roundState);
@@ -686,6 +699,7 @@ export class EstimationManager {
     this.clearVotingTimeout(lobbyId);
     // force_reveal during the countdown reveals at once; the countdown must never fire afterwards.
     this.cancelRevealCountdown(lobbyId, false);
+    this.clearGraceRechecks(lobbyId);
     lobby.currentTimer = undefined;
 
     // D-21: nothing hurts the party once the votes are open.
@@ -856,6 +870,13 @@ export class EstimationManager {
     }
   }
 
+  private clearGraceRechecks(lobbyId: string): void {
+    const state = this.rounds.get(lobbyId);
+    if (!state?.graceRechecks) return;
+    for (const h of state.graceRechecks) clearTimeout(h);
+    state.graceRechecks.clear();
+  }
+
   private cancelRevealCountdown(lobbyId: string, announce: boolean): void {
     const state = this.rounds.get(lobbyId);
     if (state?.revealCountdown) clearTimeout(state.revealCountdown);
@@ -874,12 +895,26 @@ export class EstimationManager {
   }
 
   /**
+   * D-24 / Pitfall 4: isPlayerDisconnected is true for the whole 10-minute
+   * session grace. Battle keeps that as is; Simple only counts a voter as
+   * absent once they have been gone for reconnectGraceMs, so a reload never
+   * completes the round.
+   */
+  private isAbsent(lobby: Lobby, playerId: string): boolean {
+    if (!this.deps.isPlayerDisconnected(playerId)) return false;
+    const grace = this.rules(lobby).reconnectGraceMs;
+    if (grace === 0) return true;
+    const now = this.now();
+    return now - (this.disconnectedAt.get(playerId) ?? now) >= grace;
+  }
+
+  /**
    * Completion rules (D-20, unchanged): everyone voted, every connected voter
    * voted, or 75% of connected voters after 30 s with at least 2 connected.
    */
   checkCompletion(lobby: Lobby): Exclude<RevealReason, 'timeout' | 'host_force' | 'recheck'> | null {
     const voters = lobby.players.filter(p => p.team !== 'spectators');
-    const connected = voters.filter(p => !this.deps.isPlayerDisconnected(p.id));
+    const connected = voters.filter(p => !this.isAbsent(lobby, p.id));
     const submitted = voters.filter(p => p.hasSubmittedScore);
     const connectedSubmitted = connected.filter(p => p.hasSubmittedScore);
 
@@ -944,13 +979,38 @@ export class EstimationManager {
   }
 
   handlePlayerLeft(payload: { lobbyId: string; playerId: string }): void {
+    this.disconnectedAt.delete(payload.playerId);
     this.recheckDiscussion(payload.lobbyId);
     this.scheduleCompletionRecheck(payload.lobbyId);
   }
 
-  handlePlayerDisconnected(payload: { lobbyId: string; playerId: string }): void {
+  handlePlayerDisconnected(payload: { lobbyId: string; playerId: string; disconnectedAt?: number }): void {
+    this.disconnectedAt.set(payload.playerId, payload.disconnectedAt ?? this.now());
     this.recheckDiscussion(payload.lobbyId);
     this.scheduleCompletionRecheck(payload.lobbyId);
+    this.scheduleGraceRecheck(payload.lobbyId);
+  }
+
+  /** D-24: one-shot recheck once the reconnect grace has elapsed (T-57-18: one per disconnect, cleared at round boundaries). */
+  private scheduleGraceRecheck(lobbyId: string): void {
+    const lobby = this.deps.getLobby(lobbyId);
+    const state = this.rounds.get(lobbyId);
+    if (!lobby || !state || lobby.gamePhase !== 'battle') return;
+    const grace = this.rules(lobby).reconnectGraceMs;
+    if (grace <= 0) return;
+    const { roundId, ticketId } = state;
+    const set = (state.graceRechecks ??= new Set());
+    const handle: ReturnType<typeof setTimeout> = setTimeout(() => {
+      set.delete(handle);
+      this.guard(lobbyId, 'grace recheck', () => {
+        const current = this.rounds.get(lobbyId);
+        const l = this.deps.getLobby(lobbyId);
+        if (!current || current.roundId !== roundId || !l) return;
+        if (l.gamePhase !== 'battle' || l.currentTicket?.id !== ticketId) return;
+        this.scheduleCompletionRecheck(lobbyId);
+      });
+    }, grace + 1);
+    set.add(handle);
   }
 
   /** D-18/D-19: a move to Spectators mid-round drops that vote and rechecks. */

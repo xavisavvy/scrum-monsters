@@ -2119,3 +2119,136 @@ describe('reveal policy (Phase 57)', () => {
     expect(lobby.revealCountdown).toBeUndefined();
   });
 });
+
+describe('reconnect grace and timer gates (Phase 57)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function simpleLobby(opts: { autoReveal?: boolean; timer?: boolean } = {}) {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const lobby = makeLobby({ votingStartedAt: null });
+    (lobby as { gameMode?: string }).gameMode = 'simple';
+    lobby.estimationSettings = { autoReveal: opts.autoReveal === true } as Lobby['estimationSettings'];
+    if (opts.timer) lobby.timerSettings = { enabled: true, durationMinutes: 1 } as Lobby['timerSettings'];
+    const disconnected = new Set<string>();
+    const h = makeDeps(lobby, {
+      getEstimationRules: l => simpleEstimationRules(l),
+      isPlayerDisconnected: id => disconnected.has(id),
+    });
+    h.manager.beginRound(lobby.id, 0);
+    return { lobby, disconnected, ...h };
+  }
+
+  function disconnect(h: ReturnType<typeof simpleLobby>, id: string) {
+    h.disconnected.add(id);
+    h.manager.handlePlayerDisconnected({ lobbyId: h.lobby.id, playerId: id, disconnectedAt: Date.now() });
+  }
+
+  it('a voter disconnected under 15 s still blocks; after 15 s the countdown starts', async () => {
+    const h = simpleLobby({ autoReveal: true });
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    disconnect(h, 'qa');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(h.lobby.revealCountdown).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(h.lobby.revealCountdown).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(h.lobby.revealCountdown).toBeDefined();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(h.lobby.gamePhase).toBe('discussion');
+  });
+
+  it('a reconnect inside the window makes the grace recheck a no-op', async () => {
+    const h = simpleLobby({ autoReveal: true });
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    disconnect(h, 'qa');
+    await vi.advanceTimersByTimeAsync(5_000);
+    h.disconnected.delete('qa');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(h.lobby.revealCountdown).toBeUndefined();
+    expect(h.lobby.gamePhase).toBe('battle');
+  });
+
+  it('a grace recheck from round 1 never acts in round 2 and cleanupLobby clears it', async () => {
+    const h = simpleLobby({ autoReveal: true });
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    disconnect(h, 'qa');
+    h.manager.beginRound(h.lobby.id, 1);
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    h.disconnected.delete('qa');
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(h.lobby.revealCountdown).toBeUndefined();
+
+    const g = simpleLobby({ autoReveal: true });
+    g.manager.castVote('dev1', 5);
+    g.manager.castVote('dev2', 5);
+    disconnect(g, 'qa');
+    g.manager.cleanupLobby(g.lobby.id);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(g.lobby.revealCountdown).toBeUndefined();
+  });
+
+  it('with autoReveal off the grace recheck never reveals', async () => {
+    const h = simpleLobby();
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    disconnect(h, 'qa');
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(h.lobby.gamePhase).toBe('battle');
+    expect(h.lobby.revealCountdown).toBeUndefined();
+  });
+
+  it('Battle: a disconnected non-voter stops blocking immediately', async () => {
+    vi.useFakeTimers();
+    const lobby = makeLobby({ dev1: 5, dev2: 5, votingStartedAt: null });
+    const h = makeDeps(lobby, { isPlayerDisconnected: id => id === 'qa' });
+    h.manager.beginRound(lobby.id, 0);
+    h.manager.castVote('dev1', 5);
+    h.manager.castVote('dev2', 5);
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+
+  it('Simple with the timer enabled reveals at expiry even with autoReveal off (D-26)', () => {
+    const h = simpleLobby({ timer: true });
+    h.manager.castVote('dev1', 5);
+    vi.advanceTimersByTime(59_999);
+    expect(h.lobby.gamePhase).toBe('battle');
+    vi.advanceTimersByTime(1);
+    expect(h.lobby.gamePhase).toBe('discussion');
+    expect(h.lobby.revealReason).toBe('timeout');
+  });
+
+  it('Simple with the timer off never reveals at the hidden timeout and re-arms (D-27)', () => {
+    const h = simpleLobby();
+    h.manager.castVote('dev1', 5);
+    vi.advanceTimersByTime(3 * 60_000);
+    expect(h.lobby.gamePhase).toBe('battle');
+    expect(h.lobby.currentTimer).toBeUndefined();
+    vi.advanceTimersByTime(3 * 60_000);
+    expect(h.lobby.gamePhase).toBe('battle');
+    expect(h.lobby.currentTimer).toBeUndefined();
+  });
+
+  it('Simple with the timer off and no votes re-arms', () => {
+    const h = simpleLobby();
+    vi.advanceTimersByTime(7 * 60_000);
+    expect(h.lobby.gamePhase).toBe('battle');
+  });
+
+  it('Battle with the timer off and one vote reveals at 3 minutes', () => {
+    vi.useFakeTimers();
+    const lobby = makeLobby({ votingStartedAt: null });
+    const h = makeDeps(lobby);
+    h.manager.beginRound(lobby.id, 0);
+    h.manager.castVote('dev1', 5);
+    vi.advanceTimersByTime(3 * 60_000);
+    expect(lobby.gamePhase).toBe('discussion');
+    expect(lobby.revealReason).toBe('timeout');
+  });
+});
