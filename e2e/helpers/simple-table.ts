@@ -90,21 +90,30 @@ function connectBot(baseURL: string, lobbyId: string, spec: BotSpec): Promise<Bo
     const timer = setTimeout(() => fail("timed out joining"), 15000);
     socket.on("connect_error", (e) => fail(`connect_error ${e.message}`));
     socket.on("game_error", (e: unknown) => fail(`game_error ${JSON.stringify(e)}`));
-    socket.on("lobby_joined", () => {
+    let botId = "";
+    const done = () => {
+      clearTimeout(timer);
+      socket.off("game_error");
+      socket.off("session:team_changed", onTeam);
+      resolve({
+        name: spec.name,
+        team: spec.team,
+        vote: (score) => socket.emit("submit_score", { score }),
+        revote: (score) => socket.emit("update_discussion_vote", { score }),
+        disconnect: () => socket.disconnect(),
+      });
+    };
+    // WR-07: resolve on the server's own confirmation, not a timing guess.
+    const onTeam = (e: { playerId?: string; newTeam?: string }) => {
+      if (botId && e.playerId === botId && e.newTeam === spec.team) done();
+    };
+    socket.on("session:team_changed", onTeam);
+    socket.on("lobby_joined", (payload: { player?: { id?: string } }) => {
+      botId = payload?.player?.id ?? "";
       socket.emit("select_avatar", { avatarClass: "warrior" });
       socket.emit("change_own_team", { team: spec.team });
-      // Let the server apply the team change before the caller moves on.
-      setTimeout(() => {
-        clearTimeout(timer);
-        socket.off("game_error");
-        resolve({
-          name: spec.name,
-          team: spec.team,
-          vote: (score) => socket.emit("submit_score", { score }),
-          revote: (score) => socket.emit("update_discussion_vote", { score }),
-          disconnect: () => socket.disconnect(),
-        });
-      }, 150);
+      // New players join as developers: no team_changed is emitted for that.
+      if (spec.team === "developers") done();
     });
     socket.on("connect", () => {
       socket.emit("join_lobby", { lobbyId, playerName: spec.name });
@@ -148,10 +157,14 @@ export function disconnectAll(bots: Bot[]): void {
 }
 
 /** Bots for `voters - 1` voting seats (host takes one) plus one spectator. */
-export function botSpecs(voters: number, withSpectator = true): BotSpec[] {
+export function botSpecs(
+  voters: number,
+  withSpectator = true,
+  longNames = false,
+): BotSpec[] {
   const specs: BotSpec[] = [];
   for (let i = 0; i < voters - 1; i++) {
-    specs.push({ name: `Bot${i + 1}`, team: i % 2 === 0 ? "qa" : "developers" });
+    specs.push({ name: longNames ? `Bot${i + 1} Longname Here` : `Bot${i + 1}`, team: i % 2 === 0 ? "qa" : "developers" });
   }
   if (withSpectator) specs.push({ name: "Watcher", team: "spectators" });
   return specs;
