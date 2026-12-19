@@ -155,6 +155,26 @@ export function SimpleTable() {
   const baseRatio = portrait ? 3 / 5 : 2;
   const scale = 1 + extraPct / 100;
 
+  const centre = (
+    <>
+      {empty ? (
+        <>
+          <p className="font-bold text-white">Nobody is at the table yet</p>
+          <p className="text-xs text-gray-400">
+            Players take a seat when they join as Developers or QA. Spectators sit at the
+            bar.
+          </p>
+        </>
+      ) : revealed ? (
+        breaks > 0 ? (
+          <p>{`☕ ${breaks} ${breaks === 1 ? 'wants' : 'want'} a break`}</p>
+        ) : null
+      ) : (
+        <p>{`${votedCount} of ${voters.length} voted`}</p>
+      )}
+    </>
+  );
+
   return (
     <div className="space-y-3" data-testid="simple-table">
       <div ref={containerRef} className={portrait ? 'px-10' : 'px-6'}>
@@ -168,6 +188,13 @@ export function SimpleTable() {
           >
             <span className="w-1/2 text-center">Developers</span>
             <span className="w-1/2 text-center">QA</span>
+          </div>
+        )}
+        {portrait && (
+          // The phone oval is too narrow for a centre line between the two
+          // card columns, so the count and break line sit above it.
+          <div className="mb-2 text-center text-sm text-gray-200" data-testid="table-centre">
+            {centre}
           </div>
         )}
         <div
@@ -207,23 +234,11 @@ export function SimpleTable() {
                   </span>
                 </>
               )}
-              <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-sm text-gray-200 px-2">
-                {empty ? (
-                  <>
-                    <p className="font-bold text-white">Nobody is at the table yet</p>
-                    <p className="text-xs text-gray-400">
-                      Players take a seat when they join as Developers or QA. Spectators sit at the
-                      bar.
-                    </p>
-                  </>
-                ) : revealed ? (
-                  breaks > 0 ? (
-                    <p>{`☕ ${breaks} ${breaks === 1 ? 'wants' : 'want'} a break`}</p>
-                  ) : null
-                ) : (
-                  <p>{`${votedCount} of ${voters.length} voted`}</p>
-                )}
-              </div>
+              {!portrait && (
+                <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-sm text-gray-200 px-2">
+                  {centre}
+                </div>
+              )}
             </div>
             {seated.map(({ player, team, position }) => {
               const hasValue = revealed && player.currentScore !== undefined;

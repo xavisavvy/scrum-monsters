@@ -11,11 +11,8 @@ import './table.css';
 const SPRITE_NATIVE_PX = 60;
 /** Avatar size at the table: small enough that rim seats never stack. */
 export const SEAT_AVATAR_PX = { portrait: 28, wide: 48 } as const;
-/**
- * Phone card offset: half the name row (72px nameplate, plus the 44px host
- * actions button when shown) plus half the 32px card plus a 2px gap.
- */
-export const PORTRAIT_CARD_OFFSET_PX = { plain: 54, withActions: 76 } as const;
+/** Phone card offset: half the 72px nameplate plus half the 32px card plus 2px. */
+export const PORTRAIT_CARD_OFFSET_PX = 54;
 const WIDE_CARD_OFFSET_PX = 36;
 
 export interface TableSeatProps {
@@ -53,11 +50,12 @@ export const TableSeat = memo(function TableSeat({
   const portrait = layout === 'portrait';
   const avatarPx = SEAT_AVATAR_PX[layout];
   const rad = (position.angle * Math.PI) / 180;
-  // Phone seats line the long sides, so the card goes straight across toward
-  // the centre line, past the nameplate's half-width, never over the name.
+  // Phone seats line the long sides: the card goes straight across toward the
+  // centre line, past the nameplate's half-width, and the host actions button
+  // sits on the outer side of the avatar, so the name row stays one nameplate.
+  const towardRight = Math.cos(rad) >= 0;
   const dx = portrait
-    ? Math.sign(Math.cos(rad) || 1) *
-      PORTRAIT_CARD_OFFSET_PX[canManage ? 'withActions' : 'plain']
+    ? (towardRight ? 1 : -1) * PORTRAIT_CARD_OFFSET_PX
     : Math.round(Math.cos(rad) * WIDE_CARD_OFFSET_PX);
   const dy = portrait ? 0 : Math.round(Math.sin(rad) * WIDE_CARD_OFFSET_PX);
   const nameWidth = portrait
@@ -118,6 +116,15 @@ export const TableSeat = memo(function TableSeat({
             slideFrom={{ x: -dx, y: -dy }}
           />
         </div>
+        {canManage && portrait && (
+          <span
+            className="absolute top-1/2 -translate-y-1/2 flex"
+            style={towardRight ? { right: '100%' } : { left: '100%' }}
+            data-testid="seat-actions"
+          >
+            <PlayerActionsMenu player={{ id: playerId, name }} />
+          </span>
+        )}
       </div>
       <div className="flex items-center">
         <PlayerNameplate
@@ -126,9 +133,8 @@ export const TableSeat = memo(function TableSeat({
           isOffline={isOffline}
           maxWidthClass={nameWidth}
         />
-        {canManage && (
-          // Keeps the 44px tap target without making the seat 44px taller,
-          // so rim seats on a phone don't stack on each other.
+        {canManage && !portrait && (
+          // Keeps the 44px tap target without making the seat 44px taller.
           <span className="flex -my-[13px]" data-testid="seat-actions">
             <PlayerActionsMenu player={{ id: playerId, name }} />
           </span>

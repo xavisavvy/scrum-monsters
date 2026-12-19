@@ -119,15 +119,20 @@ describe('TableSeat', () => {
     expect(container.querySelector('[data-state="empty"]')!.className).toContain('w-8');
   });
   it('phone card sits straight beside the seat, clear of the name row', () => {
-    const plain = render(
-      <TableSeat {...base} layout="portrait" position={{ ...pos, angle: 37 }} />,
-    );
-    expect(plain.getByTestId('seat-card-slot').style.transform).toContain('+ 54px), calc(-50% + 0px)');
-    plain.unmount();
-    const host = render(
+    const left = render(<TableSeat {...base} layout="portrait" position={{ ...pos, angle: 37 }} />);
+    expect(left.getByTestId('seat-card-slot').style.transform).toContain('+ 54px), calc(-50% + 0px)');
+    left.unmount();
+    const right = render(
       <TableSeat {...base} layout="portrait" canManage position={{ ...pos, angle: 143 }} />,
     );
-    expect(host.getByTestId('seat-card-slot').style.transform).toContain('+ -76px), calc(-50% + 0px)');
+    expect(right.getByTestId('seat-card-slot').style.transform).toContain('+ -54px), calc(-50% + 0px)');
+  });
+  it('phone actions button sits on the outer side of the avatar', () => {
+    const dev = render(<TableSeat {...base} layout="portrait" canManage position={{ ...pos, angle: 37 }} />);
+    expect(dev.getByTestId('seat-actions').style.right).toBe('100%');
+    dev.unmount();
+    const qa = render(<TableSeat {...base} layout="portrait" canManage position={{ ...pos, angle: 143 }} />);
+    expect(qa.getByTestId('seat-actions').style.left).toBe('100%');
   });
   it('card slot is offset toward the centre by angle', () => {
     const right = render(<TableSeat {...base} position={{ ...pos, angle: 0 }} />);

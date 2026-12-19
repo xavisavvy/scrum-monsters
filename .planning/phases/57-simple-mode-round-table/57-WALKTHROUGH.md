@@ -44,10 +44,17 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 - Stop 2 checks that passed: status "Everyone has voted. Reveal when you're ready."; all 8 seats face-down
   (`data-state=hidden`) with no auto-reveal; "Reveal cards" pulses (framer-motion scale 1 to 1.05, ~1 s) with
   a green ring; the screen-reader count speaks at quarter steps and at "8 of 8 voted" (by design).
-- **Open (regression from 81d65f93):** with the phone cards moved toward the centre line, the two card
+- **Fixed (was a regression from 81d65f93):** with the phone cards moved toward the centre line, the two card
   columns leave a 58 px gap at 375 px (cards at x 127-159 and 217-249), and the centre text ("8 of 8 voted",
   "☕ 1 wants a break", 128 px wide) now sits on top of the third and fourth rows of cards. The phone oval is
   too narrow for avatar + name row (116 px with the host actions button) + card + centre text.
+  Phone layout redo (user chose "redo now"): the host actions button sits on the outer side of the avatar
+  (left for Developers, right for QA), so the name row is one nameplate and the card offset is 54 px for
+  everyone; the centre count and break line sit in a line above the phone oval. Verified at 320x640 and
+  375x812, revealed state: no collisions, buttons on screen. The e2e helper now checks every piece (avatar,
+  name row, card, actions button, centre text) and runs on phone portrait in both voting and revealed states.
+- e2e "seats are stable when players come and go" failed once under 2 workers (`during[name]` undefined right
+  after a bot disconnects) and passed 3/3 alone: a timing flake in the test, not the layout.
 - The 15-minute round timer expired during the Stop 2 fixes and revealed the round ("Time's up. Cards
   revealed."); Stop 3 needs a new round.
 - The spectator bench nameplate truncates "Watcher" to "Watc…".
