@@ -174,6 +174,8 @@ const estimationManager = new EstimationManager({
   emitToLobby: emitToLobbyIfReady,
   combat: { stopAttackLoops: (id) => combatManager.stopAttackLoops(id) },
   isPlayerDisconnected: (id) => sessionManager.isPlayerDisconnected(id),
+  // Phase 57: per-mode reveal policy
+  getEstimationRules: (lobby) => selectModeProfile(modeProfiles, lobby).getEstimationRules(lobby),
   // Phase 56: mode profile seam (Battle = boss + combat, Simple = none)
   battle: {
     onRoundBegin: (lobby, ticketIndex) =>
@@ -326,7 +328,7 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
     ctx.estimationManager.handleTeamChanged(payload);
   };
   bus.on('session:team_changed', onTeamChangedEstimation);
-  const onPlayerDisconnectedEstimation = (payload: { lobbyId: string; playerId: string }) => {
+  const onPlayerDisconnectedEstimation = (payload: { lobbyId: string; playerId: string; disconnectedAt?: number }) => {
     ctx.estimationManager.handlePlayerDisconnected(payload);
   };
   bus.on('session:player_disconnected', onPlayerDisconnectedEstimation);

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { Lobby } from '../../../shared/gameEvents';
 import { createModeProfiles, selectModeProfile, type ModeProfileDeps } from './index';
+import { BATTLE_ESTIMATION_RULES } from './estimationRules';
 
 function makeDeps() {
   const combatManager = {
@@ -99,5 +100,55 @@ describe('mode profiles', () => {
     expect(lobby.boss).toBeUndefined();
     expect(combatManager.cleanupLobby).not.toHaveBeenCalled();
     expect(combatManager.initializeCombat).not.toHaveBeenCalled();
+  });
+});
+
+describe('estimation rules (Phase 57)', () => {
+  it('battle returns BATTLE_ESTIMATION_RULES', () => {
+    const profiles = createModeProfiles(makeDeps().deps);
+    expect(profiles.battle.getEstimationRules(makeLobby())).toEqual(BATTLE_ESTIMATION_RULES);
+    expect(BATTLE_ESTIMATION_RULES).toEqual({
+      revealOnCompletion: 'immediate',
+      revealCountdownMs: 0,
+      majorityRule: true,
+      reconnectGraceMs: 0,
+      timeoutRevealsWhenTimerOff: true,
+      allowsBreakVote: false,
+      finalizeSplitToAnyDeckValue: false,
+      clearVoteOnTeamSwitch: false,
+    });
+  });
+
+  it('simple reveals manually unless autoReveal is on', () => {
+    const { simple } = createModeProfiles(makeDeps().deps);
+    const base = {
+      revealCountdownMs: 3000,
+      majorityRule: false,
+      reconnectGraceMs: 15000,
+      timeoutRevealsWhenTimerOff: false,
+      allowsBreakVote: true,
+      finalizeSplitToAnyDeckValue: true,
+      clearVoteOnTeamSwitch: true,
+    };
+    expect(simple.getEstimationRules(makeLobby({ gameMode: 'simple' }))).toEqual({
+      ...base,
+      revealOnCompletion: 'never',
+    });
+    expect(
+      simple.getEstimationRules(
+        makeLobby({ gameMode: 'simple', estimationSettings: { autoReveal: false } }),
+      ).revealOnCompletion,
+    ).toBe('never');
+    expect(
+      simple.getEstimationRules(
+        makeLobby({ gameMode: 'simple', estimationSettings: { autoReveal: true } }),
+      ),
+    ).toEqual({ ...base, revealOnCompletion: 'countdown' });
+  });
+
+  it('selectModeProfile routes a simple lobby to the Simple rules', () => {
+    const profiles = createModeProfiles(makeDeps().deps);
+    const lobby = makeLobby({ gameMode: 'simple' });
+    expect(selectModeProfile(profiles, lobby).getEstimationRules(lobby).majorityRule).toBe(false);
   });
 });
