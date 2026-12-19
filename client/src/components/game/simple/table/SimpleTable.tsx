@@ -43,8 +43,7 @@ export function SimpleTable() {
   const canManage = useCanPerform('manage_co_hosts');
   const emit = useWebSocket((s) => s.emit);
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { layout, compact } = useTableLayout(containerRef);
+  const [{ layout, compact }, containerRef] = useTableLayout();
 
   const players = lobby?.players;
   const offlineIds = lobby?.offlinePlayerIds;

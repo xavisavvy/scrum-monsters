@@ -186,6 +186,28 @@ test.describe("Simple table e2e", () => {
     }
   }
 
+  test("the table follows a phone rotation, also after a reload", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { lobbyId } = await startSimpleTable(page, { hostName: "Host", lobbyName: "Rotate" });
+    bots = await addBots(BASE, lobbyId, botSpecs(8));
+    await startRound(page);
+    await expect(seats(page)).toHaveCount(8, { timeout: 15000 });
+    // After a reload the table renders before the lobby arrives; it must still track size.
+    await page.reload();
+    await expect(seats(page)).toHaveCount(8, { timeout: 15000 });
+    const phoneOval = page.getByTestId("table-centre");
+    await expect(phoneOval).toBeVisible();
+
+    await page.setViewportSize({ width: 667, height: 375 });
+    await expect(phoneOval).toHaveCount(0); // wide oval: the count sits inside it
+    expect(await seatOverlaps(page), "landscape seats must not overlap").toEqual([]);
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(phoneOval).toBeVisible();
+    expect(await seatOverlaps(page), "portrait seats must not overlap").toEqual([]);
+  });
+
   test("seats are stable when players come and go and after a reload", async ({ page }) => {
     const { lobbyId } = await startSimpleTable(page, { hostName: "Host", lobbyName: "Stable" });
     bots = await addBots(BASE, lobbyId, botSpecs(6, false));
