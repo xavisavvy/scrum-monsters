@@ -34,7 +34,7 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 - [x] **SIMPLE-01**: The host can switch a lobby between Battle and Simple in lobby settings before the first ticket starts; every player sees the current mode, and it is locked once the game starts
 - [x] **SIMPLE-02**: In a Simple lobby no boss appears and no combat timers, combat events or combat-only XP happen on any ticket
 - [ ] **SIMPLE-03**: Players sit around a round table in the tavern at server-assigned seats that survive reconnects and don't shift when others join or leave
-- [ ] **SIMPLE-04**: A player's card appears face-down at their seat once they vote, and no client receives vote values before the reveal (reconnect snapshots included)
+- [x] **SIMPLE-04**: A player's card appears face-down at their seat once they vote, and no client receives vote values before the reveal (reconnect snapshots included)
 - [ ] **SIMPLE-05**: On reveal the cards flip and the table shows the vote spread and the consensus or nearest card
 - [ ] **SIMPLE-06**: Players can change their vote before the reveal, play '?' and break cards, re-vote and move to the next ticket
 - [ ] **SIMPLE-07**: Spectators have a place at the table with no combat role
@@ -147,7 +147,7 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | SIMPLE-02 | Phase 56 | Complete |
 | SIMPLE-08 | Phase 56 | Complete |
 | SIMPLE-03 | Phase 57 | Pending |
-| SIMPLE-04 | Phase 57 | Pending |
+| SIMPLE-04 | Phase 57 | Complete |
 | SIMPLE-05 | Phase 57 | Pending |
 | SIMPLE-06 | Phase 57 | Pending |
 | SIMPLE-07 | Phase 57 | Pending |
