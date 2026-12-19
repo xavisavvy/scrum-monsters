@@ -44,6 +44,20 @@ describe('SeatCard', () => {
     expect(el.getAttribute('aria-hidden')).toBe('true');
   });
 
+  it('revealed break card renders the colour BreakGlyph with the cup text', () => {
+    const { container } = render(<SeatCard state="revealed" label="☕" size="md" />);
+    expect(container.querySelectorAll('[data-testid="break-glyph"]')).toHaveLength(1);
+    expect((container.firstElementChild as HTMLElement).textContent).toBe('☕');
+  });
+
+  it('revealed number and hidden cards render no break glyph', () => {
+    const num = render(<SeatCard state="revealed" label="5" size="md" />);
+    expect(num.container.querySelector('[data-testid="break-glyph"]')).toBeNull();
+    const hid = render(<SeatCard state="hidden" label="☕" size="md" />);
+    expect(hid.container.querySelector('[data-testid="break-glyph"]')).toBeNull();
+    expect(hid.container.textContent).toBe('');
+  });
+
   it('size controls slot dimensions', () => {
     const sm = render(<SeatCard state="empty" size="sm" />).container.firstElementChild!;
     expect(sm.className).toContain('w-8');

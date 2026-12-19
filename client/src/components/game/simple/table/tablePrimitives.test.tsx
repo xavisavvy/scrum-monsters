@@ -181,6 +181,21 @@ describe('SpectatorBench', () => {
     expect(screen.getByText('Chr')).toBeTruthy();
     expect(container.querySelector('[data-state]')).toBeNull();
   });
+  it('shows Watcher in full with a 120px max width, long names truncate with title', () => {
+    const long = 'A'.repeat(60);
+    render(
+      <SpectatorBench
+        spectators={[
+          { id: 'w', name: 'Watcher', avatarClass: 'wizard' as any, isSelf: false, isOffline: false },
+          { id: 'l', name: long, avatarClass: 'wizard' as any, isSelf: false, isOffline: false },
+        ]}
+        canManage={false}
+      />,
+    );
+    const w = screen.getByText('Watcher');
+    expect(w.className + (w.parentElement?.className ?? '')).toContain('max-w-[120px]');
+    expect(screen.getByText(long).getAttribute('title')).toBe(long);
+  });
   it('host gets a menu per non-self spectator', () => {
     render(<SpectatorBench spectators={specs} canManage />);
     expect(screen.getByLabelText('Player actions for Wat')).toBeTruthy();

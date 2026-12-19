@@ -1,5 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { BREAK_VOTE_GLYPH } from '@shared/voteValue';
+import { BreakGlyph } from '../BreakGlyph';
 import './table.css';
 
 export type SeatCardState = 'empty' | 'hidden' | 'revealed';
@@ -100,7 +102,7 @@ export const SeatCard = memo(function SeatCard({
           className="absolute inset-0 flex items-center justify-center bg-gray-800 border-2 border-gray-600 rounded text-white"
           style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
         >
-          {shown}
+          {shown === BREAK_VOTE_GLYPH ? <BreakGlyph /> : shown}
         </div>
       </motion.div>
     </motion.div>
