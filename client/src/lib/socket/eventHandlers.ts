@@ -6,6 +6,7 @@ import { useAudio } from '../stores/useAudio';
 import { Lobby, Player, Boss, TeamType, AvatarClass, GamePhase, JiraTicket, TimerSettings, JiraSettings, EstimationSettings, ServerToClientEvents, ClientToServerEvents } from '@shared/gameEvents';
 import { registerSyncedLobbyHandler, registerSyncedHandler, teardownSyncedHandlers } from './eventHandlerUtils';
 import { confirmGameMode } from '../utils/gameModeRequest';
+import { getGameMode } from '@shared/gameMode';
 import { deliverSpellSnapshot } from '../lobby/spellSnapshotBuffer';
 
 // Phase 45-05: typed socket so payload shapes are inferred from the
@@ -47,7 +48,8 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
           avatarClass: avatar,
           isHost: false,
           hasSubmittedScore: false,
-          level: 1
+          level: 1,
+          seatIndex: data.seatIndex,
         };
         // Also update currentLobby.teams[team] — the Battle Teams panel
         // reads from `teams[team]`, not `players`. Without this push the
@@ -150,23 +152,29 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   registerSyncedHandler(socket, 'session:team_changed', (data) => {
     const { currentLobby, currentPlayer, setLobby, setPlayer } = useGameState.getState();
     if (currentLobby) {
-      // D-19: a voter who moves to Spectators before the reveal loses their vote
+      // D-19: a voter who moves to Spectators before the reveal loses their vote.
+      // D-31: in a Simple lobby any team change during 'battle' clears it too
+      // (mirrors EstimationManager.handleTeamChanged on the server).
       const clearVote =
-        data.newTeam === 'spectators' && currentLobby.gamePhase === 'battle';
+        currentLobby.gamePhase === 'battle' &&
+        (data.newTeam === 'spectators' ||
+          (getGameMode(currentLobby) === 'simple' && data.oldTeam !== data.newTeam));
       const voteReset = clearVote
         ? { hasSubmittedScore: false, currentScore: undefined }
         : {};
+      // D-35: the server assigns the seat on every team change
+      const seat = { seatIndex: data.seatIndex };
       const moved = currentLobby.players.find(p => p.id === data.playerId);
       const updatedLobby = {
         ...currentLobby,
         players: currentLobby.players.map(p =>
-          p.id === data.playerId ? { ...p, ...voteReset, team: data.newTeam as TeamType } : p
+          p.id === data.playerId ? { ...p, ...voteReset, ...seat, team: data.newTeam as TeamType } : p
         ),
         teams: {
           ...currentLobby.teams,
           [data.newTeam]: [
-            ...(currentLobby.teams[data.newTeam as TeamType] || []),
-            moved ? { ...moved, ...voteReset } : undefined
+            ...(currentLobby.teams[data.newTeam as TeamType] || []).filter(p => p.id !== data.playerId),
+            moved ? { ...moved, ...voteReset, ...seat, team: data.newTeam as TeamType } : undefined
           ].filter((p): p is Player => !!p),
           [data.oldTeam]: currentLobby.teams[data.oldTeam as TeamType]?.filter(p => p.id !== data.playerId) || []
         }
@@ -175,7 +183,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
 
       // Also update currentPlayer if this is for the current player
       if (currentPlayer && currentPlayer.id === data.playerId) {
-        setPlayer({ ...currentPlayer, ...voteReset, team: data.newTeam as TeamType });
+        setPlayer({ ...currentPlayer, ...voteReset, ...seat, team: data.newTeam as TeamType });
       }
     }
   });
@@ -183,6 +191,14 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   // D-14: server re-armed the voting timer after a no-vote timeout (null clears it)
   registerSyncedLobbyHandler(socket, 'estimation:timer_updated', (data) => ({
     currentTimer: data.currentTimer ?? undefined,
+  }));
+
+  // D-23: Simple auto-reveal countdown. Anchor on the client clock at receipt so
+  // server clock skew cannot shift the 3-2-1; null clears it.
+  registerSyncedLobbyHandler(socket, 'estimation:reveal_countdown', (data) => ({
+    revealCountdown: data.remainingMs === null
+      ? undefined
+      : { startedAt: Date.now(), durationMs: data.remainingMs },
   }));
 
   // MIXED: setLobby + setPlayer
@@ -341,6 +357,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
       // the session:player_joined / player_left handlers maintain).
       const updatedLobby = {
         ...currentLobby,
+        revealReason: data.reason,
         players: updatedPlayers,
         teams: {
           ...currentLobby.teams,
