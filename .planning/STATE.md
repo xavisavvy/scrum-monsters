@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 57 UI-SPEC approved
-last_updated: "2026-12-19T01:20:44.574Z"
+stopped_at: Completed 57-12-PLAN.md
+last_updated: "2026-12-19T17:37:27.921Z"
 last_activity: 2026-12-19
 progress:
   total_phases: 12
   completed_phases: 6
   total_plans: 96
-  completed_plans: 95
+  completed_plans: 96
   percent: 50
 ---
 
@@ -26,9 +26,9 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 57 (Simple Mode Round Table) — EXECUTING
-Plan: 4 of 12
-Status: Ready to execute
-Progress: [██████████] 99%
+Plan: 12 of 12
+Status: All 12 plans complete; phase gates (code review, verification, security) pending
+Progress: [██████████] 100%
 Last activity: 2026-12-19
 
 ## Performance Metrics
@@ -58,6 +58,7 @@ Last activity: 2026-12-19
 | Phase 63 P07 | 15min | 2 tasks | 3 files |
 | Phase 57 P02 | 15min | 2 tasks | 5 files |
 | Phase 57 P03 | 20min | 3 tasks | 22 files |
+| Phase 57 P12 | 15.5h | 2 tasks | 13 files |
 
 ## Accumulated Context
 
@@ -68,6 +69,9 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 - [Phase 53-05]: revealRound moves to discussion before any wire emit and guards each emit; emitToLobbyIfReady no-ops without an emitter
 - [Phase 53]: [53-12] lint:estimation gate splits git output on CRLF; comment lines and estimation-gate-ok markers exempt
 - [Phase 55]: 55-07: end screens routed top-level from GamePage; phases/ deleted
+- [Phase 57]: 57-12: landscape screens use the wide round-table oval down to 576 px; layout picked by shape, not width alone
+- [Phase 57]: 57-12: phone oval height cap is 60svh so the table holds still when the address bar hides
+- [Phase 57]: 57-12: SIMPLE-11 left open; the 32-voter table still overlaps (gap closure)
 
 ### Pending Todos
 
@@ -107,10 +111,10 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-19T01:20:44.566Z
-Stopped at: Phase 57 UI-SPEC approved
+Last session: 2026-12-19T17:36:45.991Z
+Stopped at: Completed 57-12-PLAN.md (walkthrough approved; SIMPLE-11 open, 32-voter overlap)
 Resume file: None
-Next action: /gsd:execute-phase 56
+Next action: Phase 57 gates (code review, verification, security), then gap closure for SIMPLE-11
 
 ---
 *State initialized: 2026-02-11*

@@ -398,7 +398,7 @@ Plans:
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
-- [ ] 57-12-PLAN.md — E2E layout/reveal/a11y checks with socket bots and the phone walkthrough checkpoint
+- [x] 57-12-PLAN.md — E2E layout/reveal/a11y checks with socket bots and the phone walkthrough checkpoint
 
 ### Phase 58: Throwing
 
@@ -550,7 +550,7 @@ Plans:
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
-| 57. Simple Mode Round Table | 11/12 | In Progress|  |
+| 57. Simple Mode Round Table | 12/12 | In Progress|  |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
