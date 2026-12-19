@@ -15,7 +15,7 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 | # | Screen | How to reach | Feedback | Outcome |
 |---|--------|--------------|----------|---------|
 | 1 | Voting at 375 px portrait, 8 seats | Start round with 8 voters + 1 spectator | Seats stacked on each other; names cut off | Fixed (phone portrait, 8 voters): see commit below. Landscape phones and 32-voter tables still overlap: gap |
-| 2 | Everyone voted, manual reveal | All 8 vote | | |
+| 2 | Everyone voted, manual reveal | All 8 vote | Face-down cards covered the nameplates (regression from the Stop 1 fix) | Fixed: phone cards sit straight beside the seat, clear of the name row |
 | 3 | Reveal with motion on | Host taps "Reveal cards", reduced motion off | | |
 | 4 | Discussion, ☕, re-vote, finalize | After reveal | | |
 | 5 | Landscape 667x375 and desktop 1280 | Resize | | |
@@ -37,4 +37,12 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
   container is under 640 px so it uses the portrait layout, and 60dvh caps the oval at about 225 px); every
   32-voter case; and at 1024x768 with 32 voters the outermost stools are cut off at the screen edges.
 - Correction: the "⋯" after each nameplate is the host-only player actions button (D-33), not a vote mark.
+- Stop 2: after the Stop 1 fix shrank phone avatars to 28 px, the 32x44 card (anchored on the avatar and
+  leaning toward the centre) reached down over the nameplate. On phones the card now sits straight across
+  toward the centre line, 54 px out (76 px when the host's 44 px actions button shares the name row). The e2e
+  overlap check now covers cards and the whole name row, and a seat's own card versus its own name row.
+- Stop 2 checks that passed: status "Everyone has voted. Reveal when you're ready."; all 8 seats face-down
+  (`data-state=hidden`) with no auto-reveal; "Reveal cards" pulses (framer-motion scale 1 to 1.05, ~1 s) with
+  a green ring; the screen-reader count speaks at quarter steps and at "8 of 8 voted" (by design).
+- The spectator bench nameplate truncates "Watcher" to "Watc…".
 - The ☕ hand card renders as a small faint cup glyph in the pixel font.

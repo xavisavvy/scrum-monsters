@@ -41,7 +41,7 @@ async function seatPositions(page: Page): Promise<Record<string, [number, number
 }
 
 /**
- * Pairs of seats whose visible parts (avatar and nameplate) overlap, or whose
+ * Pairs of seats whose visible parts (avatar, name row, card) overlap, or whose
  * host action buttons overlap. Empty means every seat can be read and tapped.
  */
 async function seatOverlaps(page: Page): Promise<string[]> {
@@ -54,16 +54,20 @@ async function seatOverlaps(page: Page): Promise<string[]> {
     const hit = (a: Box, b: Box) =>
       a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
     const parts = [...document.querySelectorAll('[data-testid="table-seat"]')].map((s) => {
-      const plate = s.children[1]?.firstElementChild;
+      const nameRow = s.children[1];
       const avatar = s.querySelector('[data-testid="seat-avatar-box"]');
+      const card = s.querySelector('[data-testid="seat-card-slot"]')?.firstElementChild;
       const button = s.querySelector("button");
       return {
         name: s.getAttribute("aria-label") ?? "?",
-        visible: [avatar, plate].filter((e): e is Element => !!e).map(box),
+        visible: [avatar, nameRow, card].filter((e): e is Element => !!e).map(box),
+        own: card && nameRow ? [box(card), box(nameRow)] : null,
         button: button ? box(button) : null,
       };
     });
     const out: string[] = [];
+    // A seat's own card must not cover its own name row.
+    for (const p of parts) if (p.own && hit(p.own[0], p.own[1])) out.push(`card over name ${p.name}`);
     for (let i = 0; i < parts.length; i++) {
       for (let j = i + 1; j < parts.length; j++) {
         const a = parts[i];

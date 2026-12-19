@@ -11,6 +11,12 @@ import './table.css';
 const SPRITE_NATIVE_PX = 60;
 /** Avatar size at the table: small enough that rim seats never stack. */
 export const SEAT_AVATAR_PX = { portrait: 28, wide: 48 } as const;
+/**
+ * Phone card offset: half the name row (72px nameplate, plus the 44px host
+ * actions button when shown) plus half the 32px card plus a 2px gap.
+ */
+export const PORTRAIT_CARD_OFFSET_PX = { plain: 54, withActions: 76 } as const;
+const WIDE_CARD_OFFSET_PX = 36;
 
 export interface TableSeatProps {
   playerId: string;
@@ -46,10 +52,14 @@ export const TableSeat = memo(function TableSeat({
 }: TableSeatProps) {
   const portrait = layout === 'portrait';
   const avatarPx = SEAT_AVATAR_PX[layout];
-  const d = portrait ? 28 : 36;
   const rad = (position.angle * Math.PI) / 180;
-  const dx = Math.round(Math.cos(rad) * d);
-  const dy = Math.round(Math.sin(rad) * d);
+  // Phone seats line the long sides, so the card goes straight across toward
+  // the centre line, past the nameplate's half-width, never over the name.
+  const dx = portrait
+    ? Math.sign(Math.cos(rad) || 1) *
+      PORTRAIT_CARD_OFFSET_PX[canManage ? 'withActions' : 'plain']
+    : Math.round(Math.cos(rad) * WIDE_CARD_OFFSET_PX);
+  const dy = portrait ? 0 : Math.round(Math.sin(rad) * WIDE_CARD_OFFSET_PX);
   const nameWidth = portrait
     ? 'max-w-[72px] max-[360px]:max-w-[64px]'
     : 'max-w-[72px]';

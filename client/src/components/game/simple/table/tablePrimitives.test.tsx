@@ -118,6 +118,17 @@ describe('TableSeat', () => {
     const { container } = render(<TableSeat {...base} layout="portrait" />);
     expect(container.querySelector('[data-state="empty"]')!.className).toContain('w-8');
   });
+  it('phone card sits straight beside the seat, clear of the name row', () => {
+    const plain = render(
+      <TableSeat {...base} layout="portrait" position={{ ...pos, angle: 37 }} />,
+    );
+    expect(plain.getByTestId('seat-card-slot').style.transform).toContain('+ 54px), calc(-50% + 0px)');
+    plain.unmount();
+    const host = render(
+      <TableSeat {...base} layout="portrait" canManage position={{ ...pos, angle: 143 }} />,
+    );
+    expect(host.getByTestId('seat-card-slot').style.transform).toContain('+ -76px), calc(-50% + 0px)');
+  });
   it('card slot is offset toward the centre by angle', () => {
     const right = render(<TableSeat {...base} position={{ ...pos, angle: 0 }} />);
     expect(right.getByTestId('seat-card-slot').style.transform).toContain('+ 36px');
