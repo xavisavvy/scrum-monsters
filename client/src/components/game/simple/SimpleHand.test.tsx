@@ -67,6 +67,16 @@ describe('SimpleHand', () => {
     expect(confirmBtn().disabled).toBe(true);
   });
 
+  it('break card renders the emoji glyph and keeps its accessible name', () => {
+    seed();
+    render(<SimpleHand />);
+    const brk = card('Need a break');
+    const glyphs = brk.querySelectorAll('[data-testid="break-glyph"]');
+    expect(glyphs.length).toBe(1);
+    expect(glyphs[0].getAttribute('aria-hidden')).toBe('true');
+    expect((glyphs[0] as HTMLElement).style.fontFamily).toContain('Segoe UI Emoji');
+  });
+
   it('cards carry class and a bounded fan rotation', () => {
     seed();
     render(<SimpleHand />);

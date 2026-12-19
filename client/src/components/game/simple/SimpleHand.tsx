@@ -6,7 +6,8 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { ESTIMATION_SCALES } from '@/lib/gameTypes';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
-import { BREAK_VOTE, BREAK_VOTE_GLYPH, BREAK_VOTE_LABEL } from '@shared/voteValue';
+import { BREAK_VOTE, BREAK_VOTE_LABEL } from '@shared/voteValue';
+import { BreakGlyph } from './BreakGlyph';
 
 type HandOption = number | string;
 
@@ -198,7 +199,7 @@ export function SimpleHand() {
               onKeyDown={(e) => onKeyDown(e, i)}
               style={{ ['--fan-rotate' as string]: `${rotate}deg` }}
             >
-              {isBreak ? BREAK_VOTE_GLYPH : getScoreDisplayText(option, estimationSettings)}
+              {isBreak ? <BreakGlyph /> : getScoreDisplayText(option, estimationSettings)}
             </button>
           );
         })}
