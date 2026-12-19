@@ -30,6 +30,8 @@ describe('estimationScale', () => {
     expect(toSubmittedScore('M', customTshirt)).toBe(8);
     expect(toSubmittedScore(16, doubling)).toBe(16);
     expect(toSubmittedScore('?', tshirt)).toBe('?');
+    expect(toSubmittedScore('break', tshirt)).toBe('break');
+    expect(toSubmittedScore('break', customTshirt)).toBe('break');
   });
 
   // A lobby with no estimation settings used to get a 0..89 deck; the server

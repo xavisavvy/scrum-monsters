@@ -1,3 +1,4 @@
+import type { VoteValue } from '@shared/voteValue';
 import { Socket } from 'socket.io-client';
 import { useEventSync } from '../stores/useEventSync';
 import { useGameState, BOSS_EFFECT_KEY } from '../stores/useGameState';
@@ -321,7 +322,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
       // One event emitted per non-empty team server-side; merge votes for
       // the players belonging to data.team. The legacy `teamScores` fallback
       // was removed in Phase 45-03 when the legacy scores_revealed emit was deleted.
-      const votesByPlayer: Record<string, number | '?'> | undefined = data?.votes;
+      const votesByPlayer: Record<string, VoteValue> | undefined = data?.votes;
       // Schema declares team as TeamType (which includes 'spectators'), but
       // votes_revealed is only ever emitted for 'developers' | 'qa'.
       const eventTeam = data?.team === 'spectators' ? undefined : data?.team;
@@ -376,7 +377,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
       // Discussion.tsx renders the live vote grid from teams.developers/qa,
       // so a players-only write would never show mid-discussion re-votes.
       const updatedPlayers = currentLobby.players.map(p =>
-        p.id === data.playerId ? { ...p, currentScore: data.score as number | '?' } : p
+        p.id === data.playerId ? { ...p, currentScore: data.score as VoteValue } : p
       );
       setLobby({
         ...currentLobby,
@@ -391,7 +392,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
       // Keep currentPlayer in sync if this is the local player's vote.
       const { currentPlayer, setPlayer } = useGameState.getState();
       if (currentPlayer && currentPlayer.id === data.playerId) {
-        setPlayer({ ...currentPlayer, currentScore: data.score as number | '?' });
+        setPlayer({ ...currentPlayer, currentScore: data.score as VoteValue });
       }
     }
   });

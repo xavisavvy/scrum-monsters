@@ -5,13 +5,18 @@
 // Kept team-agnostic on purpose: they take any list of votes, so custom
 // roles (#287) can reuse them per role.
 
-export type Vote = number | '?';
+import type { VoteValue } from '@shared/voteValue';
 
-/** Orders votes low to high, with '?' after every number. */
+export type Vote = VoteValue;
+
+/** Orders votes low to high, with '?' then 'break' (non-numbers) after every number. */
 export function compareVotes(a: Vote, b: Vote): number {
   if (a === b) return 0;
-  if (a === '?') return 1;
-  if (b === '?') return -1;
+  if (typeof a !== 'number' || typeof b !== 'number') {
+    if (typeof a === 'number') return -1;
+    if (typeof b === 'number') return 1;
+    return a === '?' ? -1 : 1;
+  }
   return a - b;
 }
 

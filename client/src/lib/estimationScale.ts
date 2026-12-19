@@ -1,5 +1,6 @@
 import { ESTIMATION_SCALES } from '@/lib/gameTypes';
 import type { EstimationSettings } from '@/lib/gameTypes';
+import { BREAK_VOTE, type VoteValue } from '@shared/voteValue';
 
 /**
  * The deck a lobby votes with. No settings means the Fibonacci deck, the
@@ -40,10 +41,12 @@ export function getScoreDisplayText(
 export function toSubmittedScore(
   option: number | string,
   settings?: EstimationSettings | null,
-): number | '?' {
-  if (typeof option === 'string' && option !== '?') {
+): VoteValue {
+  // D-12: '?' and the break card pass through; otherwise 'break' would map to 0 points.
+  if (option === '?' || option === BREAK_VOTE) return option;
+  if (typeof option === 'string') {
     const mapping = settings?.customTshirtMapping || ESTIMATION_SCALES.tshirt.pointMapping!;
     return mapping[option] || 0;
   }
-  return option as number | '?';
+  return option;
 }

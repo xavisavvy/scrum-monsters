@@ -1,10 +1,11 @@
+import type { VoteValue } from '@shared/voteValue';
 import { useEffect, useState } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 
 interface PerformanceMetrics {
   estimationStartTime: number | null;
-  teamSubmissions: Record<string, { time: number; score: number | '?' }>;
+  teamSubmissions: Record<string, { time: number; score: VoteValue }>;
   consensusTime: number | null;
 }
 

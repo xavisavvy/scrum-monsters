@@ -1,3 +1,4 @@
+import type { VoteValue } from '@shared/voteValue';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
@@ -14,7 +15,7 @@ import { computeTeamStatuses, allParticipatingAgreed, needsTicketPick } from '@s
 import { TeamAgreementBadge } from './discussion/TeamAgreementBadge';
 import { TeamFinalizePanel } from './discussion/TeamFinalizePanel';
 
-type PlayerWithScore = Player & { score: number | '?' };
+type PlayerWithScore = Player & { score: VoteValue };
 
 /** How many players picked each size, e.g. "5 ×3 · 8 ×1" (#15). */
 function VoteTally({ players, teamLabel }: { players: PlayerWithScore[]; teamLabel: string }) {
@@ -47,7 +48,7 @@ export function Discussion({ hideObjectiveCard = false }: { hideObjectiveCard?: 
   const { currentLobby, currentPlayer } = useGameState();
   const { emit, socket } = useWebSocket();
   const canRunRound = useCanPerform('run_round');
-  const [selectedScore, setSelectedScore] = useState<number | '?' | null>(null);
+  const [selectedScore, setSelectedScore] = useState<VoteValue | null>(null);
 
   // Auto-select current player's score when component mounts
   useEffect(() => {
