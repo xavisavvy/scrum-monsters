@@ -22,8 +22,8 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 | 1 | Voting at 375 px portrait, 8 seats | Start round with 8 voters + 1 spectator | Seats stacked on each other; names cut off | Fixed (phone portrait, 8 voters): see commit below. Landscape phones and 32-voter tables still overlap: gap |
 | 2 | Everyone voted, manual reveal | All 8 vote | Face-down cards covered the nameplates (regression from the Stop 1 fix) | Fixed: phone cards sit straight beside the seat, clear of the name row |
 | 3 | Reveal with motion on | Host taps "Reveal cards", reduced motion off | None yet | Pass: staggered flip, all face-up 1.0 s after the tap (captured headless; see notes) |
-| 4 | Discussion, ☕, re-vote, finalize | After reveal | None yet | Pass. Observations: empty lower half of the phone oval with 4 per side; 1 px sideways overflow at 375 px (see notes) |
-| 5 | Landscape 667x375 and desktop 1280 | Back to Lobby, start ticket 1 again, all vote, reveal, resize | None yet | Fail at both sizes: landscape phone unusable (known gap, worse than logged); desktop cards cover four names (pre-existing since 57-10) |
+| 4 | Discussion, ☕, re-vote, finalize | After reveal | None yet | Pass. Observation: empty lower half of the phone oval with 4 per side (the 1 px overflow was a misreading, see notes) |
+| 5 | Landscape 667x375 and desktop 1280 | Back to Lobby, start ticket 1 again, all vote, reveal, resize | Landscape phone unusable; desktop cards cover names. User: fix both now | Fixed in 7432be4a and 9389dbd4 (also a layout hook that never updated after a reload) |
 | 6 | User's own phone over the LAN | LAN dev URL | | |
 
 ## Notes
@@ -107,3 +107,29 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
   fixes: before 5b5a7643 the wide card already sat 36 px from a 60 px avatar's centre along the seat angle,
   which reaches the name row for top seats. The e2e overlap check is gated to phone portrait, so it never
   looked at the wide layout.
+- **Fixed after Stop 5 (user chose "fix both now"):**
+  - 7432be4a: landscape screens use the wide oval down to 576 px. Wide tables under 800 px are compact: a
+    1.6:1 oval, 40 px avatars, small cards, seats pulled 5% toward the centre so outer name rows (up to
+    116 px with the host button) stay on screen. Wide cards sit straight beside the avatar toward the centre
+    line, lifted above the name row; the host button sits at the outer end of the Developers name row. Team
+    labels sit above the oval on every layout. The e2e overlap check now runs at every size with 8 voters
+    (adds 1280x800), voting and revealed, and also checks team labels and off-screen seats.
+  - 9389dbd4: `useTableLayout` read its container once on mount. After a reload the table renders nothing
+    until the lobby arrives, so the layout never changed again (a rotated phone kept its first layout). It
+    now uses a callback ref and also re-measures on orientation change. New unit test, plus an e2e test that
+    reloads, rotates 375x812 to 667x375 and back, and checks overlaps; it fails on the old hook.
+  - Verified: 13/13 Simple table e2e (32-voter cases excluded), 120 Simple unit tests, full unit suite in the
+    pre-commit hook. In the pane: 320x640, 375x812, 640x900, 667x375, 768x1024, 1024x768 and 1280x800 all
+    clear of collisions.
+- Correction: the "1 px too wide" readings at Stops 4 and 5 were the emulated viewport (innerWidth 376 at a
+  375 setting, 1281 at 1280); scrollWidth always matched innerWidth, so there is no sideways overflow.
+- The hidden browser pane draws about one frame every 3 s, so resize events and ResizeObserver barely fire
+  there; layout switching was verified in headless Chromium instead.
+- The e2e helper now waits for the "Host switched to Simple mode" toast, which sits over the tickets panel's
+  Add button at 1280 (the same toast covers "Start Estimating!" on a 375 px phone; see Stop 3).
+- e2e runs against the dev server hit page-load stalls ("Loading Game...") when several ran at once; reruns
+  passed. Separate from the layout.
+- The fixed "Online" connection badge in the bottom-right corner covers whatever scrolls under it (Gus's
+  name at 667x375).
+- Lobby Settings: the Simple-mode "Auto-advance to next ticket on consensus" option still says "after the
+  team attack" (Battle wording).
