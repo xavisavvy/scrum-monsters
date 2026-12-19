@@ -190,4 +190,46 @@ describe.each(['battle', 'simple'] as const)('pre-reveal vote secrecy (%s mode)'
     expect(revealed.length).toBeGreaterThan(0);
     expect(revealed.some((r) => /\b8\b/.test(r.json))).toBe(true);
   });
+  it.runIf(mode === 'simple')('accepts a break vote, hides it before the reveal and shows it after', async () => {
+    const { sink, lobbyId, hostClient, aClient, bClient } = await setupRound();
+    hostClient.emit('submit_score', { score: 'break' });
+    bClient.emit('submit_score', { score: 'break' });
+    await settle(300);
+    const lobby = sessionManager.getLobby(lobbyId)!;
+    expect(lobby.gamePhase).toBe('battle');
+    expect(lobby.players.filter((p) => p.hasSubmittedScore)).toHaveLength(3);
+    expectNoLeak(sink, lobbyId, 'break vote');
+    // The break value itself is never on the wire before the reveal (payload JSON only).
+    expect(sink.filter((c) => /break/.test(c.json)).map((c) => `${c.client}:${c.event}`)).toEqual([]);
+    // The first break vote is announced like any other vote (hasVoted only).
+    expect(sink.some((c) => c.client === 'ann' && c.event === 'estimation:vote_cast')).toBe(true);
+
+    hostClient.emit('force_reveal');
+    await settle(400);
+    const revealed = sink.filter((c) => c.event === 'estimation:votes_revealed');
+    expect(revealed.some((r) => /break/.test(r.json))).toBe(true);
+    expect(aClient.connected).toBe(true);
+  });
+
+  it.runIf(mode === 'battle')('rejects a break vote in Battle with no vote_cast', async () => {
+    const { sink, lobbyId, hostClient } = await setupRound();
+    hostClient.emit('submit_score', { score: 'break' });
+    await settle(300);
+    const host = sessionManager.getLobby(lobbyId)!.players.find((p) => p.name === 'Hosty')!;
+    expect(host.hasSubmittedScore).toBeFalsy();
+    expect(sink.filter((c) => c.event === 'estimation:vote_cast')).toEqual([]);
+  });
+
+  it.runIf(mode === 'simple')('clears the vote and tells others when a voter switches team mid-round', async () => {
+    const { sink, lobbyId, aClient, hostClient } = await setupRound();
+    aClient.emit('change_own_team', { team: 'qa' });
+    await settle(300);
+    const ann = sessionManager.getLobby(lobbyId)!.players.find((p) => p.name === 'Ann')!;
+    expect(ann.team).toBe('qa');
+    expect(ann.hasSubmittedScore).toBeFalsy();
+    expect(ann.currentScore).toBeUndefined();
+    const changed = sink.filter((c) => c.client === 'host' && c.event === 'session:team_changed');
+    expect(changed.some((c) => /seatIndex/.test(c.json))).toBe(true);
+    expect(hostClient.connected).toBe(true);
+  });
 });
