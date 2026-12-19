@@ -1,4 +1,11 @@
 import { useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'framer-motion';
+import {
+  allParticipatingAgreed,
+  isFinalizeReady,
+  needsTicketPick,
+} from '@shared/teamConsensus';
+import { useRevealCountdown } from '@/lib/hooks/useRevealCountdown';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
@@ -7,11 +14,18 @@ import { PILL_BAR_CLASS, PILL_BAR_PADDING, usePillBar } from '@/lib/hooks/usePil
 import { RetroButton } from '@/components/ui/retro-button';
 import { AbandonQuestModal } from '../AbandonQuestModal';
 import { END_SESSION_MODAL } from '../gameModeCopy';
+import {
+  buildDeck,
+  buildFinalizePayload,
+  getValidPicks,
+  selectTeamStatuses,
+  useFinalizePicks,
+} from './table/finalizePicksStore';
 
 /**
  * Sticky host/co-host controls for the Simple screen (Phase 56 D-09).
- * Estimation controls only. Finalizing a discussion stays with Discussion's
- * own "Advance Now (Host)" button and the team finalize panel.
+ * Phase 57: Reveal cards (D-22/D-23), Advance Now and Finalize ticket
+ * (D-21/D-28; one finalize_estimate carrying every staged team pick).
  * Client gating is UX; the server re-checks permissions.
  */
 export function SimpleHostBar() {
@@ -19,23 +33,48 @@ export function SimpleHostBar() {
   const canEndGame = useCanPerform('end_game');
   const lobby = useGameState((s) => s.currentLobby);
   const { emit } = useWebSocket();
+  const currentPlayerId = useGameState((s) => s.currentPlayer?.id);
   const { viewportHeight } = useViewport();
   const [showModal, setShowModal] = useState(false);
   const endRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const countdown = useRevealCountdown();
+  const reduceMotion = useReducedMotion();
+  const stagedTicketId = useFinalizePicks((s) => s.ticketId);
+  const stagedPicks = useFinalizePicks((s) => s.picks);
 
   const phase = lobby?.gamePhase;
   const showReveal = !!lobby && canRunRound && phase === 'battle';
+  const showDiscussion = !!lobby && canRunRound && phase === 'discussion';
   const showEnd = !!lobby && canEndGame && (phase === 'battle' || phase === 'discussion');
   // The connection pill sits inside this bar, not over End Session.
-  usePillBar(navRef, showReveal || showEnd);
+  usePillBar(navRef, showReveal || showDiscussion || showEnd);
 
-  if (!lobby || (!showReveal && !showEnd)) return null;
+  if (!lobby || (!showReveal && !showDiscussion && !showEnd)) return null;
 
   const size = viewportHeight < 500 ? 'sm' : 'md';
-  const submitted = (lobby.players ?? []).filter(
-    (p) => p.team !== 'spectators' && p.hasSubmittedScore,
-  ).length;
+  const voters = (lobby.players ?? []).filter((p) => p.team !== 'spectators');
+  const submitted = voters.filter((p) => p.hasSubmittedScore).length;
+  const offline = lobby.offlinePlayerIds ?? [];
+  const onlineVoters = voters.filter((p) => !offline.includes(p.id));
+  const allVoted = onlineVoters.length > 0 && onlineVoters.every((p) => p.hasSubmittedScore);
+  const autoReveal = !!lobby.estimationSettings?.autoReveal;
+  // D-22: pulse only when the host must act; with autoReveal on the countdown takes over.
+  const pulse = allVoted && !autoReveal;
+
+  const ticketId = lobby.currentTicket?.id ?? null;
+  const statuses = selectTeamStatuses(lobby);
+  const allAgreed = allParticipatingAgreed(statuses);
+  const ticketPick = needsTicketPick(statuses);
+  const validPicks = getValidPicks(
+    statuses,
+    stagedTicketId === ticketId ? stagedPicks : {},
+    buildDeck(lobby.estimationSettings),
+  );
+  const canFinalize = isFinalizeReady(statuses, validPicks);
+  const advanceHint = ticketPick
+    ? 'No team is taking part. Finalize the ticket on the table.'
+    : 'Advance Now unlocks when every team agrees.';
 
   const btn = 'min-h-[44px] flex-1 sm:flex-none';
 
@@ -53,15 +92,56 @@ export function SimpleHostBar() {
       }}
     >
       <div className="max-w-3xl mx-auto flex flex-wrap justify-center gap-2">
-        {showReveal && (
+        {showReveal && countdown === null && (
+          <div className="flex flex-col items-center flex-1 sm:flex-none">
+            <motion.div
+              className="w-full"
+              animate={pulse && !reduceMotion ? { scale: [1, 1.05, 1] } : { scale: 1 }}
+              transition={pulse && !reduceMotion ? { duration: 1, repeat: Infinity } : undefined}
+            >
+              <RetroButton
+                variant="primary"
+                size={size}
+                className={`${btn} w-full ${pulse ? 'ring-2 ring-green-400' : ''}`}
+                data-pulse={pulse}
+                disabled={submitted === 0}
+                onClick={() => emit('force_reveal')}
+              >
+                Reveal cards
+              </RetroButton>
+            </motion.div>
+            {submitted === 0 && <p className="text-xs text-gray-400 mt-1">Nobody has voted yet.</p>}
+          </div>
+        )}
+        {showDiscussion && (
+          <div className="flex flex-col items-center flex-1 sm:flex-none">
+            <RetroButton
+              variant="primary"
+              size={size}
+              className={`${btn} w-full`}
+              disabled={!allAgreed}
+              onClick={() => {
+                if (!allAgreed || phase !== 'discussion' || !currentPlayerId) return;
+                emit('advancePhaseNow', { lobbyId: lobby.id, playerId: currentPlayerId });
+              }}
+            >
+              Advance Now
+            </RetroButton>
+            {!allAgreed && <p className="text-xs text-gray-400 mt-1">{advanceHint}</p>}
+          </div>
+        )}
+        {showDiscussion && !allAgreed && !ticketPick && (
           <RetroButton
             variant="secondary"
             size={size}
             className={btn}
-            disabled={submitted === 0}
-            onClick={() => emit('force_reveal')}
+            disabled={!canFinalize}
+            onClick={() => {
+              if (!canFinalize) return;
+              emit('finalize_estimate', buildFinalizePayload(statuses, validPicks));
+            }}
           >
-            Force Reveal
+            Finalize ticket
           </RetroButton>
         )}
         {showEnd && (

@@ -2,9 +2,11 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { SimpleTicketCard } from './SimpleTicketCard';
-import { SimpleVoterList } from './SimpleVoterList';
+import { useFinalizePicks } from './table/finalizePicksStore';
 import { SimpleHostBar } from './SimpleHostBar';
 
+let mockCountdown: number | null = null;
+vi.mock('@/lib/hooks/useRevealCountdown', () => ({ useRevealCountdown: () => mockCountdown }));
 const mockEmit = vi.fn();
 const mockSocketEmit = vi.fn();
 vi.mock('@/lib/stores/useWebSocket', () => ({
@@ -63,32 +65,6 @@ describe('SimpleTicketCard', () => {
   });
 });
 
-describe('SimpleVoterList', () => {
-  it('shows voted and waiting states with a counter', () => {
-    render(
-      <SimpleVoterList
-        voters={[
-          { id: 'a', name: 'Ana', hasVoted: true, isSelf: true, isOffline: false },
-          { id: 'b', name: 'Bo', hasVoted: false, isSelf: false, isOffline: true },
-        ]}
-      />,
-    );
-    expect(screen.getByText('Ana (you)')).toBeTruthy();
-    expect(screen.getByText(/✅ Voted/)).toBeTruthy();
-    expect(screen.getByText(/⏳ Waiting/)).toBeTruthy();
-    expect(screen.getByText('(offline)', { exact: false })).toBeTruthy();
-    expect(screen.getByText('1 of 2 voted')).toBeTruthy();
-  });
-
-  it('shows the empty state', () => {
-    render(<SimpleVoterList voters={[]} />);
-    expect(screen.getByText('Nobody is voting yet')).toBeTruthy();
-    expect(
-      screen.getByText('Players who join the round will appear here once they can vote.'),
-    ).toBeTruthy();
-  });
-});
-
 function seedHost(phase: 'battle' | 'discussion', role: 'host' | 'player', agreed = true) {
   const me = { id: 'p1', name: 'Me', team: 'developers', hasSubmittedScore: false, currentScore: 5 };
   const other = {
@@ -120,18 +96,21 @@ describe('SimpleHostBar', () => {
   beforeEach(() => {
     mockEmit.mockClear();
     mockSocketEmit.mockClear();
+    mockCountdown = null;
+    useFinalizePicks.setState({ ticketId: null, picks: {} });
   });
 
-  it('battle: Force Reveal emits force_reveal, End Session present', () => {
+  it('battle: Reveal cards emits force_reveal, End Session present', () => {
     seedHost('battle', 'host');
     render(<SimpleHostBar />);
     expect(screen.getByRole('navigation', { name: 'Host controls' })).toBeTruthy();
-    fireEvent.click(screen.getByText('Force Reveal'));
+    fireEvent.click(screen.getByText('Reveal cards'));
     expect(mockEmit).toHaveBeenCalledWith('force_reveal');
     expect(screen.getByText('End Session')).toBeTruthy();
+    expect(screen.queryByText('Force Reveal')).toBeNull();
   });
 
-  it('battle with no votes: Force Reveal disabled', () => {
+  it('battle with no votes: Reveal cards disabled with a hint', () => {
     seedHost('battle', 'host');
     const s = useGameState.getState();
     useGameState.setState({
@@ -141,15 +120,102 @@ describe('SimpleHostBar', () => {
       } as any,
     });
     render(<SimpleHostBar />);
-    expect((screen.getByText('Force Reveal') as HTMLButtonElement).disabled).toBe(true);
+    const btn = screen.getByText('Reveal cards') as HTMLButtonElement;
+    expect(btn.disabled).toBe(true);
+    expect(screen.getByText('Nobody has voted yet.')).toBeTruthy();
+    fireEvent.click(btn);
+    expect(mockEmit).not.toHaveBeenCalled();
   });
 
-  it('discussion: no duplicate Finalize Estimate button (WR-04)', () => {
+  function setLobby(patch: any, allVoted = false) {
+    const s = useGameState.getState();
+    useGameState.setState({
+      currentLobby: {
+        ...s.currentLobby!,
+        players: s.currentLobby!.players.map((p: any) => ({ ...p, hasSubmittedScore: allVoted ? true : p.hasSubmittedScore })),
+        ...patch,
+      } as any,
+    });
+  }
+
+  it('pulses when everyone voted and autoReveal is off', () => {
+    seedHost('battle', 'host');
+    setLobby({}, true);
+    render(<SimpleHostBar />);
+    const btn = screen.getByText('Reveal cards');
+    expect(btn.getAttribute('data-pulse')).toBe('true');
+    expect(btn.className).toContain('ring-green-400');
+  });
+
+  it('does not pulse with autoReveal on', () => {
+    seedHost('battle', 'host');
+    setLobby({ estimationSettings: { scaleType: 'fibonacci', autoReveal: true } }, true);
+    render(<SimpleHostBar />);
+    expect(screen.getByText('Reveal cards').getAttribute('data-pulse')).toBe('false');
+  });
+
+  it('hides Reveal cards during the countdown', () => {
+    seedHost('battle', 'host');
+    mockCountdown = 2;
+    render(<SimpleHostBar />);
+    expect(screen.queryByText('Reveal cards')).toBeNull();
+  });
+
+  it('discussion agreed: Advance Now emits advancePhaseNow, no Finalize ticket', () => {
     seedHost('discussion', 'host', true);
     render(<SimpleHostBar />);
-    expect(screen.queryByText('Finalize Estimate')).toBeNull();
+    fireEvent.click(screen.getByText('Advance Now'));
+    expect(mockEmit).toHaveBeenCalledWith('advancePhaseNow', { lobbyId: 'L1', playerId: 'p1' });
+    expect(screen.queryByText('Finalize ticket')).toBeNull();
     expect(screen.getByText('End Session')).toBeTruthy();
-    expect(screen.queryByText('Force Reveal')).toBeNull();
+    expect(screen.queryByText('Reveal cards')).toBeNull();
+  });
+
+  it('discussion split: Advance Now locked, Finalize ticket needs a staged pick', () => {
+    seedHost('discussion', 'host', false);
+    render(<SimpleHostBar />);
+    expect((screen.getByText('Advance Now') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('Advance Now unlocks when every team agrees.')).toBeTruthy();
+    const fin = screen.getByText('Finalize ticket') as HTMLButtonElement;
+    expect(fin.disabled).toBe(true);
+  });
+
+  it('staged picks enable Finalize ticket and send one finalize_estimate', () => {
+    seedHost('discussion', 'host', false);
+    useFinalizePicks.getState().setPick('t1', 'developers', 5);
+    useFinalizePicks.getState().setPick('t1', 'qa', 8);
+    render(<SimpleHostBar />);
+    const fin = screen.getByText('Finalize ticket') as HTMLButtonElement;
+    expect(fin.disabled).toBe(false);
+    fireEvent.click(fin);
+    const calls = mockEmit.mock.calls.filter((c) => c[0] === 'finalize_estimate');
+    expect(calls).toHaveLength(1);
+    expect(calls[0][1]).toEqual({ developers: 5, qa: 8 });
+  });
+
+  it('a staged pick for an older ticket does not enable Finalize ticket', () => {
+    seedHost('discussion', 'host', false);
+    useFinalizePicks.getState().setPick('t0', 'developers', 5);
+    useFinalizePicks.getState().setPick('t0', 'qa', 8);
+    render(<SimpleHostBar />);
+    expect((screen.getByText('Finalize ticket') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('nobody taking part: hint, no Finalize ticket', () => {
+    seedHost('discussion', 'host', true);
+    setLobby({
+      discussionStatus: {
+        ticketId: 't1',
+        teamStatuses: {
+          developers: { status: 'skipped', votedValues: [] },
+          qa: { status: 'skipped', votedValues: [] },
+        },
+      },
+    });
+    render(<SimpleHostBar />);
+    expect((screen.getByText('Advance Now') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('No team is taking part. Finalize the ticket on the table.')).toBeTruthy();
+    expect(screen.queryByText('Finalize ticket')).toBeNull();
   });
 
   it('End Session confirms before emitting abandon_quest', () => {
