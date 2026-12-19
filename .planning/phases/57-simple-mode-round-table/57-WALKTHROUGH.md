@@ -134,6 +134,9 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 - Lobby Settings: the Simple-mode "Auto-advance to next ticket on consensus" option still says "after the
   team attack" (Battle wording).
 - Found while setting up Stop 6: the screen-reader reveal line disagrees with the team result panel. With
-  Developers on 3, 5, 3 and a break, the panel says "Nearest: 3" (mean 3.67 of all votes) but the live
+  Developers on 3, 5, 3 and a break, the panel says "Nearest: 3" but the live
   region says "Developers: Nearest 5". `SimpleScreen.tsx:123` passes `agreement.votedValues`, which is the
-  de-duplicated set {3, 5} (mean 4), while `TeamHalfResult` gets every vote. Reproduced after a reload.
+  de-duplicated set {3, 5}, while `TeamHalfResult` gets every vote. Reproduced after a reload.
+  Correction: the nearest card is the median rounded up to a deck card, not the mean (3, 3, 5 gives 3;
+  3, 5 gives 4, so 5). User: fix it now. Fixed in the next commit: the announcement now gets every vote of
+  the team; a unit test covers it, and the pane's live region reads "Developers: Nearest 3".

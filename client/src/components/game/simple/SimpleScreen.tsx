@@ -120,7 +120,10 @@ export function SimpleScreen() {
     for (const t of ['developers', 'qa'] as const) {
       const agreement = statuses[t];
       if (!agreement) continue;
-      const result = describeTeamResult(agreement, agreement.votedValues, lobby.estimationSettings);
+      // Every vote, as the table's TeamHalfResult gets them: votedValues is the
+      // de-duplicated set, which skews the nearest card.
+      const votes = (lobby.players ?? []).filter((p) => p.team === t).map((p) => p.currentScore);
+      const result = describeTeamResult(agreement, votes, lobby.estimationSettings);
       if (result.kind === 'none') continue;
       parts.push(
         `${TEAM_LABEL[t]}: ${result.kind === 'consensus' ? 'Consensus' : 'Nearest'} ${result.label}`,

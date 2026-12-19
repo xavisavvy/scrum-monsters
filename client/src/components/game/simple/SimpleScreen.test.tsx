@@ -153,10 +153,14 @@ describe('SimpleScreen', () => {
     const { rerender } = render(<SimpleScreen />);
     act(() => {
       const s = useGameState.getState().currentLobby as any;
+      const p = (id: string, team: string, currentScore: number) => ({
+        id, name: id, team, avatar: 'wizard', hasSubmittedScore: true, currentScore,
+      });
       useGameState.setState({
         currentLobby: {
           ...s,
           gamePhase: 'discussion',
+          players: [p('d1', 'developers', 8), p('q1', 'qa', 3), p('q2', 'qa', 5), p('q3', 'qa', 8)],
           discussionStatus: {
             ticketId: 't1',
             teamStatuses: {
@@ -170,6 +174,32 @@ describe('SimpleScreen', () => {
     rerender(<SimpleScreen />);
     expect(screen.getByTestId('simple-announcement').textContent).toBe(
       'Cards revealed. Developers: Consensus 8. QA: Nearest 5.',
+    );
+  });
+
+  it('the reveal announcement counts every vote, not each distinct value once', () => {
+    const { rerender } = render(<SimpleScreen />);
+    act(() => {
+      const s = useGameState.getState().currentLobby as any;
+      const dev = (id: string, currentScore: unknown) => ({
+        id, name: id, team: 'developers', avatar: 'wizard', hasSubmittedScore: true, currentScore,
+      });
+      useGameState.setState({
+        currentLobby: {
+          ...s,
+          gamePhase: 'discussion',
+          players: [dev('a', 3), dev('b', 5), dev('c', 3), dev('d', 'break')],
+          discussionStatus: {
+            ticketId: 't1',
+            teamStatuses: { developers: { status: 'split', votedValues: [3, 5] } },
+          },
+        } as any,
+      });
+    });
+    rerender(<SimpleScreen />);
+    // The table's result panel reads 3 (median of 3, 3, 5); the set {3, 5} would give 5.
+    expect(screen.getByTestId('simple-announcement').textContent).toBe(
+      'Cards revealed. Developers: Nearest 3.',
     );
   });
 
