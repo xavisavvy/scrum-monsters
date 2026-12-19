@@ -1,7 +1,7 @@
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
-import { SimpleHand } from './SimpleHand';
+import { SimpleHand, VOTE_CONFIRM_TIMEOUT_MS } from './SimpleHand';
 
 const mockEmit = vi.fn();
 let connected = true;
@@ -65,6 +65,16 @@ describe('SimpleHand', () => {
     expect(brk.getAttribute('title')).toBe('Need a break');
     expect(confirmBtn().textContent).toBe('Cast vote');
     expect(confirmBtn().disabled).toBe(true);
+  });
+
+  it('break card renders the emoji glyph and keeps its accessible name', () => {
+    seed();
+    render(<SimpleHand />);
+    const brk = card('Need a break');
+    const glyphs = brk.querySelectorAll('[data-testid="break-glyph"]');
+    expect(glyphs.length).toBe(1);
+    expect(glyphs[0].getAttribute('aria-hidden')).toBe('true');
+    expect((glyphs[0] as HTMLElement).style.fontFamily).toContain('Segoe UI Emoji');
   });
 
   it('cards carry class and a bounded fan rotation', () => {
@@ -198,6 +208,108 @@ describe('SimpleHand', () => {
     expect(document.activeElement).toBe(card('2'));
     fireEvent.keyDown(card('2'), { key: 'ArrowLeft' });
     expect(document.activeElement).toBe(card('1'));
+  });
+});
+
+function setMine(patch: Record<string, unknown>, lobbyPatch: Record<string, unknown> = {}) {
+  act(() => {
+    const st = useGameState.getState();
+    const me = { ...(st.currentPlayer as any), ...patch };
+    useGameState.setState({
+      currentPlayer: me,
+      currentLobby: { ...(st.currentLobby as any), ...lobbyPatch, players: [me] },
+    });
+  });
+}
+
+describe('SimpleHand server reconciliation (WR-04)', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('drops the voted mark when the server clears the vote and re-casts the same card', () => {
+    seed();
+    render(<SimpleHand />);
+    fireEvent.click(card('5'));
+    fireEvent.click(confirmBtn());
+    setMine({ hasSubmittedScore: true });
+    expect(card('5').hasAttribute('data-voted')).toBe(true);
+    expect(confirmBtn().textContent).toBe('Change vote');
+    setMine({ hasSubmittedScore: false });
+    screen.getByRole('group').querySelectorAll('button').forEach((b) => {
+      expect(b.hasAttribute('data-voted')).toBe(false);
+    });
+    expect(confirmBtn().textContent).toBe('Cast vote');
+    fireEvent.click(card('5'));
+    expect(confirmBtn().disabled).toBe(false);
+    mockEmit.mockClear();
+    fireEvent.click(confirmBtn());
+    expect(mockEmit).toHaveBeenCalledWith('submit_score', { score: 5 });
+  });
+
+  it('stops showing an unconfirmed first vote after the confirm window', () => {
+    vi.useFakeTimers();
+    seed();
+    render(<SimpleHand />);
+    fireEvent.click(card('5'));
+    fireEvent.click(confirmBtn());
+    expect(card('5').hasAttribute('data-voted')).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(VOTE_CONFIRM_TIMEOUT_MS);
+    });
+    expect(card('5').hasAttribute('data-voted')).toBe(false);
+    expect(confirmBtn().textContent).toBe('Cast vote');
+  });
+
+  it('keeps a quiet change after a confirmed first vote', () => {
+    seed();
+    render(<SimpleHand />);
+    fireEvent.click(card('5'));
+    fireEvent.click(confirmBtn());
+    setMine({ hasSubmittedScore: true });
+    fireEvent.click(card('8'));
+    fireEvent.click(confirmBtn());
+    expect(mockEmit).toHaveBeenLastCalledWith('submit_score', { score: 8 });
+    expect(card('8').hasAttribute('data-voted')).toBe(true);
+    expect(confirmBtn().textContent).toBe('Change vote');
+  });
+
+  it('discussion: a voter with no revealed vote sees Cast vote and can vote', () => {
+    seed();
+    render(<SimpleHand />);
+    setMine({}, { gamePhase: 'discussion' });
+    expect(confirmBtn().textContent).toBe('Cast vote');
+    fireEvent.click(card('3'));
+    fireEvent.click(confirmBtn());
+    expect(mockEmit).toHaveBeenCalledWith('update_discussion_vote', { score: 3 });
+  });
+
+  it('discussion re-vote shows at once, then reverts without an echo', () => {
+    vi.useFakeTimers();
+    seed({ phase: 'discussion', voted: true, score: 5 });
+    render(<SimpleHand />);
+    fireEvent.click(card('8'));
+    fireEvent.click(confirmBtn());
+    expect(card('8').hasAttribute('data-voted')).toBe(true);
+    act(() => {
+      vi.advanceTimersByTime(VOTE_CONFIRM_TIMEOUT_MS);
+    });
+    expect(card('8').hasAttribute('data-voted')).toBe(false);
+    expect(card('5').hasAttribute('data-voted')).toBe(true);
+  });
+
+  it('discussion re-vote stays when the server echoes the new score', () => {
+    seed({ phase: 'discussion', voted: true, score: 5 });
+    render(<SimpleHand />);
+    fireEvent.click(card('8'));
+    fireEvent.click(confirmBtn());
+    setMine({ currentScore: 8 });
+    expect(card('8').hasAttribute('data-voted')).toBe(true);
+  });
+
+  it('a late joiner in discussion sees the note instead of cards', () => {
+    seed({ phase: 'discussion' });
+    render(<SimpleHand />);
+    expect(screen.getByText('You joined during this ticket. You can vote on the next one.')).toBeTruthy();
+    expect(screen.queryByRole('group', { name: 'Your cards' })).toBeNull();
   });
 });
 
