@@ -325,6 +325,19 @@ describe('LobbySettingsDialog — Simple auto-reveal setting (SIMPLE-10)', () =>
     );
   });
 
+  it('uses Simple wording for auto-advance, Battle keeps the team attack text', () => {
+    renderSettings('simple', 'lobby', { scaleType: 'fibonacci', autoAdvance: true });
+    expect(screen.getByText('Auto-advance to next ticket on consensus (5s countdown)')).toBeTruthy();
+    expect(screen.queryByText(/after the team attack/)).toBeNull();
+  });
+
+  it('keeps the team attack wording in a Battle lobby', () => {
+    renderSettings('battle', 'lobby', { scaleType: 'fibonacci', autoAdvance: true });
+    expect(
+      screen.getByText('Auto-advance to next ticket on consensus (5s countdown, after the team attack)'),
+    ).toBeTruthy();
+  });
+
   it('keeps autoReveal when auto-advance is toggled', () => {
     const update = renderSettings('simple', 'lobby', { scaleType: 'fibonacci', autoReveal: true, autoAdvance: true });
     fireEvent.click(screen.getByLabelText(/Auto-advance to next ticket/));
