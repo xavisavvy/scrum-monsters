@@ -28,6 +28,7 @@ import type {
 import { canPerform } from '../../shared/permissions';
 import { isSimpleMode } from '../../shared/gameMode';
 import { isValidEstimationScore } from '../../shared/gameEvents';
+import { isBreakVote } from '../../shared/voteValue';
 import { TIMER_DURATION_MINUTES, DEFAULT_VOTING_TIMEOUT_MINUTES } from '../../shared/socket-schemas';
 import type { EstimationRules } from './modes/estimationRules';
 import { recordRoundConsensus, recordVote, recordVotingComplete } from '../metrics';
@@ -453,7 +454,13 @@ export class EstimationManager {
     const roster = this.rounds.get(lobby.id)?.revealRoster;
     if (roster && !roster.has(playerId)) return { ok: false, reason: 'joined_mid_ticket' };
 
-    if (!isValidEstimationScore(score, lobby.estimationSettings)) {
+    // D-12/D-13: 'break' counts like '?' (agreement ignores non-numbers) but only in Simple.
+    if (isBreakVote(score)) {
+      if (!this.rules(lobby).allowsBreakVote) {
+        gameLogger.warn({ playerId, lobbyId: lobby.id }, 'Rejected break vote outside Simple');
+        return { ok: false, reason: 'invalid_score' };
+      }
+    } else if (!isValidEstimationScore(score, lobby.estimationSettings)) {
       gameLogger.warn({ playerId, lobbyId: lobby.id, score }, 'Rejected out-of-scale update_discussion_vote');
       return { ok: false, reason: 'invalid_score' };
     }
@@ -577,7 +584,12 @@ export class EstimationManager {
         if (pick !== undefined) return { ok: false, reason: 'team_locked' };
       } else if (kind === 'voted') {
         if (pick === undefined) return { ok: false, reason: 'pick_required' };
-        if (typeof pick !== 'number' || !teamStatuses[team].votedValues.includes(pick)) {
+        if (this.rules(lobby).finalizeSplitToAnyDeckValue) {
+          // D-29: Simple lets the host take any on-deck card, so the nearest-card prefill is valid.
+          if (typeof pick !== 'number' || !isValidEstimationScore(pick, lobby.estimationSettings)) {
+            return { ok: false, reason: 'not_on_deck' };
+          }
+        } else if (typeof pick !== 'number' || !teamStatuses[team].votedValues.includes(pick)) {
           return { ok: false, reason: 'invalid_estimate' };
         }
       } else {
@@ -786,7 +798,13 @@ export class EstimationManager {
     if (!player || player.team === 'spectators') return null;
 
     // Security M-1 / T-53-19: reject values outside the configured scale.
-    if (!isValidEstimationScore(score, lobby.estimationSettings)) {
+    // D-12/D-13: 'break' is accepted only when the mode's rules allow it (Simple).
+    if (isBreakVote(score)) {
+      if (!this.rules(lobby).allowsBreakVote) {
+        gameLogger.warn({ playerId, lobbyId: lobby.id }, 'Rejected break vote outside Simple');
+        return null;
+      }
+    } else if (!isValidEstimationScore(score, lobby.estimationSettings)) {
       gameLogger.warn({ playerId, lobbyId: lobby.id, score }, 'Rejected out-of-scale submit_score');
       return null;
     }
@@ -1021,7 +1039,9 @@ export class EstimationManager {
       this.recheckDiscussion(payload.lobbyId);
       return;
     }
-    if (payload.newTeam !== 'spectators') return;
+    // D-31: Simple clears the vote on any mid-round team change, not just a move to Spectators.
+    const clearsOnSwitch = !!lobby && this.rules(lobby).clearVoteOnTeamSwitch && payload.oldTeam !== payload.newTeam;
+    if (payload.newTeam !== 'spectators' && !clearsOnSwitch) return;
     if (!lobby || lobby.gamePhase !== 'battle') return;
     const player = lobby.players.find(p => p.id === payload.playerId);
     if (player) {

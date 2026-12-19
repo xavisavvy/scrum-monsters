@@ -9,7 +9,7 @@ import { eventBus as realEventBus, progressionManager, sessionManager } from './
 import type { Lobby } from '../../shared/gameEvents';
 import { BATTLE_ESTIMATION_RULES, simpleEstimationRules } from './modes/estimationRules';
 
-type Vote = number | '?' | undefined;
+type Vote = number | '?' | 'break' | undefined;
 
 interface LobbyOpts {
   dev1?: Vote;
@@ -2250,5 +2250,110 @@ describe('reconnect grace and timer gates (Phase 57)', () => {
     vi.advanceTimersByTime(3 * 60_000);
     expect(lobby.gamePhase).toBe('discussion');
     expect(lobby.revealReason).toBe('timeout');
+  });
+});
+
+describe('break vote, split finalize and team switch rules (Phase 57)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function roundWith(simple: boolean, opts: LobbyOpts = {}) {
+    const lobby = makeLobby({ votingStartedAt: 1_000, ...opts });
+    if (simple) (lobby as { gameMode?: string }).gameMode = 'simple';
+    const h = makeDeps(lobby, simple ? { getEstimationRules: l => simpleEstimationRules(l) } : {});
+    return { lobby, ...h };
+  }
+  const casts = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.filter(c => c[0] === 'estimation:vote_cast');
+  const find = (lobby: Lobby, id: string) => lobby.players.find(p => p.id === id)!;
+
+  it('Simple accepts a break vote and emits vote_cast once', () => {
+    const { lobby, manager, emitSpy } = roundWith(true);
+    expect(manager.castVote('dev1', 'break')).toBe(lobby);
+    expect(find(lobby, 'dev1').currentScore).toBe('break');
+    expect(find(lobby, 'dev1').hasSubmittedScore).toBe(true);
+    const c = casts(emitSpy);
+    expect(c).toHaveLength(1);
+    expect(c[0][1]).toMatchObject({ playerId: 'dev1', vote: 'break' });
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('Simple: a break vote counts as voted for completion', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1_000_000);
+    const lobby = makeLobby({ votingStartedAt: null });
+    (lobby as { gameMode?: string }).gameMode = 'simple';
+    lobby.estimationSettings = { autoReveal: true } as Lobby['estimationSettings'];
+    const { manager } = makeDeps(lobby, { getEstimationRules: l => simpleEstimationRules(l) });
+    manager.beginRound(lobby.id, 0);
+    manager.castVote('dev1', 5);
+    manager.castVote('dev2', 5);
+    manager.castVote('qa', 'break');
+    expect(lobby.revealCountdown).toEqual({ startedAt: 1_000_000, durationMs: 3000 });
+    vi.advanceTimersByTime(3000);
+    expect(lobby.gamePhase).toBe('discussion');
+  });
+
+  it('break is ignored for team agreement', () => {
+    const mixed = computeTeamScores(makeLobby({ dev1: 'break', dev2: '?', qa: 5 }));
+    expect(mixed.teamConsensus.developers.hasConsensus).toBe(false);
+    const agree = computeTeamScores(makeLobby({ dev1: 5, dev2: 'break', qa: 5 }));
+    expect(agree.teamConsensus.developers).toEqual({ hasConsensus: true, score: 5 });
+  });
+
+  it('Simple accepts a break discussion re-vote', () => {
+    const { manager, lobby } = roundWith(true, { phase: 'discussion', dev1: 5, dev2: 5, qa: 5 });
+    expect(manager.updateDiscussionVote('dev1', 'break')).toEqual({ ok: true, lobby });
+  });
+
+  it('Battle rejects break silently', () => {
+    const { lobby, manager, emitSpy } = roundWith(false);
+    expect(manager.castVote('dev1', 'break')).toBeNull();
+    expect(find(lobby, 'dev1').hasSubmittedScore).toBe(false);
+    expect(casts(emitSpy)).toHaveLength(0);
+    lobby.gamePhase = 'discussion';
+    expect(manager.updateDiscussionVote('dev1', 'break')).toEqual({ ok: false, reason: 'invalid_score' });
+  });
+
+  it('D-11: changing a vote emits no second vote_cast', () => {
+    const { lobby, manager, emitSpy } = roundWith(true);
+    manager.castVote('dev1', 5);
+    manager.castVote('dev1', 8);
+    expect(casts(emitSpy)).toHaveLength(1);
+    expect(find(lobby, 'dev1').currentScore).toBe(8);
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('D-29: Simple finalizes a split team to any on-deck card, Battle does not', () => {
+    const s = roundWith(true, { phase: 'discussion', dev1: 2, dev2: 8, qa: 5 });
+    expect(s.manager.hostFinalize('LOBBY1', 'qa', { developers: 7 })).toEqual({ ok: false, reason: 'not_on_deck' });
+    expect(s.manager.hostFinalize('LOBBY1', 'qa', { developers: 5 })).toEqual({ ok: true });
+    const b = roundWith(false, { phase: 'discussion', dev1: 2, dev2: 8, qa: 5 });
+    expect(b.manager.hostFinalize('LOBBY1', 'qa', { developers: 5 })).toEqual({ ok: false, reason: 'invalid_estimate' });
+  });
+
+  it('D-31: Simple clears a vote on a developers to qa switch in battle', () => {
+    const { lobby, manager } = roundWith(true, { dev1: 5 });
+    const spy = vi.spyOn(manager, 'scheduleCompletionRecheck');
+    manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'dev1', oldTeam: 'developers', newTeam: 'qa' });
+    expect(find(lobby, 'dev1').currentScore).toBeUndefined();
+    expect(find(lobby, 'dev1').hasSubmittedScore).toBe(false);
+    expect(spy).toHaveBeenCalledWith('LOBBY1');
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('D-31: the vote is kept after the reveal', () => {
+    const { lobby, manager } = roundWith(true, { phase: 'discussion', dev1: 5 });
+    manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'dev1', oldTeam: 'developers', newTeam: 'qa' });
+    expect(find(lobby, 'dev1').currentScore).toBe(5);
+  });
+
+  it('Battle keeps the vote on a team switch and clears it for spectators', () => {
+    const { lobby, manager } = roundWith(false, { dev1: 5 });
+    manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'dev1', oldTeam: 'developers', newTeam: 'qa' });
+    expect(find(lobby, 'dev1').currentScore).toBe(5);
+    manager.handleTeamChanged({ lobbyId: 'LOBBY1', playerId: 'dev1', oldTeam: 'qa', newTeam: 'spectators' });
+    expect(find(lobby, 'dev1').currentScore).toBeUndefined();
+    manager.cleanupLobby('LOBBY1');
   });
 });
