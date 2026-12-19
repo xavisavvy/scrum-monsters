@@ -1,10 +1,10 @@
 ---
 phase: 57
 slug: simple-mode-round-table
-status: open_threats
+status: verified
 threats_total: 43
-threats_closed: 42
-threats_open: 1
+threats_closed: 43
+threats_open: 0
 asvs_level: 1
 block_on: high
 register_authored_at_plan_time: true
@@ -43,7 +43,7 @@ created: 2026-12-19
 | T-57-02 | Information disclosure | `player_joined` broadcast | mitigate | `server/websocket.ts:495` emits `{ player: wirePlayer, lobby: wireLobby }`, built at :417/:419 via `redactLobbyForWire` / `redactPlayerForWire`. Pinned by `voteSecrecy.contract.test.ts:142` (late join; sanity asserts `player_joined` was captured, :180) | closed |
 | T-57-03 | Information disclosure | `lobby_joined.player`, `lobby_sync.yourPlayer`, `reconnect_response.lobbySync.yourPlayer` | mitigate | `server/websocket.ts:421,428,441-443` (join/late-join/sync use `wireLobby`/`wirePlayer`); `server/websocket.handlers.ts:186-191` (token reconnect: both `lobby_sync` and `reconnect_response` get `wireSync`). Pinned by `voteSecrecy.contract.test.ts:142` (duplicate join :150, token reconnect :167) | closed |
 | T-57-04 | Information disclosure | Future regressions (new emit sites) | mitigate | `server/voteSecrecy.contract.test.ts` captures every event every client receives (`onAny`, :71-75) during a pre-reveal round, in both modes (`describe.each(['battle','simple'])`, :108), and fails on any `"currentScore":` key (:97-105). `.husky/pre-commit` runs `npm test` | closed |
-| T-57-05 | Information disclosure | `battle_started` / `quest_abandoned` | mitigate | **Partial.** `quest_abandoned` redacted at `server/websocket.ts:978`; late-join `battle_started` redacted at `server/websocket.ts:435`. **The round-start broadcast `battle_started` at `server/websocket.handlers.ts:531` still sends the raw `updatedLobby`** (no `redactLobbyForWire`). Executor reverted this line (57-01-SUMMARY deviation 1) because `websocket.handlers.test.ts` asserts the raw lobby. No live leak today: `beginRound` (`EstimationManager.ts:251-254`) clears every `currentScore` before the emit, but the declared defensive redaction is absent at that site | **open** |
+| T-57-05 | Information disclosure | `battle_started` / `quest_abandoned` | mitigate | `quest_abandoned` redacted at `server/websocket.ts:978`; late-join `battle_started` at `server/websocket.ts:435`; round-start `battle_started` now sent as `redactLobbyForWire(updatedLobby)` at `server/websocket.handlers.ts:535` (closed 2026-12-19). Pinned by `server/websocket.handlers.test.ts:624`, which leaves votes on the lobby (beginRound is mocked) and asserts the emitted players carry no `currentScore` while `hasSubmittedScore` stays | closed |
 | T-57-06 | Denial of service | `getSeatPosition` with huge/malformed seatIndex | mitigate | `client/src/components/game/simple/table/tableGeometry.ts:86-89` `sanitizeIndex` (non-finite -> 0, floor, clamp 0..`MAX_INDEX` 10 000); `getSeatPosition` :143-152 is total. Pinned by `tableGeometry.test.ts:65` (NaN, Infinity, negative, fractional) and width bound :110 | closed |
 | T-57-07 | Tampering | Custom T-shirt mapping with duplicate / non-monotonic points | mitigate | `shared/nearestCard.ts:46-50` `sizeIndexForPoints` (first size in order wins); `computeNearestCard` :103-117 works on size order. Pinned by `nearestCard.test.ts:26` (duplicates) and :70 (non-monotonic) | closed |
 | T-57-08 | Tampering | `ScoreValueSchema` accepts `'break'` | mitigate | `shared/socket-schemas.ts:89` adds only `z.literal('break')`; `shared/gameEvents.ts:726-731` `isValidEstimationScore` returns false for it (only `'?'` and finite numbers), so the domain gate decides. Pinned by `shared/socket-schemas.test.ts:172` | closed |
@@ -86,15 +86,9 @@ created: 2026-12-19
 *Status: open · closed*
 *Disposition: mitigate (implementation required) · accept (documented risk) · transfer (third-party)*
 
-### Open threat detail
+### Closed after the first audit
 
-**T-57-05 (open, low severity, not blocking under `block_on: high`).**
-- Declared mitigation: "Defensive redaction even though votes are reset at those points today", covering `battle_started` and `quest_abandoned`. 57-01-PLAN.md:78 names the round-start site explicitly (`websocket.handlers.ts` L525, now :531).
-- Found: `server/websocket.handlers.ts:531` `deps.io.to(updatedLobby.id).emit('battle_started', { lobby: updatedLobby, boss: updatedLobby.boss })` with no `redactLobbyForWire`.
-- Why no live leak: `beginRound` runs first (:518) and clears every player's `currentScore` (`EstimationManager.ts:251-254`). The contract test starts capturing after votes are cast, so it does not cover this emit.
-- To close, do one of these:
-  - (a) Wrap the emit in `redactLobbyForWire(updatedLobby)` and update the raw-lobby assertion in `server/websocket.handlers.test.ts`.
-  - (b) Record the round-start site as an accepted risk, with the rationale that votes are reset by `beginRound` before the emit.
+**T-57-05 (closed 2026-12-19).** The first audit found the round-start `battle_started` broadcast sending the raw lobby. It is now wrapped in `redactLobbyForWire` (`server/websocket.handlers.ts:535`), and the handler test asserts the emitted lobby has no `currentScore` even when one survives on the server lobby. The assertion fails against the old emit. The running dev server does not reload server code, so no live e2e run covers the new emit.
 
 ### Informational (not threat-register gaps)
 
@@ -131,6 +125,7 @@ None. The executors' `## Threat Flags` sections report no new attack surface. 57
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
 | 2026-12-19 | 43 | 42 | 1 | gsd-security-auditor (State B, first audit; HEAD 53773cc8) |
+| 2026-12-19 | 43 | 43 | 0 | orchestrator re-audit (State A) after redacting the round-start `battle_started` (T-57-05) |
 
 ---
 
@@ -138,7 +133,7 @@ None. The executors' `## Threat Flags` sections report no new attack surface. 57
 
 - [x] All threats have a disposition (mitigate / accept / transfer)
 - [x] Accepted risks documented in Accepted Risks Log
-- [ ] `threats_open: 0` confirmed (T-57-05 open: round-start `battle_started` not redacted)
-- [ ] `status: verified` set in frontmatter
+- [x] `threats_open: 0` confirmed
+- [x] `status: verified` set in frontmatter
 
-**Approval:** pending (resolve T-57-05 by redacting `websocket.handlers.ts:531` or accepting it, then re-run /gsd:secure-phase 57)
+**Approval:** verified 2026-12-19 (all 43 threats closed; 8 by documented acceptance)
