@@ -35,7 +35,7 @@ import {
   ToggleReadyPayloadSchema,
   BossDamagePlayerPayloadSchema,
 } from '../shared/socket-schemas.js';
-import { redactLobbyForWire } from './events/ClientEventEmitter.js';
+import { redactLobbyForWire, redactPlayerForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
 import { createProjectileRelayLimiter } from './projectileRelayThrottle.js';
 import { isCombatEventBlocked } from '../shared/gameMode.js';
@@ -415,16 +415,18 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Redact secret vote values before any full-lobby emit to this socket
         // (defeats the pre-reveal vote leak on late-join — Security fix H-3).
         const wireLobby = redactLobbyForWire(lobby);
+        // D-32: own-player projection is redacted too (duplicate join returns a player who already voted).
+        const wirePlayer = redactPlayerForWire(player, lobby.gamePhase);
 
         if (currentPhase === 'lobby' || currentPhase === 'avatar_selection') {
           // Normal flow - player goes through avatar selection first
-          socket.emit('lobby_joined', { lobby: wireLobby, player });
+          socket.emit('lobby_joined', { lobby: wireLobby, player: wirePlayer });
         } else {
           // Late joiner - skip directly to current phase
           socketLogger.info({ playerName, currentPhase }, 'Late joiner entering active phase');
 
           // Emit lobby_joined first for state setup
-          socket.emit('lobby_joined', { lobby: wireLobby, player });
+          socket.emit('lobby_joined', { lobby: wireLobby, player: wirePlayer });
 
           // Then immediately emit the phase-specific event to advance them
           if (currentPhase === 'battle' || currentPhase === 'scoring' || currentPhase === 'discussion' || currentPhase === 'reveal') {
@@ -438,7 +440,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
         socket.emit('lobby_sync', {
           lobby: wireLobby,
-          yourPlayer: player,
+          yourPlayer: wirePlayer,
           reconnectToken,
           pendingActions: {},
           stateChanges: {}
@@ -489,7 +491,8 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         }
 
         // Notify other players about the new player joining (for dropping animation)
-        socket.to(lobby.id).emit('player_joined', { player, lobby });
+        // D-32: never broadcast the raw lobby; mid-round joins would leak every vote.
+        socket.to(lobby.id).emit('player_joined', { player: wirePlayer, lobby: wireLobby });
 
         // Removed lobby_updated: session:player_joined event emitted by sessionManager.joinLobby
 
@@ -972,7 +975,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
       const lobby = gameState.abandonQuest(playerId);
       if (lobby) {
-        io.to(lobby.id).emit('quest_abandoned', { lobby });
+        io.to(lobby.id).emit('quest_abandoned', { lobby: redactLobbyForWire(lobby) }); // D-32
         // Phase 42-02b row #12: lobby_updated -> session:phase_changed.
         // quest_abandoned (above) carries the lobby snapshot; this fine-grained
         // event signals the phase transition.

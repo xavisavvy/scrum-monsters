@@ -18,7 +18,7 @@ import {
   SessionError,
 } from './domains/index.js';
 import { GameStateManager } from './gameState.js';
-import { redactLobbyForWire } from './events/ClientEventEmitter.js';
+import { redactLobbyForWire, redactPlayerForWire } from './events/ClientEventEmitter.js';
 import { recordLobbyCreated, updateWebsocketMetrics } from './metrics.js';
 import type { SessionManager } from './domains/SessionManager.js';
 import type { ProgressionManager } from './domains/ProgressionManager.js';
@@ -181,7 +181,12 @@ export async function handleReconnectWithToken(
       // from the synced lobby during pre-reveal phases — both `lobby_sync`
       // and the `lobbySync` nested in `reconnect_response` carry the full
       // lobby on the wire, so both must be redacted (Security fix H-3).
-      const wireSync = { ...lobbySync, lobby: redactLobbyForWire(lobbySync.lobby) };
+      // D-32: redact both the lobby and yourPlayer (own vote must not echo back pre-reveal).
+      const wireSync = {
+        ...lobbySync,
+        lobby: redactLobbyForWire(lobbySync.lobby),
+        yourPlayer: redactPlayerForWire(lobbySync.yourPlayer, lobbySync.lobby.gamePhase),
+      };
       socket.emit('lobby_sync', wireSync);
       socket.emit('reconnect_response', { ...response, lobbySync: wireSync });
 
