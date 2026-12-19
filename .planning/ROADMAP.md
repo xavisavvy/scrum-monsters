@@ -394,7 +394,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 57-11-PLAN.md — SimpleScreen swap to the table and hand; host bar Reveal cards / Advance Now / Finalize ticket
+- [x] 57-11-PLAN.md — SimpleScreen swap to the table and hand; host bar Reveal cards / Advance Now / Finalize ticket
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -550,7 +550,7 @@ Plans:
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
-| 57. Simple Mode Round Table | 10/12 | In Progress|  |
+| 57. Simple Mode Round Table | 11/12 | In Progress|  |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
