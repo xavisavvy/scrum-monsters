@@ -41,7 +41,7 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 - [x] **SIMPLE-08**: Voting, consensus and participation XP, class mastery XP and lifetime stats count in Simple mode; combat-only XP does not
 - [x] **SIMPLE-09**: The host can turn on the optional voting timer in a Simple lobby
 - [x] **SIMPLE-10**: The host can turn on auto-reveal once everyone has voted (off by default)
-- [ ] **SIMPLE-11**: The table works on phones in portrait and landscape with 8+ players and 44px tap targets, and respects reduced motion
+- [x] **SIMPLE-11**: The table works on phones in portrait and landscape with 8+ players and 44px tap targets, and respects reduced motion
 
 ### Throwing
 
@@ -153,7 +153,7 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | SIMPLE-07 | Phase 57 | Complete |
 | SIMPLE-09 | Phase 57 | Complete |
 | SIMPLE-10 | Phase 57 | Complete |
-| SIMPLE-11 | Phase 57 | Pending |
+| SIMPLE-11 | Phase 57 | Complete |
 | THROW-01 | Phase 58 | Pending |
 | THROW-02 | Phase 58 | Pending |
 | THROW-03 | Phase 58 | Pending |

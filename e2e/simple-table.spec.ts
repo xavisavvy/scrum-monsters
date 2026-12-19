@@ -115,7 +115,7 @@ test.describe("Simple table e2e", () => {
     { w: 1280, h: 800 },
   ];
   for (const vp of viewports) {
-    for (const voters of [8, 32]) {
+    for (const voters of [8, 16, 32]) {
       test(`layout ${vp.w}x${vp.h} with ${voters} voters`, async ({ page }) => {
         test.setTimeout(120_000);
         await page.setViewportSize({ width: vp.w, height: vp.h });
@@ -123,7 +123,7 @@ test.describe("Simple table e2e", () => {
           hostName: "Host",
           lobbyName: "Layout",
         });
-        bots = await addBots(BASE, lobbyId, botSpecs(voters));
+        bots = await addBots(BASE, lobbyId, botSpecs(voters, true, voters === 16));
         await startRound(page);
 
         await expect(seats(page)).toHaveCount(voters, { timeout: 15000 });
@@ -131,12 +131,8 @@ test.describe("Simple table e2e", () => {
           () => document.documentElement.scrollWidth <= window.innerWidth,
         );
         expect(overflow, "no horizontal scroll").toBe(true);
-        // Every size is overlap-free with 8 voters (walkthrough Stops 1, 2 and 5).
-        // 32-voter tables still overlap: 57-WALKTHROUGH.md, Stop 1.
-        const checked = voters === 8;
-        if (checked) {
-          expect(await seatOverlaps(page), "seats must not overlap").toEqual([]);
-        }
+        // Every voter count is checked at every size.
+        expect(await seatOverlaps(page), "seats must not overlap").toEqual([]);
 
         // Spectator sits on the bench, with no seat of its own.
         await expect(
@@ -173,15 +169,13 @@ test.describe("Simple table e2e", () => {
         const cast = (await page.getByRole("button", { name: "Cast vote" }).boundingBox())!;
         expect(cast.y + cast.height).toBeLessThanOrEqual(barTop + 0.5);
 
-        if (checked) {
-          // Revealed, with a break vote so the centre line shows.
-          botsVote(bots, ["break", 5, 8]);
-          await hostVotes(page);
-          await page.getByRole("button", { name: "Reveal cards" }).click();
-          await expect(page.getByText(/^☕ \d+ wants? a break$/)).toBeVisible();
-          await expect(page.locator('[aria-label="Round table"] [data-state="hidden"]')).toHaveCount(0);
-          expect(await seatOverlaps(page), "revealed seats must not overlap").toEqual([]);
-        }
+        // Revealed, with a break vote so the centre line shows.
+        botsVote(bots, ["break", 5, 8]);
+        await hostVotes(page);
+        await page.getByRole("button", { name: "Reveal cards" }).click();
+        await expect(page.getByText(/^☕ \d+ wants? a break$/)).toBeVisible();
+        await expect(page.locator('[aria-label="Round table"] [data-state="hidden"]')).toHaveCount(0);
+        expect(await seatOverlaps(page), "revealed seats must not overlap").toEqual([]);
       });
     }
   }
