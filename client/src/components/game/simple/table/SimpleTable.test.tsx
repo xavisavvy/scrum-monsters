@@ -228,6 +228,22 @@ describe('SimpleTable offline', () => {
 });
 
 describe('statuses sanity', () => {
+  it('caps the phone oval with svh, so a hiding address bar does not resize it', () => {
+    const height = window.innerHeight;
+    Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true });
+    Object.defineProperty(window, 'innerHeight', { value: 812, configurable: true });
+    try {
+      seed(votingPlayers());
+      render(<SimpleTable />);
+      expect(screen.getByTestId('table-centre')).toBeTruthy(); // portrait layout
+      const oval = screen.getByRole('group', { name: 'Round table' }).parentElement as HTMLElement;
+      expect(oval.style.maxHeight).toContain('60svh');
+      expect(oval.style.maxHeight).not.toContain('dvh');
+    } finally {
+      Object.defineProperty(window, 'innerHeight', { value: height, configurable: true });
+    }
+  });
+
   it('computeTeamStatuses is importable for the table', () => {
     expect(computeTeamStatuses([]).qa.status).toBe('absent');
   });

@@ -72,7 +72,7 @@ const PORTRAIT_ROW_STEP_Y = 12;
 
 /**
  * Wide at 640px and up. Below that the tall phone oval is used, except on a
- * landscape screen: there the 60dvh height cap would squeeze the tall oval to a
+ * landscape screen: there the 60svh height cap would squeeze the tall oval to a
  * sliver (135px wide on a 667x375 phone), so the wide oval is used down to 576px,
  * the narrowest compact oval where four rim seats per side clear each other.
  */

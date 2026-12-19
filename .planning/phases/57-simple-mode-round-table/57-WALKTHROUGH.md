@@ -140,3 +140,9 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
   Correction: the nearest card is the median rounded up to a deck card, not the mean (3, 3, 5 gives 3;
   3, 5 gives 4, so 5). User: fix it now. Fixed in the next commit: the announcement now gets every vote of
   the team; a unit test covers it, and the pane's live region reads "Developers: Nearest 3".
+- Stop 6 feedback (user, after the stop): on the phone, things changed size while scrolling as the address
+  bar slid away. Cause: the portrait oval's height cap was `60dvh`, and dvh grows when the bar hides, so
+  the oval and every seat moved mid-scroll. Now `60svh` (the height with the bar shown), which stays put.
+  A unit test pins the unit (it fails on dvh). The pane confirms the cap applies at 375x812; a headless
+  browser has no address bar, so the scroll itself needs a recheck on a real phone. The page's
+  `min-h-dvh` only changes empty space below the content and was left alone.

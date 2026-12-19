@@ -200,7 +200,9 @@ export function SimpleTable() {
           className="relative mx-auto"
           style={{
             aspectRatio: String(baseRatio / scale),
-            maxHeight: portrait ? `calc(60dvh * ${scale})` : undefined,
+            // svh, not dvh: dvh grows when a phone's address bar slides away on
+            // scroll, which resized the oval and moved every seat mid-scroll.
+            maxHeight: portrait ? `calc(60svh * ${scale})` : undefined,
           }}
         >
           <div
