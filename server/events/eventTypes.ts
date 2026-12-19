@@ -1,3 +1,4 @@
+import type { VoteValue } from '../../shared/voteValue';
 /**
  * Domain Event Type Definitions
  *
@@ -151,7 +152,7 @@ export interface SessionTeamChangedPayload {
 export interface EstimationVoteCastPayload {
   lobbyId: string;
   playerId: string;
-  vote: number | '?';
+  vote: VoteValue;
   team: TeamType;
   /** When this round's voting opened (ms epoch, EstimationManager clock). */
   votingStartedAt?: number;

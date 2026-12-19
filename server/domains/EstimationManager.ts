@@ -1,3 +1,4 @@
+import type { VoteValue } from '../../shared/voteValue';
 /**
  * EstimationManager Domain (Phase 53, D-01)
  *
@@ -426,7 +427,7 @@ export class EstimationManager {
    * player.currentScore / hasSubmittedScore (D-02). D-16: a player who is not on
    * the reveal roster cannot vote until the next ticket.
    */
-  updateDiscussionVote(playerId: string, score: number | '?'): DiscussionVoteResult {
+  updateDiscussionVote(playerId: string, score: VoteValue): DiscussionVoteResult {
     const lobby = this.deps.getPlayerLobby(playerId);
     if (!lobby || lobby.gamePhase !== 'discussion') return { ok: false, reason: 'not_in_discussion' };
 
@@ -746,7 +747,7 @@ export class EstimationManager {
    * player.currentScore / hasSubmittedScore (D-02). Returns the lobby, or null
    * when the vote is rejected.
    */
-  castVote(playerId: string, score: number | '?'): Lobby | null {
+  castVote(playerId: string, score: VoteValue): Lobby | null {
     const lobby = this.deps.getPlayerLobby(playerId);
     if (!lobby || lobby.gamePhase !== 'battle') return null;
 

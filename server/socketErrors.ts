@@ -1,3 +1,4 @@
+import type { VoteValue } from '../shared/voteValue.js';
 /**
  * Single choke point for every `game_error` sent to a client (55.1 S6).
  * Logs one warn line (ids + client-visible message only, never payload
@@ -25,7 +26,7 @@ export type GameErrorReason = (typeof GAME_ERROR_REASONS)[number];
 export type GameErrorPayload = {
   message: string;
   code?: string;
-  tiedValues?: (number | '?')[];
+  tiedValues?: VoteValue[];
 };
 
 export interface GameErrorSocket {

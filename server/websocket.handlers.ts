@@ -1,3 +1,4 @@
+import type { VoteValue } from '../shared/voteValue.js';
 /**
  * Extracted socket handler functions (MAINT-03)
  *
@@ -535,7 +536,7 @@ export function handleStartBattle(socket: AppSocket, deps: EstimationHandlerDeps
 }
 
 /** submit_score: a player casts a vote; the last vote triggers the reveal cascade. */
-export function handleSubmitScore(socket: AppSocket, data: { score: number | '?' }, deps: EstimationHandlerDeps): void {
+export function handleSubmitScore(socket: AppSocket, data: { score: VoteValue }, deps: EstimationHandlerDeps): void {
   const { score } = data;
   const playerId = socket.data.playerId;
   if (!playerId) return;

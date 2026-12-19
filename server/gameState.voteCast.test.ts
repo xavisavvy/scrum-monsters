@@ -62,8 +62,8 @@ describe('castVote announces votes on the eventBus (UAT bug #8)', () => {
 
   it('emits estimation:vote_cast for a first vote only', () => {
     setUp();
-    const seen: Array<{ playerId: string; vote: number | '?'; team: string }> = [];
-    const listener = (p: { lobbyId: string; playerId: string; vote: number | '?'; team: string }) => {
+    const seen: Array<{ playerId: string; vote: number | '?' | 'break'; team: string }> = [];
+    const listener = (p: { lobbyId: string; playerId: string; vote: number | '?' | 'break'; team: string }) => {
       if (p.lobbyId === lobbyId) seen.push({ playerId: p.playerId, vote: p.vote, team: p.team });
     };
     eventBus.on('estimation:vote_cast', listener);

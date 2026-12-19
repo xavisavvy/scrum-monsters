@@ -1,3 +1,4 @@
+import type { VoteValue } from '../shared/voteValue.js';
 import { Lobby, TeamType, TeamStats } from '../shared/gameEvents.js';
 
 export interface TeamPerformanceEntry {
@@ -181,7 +182,7 @@ export class TeamStatsManager {
 
   static calculatePerformanceData(lobby: Lobby, playerPerformanceMap: Map<string, {
     estimationTime: number;
-    score: number | '?';
+    score: VoteValue;
     team: TeamType;
   }>): TeamPerformanceEntry[] {
     const teamData: { [key in TeamType]?: TeamPerformanceEntry } = {};

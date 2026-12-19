@@ -1,3 +1,4 @@
+import type { VoteValue } from '../shared/voteValue.js';
 import { Lobby, JiraTicket, TeamType, AvatarClass, RingAttack, RingAttackProjectile } from '../shared/gameEvents.js';
 import { canPerform } from '../shared/permissions.js';
 import { isSimpleMode } from '../shared/gameMode.js';
@@ -33,7 +34,7 @@ function generateSecureId(): string {
 export class GameStateManager {
   private lobbies: Map<string, Lobby> = new Map();
   private playerToLobby: Map<string, string> = new Map();
-  private playerPerformanceMap: Map<string, Map<string, { estimationTime: number; score: number | '?'; team: TeamType }>> = new Map();
+  private playerPerformanceMap: Map<string, Map<string, { estimationTime: number; score: VoteValue; team: TeamType }>> = new Map();
   private modifierIntervals = new Map<string, NodeJS.Timeout>(); // Track modifier intervals per lobby
   private io?: SocketIOServer;
   
@@ -556,7 +557,7 @@ export class GameStateManager {
 
   trackPlayerPerformance(playerId: string, performanceData: {
     estimationTime: number;
-    score: number | '?';
+    score: VoteValue;
     team: TeamType;
     ticketId?: string;
   }): void {

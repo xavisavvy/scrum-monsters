@@ -1,3 +1,4 @@
+import type { VoteValue } from '../shared/voteValue.js';
 import { Registry, Counter, Gauge, Histogram, collectDefaultMetrics } from "prom-client";
 import type { Request, Response, NextFunction } from "express";
 
@@ -367,7 +368,7 @@ export function updateWebsocketMetrics(io: WebsocketMetricsSocketIO): void {
  * Record a player's first vote in a round. An abstain ("?") counts as a vote
  * but has no value to add to the value distribution.
  */
-export function recordVote(team: string, value: number | "?"): void {
+export function recordVote(team: string, value: VoteValue): void {
   votesSubmitted.inc({ team });
   if (typeof value === "number") {
     voteValueDistribution.observe(value);
