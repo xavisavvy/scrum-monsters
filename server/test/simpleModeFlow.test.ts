@@ -98,6 +98,9 @@ function playSimpleRound(first: boolean, score = 5): void {
   vi.advanceTimersByTime(1000);
   submit('Ana', score);
   submit('Bo', score);
+  // Phase 57 D-22: a completed Simple round waits for the host to reveal.
+  expect(h.lobby.gamePhase).toBe('battle');
+  expect(h.deps.estimationManager.forceReveal(h.hostId)).toEqual({ ok: true });
   expect(h.lobby.gamePhase).toBe('discussion');
   expectNoCombat();
   // Auto-advance countdown (5 s default) elapses.
@@ -228,6 +231,7 @@ describe('Battle to Simple switch (Pitfall 2) and Battle regression', () => {
     vi.advanceTimersByTime(1500);
     submit('Ana', 3);
     submit('Bo', 3);
+    expect(h.deps.estimationManager.forceReveal(h.hostId)).toEqual({ ok: true });
     expect(h.lobby.gamePhase).toBe('discussion');
     expectNoCombat();
     vi.advanceTimersByTime(60_000);

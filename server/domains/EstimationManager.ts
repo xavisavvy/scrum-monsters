@@ -102,6 +102,8 @@ interface RoundState {
   recheckQueued?: boolean;
   /** Discussion consensus countdown tick (auto-advance). Guarded by roundId. */
   consensusCountdown?: ReturnType<typeof setInterval>;
+  /** D-23: Simple auto-reveal countdown handle. Guarded by roundId + ticketId. */
+  revealCountdown?: ReturnType<typeof setTimeout>;
   /** D-16: ids of non-spectator players present at reveal (membership only, not votes, D-02). */
   revealRoster?: Set<string>;
   /** D-17: the consensus team attack started at reveal has not landed yet; the discussion auto-advance countdown waits for it. */
@@ -230,6 +232,7 @@ export class EstimationManager {
     if (state.votingTimeout) clearTimeout(state.votingTimeout);
     state.votingTimeout = undefined;
     this.clearCountdownHandle(state);
+    this.cancelRevealCountdown(lobbyId, false);
     state.awaitingTeamAttack = false;
     this.clearTeamAttackSafety(state);
     state.revealRoster = undefined;
@@ -246,6 +249,7 @@ export class EstimationManager {
     lobby.votingStartedAt = this.now();
     lobby.consensusCountdown = undefined;
     lobby.discussionStatus = undefined;
+    lobby.revealReason = undefined;
 
     const timeoutMs = this.armVotingTimeout(lobby, state);
     gameLogger.info(
@@ -642,6 +646,7 @@ export class EstimationManager {
       }
     }
     if (payload.newPhase === 'battle') return;
+    this.cancelRevealCountdown(payload.lobbyId, false);
     this.clearVotingTimeout(payload.lobbyId);
     const lobby = this.deps.getLobby(payload.lobbyId);
     if (lobby) lobby.currentTimer = undefined;
@@ -660,6 +665,7 @@ export class EstimationManager {
   /** Clears every handle and drops the lobby's round state. */
   cleanupLobby(lobbyId: string): void {
     this.clearVotingTimeout(lobbyId);
+    this.cancelRevealCountdown(lobbyId, false);
     this.clearCountdown(lobbyId);
     const roundState = this.rounds.get(lobbyId);
     if (roundState) this.clearTeamAttackSafety(roundState);
@@ -678,6 +684,8 @@ export class EstimationManager {
     if (!lobby || lobby.gamePhase !== 'battle') return null;
 
     this.clearVotingTimeout(lobbyId);
+    // force_reveal during the countdown reveals at once; the countdown must never fire afterwards.
+    this.cancelRevealCountdown(lobbyId, false);
     lobby.currentTimer = undefined;
 
     // D-21: nothing hurts the party once the votes are open.
@@ -693,6 +701,7 @@ export class EstimationManager {
     // Phase moves before any wire emit so a throwing emitter can never leave
     // the lobby stuck in battle/reveal.
     lobby.gamePhase = 'discussion';
+    lobby.revealReason = reason;
     const revealState = this.rounds.get(lobbyId) ?? { roundId: 0, ticketId: lobby.currentTicket?.id };
     revealState.revealRoster = new Set(lobby.players.filter(p => p.team !== 'spectators').map(p => p.id));
     this.rounds.set(lobbyId, revealState);
@@ -716,6 +725,7 @@ export class EstimationManager {
         this.deps.emitToLobby(lobbyId, 'estimation:votes_revealed', {
           votes: teamScores[team],
           team,
+          reason,
         });
       } catch (err) {
         gameLogger.error({ err, lobbyId, team }, 'Failed to emit votes_revealed');
@@ -793,13 +803,74 @@ export class EstimationManager {
     }
 
     const reason = this.checkCompletion(lobby);
-    if (reason) {
-      if (lobby.votingStartedAt) {
-        recordVotingComplete(this.now() - lobby.votingStartedAt);
-      }
-      this.revealRound(lobby.id, reason);
-    }
+    if (reason) this.onCompletion(lobby, reason);
     return lobby;
+  }
+
+  /**
+   * Completion reached. The mode's rules decide: reveal now (Battle), start the
+   * guarded countdown (Simple auto-reveal, D-23) or wait for the host (D-22).
+   */
+  private onCompletion(lobby: Lobby, reason: RevealReason): void {
+    const mode = this.rules(lobby).revealOnCompletion;
+    if (mode === 'never') return;
+    if (mode === 'countdown') {
+      this.startRevealCountdown(lobby);
+      return;
+    }
+    if (lobby.votingStartedAt) {
+      recordVotingComplete(this.now() - lobby.votingStartedAt);
+    }
+    this.revealRound(lobby.id, reason);
+  }
+
+  /** D-23: idempotent, so a vote change during the countdown does not restart it. */
+  private startRevealCountdown(lobby: Lobby): void {
+    const state = this.rounds.get(lobby.id);
+    if (!state || state.revealCountdown) return;
+    const { roundId, ticketId } = state;
+    const ms = this.rules(lobby).revealCountdownMs;
+    lobby.revealCountdown = { startedAt: this.now(), durationMs: ms };
+    try {
+      this.deps.emitToLobby(lobby.id, 'estimation:reveal_countdown', { remainingMs: ms });
+    } catch (err) {
+      gameLogger.error({ err, lobbyId: lobby.id }, 'Failed to emit reveal_countdown');
+    }
+    state.revealCountdown = setTimeout(
+      () => this.guard(lobby.id, 'reveal countdown', () => this.onRevealCountdown(lobby.id, roundId, ticketId)),
+      ms,
+    );
+  }
+
+  private onRevealCountdown(lobbyId: string, roundId: number, ticketId: string | undefined): void {
+    const state = this.rounds.get(lobbyId);
+    const lobby = this.deps.getLobby(lobbyId);
+    if (!state || state.roundId !== roundId) return;
+    state.revealCountdown = undefined;
+    if (!lobby || lobby.gamePhase !== 'battle' || lobby.currentTicket?.id !== ticketId) return;
+    if (this.checkCompletion(lobby)) {
+      if (lobby.votingStartedAt) recordVotingComplete(this.now() - lobby.votingStartedAt);
+      this.revealRound(lobbyId, 'all_voted');
+    } else {
+      this.cancelRevealCountdown(lobbyId, true);
+    }
+  }
+
+  private cancelRevealCountdown(lobbyId: string, announce: boolean): void {
+    const state = this.rounds.get(lobbyId);
+    if (state?.revealCountdown) clearTimeout(state.revealCountdown);
+    if (state) state.revealCountdown = undefined;
+    const lobby = this.deps.getLobby(lobbyId);
+    if (!lobby) return;
+    const had = lobby.revealCountdown !== undefined;
+    lobby.revealCountdown = undefined;
+    if (announce && had) {
+      try {
+        this.deps.emitToLobby(lobbyId, 'estimation:reveal_countdown', { remainingMs: null });
+      } catch (err) {
+        gameLogger.error({ err, lobbyId }, 'Failed to emit reveal_countdown cancel');
+      }
+    }
   }
 
   /**
@@ -826,7 +897,8 @@ export class EstimationManager {
     }
 
     const elapsed = this.now() - (lobby.votingStartedAt || 0);
-    if (elapsed >= MAJORITY_MIN_VOTING_MS && connected.length >= 2) {
+    // Pitfall 6: the majority rule never applies in Simple.
+    if (this.rules(lobby).majorityRule && elapsed >= MAJORITY_MIN_VOTING_MS && connected.length >= 2) {
       const pct = connectedSubmitted.length / connected.length;
       if (pct >= MAJORITY_THRESHOLD) {
         gameLogger.info(
@@ -859,10 +931,7 @@ export class EstimationManager {
       const rule = this.checkCompletion(lobby);
       if (!rule) return;
       gameLogger.info({ lobbyId, rule }, 'Completion recheck satisfied');
-      if (lobby.votingStartedAt) {
-        recordVotingComplete(this.now() - lobby.votingStartedAt);
-      }
-      this.revealRound(lobbyId, 'recheck');
+      this.onCompletion(lobby, 'recheck');
     }));
   }
 
