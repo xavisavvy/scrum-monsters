@@ -203,6 +203,7 @@ describe('SessionManager - Lobby Lifecycle', () => {
         playerName: 'Player 2',
         team: 'developers',
         avatar: 'warrior',
+        seatIndex: 0,
       });
     });
 

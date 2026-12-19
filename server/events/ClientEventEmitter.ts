@@ -140,6 +140,7 @@ export class ClientEventEmitter {
         playerName: payload.playerName,
         team: payload.team,
         avatar: payload.avatar,
+        seatIndex: payload.seatIndex,
       });
     });
 
@@ -196,6 +197,7 @@ export class ClientEventEmitter {
         playerId: payload.playerId,
         oldTeam: payload.oldTeam,
         newTeam: payload.newTeam,
+        seatIndex: payload.seatIndex,
       });
     });
 

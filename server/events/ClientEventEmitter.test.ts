@@ -974,4 +974,39 @@ describe('ClientEventEmitter', () => {
       ]);
     });
   });
+  describe('seatIndex (D-35)', () => {
+    it('bridges seatIndex on session:player_joined', () => {
+      eventBus.emit('session:player_joined', {
+        lobbyId: 'TEST-LOBBY', playerId: 'p1', playerName: 'A', team: 'developers', seatIndex: 2,
+      });
+      expect(emittedEvents[0].data.seatIndex).toBe(2);
+    });
+
+    it('bridges seatIndex on session:team_changed, undefined stays undefined', () => {
+      eventBus.emit('session:team_changed', {
+        lobbyId: 'TEST-LOBBY', playerId: 'p1', oldTeam: 'qa', newTeam: 'developers', seatIndex: 0,
+      });
+      eventBus.emit('session:team_changed', {
+        lobbyId: 'TEST-LOBBY', playerId: 'p1', oldTeam: 'developers', newTeam: 'spectators',
+      });
+      expect(emittedEvents[0].data.seatIndex).toBe(0);
+      expect(emittedEvents[1].data.seatIndex).toBeUndefined();
+    });
+
+    it.each(['battle', 'scoring'])('redactLobbyForWire keeps seatIndex in %s', (phase) => {
+      const players = [
+        { id: 'p1', name: 'A', currentScore: 8, hasSubmittedScore: true, seatIndex: 0 },
+        { id: 'p2', name: 'B', currentScore: 5, hasSubmittedScore: true, seatIndex: 1 },
+      ];
+      const lobby: any = {
+        id: 'L', gamePhase: phase, players,
+        teams: { developers: [players[0]], qa: [players[1]], spectators: [] },
+      };
+      const out = redactLobbyForWire(lobby);
+      expect(out.players.map((p: any) => p.seatIndex)).toEqual([0, 1]);
+      expect(out.teams.developers[0].seatIndex).toBe(0);
+      expect(out.teams.qa[0].seatIndex).toBe(1);
+      expect(JSON.stringify(out)).not.toMatch(/"currentScore"/);
+    });
+  });
 });

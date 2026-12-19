@@ -74,6 +74,8 @@ export interface SessionPlayerJoinedPayload {
   team: TeamType;
   /** Player's initial avatar/class (optional — set later via select_avatar). */
   avatar?: AvatarClass;
+  /** Server-assigned table seat (undefined for spectators). */
+  seatIndex?: number;
 }
 
 /** Emitted when a player leaves a lobby (disconnect or explicit leave) */
@@ -142,6 +144,8 @@ export interface SessionTeamChangedPayload {
   playerId: string;
   oldTeam: TeamType;
   newTeam: TeamType;
+  /** New server-assigned seat (undefined for spectators). */
+  seatIndex?: number;
 }
 
 // =============================================================================
