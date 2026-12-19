@@ -1,14 +1,17 @@
-import { useMemo } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { MusicControls } from '@/components/ui/MusicControls';
 import { ScoreSubmission } from '../ScoreSubmission';
-import { Discussion } from '../Discussion';
 import { TimerDisplay } from '../TimerDisplay';
 import { SimpleTicketCard } from './SimpleTicketCard';
-import { SimpleVoterList, type SimpleVoter } from './SimpleVoterList';
+import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
+import { describeTeamResult } from '@shared/nearestCard';
+import { useRevealCountdown } from '@/lib/hooks/useRevealCountdown';
+import { SimpleTable } from './table/SimpleTable';
+import { selectTeamStatuses } from './table/finalizePicksStore';
 import { SimpleHostBar } from './SimpleHostBar';
 
 /** CSS-only tavern backdrop (no WebGL, so no second GL context on phones). */
@@ -44,56 +47,95 @@ function TavernBackdrop({ short }: { short: boolean }) {
   );
 }
 
+const TEAM_LABEL = { developers: 'Developers', qa: 'QA' } as const;
+
 /**
- * Interim Simple-mode round screen (Phase 56 D-02). Plain DOM, scrolls as a
- * page, no combat widgets. Phase 57 replaces the middle with the round table.
+ * Simple-mode round screen (Phase 56 D-02, Phase 57 D-14/D-17). Plain DOM,
+ * scrolls as a page, no combat widgets. The round table carries the vote,
+ * reveal and finalize flow; the hand sits below it for voters.
  * Music is owned by GamePage so the track does not restart per phase.
  */
 export function SimpleScreen() {
   const phase = useGameState((s) => s.currentLobby?.gamePhase);
   const players = useGameState((s) => s.currentLobby?.players);
   const offlinePlayerIds = useGameState((s) => s.currentLobby?.offlinePlayerIds);
-  const currentPlayerId = useGameState((s) => s.currentPlayer?.id);
+  const lobby = useGameState((s) => s.currentLobby);
   const team = useGameState((s) => s.currentPlayer?.team);
   const hasSubmitted = useGameState(selectOwnHasSubmitted);
+  const revealReason = useGameState((s) => s.currentLobby?.revealReason);
+  const autoReveal = useGameState((s) => !!s.currentLobby?.estimationSettings?.autoReveal);
   const canRunRound = useCanPerform('run_round');
+  const countdown = useRevealCountdown();
   const { viewportHeight } = useViewport();
   const reduceMotion = useReducedMotion();
 
   const short = viewportHeight < 500;
   const isSpectator = team === 'spectators';
   const voting = phase === 'battle' || phase === 'scoring';
+  const showHand = !isSpectator && (voting || phase === 'discussion');
 
-  const voters = useMemo<SimpleVoter[]>(
-    () =>
-      (players ?? [])
-        .filter((p) => p.team !== 'spectators')
-        .map((p) => ({
-          id: p.id,
-          name: p.name,
-          hasVoted: !!p.hasSubmittedScore,
-          isSelf: p.id === currentPlayerId,
-          isOffline: !!offlinePlayerIds?.includes(p.id),
-        })),
-    [players, offlinePlayerIds, currentPlayerId],
-  );
+  const voters = (players ?? []).filter((p) => p.team !== 'spectators');
+  const onlineVoters = voters.filter((p) => !offlinePlayerIds?.includes(p.id));
+  const votedCount = voters.filter((p) => p.hasSubmittedScore).length;
+  const allVoted = onlineVoters.length > 0 && onlineVoters.every((p) => p.hasSubmittedScore);
 
   let status: string;
   if (voting) {
-    status = isSpectator
-      ? "You're watching this round."
-      : hasSubmitted
-        ? 'Waiting for the others…'
-        : 'Pick a card to vote.';
+    if (isSpectator) status = "You're watching this round.";
+    else if (countdown !== null) status = `Revealing in ${countdown}…`;
+    else if (allVoted && !autoReveal) {
+      status = canRunRound
+        ? "Everyone has voted. Reveal when you're ready."
+        : 'Everyone has voted. Waiting for the host to reveal.';
+    } else status = hasSubmitted ? 'Waiting for the others…' : 'Pick a card to vote.';
   } else {
-    status = 'Votes are in. Discuss and agree on an estimate.';
+    status =
+      revealReason === 'timeout'
+        ? "Time's up. Cards revealed."
+        : 'Votes are in. Discuss and agree on an estimate.';
   }
+
+  // Screen-reader announcements: counts only before the reveal (T-57-41).
+  const [announcement, setAnnouncement] = useState('');
+  const lastBucket = useRef(-1);
+  const total = voters.length;
+  useEffect(() => {
+    if (!voting) {
+      lastBucket.current = -1;
+      return;
+    }
+    if (total === 0) return;
+    const bucket = Math.floor((4 * votedCount) / total);
+    if (bucket !== lastBucket.current || votedCount === total) {
+      setAnnouncement(`${votedCount} of ${total} voted`);
+      lastBucket.current = bucket;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voting, votedCount, total]);
+
+  useEffect(() => {
+    if (phase !== 'discussion' || !lobby) return;
+    const statuses = selectTeamStatuses(lobby);
+    const parts: string[] = [];
+    for (const t of ['developers', 'qa'] as const) {
+      const agreement = statuses[t];
+      if (!agreement) continue;
+      const result = describeTeamResult(agreement, agreement.votedValues, lobby.estimationSettings);
+      if (result.kind === 'none') continue;
+      parts.push(
+        `${TEAM_LABEL[t]}: ${result.kind === 'consensus' ? 'Consensus' : 'Nearest'} ${result.label}`,
+      );
+    }
+    setAnnouncement(`Cards revealed.${parts.length ? ` ${parts.join('. ')}.` : ''}`);
+    // Announce once on entering discussion.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   return (
     <main data-testid="simple-screen" className="relative min-h-dvh overflow-y-auto">
       <TavernBackdrop short={short} />
       <motion.div
-        className={`relative z-20 max-w-3xl mx-auto space-y-4 pb-32 ${short ? 'p-4' : 'p-4 sm:p-6'}`}
+        className={`relative z-20 max-w-3xl lg:max-w-5xl mx-auto space-y-4 pb-32 ${short ? 'p-4' : 'p-4 sm:p-6'}`}
         initial={{ opacity: reduceMotion ? 1 : 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: reduceMotion ? 0 : 0.25 }}
@@ -113,17 +155,24 @@ export function SimpleScreen() {
         <p aria-live="polite" className="text-xs text-gray-400 text-center">
           {status}
         </p>
-        {phase === 'discussion' && !canRunRound && (
-          <p className="text-xs text-gray-400 text-center">Waiting for host…</p>
+        {phase === 'discussion' && !isSpectator && (
+          <p className="text-xs text-gray-400 text-center">
+            Changed your mind? Pick a card and tap Change vote.
+          </p>
         )}
-        {voting ? (
-          <>
-            {!isSpectator && <ScoreSubmission variant="simple" />}
-            <SimpleVoterList voters={voters} />
-          </>
-        ) : (
-          <Discussion hideObjectiveCard />
-        )}
+        <p className="sr-only" aria-live="polite" data-testid="simple-announcement">
+          {announcement}
+        </p>
+        <ErrorBoundary
+          fallback={
+            <p className="text-sm text-center text-gray-300">
+              Something went wrong showing the table. Reload the page to rejoin the game.
+            </p>
+          }
+        >
+          <SimpleTable />
+        </ErrorBoundary>
+        {showHand && <ScoreSubmission variant="simple" layout="hand" />}
       </motion.div>
       <SimpleHostBar />
     </main>
