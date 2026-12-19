@@ -1,9 +1,11 @@
 import { createBossFromTickets, initializeCombatForTicket } from '../../bossFactory';
+import { BATTLE_ESTIMATION_RULES } from './estimationRules';
 import type { GameModeProfile, ModeProfileDeps } from './index';
 
 export function createBattleProfile(deps: ModeProfileDeps): GameModeProfile {
   return {
     id: 'battle',
+    getEstimationRules: () => BATTLE_ESTIMATION_RULES,
     usesCombat: true,
     awardsTicketItems: true,
     // Round start: first boss (or a missing one) + live combat for the ticket.

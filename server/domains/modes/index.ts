@@ -10,6 +10,9 @@ import { getGameMode, type GameMode } from '../../../shared/gameMode';
 import type { CombatManager } from '../CombatManager';
 import { createBattleProfile } from './battleProfile';
 import { createSimpleProfile } from './simpleProfile';
+import type { EstimationRules } from './estimationRules';
+
+export * from './estimationRules';
 
 export interface ModeProfileDeps {
   combatManager: Pick<CombatManager, 'cleanupLobby' | 'initializeCombat' | 'getCombatState'>;
@@ -24,6 +27,8 @@ export interface GameModeProfile {
   readonly awardsTicketItems: boolean;
   onRoundBegin(lobby: Lobby, ticketIndex: number): void;
   onTicketClosed(lobby: Lobby, info: { hasNext: boolean }): void;
+  /** Reveal policy for rounds in this mode (Phase 57). */
+  getEstimationRules(lobby: Lobby): EstimationRules;
 }
 
 /** Typed as a Record so a new GameMode without a profile is a tsc error. */

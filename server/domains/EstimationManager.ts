@@ -29,6 +29,7 @@ import { canPerform } from '../../shared/permissions';
 import { isSimpleMode } from '../../shared/gameMode';
 import { isValidEstimationScore } from '../../shared/gameEvents';
 import { TIMER_DURATION_MINUTES, DEFAULT_VOTING_TIMEOUT_MINUTES } from '../../shared/socket-schemas';
+import type { EstimationRules } from './modes/estimationRules';
 import { recordRoundConsensus, recordVote, recordVotingComplete } from '../metrics';
 import { gameLogger } from '../logger';
 import {
@@ -66,6 +67,8 @@ export interface EstimationManagerDeps {
   combat: { stopAttackLoops: (lobbyId: string) => void };
   /** D-24: real connection state (SessionManager grace period). */
   isPlayerDisconnected: (playerId: string) => boolean;
+  /** Phase 57: per-mode reveal policy (mode profile seam). */
+  getEstimationRules: (lobby: Lobby) => EstimationRules;
   /**
    * Combat-side seam (Phase 56 mode-profile hook point).
    * onRoundBegin: boss creation + combat init at round start.
@@ -205,6 +208,10 @@ export class EstimationManager {
 
   constructor(deps: EstimationManagerDeps) {
     this.deps = deps;
+  }
+
+  private rules(lobby: Lobby): EstimationRules {
+    return this.deps.getEstimationRules(lobby);
   }
 
   private now(): number {

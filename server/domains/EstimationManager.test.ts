@@ -7,6 +7,7 @@ import { EstimationManager, computeTeamScores, computeDiscussionAgreement, getVo
 import { ScopedEventBus } from '../events/ScopedEventBus';
 import { eventBus as realEventBus, progressionManager, sessionManager } from './index.js';
 import type { Lobby } from '../../shared/gameEvents';
+import { BATTLE_ESTIMATION_RULES } from './modes/estimationRules';
 
 type Vote = number | '?' | undefined;
 
@@ -62,6 +63,7 @@ function makeDeps(lobby: Lobby | null, overrides: Partial<EstimationManagerDeps>
     emitToLobby,
     combat: { stopAttackLoops },
     isPlayerDisconnected: vi.fn(() => false),
+    getEstimationRules: () => BATTLE_ESTIMATION_RULES,
     battle,
     ...overrides,
   };

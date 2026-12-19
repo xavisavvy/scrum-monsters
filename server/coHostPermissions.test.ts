@@ -9,6 +9,7 @@ import { ScopedEventBus } from './events/ScopedEventBus';
 import { handleStartBattle, handleProceedNextLevel, type EstimationHandlerDeps } from './websocket.handlers';
 import { makeMockSocket } from './test/makeMockSocket';
 import type { Lobby } from '../shared/gameEvents';
+import { BATTLE_ESTIMATION_RULES } from './domains/modes/estimationRules';
 
 type Actor = 'host' | 'cohost' | 'player' | 'removed';
 const ACTORS: Record<Actor, string> = { host: 'host', cohost: 'co', player: 'p2', removed: 'gone' };
@@ -74,6 +75,7 @@ describe('co-host permissions: EstimationManager', () => {
       emitToLobby: vi.fn(),
       combat: { stopAttackLoops: vi.fn() },
       isPlayerDisconnected: vi.fn(() => false),
+      getEstimationRules: () => BATTLE_ESTIMATION_RULES,
       battle: { onRoundBegin: vi.fn(), onTicketClosed: vi.fn() },
     } as unknown as EstimationManagerDeps;
     return new EstimationManager(deps);
