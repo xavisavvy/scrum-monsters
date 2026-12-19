@@ -402,9 +402,9 @@ Plans:
 
 **Gap closure Wave 1** *(SIMPLE-11 / SC-5 and review warnings)*
 
-- [ ] 57-13-PLAN.md — Seat geometry rework with a drawn-box model: single phone column, stool rows below the oval, no seat above the top clearance or off screen (WR-06)
-- [ ] 57-14-PLAN.md — Server auto-reveal fixes: grace recheck across round boundaries (WR-01), dead countdown cancelled (WR-02), autoReveal locked outside the lobby (WR-03)
-- [ ] 57-15-PLAN.md — Simple hand reconciled with server vote state (WR-04) and a legible ☕ BreakGlyph
+- [x] 57-13-PLAN.md — Seat geometry rework with a drawn-box model: single phone column, stool rows below the oval, no seat above the top clearance or off screen (WR-06)
+- [x] 57-14-PLAN.md — Server auto-reveal fixes: grace recheck across round boundaries (WR-01), dead countdown cancelled (WR-02), autoReveal locked outside the lobby (WR-03)
+- [x] 57-15-PLAN.md — Simple hand reconciled with server vote state (WR-04) and a legible ☕ BreakGlyph
 
 **Gap closure Wave 2** *(blocked on Gap closure Wave 1)*
 
@@ -569,7 +569,7 @@ Plans:
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
-| 57. Simple Mode Round Table | 12/12 | In Progress|  |
+| 57. Simple Mode Round Table | 15/19 | In Progress|  |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
