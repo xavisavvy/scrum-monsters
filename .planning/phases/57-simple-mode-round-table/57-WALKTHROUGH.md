@@ -19,7 +19,7 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 |---|--------|--------------|----------|---------|
 | 1 | Voting at 375 px portrait, 8 seats | Start round with 8 voters + 1 spectator | Seats stacked on each other; names cut off | Fixed (phone portrait, 8 voters): see commit below. Landscape phones and 32-voter tables still overlap: gap |
 | 2 | Everyone voted, manual reveal | All 8 vote | Face-down cards covered the nameplates (regression from the Stop 1 fix) | Fixed: phone cards sit straight beside the seat, clear of the name row |
-| 3 | Reveal with motion on | Host taps "Reveal cards", reduced motion off | | |
+| 3 | Reveal with motion on | Host taps "Reveal cards", reduced motion off | None yet | Pass: staggered flip, all face-up 1.0 s after the tap (captured headless; see notes) |
 | 4 | Discussion, ☕, re-vote, finalize | After reveal | | |
 | 5 | Landscape 667x375 and desktop 1280 | Resize | | |
 | 6 | User's own phone over the LAN | LAN dev URL | | |
@@ -64,3 +64,13 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
   shows through and makes it hard to read; it closes on an outside click.
 - The spectator bench nameplate truncates "Watcher" to "Watc…".
 - The ☕ hand card renders as a small faint cup glyph in the pixel font.
+- Stop 3: the hidden browser pane throttles animation frames to 1 per second, so the flip was captured in a
+  separate headless Chromium (375x812, reduced motion off) with a temporary spec, now deleted. Each card's
+  rotateY was sampled every frame. Order: the Developers column top to bottom (Host 393 ms, Bot2 443, Bot4
+  477, Bot6 526), then the QA column top to bottom (Bot1 560 ... Bot7 677); each flip lasts about 0.35 s and
+  the last card lands at 1026 ms. This matches `getFlipDelayMs`: a 300 ms beat, then 40 ms per rank. The ☕
+  card turns face-up like the others.
+- The host's hand needs two taps: a card, then "Cast vote" (by design, D-11). A card tap alone highlights the
+  card but leaves the seat empty.
+- On a 375x812 phone the "Host switched to Simple mode" toast sits over the lobby's "Start Estimating!"
+  button until it fades, so a quick tap after switching modes hits the toast.
