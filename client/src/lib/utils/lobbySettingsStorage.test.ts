@@ -127,3 +127,26 @@ describe('LobbySettingsStorage gameMode (Phase 56 / D-11)', () => {
     });
   });
 });
+
+describe('LobbySettingsStorage autoReveal (SIMPLE-10)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('defaults autoReveal to false', () => {
+    expect(LobbySettingsStorage.loadSettings().estimationSettings?.autoReveal).toBe(false);
+  });
+
+  it('round-trips autoReveal: true', () => {
+    LobbySettingsStorage.updateEstimationSettings({ scaleType: 'fibonacci', autoReveal: true });
+    expect(LobbySettingsStorage.loadSettings().estimationSettings?.autoReveal).toBe(true);
+  });
+
+  it('coerces a non-boolean autoReveal to false', () => {
+    localStorage.setItem(
+      'scrum-monsters-lobby-settings',
+      JSON.stringify({ estimationSettings: { scaleType: 'fibonacci', autoReveal: 'yes' } }),
+    );
+    expect(LobbySettingsStorage.loadSettings().estimationSettings?.autoReveal).toBe(false);
+  });
+});

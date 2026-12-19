@@ -4,7 +4,7 @@ const emitSpy = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/stores/useWebSocket', () => ({
   useWebSocket: () => ({ emit: emitSpy, socket: { on: vi.fn(), off: vi.fn() } }),
 }));
-vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), dismiss: vi.fn() } }));
 
 import { render, screen, fireEvent } from '@testing-library/react';
 import { JiraBaseUrlField, LobbySettingsDialog } from './LobbySettingsDialog';
@@ -261,5 +261,89 @@ describe('LobbySettingsDialog — Game Mode section', () => {
     renderOpen('lobby');
     fireEvent.click(screen.getByRole('radio', { name: '🃏 Simple' }));
     expect(emitSpy).toHaveBeenCalledWith('update_game_mode', { gameMode: 'simple' });
+  });
+});
+
+describe('LobbySettingsDialog — Simple auto-reveal setting (SIMPLE-10)', () => {
+  function renderSettings(gameMode: string, gamePhase: string, est: Record<string, unknown> = { scaleType: 'fibonacci' }) {
+    const onEstimationUpdate = vi.fn();
+    useGameState.setState({
+      currentPlayer: { id: 'host', name: 'host' } as any,
+      currentLobby: {
+        id: 'l', hostId: 'host', coHostIds: [], players: [], gamePhase, gameMode,
+        timerSettings: { enabled: false, durationMinutes: 5 },
+        jiraSettings: {}, estimationSettings: est,
+      } as any,
+    });
+    render(
+      <LobbySettingsDialog
+        currentLobby={useGameState.getState().currentLobby as Lobby}
+        currentPlayer={useGameState.getState().currentPlayer as Player}
+        onTimerUpdate={vi.fn()}
+        onJiraUpdate={vi.fn()}
+        onEstimationUpdate={onEstimationUpdate}
+        open={true}
+        onOpenChange={vi.fn()}
+      />
+    );
+    return onEstimationUpdate;
+  }
+
+  const autoRevealBox = () =>
+    screen.getByLabelText('Auto-reveal when everyone has voted') as HTMLInputElement;
+
+  it('shows an unchecked auto-reveal row with helper text in a Simple lobby', () => {
+    renderSettings('simple', 'lobby', { scaleType: 'fibonacci', autoAdvance: true });
+    expect(screen.getByText('Simple mode')).toBeTruthy();
+    expect(screen.getByText('Off: the host reveals the cards.')).toBeTruthy();
+    expect(autoRevealBox().checked).toBe(false);
+  });
+
+  it('sends the full settings with autoReveal true when toggled', () => {
+    const update = renderSettings('simple', 'lobby', { scaleType: 'doubling', autoAdvance: true });
+    fireEvent.click(autoRevealBox());
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ scaleType: 'doubling', autoAdvance: true, autoReveal: true }),
+    );
+  });
+
+  it('hides the row in a Battle lobby', () => {
+    renderSettings('battle', 'lobby');
+    expect(screen.queryByText('Auto-reveal when everyone has voted')).toBeNull();
+  });
+
+  it('disables the checkbox outside the lobby phase', () => {
+    renderSettings('simple', 'battle');
+    expect(autoRevealBox().disabled).toBe(true);
+  });
+
+  it('keeps autoReveal when the scale changes', () => {
+    const update = renderSettings('simple', 'lobby', { scaleType: 'fibonacci', autoReveal: true, autoAdvance: true });
+    fireEvent.change(document.querySelector('select[name="estimationScaleType"]') as HTMLSelectElement, { target: { value: 'doubling' } });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ scaleType: 'doubling', autoReveal: true, autoAdvance: true }),
+    );
+  });
+
+  it('keeps autoReveal when auto-advance is toggled', () => {
+    const update = renderSettings('simple', 'lobby', { scaleType: 'fibonacci', autoReveal: true, autoAdvance: true });
+    fireEvent.click(screen.getByLabelText(/Auto-advance to next ticket/));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ autoReveal: true, autoAdvance: false }),
+    );
+  });
+
+  it('keeps autoReveal and autoAdvance when a T-shirt value is edited', () => {
+    const update = renderSettings('simple', 'lobby', { scaleType: 'tshirt', autoReveal: true, autoAdvance: true });
+    const inputs = screen.getAllByRole('spinbutton');
+    fireEvent.change(inputs[0], { target: { value: '2' } });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ scaleType: 'tshirt', autoReveal: true, autoAdvance: true }),
+    );
+  });
+
+  it('renders the estimation timer section in a Simple lobby (SIMPLE-09)', () => {
+    renderSettings('simple', 'lobby');
+    expect(screen.getByText('Enable estimation timer')).toBeTruthy();
   });
 });

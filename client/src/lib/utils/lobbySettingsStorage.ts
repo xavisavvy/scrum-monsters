@@ -113,7 +113,8 @@ export class LobbySettingsStorage {
       },
       estimationSettings: {
         scaleType: 'fibonacci',
-        autoAdvance: false
+        autoAdvance: false,
+        autoReveal: false
       },
       gameMode: DEFAULT_GAME_MODE
     };
@@ -154,6 +155,10 @@ export class LobbySettingsStorage {
           : undefined,
         autoAdvance: typeof settings.estimationSettings?.autoAdvance === 'boolean'
           ? settings.estimationSettings.autoAdvance
+          : false,
+        // SIMPLE-10: only a real boolean survives a load
+        autoReveal: typeof settings.estimationSettings?.autoReveal === 'boolean'
+          ? settings.estimationSettings.autoReveal
           : false
       },
       gameMode: (GAME_MODES as readonly string[]).includes(settings.gameMode)

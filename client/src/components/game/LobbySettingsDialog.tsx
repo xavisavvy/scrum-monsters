@@ -207,7 +207,9 @@ export function LobbySettingsDialog({
                   name='estimationScaleType'
                   className="retro-input w-full"
                   value={currentLobby.estimationSettings?.scaleType || 'fibonacci'}
+                  // SIMPLE-10: spread current settings so no edit drops autoReveal/autoAdvance
                   onChange={(e) => onEstimationUpdate({
+                    ...currentLobby.estimationSettings,
                     scaleType: e.target.value as EstimationScaleType,
                     customTshirtMapping: currentLobby.estimationSettings?.customTshirtMapping
                   })}
@@ -225,6 +227,7 @@ export function LobbySettingsDialog({
                   className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500 focus:ring-2"
                   checked={currentLobby.estimationSettings?.autoAdvance ?? false}
                   onChange={(e) => onEstimationUpdate({
+                    ...currentLobby.estimationSettings,
                     scaleType: currentLobby.estimationSettings?.scaleType ?? 'fibonacci',
                     customTshirtMapping: currentLobby.estimationSettings?.customTshirtMapping,
                     autoAdvance: e.target.checked,
@@ -233,6 +236,28 @@ export function LobbySettingsDialog({
                 />
                 <span className="text-sm font-medium">Auto-advance to next ticket on consensus ({currentLobby.consensusSettings?.countdownSeconds || 5}s countdown, after the team attack)</span>
               </label>
+
+              {/* SIMPLE-10 / D-25: Simple-only auto-reveal toggle (default OFF) */}
+              {getGameMode(currentLobby) === 'simple' && (
+                <div className="space-y-2">
+                  <h4 className="text-sm font-semibold text-gray-300">Simple mode</h4>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500 focus:ring-2"
+                      checked={currentLobby.estimationSettings?.autoReveal ?? false}
+                      onChange={(e) => onEstimationUpdate({
+                        ...currentLobby.estimationSettings,
+                        scaleType: currentLobby.estimationSettings?.scaleType ?? 'fibonacci',
+                        autoReveal: e.target.checked,
+                      })}
+                      disabled={!canEdit || currentLobby?.gamePhase !== 'lobby'}
+                    />
+                    <span className="text-sm font-medium">Auto-reveal when everyone has voted</span>
+                  </label>
+                  <p className="text-xs text-gray-400">Off: the host reveals the cards.</p>
+                </div>
+              )}
 
               {/* T-shirt size point mapping */}
               {(currentLobby.estimationSettings?.scaleType || 'fibonacci') === 'tshirt' && (
@@ -256,6 +281,7 @@ export function LobbySettingsDialog({
                               [size]: parseInt(e.target.value) || 0
                             };
                             onEstimationUpdate({
+                              ...currentLobby.estimationSettings,
                               scaleType: 'tshirt',
                               customTshirtMapping: newMapping
                             });
