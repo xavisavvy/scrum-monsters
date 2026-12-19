@@ -85,6 +85,13 @@ describe('SimpleScreen', () => {
     expect(screen.queryByText('Who has voted')).toBeNull();
   });
 
+  it('quiets the connected pill while mounted and restores it on unmount', () => {
+    const { unmount } = render(<SimpleScreen />);
+    expect(document.documentElement.dataset.connectionPill).toBe('quiet');
+    unmount();
+    expect(document.documentElement.dataset.connectionPill).toBeUndefined();
+  });
+
   it('shows waiting status after voting', () => {
     seed({ voted: true });
     render(<SimpleScreen />);

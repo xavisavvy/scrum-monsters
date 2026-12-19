@@ -34,3 +34,19 @@ export function usePillBar(navRef: RefObject<HTMLElement | null>, active = true)
     };
   }, [navRef, active]);
 }
+
+
+/**
+ * Hide the connected "Online" pill (CSS in retro.css) while a screen that scrolls
+ * content under it is mounted. Reconnecting, failed and issue states stay visible.
+ */
+export function useQuietConnectedPill(active = true): void {
+  useEffect(() => {
+    if (!active) return;
+    const root = document.documentElement;
+    root.dataset.connectionPill = 'quiet';
+    return () => {
+      delete root.dataset.connectionPill;
+    };
+  }, [active]);
+}

@@ -5,6 +5,15 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 export function ConnectionIndicator() {
   const { isConnected, reconnection } = useWebSocket();
 
+  const connectionState =
+    isConnected && reconnection.status === 'connected'
+      ? 'connected'
+      : reconnection.status === 'reconnecting'
+        ? 'reconnecting'
+        : reconnection.status === 'failed'
+          ? 'failed'
+          : 'issues';
+
   const getIndicatorProps = () => {
     // Phase 45 follow-up: bumped backgrounds from -600 to -700 so the
     // 9pt text-*-100 inside the pill clears the WCAG AA 4.5:1 contrast
@@ -51,6 +60,7 @@ export function ConnectionIndicator() {
   return (
     <div
       className="fixed right-4 z-40"
+      data-connection-state={connectionState}
       // On an end screen the shell publishes its action bar's height: the pill
       // is centred in the bar, in room the bar keeps free for it. Elsewhere it
       // sits 1rem from the bottom (2rem / 2, no shift).

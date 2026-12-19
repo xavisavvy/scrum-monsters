@@ -712,3 +712,8 @@ html[data-animations="reduced"] .retro-text-glow-light {
     transition: none;
   }
 }
+
+/* Simple screen: the connected pill sits over names scrolling under it; problem states stay. */
+html[data-connection-pill="quiet"] [data-connection-state="connected"] {
+  display: none;
+}

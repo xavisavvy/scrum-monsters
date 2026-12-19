@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
+import { useQuietConnectedPill } from '@/lib/hooks/usePillBar';
 import { MusicControls } from '@/components/ui/MusicControls';
 import { ScoreSubmission } from '../ScoreSubmission';
 import { TimerDisplay } from '../TimerDisplay';
@@ -56,6 +57,7 @@ const TEAM_LABEL = { developers: 'Developers', qa: 'QA' } as const;
  * Music is owned by GamePage so the track does not restart per phase.
  */
 export function SimpleScreen() {
+  useQuietConnectedPill();
   const phase = useGameState((s) => s.currentLobby?.gamePhase);
   const players = useGameState((s) => s.currentLobby?.players);
   const offlinePlayerIds = useGameState((s) => s.currentLobby?.offlinePlayerIds);
