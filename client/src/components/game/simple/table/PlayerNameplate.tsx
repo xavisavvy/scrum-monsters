@@ -11,7 +11,7 @@ interface PlayerNameplateProps {
 export function PlayerNameplate({ playerId, name, isOffline, maxWidthClass }: PlayerNameplateProps) {
   return (
     <div
-      className={`flex items-center justify-center gap-0.5 bg-gray-800/80 border border-gray-600 rounded px-1 ${maxWidthClass}`}
+      className={`flex items-center justify-center gap-0.5 text-xs leading-tight bg-gray-800/80 border border-gray-600 rounded px-1 ${maxWidthClass}`}
     >
       <RoleBadge playerId={playerId} />
       <span className="text-xs truncate" title={isOffline ? `${name} (offline)` : name}>

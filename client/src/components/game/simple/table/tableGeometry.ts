@@ -18,7 +18,7 @@
  *     7 per row, columns 6..44 percent (mirrored for QA), first row at y = 135,
  *     row step 16 percent.
  *
- * Portrait layout (container < 640px, tall 3:4 oval):
+ * Portrait layout (container < 640px, tall 3:5 oval):
  *   - rim seats 0..5 down each long side (Developers x = 4, QA x = 96),
  *     y = 15 + 14 * i.
  *   - stools 6..11 in a column 14 percent outside the rim (x = -10 / 110) with

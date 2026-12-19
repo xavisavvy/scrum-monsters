@@ -40,6 +40,42 @@ async function seatPositions(page: Page): Promise<Record<string, [number, number
   });
 }
 
+/**
+ * Pairs of seats whose visible parts (avatar and nameplate) overlap, or whose
+ * host action buttons overlap. Empty means every seat can be read and tapped.
+ */
+async function seatOverlaps(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    type Box = { x: number; y: number; r: number; b: number };
+    const box = (e: Element): Box => {
+      const r = e.getBoundingClientRect();
+      return { x: r.left, y: r.top, r: r.right, b: r.bottom };
+    };
+    const hit = (a: Box, b: Box) =>
+      a.x < b.r - 0.5 && b.x < a.r - 0.5 && a.y < b.b - 0.5 && b.y < a.b - 0.5;
+    const parts = [...document.querySelectorAll('[data-testid="table-seat"]')].map((s) => {
+      const plate = s.children[1]?.firstElementChild;
+      const avatar = s.querySelector('[data-testid="seat-avatar-box"]');
+      const button = s.querySelector("button");
+      return {
+        name: s.getAttribute("aria-label") ?? "?",
+        visible: [avatar, plate].filter((e): e is Element => !!e).map(box),
+        button: button ? box(button) : null,
+      };
+    });
+    const out: string[] = [];
+    for (let i = 0; i < parts.length; i++) {
+      for (let j = i + 1; j < parts.length; j++) {
+        const a = parts[i];
+        const b = parts[j];
+        if (a.visible.some((x) => b.visible.some((y) => hit(x, y)))) out.push(`${a.name}/${b.name}`);
+        if (a.button && b.button && hit(a.button, b.button)) out.push(`buttons ${a.name}/${b.name}`);
+      }
+    }
+    return out;
+  });
+}
+
 test.describe("Simple table e2e", () => {
   let bots: Bot[] = [];
   test.afterEach(() => disconnectAll(bots));
@@ -68,6 +104,11 @@ test.describe("Simple table e2e", () => {
           () => document.documentElement.scrollWidth <= window.innerWidth,
         );
         expect(overflow, "no horizontal scroll").toBe(true);
+        // Phone portrait with 8 voters is fixed (walkthrough Stop 1). Landscape
+        // phones and 32-voter tables still overlap: 57-WALKTHROUGH.md, Stop 1.
+        if (voters === 8 && vp.w < 640 && vp.h > vp.w) {
+          expect(await seatOverlaps(page), "seats must not overlap").toEqual([]);
+        }
 
         // Spectator sits on the bench, with no seat of its own.
         await expect(

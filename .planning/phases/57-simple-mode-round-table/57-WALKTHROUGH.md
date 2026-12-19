@@ -1,0 +1,40 @@
+# Phase 57 walkthrough: Simple round table
+
+- **Reviewed:** the Simple round table (plans 57-02..57-11) at the 57-12 phone-walkthrough checkpoint
+- **Date:** 2026-12-18
+- **Server:** local dev, in-memory storage, `http://localhost:5002` (preview `dev-inmemory`)
+- **Players:** browser host "Host" (Developers) plus socket bots from a scratchpad controller (not in the repo):
+  Ada, Cleo, Eli, Gus (QA); Ben, Dev, Fay (Developers); Watcher (Spectators). Throwaway lobby "Table Walkthrough".
+
+## Dev-data setup
+
+In-memory server only. Nothing to undo: stopping the server drops the lobby.
+
+## Stops
+
+| # | Screen | How to reach | Feedback | Outcome |
+|---|--------|--------------|----------|---------|
+| 1 | Voting at 375 px portrait, 8 seats | Start round with 8 voters + 1 spectator | Seats stacked on each other; names cut off | Fixed (phone portrait, 8 voters): see commit below. Landscape phones and 32-voter tables still overlap: gap |
+| 2 | Everyone voted, manual reveal | All 8 vote | | |
+| 3 | Reveal with motion on | Host taps "Reveal cards", reduced motion off | | |
+| 4 | Discussion, ☕, re-vote, finalize | After reveal | | |
+| 5 | Landscape 667x375 and desktop 1280 | Resize | | |
+| 6 | User's own phone over the LAN | LAN dev URL | | |
+
+## Notes
+
+- Stop 1 found: at 8 voters on 375 px, seat boxes were 109 px tall but placed 49 px apart, so the avatars
+  stacked on each other and covered the nameplates and the "DEVELOPERS" label. The 57-12 e2e layout test
+  checked seat count, scroll and target size, not overlap.
+- Causes: `SpriteRenderer` always draws 60 px and ignores `size` (seats assumed 40/48 px); the host-only
+  actions button (44 px tap target) added 44 px of row height; the host `*` badge used the page font size;
+  `DEVELOPERS` in the pixel font is wider than its half of a phone oval.
+- Fix: seat avatars scaled to 28 px (phone) / 48 px (wide); the actions button keeps its 44 px hit area with
+  negative margins; nameplate text-xs; phone oval 3:5 (was 3:4); team labels in a row above the phone oval;
+  phone nameplates 72 px (64 px under 360 px). Verified at 320x640 and 375x812: no overlap, no truncation.
+- The e2e layout test now has a seat-overlap check, gated to phone portrait with 8 voters.
+- **Gap (needs a geometry rework):** with the check on, these still overlap: 667x375 with 8 voters (the
+  container is under 640 px so it uses the portrait layout, and 60dvh caps the oval at about 225 px); every
+  32-voter case; and at 1024x768 with 32 voters the outermost stools are cut off at the screen edges.
+- Correction: the "⋯" after each nameplate is the host-only player actions button (D-33), not a vote mark.
+- The ☕ hand card renders as a small faint cup glyph in the pixel font.

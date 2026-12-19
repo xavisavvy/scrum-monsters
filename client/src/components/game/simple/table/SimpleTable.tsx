@@ -152,12 +152,24 @@ export function SimpleTable() {
   const maxY = seated.reduce((m, s) => Math.max(m, s.position.y), 100);
   const extraPct = Math.max(0, maxY - 100 + 14);
   const portrait = layout === 'portrait';
-  const baseRatio = portrait ? 3 / 4 : 2;
+  const baseRatio = portrait ? 3 / 5 : 2;
   const scale = 1 + extraPct / 100;
 
   return (
     <div className="space-y-3" data-testid="simple-table">
       <div ref={containerRef} className={portrait ? 'px-10' : 'px-6'}>
+        {portrait && (
+          // On a phone the seats line the long sides, so the team labels sit
+          // above the oval where no avatar can cover them.
+          <div
+            aria-hidden="true"
+            className="flex mb-1 text-[10px] font-bold uppercase text-gray-300"
+            data-testid="table-team-labels"
+          >
+            <span className="w-1/2 text-center">Developers</span>
+            <span className="w-1/2 text-center">QA</span>
+          </div>
+        )}
         <div
           className="relative mx-auto"
           style={{
@@ -185,12 +197,16 @@ export function SimpleTable() {
                 style={{ inset: 8, borderRadius: '50%' }}
               />
               <div className="absolute top-3 bottom-3 left-1/2 w-px bg-gray-600" />
-              <span className="absolute left-[25%] top-[8%] -translate-x-1/2 text-xs font-bold uppercase text-gray-300">
-                Developers
-              </span>
-              <span className="absolute left-[75%] top-[8%] -translate-x-1/2 text-xs font-bold uppercase text-gray-300">
-                QA
-              </span>
+              {!portrait && (
+                <>
+                  <span className="absolute left-[25%] top-[8%] -translate-x-1/2 text-xs font-bold uppercase text-gray-300">
+                    Developers
+                  </span>
+                  <span className="absolute left-[75%] top-[8%] -translate-x-1/2 text-xs font-bold uppercase text-gray-300">
+                    QA
+                  </span>
+                </>
+              )}
               <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-sm text-gray-200 px-2">
                 {empty ? (
                   <>

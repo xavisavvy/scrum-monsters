@@ -101,6 +101,13 @@ describe('TableSeat', () => {
     render(<TableSeat {...base} isOffline dimmed />);
     expect(screen.getByTestId('seat-avatar').className).toContain('opacity-50');
   });
+  it('draws the avatar at the seat size, not the 60px sprite default', () => {
+    const { rerender } = render(<TableSeat {...base} layout="portrait" />);
+    expect(screen.getByTestId('seat-avatar-box').style.width).toBe('28px');
+    expect(screen.getByTestId('seat-avatar-box').style.height).toBe('28px');
+    rerender(<TableSeat {...base} layout="wide" />);
+    expect(screen.getByTestId('seat-avatar-box').style.width).toBe('48px');
+  });
   it('actions menu only for the host', () => {
     const { rerender } = render(<TableSeat {...base} canManage={false} />);
     expect(screen.queryByLabelText('Player actions for Other')).toBeNull();

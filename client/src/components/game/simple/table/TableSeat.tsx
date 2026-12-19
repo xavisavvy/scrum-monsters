@@ -7,6 +7,11 @@ import { SeatCard, type SeatCardState } from './SeatCard';
 import type { SeatPosition, TableLayout } from './tableGeometry';
 import './table.css';
 
+/** SpriteRenderer always draws at this size and ignores its `size` prop. */
+const SPRITE_NATIVE_PX = 60;
+/** Avatar size at the table: small enough that rim seats never stack. */
+export const SEAT_AVATAR_PX = { portrait: 28, wide: 48 } as const;
+
 export interface TableSeatProps {
   playerId: string;
   name: string;
@@ -40,12 +45,13 @@ export const TableSeat = memo(function TableSeat({
   bobPaused,
 }: TableSeatProps) {
   const portrait = layout === 'portrait';
+  const avatarPx = SEAT_AVATAR_PX[layout];
   const d = portrait ? 28 : 36;
   const rad = (position.angle * Math.PI) / 180;
   const dx = Math.round(Math.cos(rad) * d);
   const dy = Math.round(Math.sin(rad) * d);
   const nameWidth = portrait
-    ? 'max-w-[56px] max-[360px]:max-w-[48px]'
+    ? 'max-w-[72px] max-[360px]:max-w-[64px]'
     : 'max-w-[72px]';
 
   return (
@@ -59,7 +65,7 @@ export const TableSeat = memo(function TableSeat({
         transform: 'translate(-50%, -50%)',
       }}
     >
-      <div className="relative">
+      <div className="relative flex">
         <span
           className={`seat-bob block rounded ${bobPaused ? 'seat-bob-off' : ''} ${
             dimmed ? 'opacity-50' : ''
@@ -67,12 +73,23 @@ export const TableSeat = memo(function TableSeat({
           style={isSelf ? { outline: '2px solid #ffd700', outlineOffset: 2 } : undefined}
           data-testid="seat-avatar"
         >
-          <SpriteRenderer
-            avatarClass={avatarClass}
-            animation="idle"
-            direction="down"
-            size={portrait ? 1.67 : 2}
-          />
+          <span
+            className="block overflow-hidden"
+            style={{ width: avatarPx, height: avatarPx }}
+            data-testid="seat-avatar-box"
+          >
+            <span
+              className="block"
+              style={{
+                width: SPRITE_NATIVE_PX,
+                height: SPRITE_NATIVE_PX,
+                transform: `scale(${avatarPx / SPRITE_NATIVE_PX})`,
+                transformOrigin: 'top left',
+              }}
+            >
+              <SpriteRenderer avatarClass={avatarClass} animation="idle" direction="down" />
+            </span>
+          </span>
         </span>
         <div
           className="absolute"
@@ -99,7 +116,13 @@ export const TableSeat = memo(function TableSeat({
           isOffline={isOffline}
           maxWidthClass={nameWidth}
         />
-        {canManage && <PlayerActionsMenu player={{ id: playerId, name }} />}
+        {canManage && (
+          // Keeps the 44px tap target without making the seat 44px taller,
+          // so rim seats on a phone don't stack on each other.
+          <span className="flex -my-[13px]" data-testid="seat-actions">
+            <PlayerActionsMenu player={{ id: playerId, name }} />
+          </span>
+        )}
       </div>
     </div>
   );
