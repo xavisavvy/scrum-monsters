@@ -1,0 +1,31 @@
+/* Round-table seat styling (Phase 57). */
+@keyframes seat-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+.seat-bob {
+  display: inline-block;
+  animation: seat-bob 1.2s ease-in-out infinite;
+}
+
+.seat-bob-paused .seat-bob,
+.seat-bob.seat-bob-off {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seat-bob {
+    animation: none;
+  }
+}
+
+.seat-card-back {
+  background-color: #1f2937;
+  background-image: repeating-linear-gradient(45deg, #333366 0 4px, transparent 4px 8px);
+}
