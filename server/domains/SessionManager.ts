@@ -243,6 +243,7 @@ export class SessionManager {
       playerName: hostName,
       team: hostPlayer.team,
       avatar: hostPlayer.avatar,
+      seatIndex: hostPlayer.seatIndex,
     });
 
     return lobby;
@@ -324,6 +325,8 @@ export class SessionManager {
     // Preserve avatar and team from stale player if exists
     let preservedAvatar: AvatarClass | undefined;
     let preservedTeam: TeamType | undefined;
+    let preservedSeat: number | undefined;
+    let preservedSeatTeam: TeamType | undefined;
     for (const stalePlayer of stalePlayersToRemove) {
       gameLogger.info({ playerName: stalePlayer.name, playerId: stalePlayer.id }, 'Removing stale disconnected player before rejoin');
       // Preserve avatar and team selection from the old player
@@ -335,6 +338,8 @@ export class SessionManager {
         preservedTeam = stalePlayer.team;
         gameLogger.debug({ preservedTeam }, 'Preserving team');
       }
+      preservedSeat = stalePlayer.seatIndex;
+      preservedSeatTeam = stalePlayer.team;
       // Clean up the old player
       this.disconnectedPlayers.delete(stalePlayer.id);
       // Remove any reconnect tokens for this player
@@ -386,6 +391,14 @@ export class SessionManager {
     // Add to lobby
     updatedLobby.players.push(player);
 
+    // D-02/D-35: server-assigned seat. A stale same-name rejoin on the same
+    // team asks for its old seat back (used only if still free).
+    this.assignSeat(
+      updatedLobby,
+      player,
+      preservedSeatTeam === player.team ? preservedSeat : undefined
+    );
+
     // Initialize combat state and position
     updatedLobby.playerCombatStates[playerId] = {
       maxHp: 100,
@@ -415,6 +428,7 @@ export class SessionManager {
       playerName: displayName,
       team: player.team,
       avatar: player.avatar,
+      seatIndex: player.seatIndex,
     });
 
     return { lobby: updatedLobby, player };
@@ -655,9 +669,39 @@ export class SessionManager {
    * Shared team move: sets the team, refreshes team assignments and emits
    * session:team_changed when the team actually changed (D-22).
    */
+  /**
+   * D-02 / D-35: give a voter the lowest seat index not used by another player
+   * on the same team (or `preferred` when it is a free non-negative integer).
+   * Spectators get no seat. "Used" is derived from lobby.players, so a seat
+   * freed by leaving or switching team is reused automatically. Never derived
+   * from list order, so seats do not shift when others join or leave.
+   */
+  private assignSeat(lobby: Lobby, player: Player, preferred?: number): void {
+    if (player.team === 'spectators') {
+      player.seatIndex = undefined;
+      return;
+    }
+    const used = new Set<number>();
+    for (const other of lobby.players) {
+      if (other.id !== player.id && other.team === player.team && other.seatIndex !== undefined) {
+        used.add(other.seatIndex);
+      }
+    }
+    if (preferred !== undefined && Number.isInteger(preferred) && preferred >= 0 && !used.has(preferred)) {
+      player.seatIndex = preferred;
+      return;
+    }
+    let seat = 0;
+    while (used.has(seat)) seat++;
+    player.seatIndex = seat;
+  }
+
   private applyTeamChange(lobby: Lobby, player: Player, team: TeamType): void {
     const oldTeam = player.team;
     player.team = team;
+    if (oldTeam !== team) {
+      this.assignSeat(lobby, player);
+    }
     this.updateTeamAssignments(lobby);
     if (oldTeam !== team) {
       this.eventBus.emit('session:team_changed', {
@@ -665,6 +709,7 @@ export class SessionManager {
         playerId: player.id,
         oldTeam,
         newTeam: team,
+        seatIndex: player.seatIndex,
       });
     }
   }
