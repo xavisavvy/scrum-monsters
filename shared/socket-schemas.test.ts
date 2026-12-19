@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { FinalizeEstimatePayloadSchema, TargetPlayerPayloadSchema, ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema } from './socket-schemas';
+import { FinalizeEstimatePayloadSchema, TargetPlayerPayloadSchema, ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema, PlayerSchema, UpdateEstimationSettingsPayloadSchema } from './socket-schemas';
 import { isSafeJiraBaseUrl } from './jiraUrl';
 
 describe('ClientEventSchemas', () => {
@@ -165,5 +165,44 @@ describe('FinalizeEstimatePayloadSchema (Phase 63 D-10)', () => {
     null,
   ])('rejects %j', p => {
     expect(FinalizeEstimatePayloadSchema.safeParse(p).success).toBe(false);
+  });
+});
+
+describe('break vote and Simple-mode contracts (Phase 57-03)', () => {
+  it.each(['submit_score', 'update_discussion_vote'] as const)('%s accepts break, ? and numbers; rejects other strings', (ev) => {
+    const schema = ClientEventSchemas[ev];
+    expect(schema.safeParse({ score: 'break' }).success).toBe(true);
+    expect(schema.safeParse({ score: '?' }).success).toBe(true);
+    expect(schema.safeParse({ score: 8 }).success).toBe(true);
+    expect(schema.safeParse({ score: 'coffee' }).success).toBe(false);
+  });
+
+  it('keeps autoReveal through the settings gateway and defaults it to false', () => {
+    const on = UpdateEstimationSettingsPayloadSchema.parse({ estimationSettings: { scaleType: 'fibonacci', autoReveal: true } });
+    expect(on.estimationSettings.autoReveal).toBe(true);
+    const off = UpdateEstimationSettingsPayloadSchema.parse({ estimationSettings: { scaleType: 'fibonacci' } });
+    expect(off.estimationSettings.autoReveal).toBe(false);
+  });
+
+  it('keeps autoReveal on create_lobby initialSettings', () => {
+    const r = ClientEventSchemas.create_lobby.safeParse({
+      lobbyName: 'L', hostName: 'H',
+      initialSettings: { estimationSettings: { scaleType: 'fibonacci', autoReveal: true } },
+    });
+    expect(r.success).toBe(true);
+    if (r.success) expect(r.data.initialSettings?.estimationSettings?.autoReveal).toBe(true);
+  });
+
+  describe('PlayerSchema.seatIndex', () => {
+    const base = { id: 'p', name: 'n', avatar: 'warrior', avatarClass: 'warrior', team: 'developers', isHost: false, hasSubmittedScore: false };
+    it('accepts 0, 3 and absent', () => {
+      expect(PlayerSchema.safeParse({ ...base, seatIndex: 0 }).success).toBe(true);
+      expect(PlayerSchema.safeParse({ ...base, seatIndex: 3 }).success).toBe(true);
+      expect(PlayerSchema.safeParse(base).success).toBe(true);
+    });
+    it('rejects -1 and 1.5', () => {
+      expect(PlayerSchema.safeParse({ ...base, seatIndex: -1 }).success).toBe(false);
+      expect(PlayerSchema.safeParse({ ...base, seatIndex: 1.5 }).success).toBe(false);
+    });
   });
 });

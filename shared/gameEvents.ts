@@ -5,6 +5,13 @@ import type { ActiveEffectType } from './abilityTypes';
 import type { LobbySpellSnapshotEntry } from './lobbySpells';
 import type { TeamStatuses } from './teamConsensus';
 import type { GameMode } from './gameMode';
+import type { VoteValue } from './voteValue';
+
+export { BREAK_VOTE, isBreakVote, BREAK_VOTE_GLYPH, BREAK_VOTE_LABEL } from './voteValue';
+export type { VoteValue, BreakVote } from './voteValue';
+
+/** Why a reveal happened (mirrors EstimationManager's RevealReason). */
+export type RevealReasonWire = 'all_voted' | 'all_connected_voted' | 'majority' | 'timeout' | 'host_force' | 'recheck';
 
 /**
  * Per-team statuses the server computed from the reveal roster (Phase 63 WR-01).
@@ -57,7 +64,13 @@ export interface Player {
   avatarClass: AvatarClass; // Alias for compatibility
   team: TeamType;
   isHost: boolean;
-  currentScore?: number | "?";
+  currentScore?: VoteValue;
+  /**
+   * Server-assigned seat on the player's team half (D-02/D-35). Lowest free
+   * index per team, stable across reconnects; undefined for spectators and
+   * players not seated yet. Never derived from list order.
+   */
+  seatIndex?: number;
   hasSubmittedScore: boolean;
   level: number; // Player level from XP progression (default 1)
   isReady?: boolean; // Player ready state for lobby phase
@@ -119,6 +132,10 @@ export interface Lobby {
     startedAt: number;
   };
   discussionStatus?: DiscussionStatus;
+  /** D-23: set while the Simple auto-reveal countdown runs (server clock). */
+  revealCountdown?: { startedAt: number; durationMs: number };
+  /** Set at reveal, cleared at round start; lets a timer reveal say "Time's up". */
+  revealReason?: RevealReasonWire;
   votingStartedAt?: number;
   battleModifier?: number; // Increases every 10s during battle
   battleStartTime?: number; // Timestamp when battle started
@@ -141,6 +158,8 @@ export interface EstimationSettings {
   scaleType: EstimationScaleType;
   customTshirtMapping?: Record<string, number>; // Custom point values for T-shirt sizes
   autoAdvance?: boolean; // Default false (host-only opt-in); gates consensus countdown auto-advance
+  /** Simple lobbies only (D-25, SIMPLE-10). Default false: the host reveals. */
+  autoReveal?: boolean;
 }
 
 export interface TimerState {
@@ -333,8 +352,8 @@ export interface ClientToServerEvents {
   }) => void;
   toggle_ready: (data: { ready: boolean }) => void;
   start_battle: () => void;
-  submit_score: (data: { score: number | "?" }) => void;
-  update_discussion_vote: (data: { score: number | "?" }) => void;
+  submit_score: (data: { score: VoteValue }) => void;
+  update_discussion_vote: (data: { score: VoteValue }) => void;
   attack_boss: (data: { damage: number }) => void;
   proceed_next_level: () => void;
   restart_game: () => void;
@@ -394,8 +413,8 @@ export interface ClientToServerEvents {
 }
 
 export interface TeamScores {
-  developers: Record<string, number | "?">;
-  qa: Record<string, number | "?">;
+  developers: Record<string, VoteValue>;
+  qa: Record<string, VoteValue>;
 }
 
 export interface TeamConsensus {
@@ -442,7 +461,7 @@ export interface ServerToClientEvents {
   // Phase 45-05B L4/L5: legacy boss_attacked / boss_healed removed; superseded
   // by combat:boss_damaged / combat:boss_healed (fine-grained block below).
   quest_abandoned: (data: { lobby: Lobby }) => void;
-  game_error: (data: { message: string; code?: string; tiedValues?: (number | "?")[] }) => void;
+  game_error: (data: { message: string; code?: string; tiedValues?: VoteValue[] }) => void;
   host_transferred: (data: { oldHostId: string; newHostId: string; newHostName: string; reason: string }) => void;
   youtube_play_synced: (data: { videoId: string; url: string }) => void;
   youtube_stop_synced: () => void;
@@ -474,13 +493,13 @@ export interface ServerToClientEvents {
   reconnect_attempt: (data: { attempt: number; maxAttempts: number; nextRetryIn: number }) => void;
 
   // Fine-grained session events
-  'session:player_joined': (data: Sequenced<{ playerId: string; playerName: string; team: TeamType; avatar?: AvatarClass }>) => void;
+  'session:player_joined': (data: Sequenced<{ playerId: string; playerName: string; team: TeamType; avatar?: AvatarClass; seatIndex?: number }>) => void;
   'session:player_left': (data: Sequenced<{ playerId: string }>) => void;
   'session:host_changed': (data: Sequenced<{ oldHostId: string; newHostId: string; newHostName: string }>) => void;
   'session:co_hosts_changed': (data: Sequenced<{ coHostIds: string[]; changedPlayerId: string; added: boolean }>) => void;
   'session:player_connection_changed': (data: Sequenced<{ playerId: string; connected: boolean }>) => void;
   'session:phase_changed': (data: Sequenced<{ oldPhase: GamePhase; newPhase: GamePhase; completedTickets?: CompletedTicket[] }>) => void;
-  'session:team_changed': (data: Sequenced<{ playerId: string; oldTeam: TeamType; newTeam: TeamType }>) => void;
+  'session:team_changed': (data: Sequenced<{ playerId: string; oldTeam: TeamType; newTeam: TeamType; seatIndex?: number }>) => void;
   'session:avatar_selected': (data: Sequenced<{ playerId: string; avatar: AvatarClass }>) => void;
   // Note: payload intentionally does not include hasSelectedAvatar — clients
   // infer the flipped-true transition from receipt of this event itself.
@@ -498,8 +517,11 @@ export interface ServerToClientEvents {
 
   // Fine-grained estimation events
   'estimation:vote_cast': (data: Sequenced<{ playerId: string; team: TeamType; hasVoted: boolean }>) => void;
-  'estimation:votes_revealed': (data: Sequenced<{ votes: Record<string, number | '?'>; team: TeamType }>) => void;
+  'estimation:votes_revealed': (data: Sequenced<{ votes: Record<string, VoteValue>; team: TeamType; reason?: RevealReasonWire }>) => void;
   'estimation:timer_updated': (data: Sequenced<{ currentTimer: TimerState | null }>) => void;
+  // D-23: remainingMs when the auto-reveal countdown starts, null when cancelled.
+  // The reveal itself is signalled by the phase change.
+  'estimation:reveal_countdown': (data: Sequenced<{ remainingMs: number | null }>) => void;
   'estimation:discussion_ended': (data: Sequenced<{ reason: 'consensus' | 'host_finalized'; finalEstimate: number }>) => void;
   // Phase 42-02b: Per-vote update during discussion phase (replaces lobby_updated for site websocket.ts:959).
   'estimation:discussion_vote_updated': (data: Sequenced<{ playerId: string; score: number | string }>) => void;
@@ -698,6 +720,8 @@ export const ESTIMATION_SCALES: Record<EstimationScaleType, EstimationScale> = {
  * configured deck — all of which are covered here — so this never rejects a
  * real vote, while rejecting arbitrary/out-of-range/NaN/non-numeric values
  * that would corrupt consensus math and the reveal grid. (Security: M-1)
+ *
+ * 'break' is not accepted here; EstimationManager gates it by game mode (D-13).
  */
 export function isValidEstimationScore(
   score: unknown,

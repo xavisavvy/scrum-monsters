@@ -83,9 +83,10 @@ export const GamePhaseSchema = z.enum([
 export const EstimationScaleTypeSchema = z.enum(['fibonacci', 'doubling', 'tshirt']);
 
 /**
- * Score value - can be a number or '?' for abstain
+ * Score value - a number, '?' for abstain, or 'break' (D-12 break card).
+ * The server still rejects 'break' outside Simple mode (gated in EstimationManager).
  */
-export const ScoreValueSchema = z.union([z.number(), z.literal('?')]);
+export const ScoreValueSchema = z.union([z.number(), z.literal('?'), z.literal('break')]);
 
 /**
  * Reconnection attempt result
@@ -147,6 +148,7 @@ export const EstimationSettingsSchema = z.object({
   scaleType: EstimationScaleTypeSchema,
   customTshirtMapping: z.record(z.string(), z.number()).optional(),
   autoAdvance: z.boolean().optional().default(false),
+  autoReveal: z.boolean().optional().default(false),
 });
 
 /**
@@ -214,6 +216,7 @@ export const PlayerSchema = z.object({
   currentScore: ScoreValueSchema.optional(),
   hasSubmittedScore: z.boolean(),
   isReady: z.boolean().optional(),
+  seatIndex: z.number().int().nonnegative().optional(),
 });
 
 // ============================================

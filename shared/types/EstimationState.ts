@@ -15,6 +15,8 @@
  * types for serialization in later phases.
  */
 
+import type { VoteValue } from '../voteValue';
+
 export interface EstimationState {
   /** Reference to session by ID */
   lobbyId: string;
@@ -23,7 +25,7 @@ export interface EstimationState {
   currentTicketId?: string;
 
   /** Player ID to vote value mapping */
-  votes: Map<string, number | '?'>;
+  votes: Map<string, VoteValue>;
 
   /** Unix timestamp when voting started (optional when voting not active) */
   votingStartedAt?: number;

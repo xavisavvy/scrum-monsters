@@ -12,6 +12,8 @@
  * - D-16: when nobody takes part, the host picks one ticket value (needsTicketPick).
  */
 
+import type { VoteValue } from './voteValue';
+
 export type ConsensusTeam = 'developers' | 'qa';
 
 export const CONSENSUS_TEAMS: readonly ConsensusTeam[] = ['developers', 'qa'];
@@ -39,7 +41,7 @@ export type PickKind = 'locked' | 'voted' | 'deck' | 'none';
 /** Structural, so `Player` and roster-filtered server players satisfy it. */
 export interface ConsensusVoter {
   team: string;
-  currentScore?: number | '?';
+  currentScore?: VoteValue;
 }
 
 export function computeTeamAgreement(

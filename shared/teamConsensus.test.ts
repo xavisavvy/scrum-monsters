@@ -15,8 +15,8 @@ import {
   type ConsensusVoter,
 } from './teamConsensus';
 
-const dev = (currentScore?: number | '?'): ConsensusVoter => ({ team: 'developers', currentScore });
-const qa = (currentScore?: number | '?'): ConsensusVoter => ({ team: 'qa', currentScore });
+const dev = (currentScore?: number | '?' | 'break'): ConsensusVoter => ({ team: 'developers', currentScore });
+const qa = (currentScore?: number | '?' | 'break'): ConsensusVoter => ({ team: 'qa', currentScore });
 
 describe('computeTeamAgreement', () => {
   it('is absent with no members', () => {
@@ -164,5 +164,19 @@ describe('D-16 ticket pick', () => {
     expect(isFinalizeReady(st([dev(), qa()]), { storyPoints: 5 })).toBe(true);
     expect(isFinalizeReady(st([dev(3), qa(5), qa(8)]), {})).toBe(false);
     expect(isFinalizeReady(st([dev(3), qa(5), qa(8)]), { qa: 5 })).toBe(true);
+  });
+});
+
+describe('break card (D-12)', () => {
+  it('counts like ? : only ?/break is unsure', () => {
+    expect(computeTeamAgreement([dev('break'), dev('?')], 'developers').status).toBe('unsure');
+  });
+  it('is ignored when others agree', () => {
+    expect(computeTeamAgreement([dev(5), dev('break')], 'developers')).toEqual({ status: 'agreed', value: 5, votedValues: [5] });
+  });
+  it('splits on the numeric votes only', () => {
+    const r = computeTeamAgreement([dev(3), dev('break'), dev(8)], 'developers');
+    expect(r.status).toBe('split');
+    expect(r.votedValues).toEqual([3, 8]);
   });
 });
