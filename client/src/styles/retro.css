@@ -635,3 +635,80 @@ html[data-animations="reduced"] .retro-text-glow-light {
 [style*="Press Start 2P"] {
   font-size: max(var(--jrpg-font-size-min, 12px), 12px);
 }
+
+/* Phase 57 D-15: Simple mode hand. Phone default is a 4-column grid with 44px targets. */
+.score-hand {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.score-hand-card {
+  min-height: 44px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #16213e;
+  border: 2px solid #4b5563;
+  border-radius: 6px;
+  font-weight: 700;
+  transition: transform 150ms ease-out;
+}
+
+.score-hand-card[aria-pressed="true"] {
+  border-color: #ffd700;
+  color: #ffd700;
+}
+
+.score-hand-card[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.score-hand-card:focus-visible {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+}
+
+@media (min-width: 640px) {
+  .score-hand {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .score-hand-card {
+    width: 56px;
+    height: 80px;
+    margin-inline: -4px;
+    transform: rotate(var(--fan-rotate, 0deg));
+  }
+
+  .score-hand-card:hover,
+  .score-hand-card:focus-visible,
+  .score-hand-card[aria-pressed="true"] {
+    transform: translateY(-12px) rotate(0deg);
+  }
+}
+
+@media (min-width: 1024px) {
+  .score-hand {
+    flex-wrap: nowrap;
+  }
+}
+
+@media (min-width: 640px) and (max-height: 500px) {
+  .score-hand-card {
+    width: 48px;
+    height: 68px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .score-hand-card {
+    transform: none !important;
+    transition: none;
+  }
+}
