@@ -1,0 +1,178 @@
+import { render, screen } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { useGameState } from '@/lib/stores/useGameState';
+
+vi.mock('@/lib/stores/useWebSocket', () => ({
+  useWebSocket: (selector?: (s: unknown) => unknown) => {
+    const state = { emit: vi.fn(), socket: null };
+    return selector ? selector(state) : state;
+  },
+}));
+vi.mock('@/components/game/SpriteRenderer', () => ({
+  SpriteRenderer: ({ avatarClass, animation }: any) => (
+    <div data-testid="sprite" data-avatar={avatarClass} data-anim={animation} />
+  ),
+}));
+vi.mock('framer-motion', async (orig) => ({
+  ...(await orig<typeof import('framer-motion')>()),
+  motion: new Proxy(
+    {},
+    {
+      get: (_t, tag: string) =>
+        ({ initial, animate, exit, transition, whileHover, whileTap, layout, onAnimationStart, onAnimationComplete, ...rest }: any) => {
+          const Tag = tag as any;
+          return <Tag {...rest} />;
+        },
+    },
+  ),
+}));
+
+import { PlayerNameplate } from './PlayerNameplate';
+import { TableSeat } from './TableSeat';
+import { SpectatorBench } from './SpectatorBench';
+import { SrVoterList } from './SrVoterList';
+
+function seed(viewerIsHost: boolean) {
+  const me = { id: 'me', name: 'Me', team: 'developers', avatar: 'wizard' };
+  const other = { id: 'o', name: 'Other', team: 'qa', avatar: 'paladin' };
+  useGameState.setState({
+    currentPlayer: me as any,
+    currentLobby: {
+      id: 'L1',
+      gamePhase: 'battle',
+      hostId: viewerIsHost ? 'me' : 'o',
+      coHostIds: [],
+      players: [me, other],
+      offlinePlayerIds: [],
+    } as any,
+  });
+}
+
+const pos = { x: 30, y: 40, angle: 0, ring: 0 };
+const base = {
+  playerId: 'o',
+  name: 'Other',
+  avatarClass: 'paladin' as any,
+  isSelf: false,
+  isOffline: false,
+  dimmed: false,
+  cardState: 'empty' as const,
+  flipDelayMs: 0,
+  position: pos,
+  layout: 'wide' as const,
+  canManage: false,
+  bobPaused: false,
+};
+
+beforeEach(() => seed(true));
+
+describe('PlayerNameplate', () => {
+  it('truncates with full name in title and shows host star', () => {
+    render(<PlayerNameplate playerId="me" name="A very long name" isOffline={false} maxWidthClass="max-w-[72px]" />);
+    expect(screen.getByText('A very long name').getAttribute('title')).toBe('A very long name');
+    expect(screen.getByText('A very long name').className).toContain('truncate');
+    expect(screen.getByLabelText('Host')).toBeTruthy();
+  });
+  it('marks offline in the title', () => {
+    render(<PlayerNameplate playerId="o" name="Bo" isOffline maxWidthClass="" />);
+    expect(screen.getByText('Bo').getAttribute('title')).toBe('Bo (offline)');
+  });
+});
+
+describe('TableSeat', () => {
+  it('positions and renders idle sprite, nameplate and card', () => {
+    const { container } = render(<TableSeat {...base} cardState="hidden" />);
+    const seat = screen.getByTestId('table-seat');
+    expect(seat.style.left).toBe('30%');
+    expect(seat.style.top).toBe('40%');
+    expect(seat.className).toContain('min-h-[44px]');
+    expect(seat.className).toContain('min-w-[44px]');
+    expect(screen.getByTestId('sprite').getAttribute('data-anim')).toBe('idle');
+    expect(screen.getByTestId('sprite').getAttribute('data-avatar')).toBe('paladin');
+    expect(screen.getByText('Other')).toBeTruthy();
+    expect(container.querySelector('[data-state="hidden"]')).toBeTruthy();
+  });
+  it('own seat gets ring and label', () => {
+    render(<TableSeat {...base} isSelf playerId="me" name="Me" />);
+    expect(screen.getByLabelText('Me, your seat')).toBeTruthy();
+    expect(screen.getByTestId('seat-avatar').style.outline).toContain('#ffd700');
+  });
+  it('dimmed avatar is faded', () => {
+    render(<TableSeat {...base} isOffline dimmed />);
+    expect(screen.getByTestId('seat-avatar').className).toContain('opacity-50');
+  });
+  it('actions menu only for the host', () => {
+    const { rerender } = render(<TableSeat {...base} canManage={false} />);
+    expect(screen.queryByLabelText('Player actions for Other')).toBeNull();
+    rerender(<TableSeat {...base} canManage />);
+    expect(screen.getByLabelText('Player actions for Other')).toBeTruthy();
+  });
+  it('portrait uses the small card', () => {
+    const { container } = render(<TableSeat {...base} layout="portrait" />);
+    expect(container.querySelector('[data-state="empty"]')!.className).toContain('w-8');
+  });
+  it('card slot is offset toward the centre by angle', () => {
+    const right = render(<TableSeat {...base} position={{ ...pos, angle: 0 }} />);
+    expect(right.getByTestId('seat-card-slot').style.transform).toContain('+ 36px');
+    right.unmount();
+    const left = render(<TableSeat {...base} position={{ ...pos, angle: 180 }} />);
+    expect(left.getByTestId('seat-card-slot').style.transform).toContain('+ -36px');
+  });
+});
+
+describe('SpectatorBench', () => {
+  const specs = [
+    { id: 's1', name: 'Wat', avatarClass: 'wizard' as any, isSelf: false, isOffline: false },
+    { id: 'me', name: 'Chr', avatarClass: 'wizard' as any, isSelf: true, isOffline: false },
+  ];
+  it('renders nothing when empty', () => {
+    const { container } = render(<SpectatorBench spectators={[]} canManage={false} />);
+    expect(container.firstChild).toBeNull();
+  });
+  it('lists spectators without cards', () => {
+    const { container } = render(<SpectatorBench spectators={specs} canManage={false} />);
+    expect(screen.getByRole('region', { name: 'Watching' })).toBeTruthy();
+    expect(screen.getByText('Wat')).toBeTruthy();
+    expect(screen.getByText('Chr')).toBeTruthy();
+    expect(container.querySelector('[data-state]')).toBeNull();
+  });
+  it('host gets a menu per non-self spectator', () => {
+    render(<SpectatorBench spectators={specs} canManage />);
+    expect(screen.getByLabelText('Player actions for Wat')).toBeTruthy();
+    expect(screen.queryByLabelText('Player actions for Chr')).toBeNull();
+  });
+});
+
+describe('SrVoterList', () => {
+  it('announces voting state', () => {
+    const { container } = render(
+      <SrVoterList
+        revealed={false}
+        voters={[
+          { id: 'a', name: 'Ana', hasVoted: true, isOffline: false },
+          { id: 'b', name: 'Bo', hasVoted: false, isOffline: false },
+          { id: 'c', name: 'Cy', hasVoted: false, isOffline: true },
+        ]}
+      />,
+    );
+    expect(container.querySelector('ul')!.className).toContain('sr-only');
+    expect(screen.getByText('Ana: voted')).toBeTruthy();
+    expect(screen.getByText('Bo: not voted yet')).toBeTruthy();
+    expect(screen.getByText('Cy: offline')).toBeTruthy();
+  });
+  it('announces revealed state', () => {
+    render(
+      <SrVoterList
+        revealed
+        voters={[
+          { id: 'a', name: 'Ana', hasVoted: true, isOffline: false, revealedLabel: '8' },
+          { id: 'b', name: 'Bo', hasVoted: false, isOffline: false },
+          { id: 'd', name: 'Dee', hasVoted: true, isOffline: false, revealedLabel: '☕' },
+        ]}
+      />,
+    );
+    expect(screen.getByText('Ana: voted 8')).toBeTruthy();
+    expect(screen.getByText('Bo: no vote')).toBeTruthy();
+    expect(screen.getByText('Dee: need a break')).toBeTruthy();
+  });
+});
