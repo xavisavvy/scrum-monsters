@@ -40,7 +40,7 @@ export function SpectatorBench({
                 playerId={s.id}
                 name={s.name}
                 isOffline={s.isOffline}
-                maxWidthClass="max-w-[72px]"
+                maxWidthClass="max-w-[120px]"
               />
               {canManage && <PlayerActionsMenu player={{ id: s.id, name: s.name }} />}
             </div>

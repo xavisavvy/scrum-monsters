@@ -234,7 +234,7 @@ export function LobbySettingsDialog({
                   })}
                   disabled={!canEdit || currentLobby?.gamePhase !== 'lobby'}
                 />
-                <span className="text-sm font-medium">Auto-advance to next ticket on consensus ({currentLobby.consensusSettings?.countdownSeconds || 5}s countdown, after the team attack)</span>
+                <span className="text-sm font-medium">Auto-advance to next ticket on consensus ({currentLobby.consensusSettings?.countdownSeconds || 5}s countdown{getGameMode(currentLobby) === 'simple' ? '' : ', after the team attack'})</span>
               </label>
 
               {/* SIMPLE-10 / D-25: Simple-only auto-reveal toggle (default OFF) */}
