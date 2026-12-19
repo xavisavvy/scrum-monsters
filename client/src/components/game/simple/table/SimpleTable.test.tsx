@@ -2,7 +2,12 @@ import { render, screen, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { computeTeamStatuses } from '@shared/teamConsensus';
-import { getSeatPosition, getFlipDelayMs } from './tableGeometry';
+import {
+  getSeatPosition,
+  getFlipDelayMs,
+  getTableExtentPct,
+  TABLE_TOP_CLEARANCE_PX,
+} from './tableGeometry';
 import { SimpleTable } from './SimpleTable';
 
 vi.mock('@/lib/stores/useWebSocket', () => ({
@@ -224,6 +229,131 @@ describe('SimpleTable offline', () => {
       vi.advanceTimersByTime(15_100);
     });
     expect(seatOf('p2')?.dataset.dimmed).toBe('true');
+  });
+});
+
+const team = (t: 'developers' | 'qa', n: number, prefix: string) =>
+  Array.from({ length: n }, (_, i) => pl(`${prefix}${i}`, t, { seatIndex: i }));
+
+const boxOf = () => {
+  const group = screen.getByRole('group', { name: 'Round table' });
+  return { group, outer: group.parentElement as HTMLElement };
+};
+
+function withPhone(fn: () => void) {
+  const height = window.innerHeight;
+  Object.defineProperty(window, 'innerWidth', { value: 375, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: 812, configurable: true });
+  try {
+    fn();
+  } finally {
+    Object.defineProperty(window, 'innerHeight', { value: height, configurable: true });
+  }
+}
+
+describe('SimpleTable box sizing', () => {
+  it('wide: grows to hold a stool row, from getTableExtentPct', () => {
+    const players = [...team('developers', 7, 'd'), ...team('qa', 2, 'q')];
+    seed(players, {}, 'd0');
+    render(<SimpleTable />);
+    const seats = players.map((p) => ({
+      seatIndex: p.seatIndex,
+      y: getSeatPosition(p.seatIndex, p.team, 'wide', false).y,
+    }));
+    const { bottomPct } = getTableExtentPct(seats, 'wide', false);
+    expect(bottomPct).toBeGreaterThan(100);
+    const { group, outer } = boxOf();
+    expect(parseFloat(outer.style.aspectRatio)).toBeCloseTo(2 / (bottomPct / 100), 4);
+    expect(parseFloat(group.style.height)).toBeCloseTo(100 / (bottomPct / 100), 4);
+  });
+
+  it('wide: 6 per team grows at most by the rim tail', () => {
+    const players = [...team('developers', 6, 'd'), ...team('qa', 6, 'q')];
+    seed(players, {}, 'd0');
+    render(<SimpleTable />);
+    const seats = players.map((p) => ({
+      seatIndex: p.seatIndex,
+      y: getSeatPosition(p.seatIndex, p.team, 'wide', false).y,
+    }));
+    const { bottomPct } = getTableExtentPct(seats, 'wide', false);
+    expect(parseFloat(boxOf().outer.style.aspectRatio)).toBeCloseTo(2 / (bottomPct / 100), 4);
+  });
+
+  it('puts the shared clearance above the oval, not mb-8 / mb-2', () => {
+    seed(votingPlayers());
+    const { unmount } = render(<SimpleTable />);
+    const labels = screen.getByTestId('table-team-labels');
+    expect(labels.style.marginBottom).toBe(`${TABLE_TOP_CLEARANCE_PX.wide}px`);
+    expect(labels.className).not.toContain('mb-8');
+    unmount();
+    withPhone(() => {
+      seed(votingPlayers());
+      render(<SimpleTable />);
+      const centre = screen.getByTestId('table-centre');
+      expect(centre.style.marginBottom).toBe(`${TABLE_TOP_CLEARANCE_PX.portrait}px`);
+      expect(centre.className).not.toContain('mb-2');
+    });
+  });
+
+  it('keeps every seat in place when a seventh player grows the box', () => {
+    const base = [...team('developers', 6, 'd'), ...team('qa', 1, 'q')];
+    seed(base, {}, 'd0');
+    const { rerender } = render(<SimpleTable />);
+    const before = base.map((p) => seatOf(p.id)?.getAttribute('style'));
+    const ratioBefore = boxOf().outer.style.aspectRatio;
+    act(() => seed([...base, pl('d6', 'developers', { seatIndex: 6 })], {}, 'd0'));
+    rerender(<SimpleTable />);
+    expect(boxOf().outer.style.aspectRatio).not.toBe(ratioBefore);
+    expect(base.map((p) => seatOf(p.id)?.getAttribute('style'))).toEqual(before);
+  });
+});
+
+describe('SimpleTable phone oval shrink', () => {
+  const ovalHeight = () => parseFloat(screen.getByTestId('table-oval').style.height);
+
+  it('4 per team: oval is at most 75% and the group ignores pointer events', () => {
+    withPhone(() => {
+      seed([...team('developers', 4, 'd'), ...team('qa', 4, 'q')], {}, 'd0');
+      render(<SimpleTable />);
+      expect(ovalHeight()).toBeLessThanOrEqual(75);
+      expect(boxOf().group.className).toContain('pointer-events-none');
+    });
+  });
+
+  it('6 per team, a stool seat, or an empty table: full height oval', () => {
+    withPhone(() => {
+      seed([...team('developers', 6, 'd'), ...team('qa', 6, 'q')], {}, 'd0');
+      const { unmount } = render(<SimpleTable />);
+      expect(ovalHeight()).toBe(100);
+      unmount();
+      seed([...team('developers', 4, 'd'), pl('d6', 'developers', { seatIndex: 6 })], {}, 'd0');
+      const second = render(<SimpleTable />);
+      expect(ovalHeight()).toBe(100);
+      second.unmount();
+      seed([pl('d0', 'developers')], {}, 'd0');
+      render(<SimpleTable />);
+      expect(ovalHeight()).toBe(100);
+    });
+  });
+
+  it('wide: oval is always full height', () => {
+    seed(team('developers', 2, 'd'), {}, 'd0');
+    render(<SimpleTable />);
+    expect(ovalHeight()).toBe(100);
+  });
+
+  it('seats stay put when the oval grows from 4 to 5 per team', () => {
+    withPhone(() => {
+      const base = [...team('developers', 4, 'd'), ...team('qa', 4, 'q')];
+      seed(base, {}, 'd0');
+      const { rerender } = render(<SimpleTable />);
+      const before = base.map((p) => seatOf(p.id)?.getAttribute('style'));
+      const h = ovalHeight();
+      act(() => seed([...base, pl('d4', 'developers', { seatIndex: 4 })], {}, 'd0'));
+      rerender(<SimpleTable />);
+      expect(ovalHeight()).toBeGreaterThan(h);
+      expect(base.map((p) => seatOf(p.id)?.getAttribute('style'))).toEqual(before);
+    });
   });
 });
 
