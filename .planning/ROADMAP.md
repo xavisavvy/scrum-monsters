@@ -389,8 +389,8 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 57-09-PLAN.md — Server Simple rules: break vote gate, any-card split finalize (D-29), vote clear on team switch (D-31)
-- [ ] 57-10-PLAN.md — SimpleTable composition and per-team results with staged finalize picks
+- [x] 57-09-PLAN.md — Server Simple rules: break vote gate, any-card split finalize (D-29), vote clear on team switch (D-31)
+- [x] 57-10-PLAN.md — SimpleTable composition and per-team results with staged finalize picks
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -550,7 +550,7 @@ Plans:
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
-| 57. Simple Mode Round Table | 8/12 | In Progress|  |
+| 57. Simple Mode Round Table | 10/12 | In Progress|  |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
