@@ -381,11 +381,11 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 57-04-PLAN.md — Server-assigned stable seats in SessionManager, carried on session events
-- [ ] 57-05-PLAN.md — EstimationRules mode seam: manual reveal, 3 s auto-reveal countdown, 15 s reconnect grace, timer gates
-- [ ] 57-06-PLAN.md — Client store wiring (seats, Simple vote clear, countdown) and the Simple-only auto-reveal setting
-- [ ] 57-07-PLAN.md — Table primitives: flip SeatCard, TableSeat, nameplate, spectator bench, sr-only voter list
-- [ ] 57-08-PLAN.md — Simple hand deck: break card, quiet change vote, post-reveal re-vote, phone grid
+- [x] 57-04-PLAN.md — Server-assigned stable seats in SessionManager, carried on session events
+- [x] 57-05-PLAN.md — EstimationRules mode seam: manual reveal, 3 s auto-reveal countdown, 15 s reconnect grace, timer gates
+- [x] 57-06-PLAN.md — Client store wiring (seats, Simple vote clear, countdown) and the Simple-only auto-reveal setting
+- [x] 57-07-PLAN.md — Table primitives: flip SeatCard, TableSeat, nameplate, spectator bench, sr-only voter list
+- [x] 57-08-PLAN.md — Simple hand deck: break card, quiet change vote, post-reveal re-vote, phone grid
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -550,7 +550,7 @@ Plans:
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
-| 57. Simple Mode Round Table | 3/12 | In Progress|  |
+| 57. Simple Mode Round Table | 8/12 | In Progress|  |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
