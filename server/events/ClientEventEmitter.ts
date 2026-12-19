@@ -19,7 +19,7 @@
 import { Server } from 'socket.io';
 import { ScopedEventBus } from './ScopedEventBus';
 import { LobbyEventSequencer, BufferedEvent } from './LobbyEventSequencer';
-import { Lobby, ServerToClientEvents, ActiveEffectSnapshot } from '../../shared/gameEvents';
+import { Lobby, Player, ServerToClientEvents, ActiveEffectSnapshot } from '../../shared/gameEvents';
 import type { LobbySpellSnapshotEntry } from '../../shared/lobbySpells';
 
 /**
@@ -37,15 +37,41 @@ const SECRET_SCORE_PHASES = new Set<string>(['battle', 'scoring']);
  * Without this, full-lobby emits (lobby_joined / battle_started / lobby_sync /
  * system:full_state) on join & reconnect leak every already-submitted estimate
  * to any client, defeating blind planning poker. (Security fix: H-3)
+ *
+ * D-32: `lobby.teams.developers/qa/spectators` hold the same Player objects as
+ * `players`, so they are a second projection of every vote and are redacted
+ * too. Per-player payload fields (`lobby_joined.player`, `yourPlayer`) go
+ * through `redactPlayerForWire`.
  */
 export function redactLobbyForWire(lobby: Lobby): Lobby {
   if (!SECRET_SCORE_PHASES.has(lobby.gamePhase)) return lobby;
-  return {
-    ...lobby,
-    players: lobby.players.map((p) =>
-      p.currentScore === undefined ? p : { ...p, currentScore: undefined }
-    ),
-  };
+  const redactedById = new Map<string, Player>();
+  const players = lobby.players.map((p) => {
+    const r = p.currentScore === undefined ? p : { ...p, currentScore: undefined };
+    redactedById.set(p.id, r);
+    return r;
+  });
+  const redactEntry = (p: Player): Player =>
+    redactedById.get(p.id) ?? (p.currentScore === undefined ? p : { ...p, currentScore: undefined });
+  const result: Lobby = { ...lobby, players };
+  if (lobby.teams) {
+    result.teams = {
+      ...lobby.teams,
+      developers: lobby.teams.developers.map(redactEntry),
+      qa: lobby.teams.qa.map(redactEntry),
+      spectators: lobby.teams.spectators.map(redactEntry),
+    };
+  }
+  return result;
+}
+
+/**
+ * D-32: redact a single Player projection (own-player fields on the wire)
+ * during the secret vote phases. Same reference when nothing to strip.
+ */
+export function redactPlayerForWire(player: Player, phase: string): Player {
+  if (!SECRET_SCORE_PHASES.has(phase) || player.currentScore === undefined) return player;
+  return { ...player, currentScore: undefined };
 }
 
 export interface ClientEventEmitterDeps {

@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ClientEventEmitter, redactLobbyForWire } from './ClientEventEmitter';
+import { ClientEventEmitter, redactLobbyForWire, redactPlayerForWire } from './ClientEventEmitter';
 import { ScopedEventBus } from './ScopedEventBus';
 import { LobbyEventSequencer } from './LobbyEventSequencer';
 
@@ -745,14 +745,69 @@ describe('ClientEventEmitter', () => {
   // =============================================================================
 
   describe('redactLobbyForWire', () => {
-    const makeLobby = (gamePhase: string): any => ({
-      id: 'TEST-LOBBY',
-      gamePhase,
-      players: [
+    const makeLobby = (gamePhase: string): any => {
+      // teams share the same Player objects as players (SessionManager.updateTeamAssignments)
+      const players = [
         { id: 'p1', name: 'Alice', currentScore: 8, hasSubmittedScore: true },
         { id: 'p2', name: 'Bob', currentScore: 13, hasSubmittedScore: true },
         { id: 'p3', name: 'Carol', currentScore: undefined, hasSubmittedScore: false },
-      ],
+        { id: 'p4', name: 'Dan', currentScore: '?', hasSubmittedScore: true },
+      ];
+      return {
+        id: 'TEST-LOBBY',
+        gamePhase,
+        players,
+        teams: {
+          developers: [players[0], players[2]],
+          qa: [players[1]],
+          spectators: [players[3]],
+        },
+      };
+    };
+
+    it.each(['battle', 'scoring'])('redacts teams[*] entries in the secret %s phase', (phase) => {
+      const lobby = makeLobby(phase);
+      const redacted = redactLobbyForWire(lobby);
+      for (const team of ['developers', 'qa', 'spectators'] as const) {
+        for (const p of redacted.teams[team]) expect(p.currentScore).toBeUndefined();
+      }
+      expect(redacted.teams.developers[0].hasSubmittedScore).toBe(true);
+      expect(JSON.stringify(redacted)).not.toMatch(/"currentScore"/);
+      // source untouched
+      expect(lobby.players[0].currentScore).toBe(8);
+      expect(lobby.teams.developers[0].currentScore).toBe(8);
+    });
+
+    it('does not throw when the lobby has no teams', () => {
+      const lobby = makeLobby('battle');
+      delete lobby.teams;
+      const redacted = redactLobbyForWire(lobby);
+      expect(redacted.players[0].currentScore).toBeUndefined();
+    });
+
+    it('redacts a team entry whose id is not in players', () => {
+      const lobby = makeLobby('battle');
+      lobby.teams.qa.push({ id: 'ghost', name: 'Ghost', currentScore: 5, hasSubmittedScore: true });
+      const redacted = redactLobbyForWire(lobby);
+      expect(redacted.teams.qa[1].currentScore).toBeUndefined();
+      expect(redacted.teams.qa[1].hasSubmittedScore).toBe(true);
+    });
+
+    describe('redactPlayerForWire', () => {
+      const player: any = { id: 'p1', name: 'A', currentScore: 5, hasSubmittedScore: true };
+      it.each(['battle', 'scoring'])('strips currentScore in %s but keeps hasSubmittedScore', (phase) => {
+        const out = redactPlayerForWire(player, phase);
+        expect(out.currentScore).toBeUndefined();
+        expect(out.hasSubmittedScore).toBe(true);
+        expect(player.currentScore).toBe(5);
+      });
+      it('returns the same reference in discussion', () => {
+        expect(redactPlayerForWire(player, 'discussion')).toBe(player);
+      });
+      it('returns the same reference when there is no score', () => {
+        const p: any = { id: 'p2', name: 'B', hasSubmittedScore: false };
+        expect(redactPlayerForWire(p, 'battle')).toBe(p);
+      });
     });
 
     it.each(['battle', 'scoring'])(
@@ -763,12 +818,14 @@ describe('ClientEventEmitter', () => {
           undefined,
           undefined,
           undefined,
+          undefined,
         ]);
         // "X has voted" indicators must still work
         expect(redacted.players.map((p: any) => p.hasSubmittedScore)).toEqual([
           true,
           true,
           false,
+          true,
         ]);
       }
     );
