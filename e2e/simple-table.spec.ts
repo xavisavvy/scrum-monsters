@@ -43,8 +43,9 @@ async function seatPositions(page: Page): Promise<Record<string, [number, number
 /**
  * Every place where round-table pieces collide: a seat's avatar, name row or
  * card against another seat's; a card over its own name row; a host actions
- * button over any avatar or card, over another button, or off screen; and the
- * centre text over any card. Empty means every seat can be read and tapped.
+ * button over any avatar or card, over another button, or off screen; a seat
+ * off screen; the centre text over any card; and the team labels over a seat.
+ * Empty means every seat can be read and tapped.
  */
 async function seatOverlaps(page: Page): Promise<string[]> {
   return page.evaluate(() => {
@@ -75,6 +76,7 @@ async function seatOverlaps(page: Page): Promise<string[]> {
       if (a.button && (a.button.x < 0 || a.button.r > window.innerWidth)) {
         out.push(`button off screen ${a.name}`);
       }
+      if (solid(a).some((p) => p.x < 0 || p.r > window.innerWidth)) out.push(`off screen ${a.name}`);
       seats.forEach((b, j) => {
         if (j === i) return;
         if (j > i && solid(a).some((x) => solid(b).some((y) => hit(x, y)))) {
@@ -92,6 +94,10 @@ async function seatOverlaps(page: Page): Promise<string[]> {
       '[data-testid="table-centre"], [aria-label="Round table"] .left-1\\/2.top-1\\/2',
     );
     if (centre && seats.some((s) => s.card && hit(box(centre), s.card))) out.push("centre text over a card");
+    const labels = document.querySelector('[data-testid="table-team-labels"]');
+    if (labels && seats.some((s) => solid(s).some((p) => hit(box(labels), p)))) {
+      out.push("team labels over a seat");
+    }
     return out;
   });
 }
@@ -106,6 +112,7 @@ test.describe("Simple table e2e", () => {
     { w: 667, h: 375 },
     { w: 640, h: 900 },
     { w: 1024, h: 768 },
+    { w: 1280, h: 800 },
   ];
   for (const vp of viewports) {
     for (const voters of [8, 32]) {
@@ -124,10 +131,10 @@ test.describe("Simple table e2e", () => {
           () => document.documentElement.scrollWidth <= window.innerWidth,
         );
         expect(overflow, "no horizontal scroll").toBe(true);
-        // Phone portrait with 8 voters is fixed (walkthrough Stop 1). Landscape
-        // phones and 32-voter tables still overlap: 57-WALKTHROUGH.md, Stop 1.
-        const phonePortrait = voters === 8 && vp.w < 640 && vp.h > vp.w;
-        if (phonePortrait) {
+        // Every size is overlap-free with 8 voters (walkthrough Stops 1, 2 and 5).
+        // 32-voter tables still overlap: 57-WALKTHROUGH.md, Stop 1.
+        const checked = voters === 8;
+        if (checked) {
           expect(await seatOverlaps(page), "seats must not overlap").toEqual([]);
         }
 
@@ -166,7 +173,7 @@ test.describe("Simple table e2e", () => {
         const cast = (await page.getByRole("button", { name: "Cast vote" }).boundingBox())!;
         expect(cast.y + cast.height).toBeLessThanOrEqual(barTop + 0.5);
 
-        if (phonePortrait) {
+        if (checked) {
           // Revealed, with a break vote so the centre line shows.
           botsVote(bots, ["break", 5, 8]);
           await hostVotes(page);

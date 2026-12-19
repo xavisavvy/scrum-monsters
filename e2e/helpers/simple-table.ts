@@ -48,6 +48,11 @@ export async function startSimpleTable(
   const simple = page.getByRole("radio", { name: /simple/i }).first();
   await simple.click();
   await expect(simple).toBeChecked({ timeout: 10000 });
+  // The mode-switch toast can sit over the tickets panel's Add button.
+  await page
+    .getByText("Host switched to Simple mode")
+    .waitFor({ state: "hidden", timeout: 15000 })
+    .catch(() => {});
 
   const ticketInput = page.getByPlaceholder(/add tickets/i);
   await expect(ticketInput).toBeVisible();

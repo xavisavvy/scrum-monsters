@@ -134,12 +134,24 @@ describe('TableSeat', () => {
     const qa = render(<TableSeat {...base} layout="portrait" canManage position={{ ...pos, angle: 143 }} />);
     expect(qa.getByTestId('seat-actions').style.left).toBe('100%');
   });
-  it('card slot is offset toward the centre by angle', () => {
-    const right = render(<TableSeat {...base} position={{ ...pos, angle: 0 }} />);
-    expect(right.getByTestId('seat-card-slot').style.transform).toContain('+ 36px');
+  it('wide card sits beside the avatar toward the centre, lifted off the name row', () => {
+    // A top seat leans steeply toward the centre; the card still goes straight across.
+    const right = render(<TableSeat {...base} position={{ ...pos, angle: 70 }} />);
+    expect(right.getByTestId('seat-card-slot').style.transform).toBe(
+      'translate(calc(-50% + 50px), calc(-50% + -6px))',
+    );
     right.unmount();
-    const left = render(<TableSeat {...base} position={{ ...pos, angle: 180 }} />);
-    expect(left.getByTestId('seat-card-slot').style.transform).toContain('+ -36px');
+    const left = render(<TableSeat {...base} position={{ ...pos, angle: 110 }} />);
+    expect(left.getByTestId('seat-card-slot').style.transform).toBe(
+      'translate(calc(-50% + -50px), calc(-50% + -6px))',
+    );
+  });
+  it('wide actions button sits at the outer end of the name row', () => {
+    const dev = render(<TableSeat {...base} canManage position={{ ...pos, angle: 20 }} />);
+    expect(dev.getByTestId('seat-actions').parentElement!.className).toContain('flex-row-reverse');
+    dev.unmount();
+    const qa = render(<TableSeat {...base} canManage position={{ ...pos, angle: 160 }} />);
+    expect(qa.getByTestId('seat-actions').parentElement!.className).not.toContain('flex-row-reverse');
   });
 });
 

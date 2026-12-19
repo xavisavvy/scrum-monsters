@@ -44,7 +44,7 @@ export function SimpleTable() {
   const emit = useWebSocket((s) => s.emit);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const layout = useTableLayout(containerRef);
+  const { layout, compact } = useTableLayout(containerRef);
 
   const players = lobby?.players;
   const offlineIds = lobby?.offlinePlayerIds;
@@ -102,7 +102,7 @@ export function SimpleTable() {
       seatedList.push({
         player,
         team: player.team,
-        position: getSeatPosition(player.seatIndex, player.team, layout),
+        position: getSeatPosition(player.seatIndex, player.team, layout, compact),
       });
     }
     return {
@@ -110,7 +110,7 @@ export function SimpleTable() {
       seated: seatedList,
       spectators: all.filter((p) => p.team === 'spectators'),
     };
-  }, [players, layout]);
+  }, [players, layout, compact]);
 
   const flipRanks = useMemo(
     () => getFlipRanks(seated.map((s) => ({ id: s.player.id, x: s.position.x, y: s.position.y }))),
@@ -152,7 +152,7 @@ export function SimpleTable() {
   const maxY = seated.reduce((m, s) => Math.max(m, s.position.y), 100);
   const extraPct = Math.max(0, maxY - 100 + 14);
   const portrait = layout === 'portrait';
-  const baseRatio = portrait ? 3 / 5 : 2;
+  const baseRatio = portrait ? 3 / 5 : compact ? 1.6 : 2;
   const scale = 1 + extraPct / 100;
 
   const centre = (
@@ -178,18 +178,18 @@ export function SimpleTable() {
   return (
     <div className="space-y-3" data-testid="simple-table">
       <div ref={containerRef} className={portrait ? 'px-10' : 'px-6'}>
-        {portrait && (
-          // On a phone the seats line the long sides, so the team labels sit
-          // above the oval where no avatar can cover them.
+        {
+          // The team labels sit above the oval where no seat or card can cover them.
+          // Wide top seats rise about 25px above the rim, hence the larger gap.
           <div
             aria-hidden="true"
-            className="flex mb-1 text-[10px] font-bold uppercase text-gray-300"
+            className={`flex font-bold uppercase text-gray-300 ${portrait ? 'mb-1 text-[10px]' : 'mb-8 text-xs'}`}
             data-testid="table-team-labels"
           >
             <span className="w-1/2 text-center">Developers</span>
             <span className="w-1/2 text-center">QA</span>
           </div>
-        )}
+        }
         {portrait && (
           // The phone oval is too narrow for a centre line between the two
           // card columns, so the count and break line sit above it.
@@ -225,16 +225,6 @@ export function SimpleTable() {
               />
               <div className="absolute top-3 bottom-3 left-1/2 w-px bg-gray-600" />
               {!portrait && (
-                <>
-                  <span className="absolute left-[25%] top-[8%] -translate-x-1/2 text-xs font-bold uppercase text-gray-300">
-                    Developers
-                  </span>
-                  <span className="absolute left-[75%] top-[8%] -translate-x-1/2 text-xs font-bold uppercase text-gray-300">
-                    QA
-                  </span>
-                </>
-              )}
-              {!portrait && (
                 <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-center text-sm text-gray-200 px-2">
                   {centre}
                 </div>
@@ -266,6 +256,7 @@ export function SimpleTable() {
                     flipDelayMs={getFlipDelayMs(flipRanks.get(player.id) ?? 0, seated.length)}
                     position={position}
                     layout={layout}
+                    compact={compact}
                     canManage={canManage}
                     bobPaused={bobPaused}
                   />

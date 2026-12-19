@@ -10,10 +10,13 @@ import './table.css';
 /** SpriteRenderer always draws at this size and ignores its `size` prop. */
 const SPRITE_NATIVE_PX = 60;
 /** Avatar size at the table: small enough that rim seats never stack. */
-export const SEAT_AVATAR_PX = { portrait: 28, wide: 48 } as const;
+export const SEAT_AVATAR_PX = { portrait: 28, wide: 48, compact: 40 } as const;
 /** Phone card offset: half the 72px nameplate plus half the 32px card plus 2px. */
 export const PORTRAIT_CARD_OFFSET_PX = 54;
-const WIDE_CARD_OFFSET_PX = 36;
+/** Wide card offset: half the avatar plus half the card plus 6px. */
+export const WIDE_CARD_OFFSET_PX = { wide: 50, compact: 42 } as const;
+/** Wide card lift: keeps the card's bottom edge above the name row. */
+export const WIDE_CARD_LIFT_PX = { wide: 6, compact: 4 } as const;
 
 export interface TableSeatProps {
   playerId: string;
@@ -27,6 +30,8 @@ export interface TableSeatProps {
   flipDelayMs: number;
   position: SeatPosition;
   layout: TableLayout;
+  /** Compact wide table (under 800px): smaller avatar and card. */
+  compact?: boolean;
   canManage: boolean;
   bobPaused: boolean;
 }
@@ -44,20 +49,22 @@ export const TableSeat = memo(function TableSeat({
   flipDelayMs,
   position,
   layout,
+  compact = false,
   canManage,
   bobPaused,
 }: TableSeatProps) {
   const portrait = layout === 'portrait';
-  const avatarPx = SEAT_AVATAR_PX[layout];
+  const wideSize = compact ? 'compact' : 'wide';
+  const avatarPx = SEAT_AVATAR_PX[portrait ? 'portrait' : wideSize];
   const rad = (position.angle * Math.PI) / 180;
-  // Phone seats line the long sides: the card goes straight across toward the
-  // centre line, past the nameplate's half-width, and the host actions button
-  // sits on the outer side of the avatar, so the name row stays one nameplate.
+  // The card goes straight across toward the centre line, beside the avatar.
+  // Phone: past the nameplate's half-width, and the host actions button sits on
+  // the outer side of the avatar. Wide: lifted clear of the name row, and the
+  // actions button sits at the outer end of the name row, away from the card.
   const towardRight = Math.cos(rad) >= 0;
-  const dx = portrait
-    ? (towardRight ? 1 : -1) * PORTRAIT_CARD_OFFSET_PX
-    : Math.round(Math.cos(rad) * WIDE_CARD_OFFSET_PX);
-  const dy = portrait ? 0 : Math.round(Math.sin(rad) * WIDE_CARD_OFFSET_PX);
+  const side = towardRight ? 1 : -1;
+  const dx = side * (portrait ? PORTRAIT_CARD_OFFSET_PX : WIDE_CARD_OFFSET_PX[wideSize]);
+  const dy = portrait ? 0 : -WIDE_CARD_LIFT_PX[wideSize];
   const nameWidth = portrait
     ? 'max-w-[72px] max-[360px]:max-w-[64px]'
     : 'max-w-[72px]';
@@ -112,7 +119,7 @@ export const TableSeat = memo(function TableSeat({
             state={cardState}
             label={cardLabel}
             flipDelayMs={flipDelayMs}
-            size={portrait ? 'sm' : 'md'}
+            size={portrait || compact ? 'sm' : 'md'}
             slideFrom={{ x: -dx, y: -dy }}
           />
         </div>
@@ -126,7 +133,7 @@ export const TableSeat = memo(function TableSeat({
           </span>
         )}
       </div>
-      <div className="flex items-center">
+      <div className={`flex items-center ${towardRight ? 'flex-row-reverse' : ''}`}>
         <PlayerNameplate
           playerId={playerId}
           name={name}

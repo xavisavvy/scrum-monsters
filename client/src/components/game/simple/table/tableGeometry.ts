@@ -34,6 +34,19 @@ export type SeatTeam = 'developers' | 'qa';
 
 export const TABLE_SEATS_PER_TEAM = 6;
 export const PORTRAIT_BREAKPOINT_PX = 640;
+/** Narrowest container that still uses the wide oval on a landscape screen. */
+export const LANDSCAPE_WIDE_MIN_PX = 576;
+/**
+ * Wide tables narrower than this are compact: a taller oval (1.6:1, not 2:1),
+ * smaller avatars and small cards, so rim seats keep clear of each other.
+ */
+export const WIDE_COMPACT_MAX_PX = 800;
+/**
+ * A compact wide table pulls seats toward the centre line by this factor, so
+ * the outer seats' name rows (up to 116px with the host actions button) stay
+ * on screen.
+ */
+export const COMPACT_INSET = 0.95;
 export const FLIP_BEAT_MS = 300;
 
 export interface SeatPosition {
@@ -57,8 +70,19 @@ const PORTRAIT_ROW_COLS = 3;
 const PORTRAIT_ROW_START_Y = 112;
 const PORTRAIT_ROW_STEP_Y = 12;
 
-export function getTableLayout(containerWidth: number): TableLayout {
-  return containerWidth < PORTRAIT_BREAKPOINT_PX ? 'portrait' : 'wide';
+/**
+ * Wide at 640px and up. Below that the tall phone oval is used, except on a
+ * landscape screen: there the 60dvh height cap would squeeze the tall oval to a
+ * sliver (135px wide on a 667x375 phone), so the wide oval is used down to 576px,
+ * the narrowest compact oval where four rim seats per side clear each other.
+ */
+export function getTableLayout(
+  containerWidth: number,
+  viewport?: { width: number; height: number },
+): TableLayout {
+  if (containerWidth >= PORTRAIT_BREAKPOINT_PX) return 'wide';
+  const landscape = !!viewport && viewport.width > viewport.height;
+  return landscape && containerWidth >= LANDSCAPE_WIDE_MIN_PX ? 'wide' : 'portrait';
 }
 
 function sanitizeIndex(i: number): number {
@@ -116,9 +140,16 @@ function portraitPosition(index: number, team: SeatTeam): SeatPosition {
   return withAngle(rowX(team, 10 + col * 15), PORTRAIT_ROW_START_Y + row * PORTRAIT_ROW_STEP_Y, 2);
 }
 
-export function getSeatPosition(seatIndex: number, team: SeatTeam, layout: TableLayout): SeatPosition {
+export function getSeatPosition(
+  seatIndex: number,
+  team: SeatTeam,
+  layout: TableLayout,
+  compact = false,
+): SeatPosition {
   const index = sanitizeIndex(seatIndex);
-  return layout === 'wide' ? widePosition(index, team) : portraitPosition(index, team);
+  if (layout !== 'wide') return portraitPosition(index, team);
+  const p = widePosition(index, team);
+  return compact ? withAngle(50 + (p.x - 50) * COMPACT_INSET, p.y, p.ring) : p;
 }
 
 /** Left-to-right (then top-to-bottom) rank used to stagger the flip. */

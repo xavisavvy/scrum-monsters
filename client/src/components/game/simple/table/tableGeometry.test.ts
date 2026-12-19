@@ -20,6 +20,34 @@ describe('getTableLayout', () => {
     expect(getTableLayout(640)).toBe('wide');
     expect(getTableLayout(1280)).toBe('wide');
   });
+
+  it('uses the wide oval on a landscape phone', () => {
+    expect(getTableLayout(619, { width: 667, height: 375 })).toBe('wide');
+    expect(getTableLayout(576, { width: 624, height: 360 })).toBe('wide');
+    expect(getTableLayout(575, { width: 623, height: 360 })).toBe('portrait');
+  });
+
+  it('keeps the tall oval on a portrait phone', () => {
+    expect(getTableLayout(295, { width: 375, height: 812 })).toBe('portrait');
+    expect(getTableLayout(600, { width: 600, height: 900 })).toBe('portrait');
+  });
+});
+
+describe('getSeatPosition compact', () => {
+  it('pulls wide seats toward the centre line on a compact table', () => {
+    for (const team of ['developers', 'qa'] as const) {
+      for (let i = 0; i < 12; i++) {
+        const full = getSeatPosition(i, team, 'wide');
+        const compact = getSeatPosition(i, team, 'wide', true);
+        expect(compact.y).toBeCloseTo(full.y);
+        expect(compact.x - 50).toBeCloseTo((full.x - 50) * 0.95);
+        expect(Math.abs(compact.x - 50)).toBeLessThanOrEqual(Math.abs(full.x - 50));
+      }
+    }
+  });
+  it('leaves the portrait layout alone', () => {
+    expect(getSeatPosition(3, 'qa', 'portrait', true)).toEqual(getSeatPosition(3, 'qa', 'portrait'));
+  });
 });
 
 describe('getSeatPosition', () => {
