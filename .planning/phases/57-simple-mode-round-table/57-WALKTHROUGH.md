@@ -20,7 +20,7 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 | 1 | Voting at 375 px portrait, 8 seats | Start round with 8 voters + 1 spectator | Seats stacked on each other; names cut off | Fixed (phone portrait, 8 voters): see commit below. Landscape phones and 32-voter tables still overlap: gap |
 | 2 | Everyone voted, manual reveal | All 8 vote | Face-down cards covered the nameplates (regression from the Stop 1 fix) | Fixed: phone cards sit straight beside the seat, clear of the name row |
 | 3 | Reveal with motion on | Host taps "Reveal cards", reduced motion off | None yet | Pass: staggered flip, all face-up 1.0 s after the tap (captured headless; see notes) |
-| 4 | Discussion, ☕, re-vote, finalize | After reveal | | |
+| 4 | Discussion, ☕, re-vote, finalize | After reveal | None yet | Pass. Observations: empty lower half of the phone oval with 4 per side; 1 px sideways overflow at 375 px (see notes) |
 | 5 | Landscape 667x375 and desktop 1280 | Resize | | |
 | 6 | User's own phone over the LAN | LAN dev URL | | |
 
@@ -74,3 +74,22 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
   card but leaves the seat empty.
 - On a 375x812 phone the "Host switched to Simple mode" toast sits over the lobby's "Start Estimating!"
   button until it fades, so a quick tap after switching modes hits the toast.
+- Stop 4 (375x812, ticket 2 in discussion): copy "Votes are in. Discuss and agree on an estimate." and
+  "Changed your mind? Pick a card and tap Change vote."; "☕ 1 wants a break" above the oval; per-team results
+  below: Developers "5 ×2, 8 ×1, 13 ×1 / Nearest: 8" with a value picker and "Finalize 8"; QA "5 ×3, ☕ ×1 /
+  ✅ Consensus: 5". The host's hand keeps their revealed 5 selected; "Change vote" stays disabled until a
+  different card is picked.
+- Bot Fay re-voted 13 to 8: her card flipped in place (data-flips 1 to 2, same rect) and the Developers tally
+  became "5 ×2, 8 ×2". The host picked 5 (not the suggested 8): "Picked: 5" with "Change"; "Finalize ticket"
+  enabled only once Developers had a pick; "Advance Now" stayed disabled ("Advance Now unlocks when every
+  team agrees."). Finalize ended the session (ticket 2 of 2): "Victory! All Objectives Complete!", Developers
+  13 (8 + 5), QA 10 (5 + 5), total 23. "Victory!" wording is the deferred Simple end-screen item; "Avg. vote
+  speed 2463.8s" reflects the long pause during the Stop 2 fixes.
+- Observation: phone seats sit at fixed rows (y 15 + 14 per seat, sized for 6 per side), so with 4 per side
+  the bottom ~40% of the oval is empty. Spreading seats by count would move seats as players join (seats are
+  meant to stay put), so a fix probably shrinks the oval to the occupied rows instead. Belongs with the
+  geometry gap.
+- Observation: in discussion the page measured 376 px wide at a 375 px viewport (1 px sideways overflow);
+  not seen in the voting state checks. Belongs with the geometry gap.
+- The host bar is `sticky bottom-0` inside a container, but the window scrolls, so on phones it sits at the
+  end of the page (228 px tall in discussion) rather than staying on screen.
