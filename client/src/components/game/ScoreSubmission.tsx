@@ -8,6 +8,7 @@ import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
+import { SimpleHand } from './simple/SimpleHand';
 
 const voteCardSpring = { type: 'spring' as const, stiffness: 300, damping: 20 };
 const selectedGlow = { scale: 1.05, boxShadow: '0 0 20px rgba(234, 179, 8, 0.6)' };
@@ -17,7 +18,9 @@ const unselectedGlow = { scale: 1, boxShadow: '0 0 0px rgba(0, 0, 0, 0)' };
  * variant 'simple' renders only the card deck (Phase 56 D-02): the Simple screen
  * has its own ticket card, voter list and host bar. Default 'battle' is unchanged.
  */
-export function ScoreSubmission({ variant = 'battle' }: { variant?: 'battle' | 'simple' } = {}) {
+export function ScoreSubmission(
+  { variant = 'battle', layout = 'grid' }: { variant?: 'battle' | 'simple'; layout?: 'grid' | 'hand' } = {},
+) {
   const [selectedScore, setSelectedScore] = useState<number | string | '?' | null>(null);
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const emit = useWebSocket(s => s.emit);
@@ -77,6 +80,8 @@ export function ScoreSubmission({ variant = 'battle' }: { variant?: 'battle' | '
 
   if (!currentTicket || !hasPlayer) return null;
   const simple = variant === 'simple';
+  // Phase 57 D-15: Simple's hand is its own component; Battle's deck stays as is.
+  if (simple && layout === 'hand') return <SimpleHand />;
   // D-06: spectators have no deck in Simple mode.
   if (simple && playerTeam === 'spectators') return null;
 

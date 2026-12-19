@@ -3,6 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { ScoreSubmission } from './ScoreSubmission';
 
+vi.mock('./simple/SimpleHand', () => ({ SimpleHand: () => <div data-testid="simple-hand" /> }));
+
 const mockEmit = vi.fn();
 vi.mock('@/lib/stores/useWebSocket', () => ({
   useWebSocket: (selector?: (s: unknown) => unknown) => {
@@ -94,5 +96,27 @@ describe('ScoreSubmission reads the voted flag from the lobby', () => {
     render(<ScoreSubmission variant="simple" />);
     expect(screen.getByText('Submit Your Estimate')).toBeTruthy();
     expect(screen.queryByText('Estimate Submitted!')).toBeNull();
+  });
+});
+
+describe('ScoreSubmission layout="hand"', () => {
+  it('simple + hand delegates to SimpleHand', () => {
+    seed('player');
+    render(<ScoreSubmission variant="simple" layout="hand" />);
+    expect(screen.getByTestId('simple-hand')).toBeTruthy();
+  });
+
+  it('simple without layout keeps the Phase 56 deck', () => {
+    seed('player');
+    render(<ScoreSubmission variant="simple" />);
+    expect(screen.queryByTestId('simple-hand')).toBeNull();
+    expect(screen.getByText('Submit Your Estimate')).toBeTruthy();
+  });
+
+  it('battle never shows the break card', () => {
+    seed('player');
+    render(<ScoreSubmission />);
+    expect(screen.queryByTestId('simple-hand')).toBeNull();
+    expect(screen.queryByText('☕')).toBeNull();
   });
 });
