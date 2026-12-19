@@ -373,7 +373,7 @@ Plans:
 **Wave 1**
 
 - [x] 57-01-PLAN.md — Close the pre-reveal vote leaks (teams[*], player_joined, yourPlayer) with a real-socket payload-scan contract test (D-32)
-- [ ] 57-02-PLAN.md — Break-vote literal, nearest-card/spread maths and seat geometry as pure tested helpers
+- [x] 57-02-PLAN.md — Break-vote literal, nearest-card/spread maths and seat geometry as pure tested helpers
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -550,7 +550,7 @@ Plans:
 | 55. Victory & Phase Screens | 8/8 | Complete    | 2026-12-15 |
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
-| 57. Simple Mode Round Table | 1/12 | In Progress|  |
+| 57. Simple Mode Round Table | 2/12 | In Progress|  |
 | 58. Throwing | 0/TBD | Not started | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
