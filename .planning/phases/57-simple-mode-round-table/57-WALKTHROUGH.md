@@ -9,6 +9,9 @@
 ## Dev-data setup
 
 In-memory server only. Nothing to undo: stopping the server drops the lobby.
+- The browser pane's app setting **Animations** was "Reduced" (left from an earlier session); switched to
+  **Full** for Stop 3. Restore it to Reduced in ⚙️ Settings after the walkthrough.
+- Ticket 1 was finalized (Dev 8, QA 5) to reach a fresh round on ticket 2 for Stop 3.
 
 ## Stops
 
@@ -57,5 +60,7 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
   after a bot disconnects) and passed 3/3 alone: a timing flake in the test, not the layout.
 - The 15-minute round timer expired during the Stop 2 fixes and revealed the round ("Time's up. Cards
   revealed."); Stop 3 needs a new round.
+- The ⚙️ Settings panel (not Phase 57) does not close on Escape, and it is translucent, so the page text
+  shows through and makes it hard to read; it closes on an outside click.
 - The spectator bench nameplate truncates "Watcher" to "Watc…".
 - The ☕ hand card renders as a small faint cup glyph in the pixel font.
