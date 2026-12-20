@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Completed 57-12-PLAN.md (walkthrough approved; SIMPLE-11 open, 32-voter overlap)
-last_updated: "2026-12-19T19:34:40.037Z"
-last_activity: 2026-12-19
+stopped_at: Completed 57-19-PLAN.md (gap walkthrough passed; full-name popover added)
+last_updated: "2026-12-20T19:30:00.000Z"
+last_activity: 2026-12-20
 progress:
   total_phases: 12
   completed_phases: 6
   total_plans: 103
-  completed_plans: 102
+  completed_plans: 103
   percent: 50
 ---
 
@@ -26,10 +26,10 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 57 (Simple Mode Round Table) — EXECUTING
-Plan: 18 of 19
-Status: Ready to execute
+Plan: 19 of 19
+Status: Re-verifying after gap closure
 Progress: [██████████] 99%
-Last activity: 2026-12-19
+Last activity: 2026-12-20
 
 ## Performance Metrics
 
@@ -72,6 +72,7 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 - [Phase 57]: 57-12: landscape screens use the wide round-table oval down to 576 px; layout picked by shape, not width alone
 - [Phase 57]: 57-12: phone oval height cap is 60svh so the table holds still when the address bar hides
 - [Phase 57]: 57-12: SIMPLE-11 left open; the 32-voter table still overlaps (gap closure)
+- [Phase 57]: 57-19: stool rows below the oval accepted in place of an outer ring; seat taps open a full-name popover
 
 ### Pending Todos
 
@@ -111,10 +112,10 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-19T19:34:40.029Z
-Stopped at: Completed 57-12-PLAN.md (walkthrough approved; SIMPLE-11 open, 32-voter overlap)
+Last session: 2026-12-20T19:30:00.000Z
+Stopped at: Completed 57-19-PLAN.md (gap walkthrough passed; full-name popover added)
 Resume file: None
-Next action: Phase 57 gates (code review, verification, security), then gap closure for SIMPLE-11
+Next action: Re-verify phase 57 (gap closure 57-13..57-19 done), then mark it complete
 
 ---
 *State initialized: 2026-02-11*

@@ -417,7 +417,7 @@ Plans:
 
 **Gap closure Wave 4** *(blocked on Gap closure Wave 3)*
 
-- [ ] 57-19-PLAN.md — Real-phone walkthrough: address-bar scroll recheck and a 14+ voter table
+- [x] 57-19-PLAN.md — Real-phone walkthrough: address-bar scroll recheck and a 14+ voter table
 
 ### Phase 58: Throwing
 

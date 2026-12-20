@@ -178,4 +178,9 @@ Notes:
   taken with a temporary `transform: scale(0.84)` on `<html>` (layout unchanged), removed afterwards.
 - A phone left on a dead page still lets you tap cards; nothing tells you the vote went nowhere. Reload fixed it.
 
-Result: all five gap-closure stops passed with no changes. Only deferred item: empty oval after churn.
+- After Stop 5 (user, 2026-12-20): "tapping on individuals I wish it would show a tooltip with the full
+  name". Names past about four letters truncate and `title` never shows on touch. Fixed in cc437967: the
+  nameplate is a button that opens a full-name popover; tapping the avatar opens it too.
+
+Result: all five gap-closure stops passed. One follow-up fix (cc437967, full-name popover). Only deferred
+item: empty oval after churn.
