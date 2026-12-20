@@ -43,7 +43,7 @@ After Stop 5 the user asked for the full name when tapping a player, since most 
 ## Deviations from Plan
 
 - Lobby FCQHF5 was reaped while the machine slept overnight; Stops 4 and 5 used a new lobby, 43QW42.
-- The 32-player cap counts spectators, so Stop 4 ran with the host plus 31 bots and no Watcher.
+- The lobby screen shows "Players: N / 32" counting spectators, so Stop 4 ran with the host plus 31 bots and no Watcher. The server does not enforce that number.
 - The pane crops wide frames at devicePixelRatio 1.19, so the Stop 4 screenshots used a temporary `transform: scale(0.84)` on `<html>`; layout is unchanged by a transform.
 - The cc437967 fix was not in the plan; it came from walkthrough feedback.
 
