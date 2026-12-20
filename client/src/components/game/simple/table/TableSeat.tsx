@@ -1,4 +1,4 @@
-import { memo } from 'react';
+import { memo, useState } from 'react';
 import { SpriteRenderer } from '@/components/game/SpriteRenderer';
 import { PlayerActionsMenu } from '@/components/game/PlayerActionsMenu';
 import type { AvatarClass } from '@/lib/gameTypes';
@@ -81,6 +81,8 @@ export const TableSeat = memo(function TableSeat({
       ? 'max-w-[56px]'
       : 'max-w-[72px]';
   const actionsAtAvatar = metrics.actionsAt === 'avatar-side';
+  // Tapping the avatar opens the nameplate's full-name popover too.
+  const [nameOpen, setNameOpen] = useState(false);
 
   return (
     <div
@@ -100,6 +102,7 @@ export const TableSeat = memo(function TableSeat({
           }`}
           style={isSelf ? { outline: '2px solid #ffd700', outlineOffset: 2 } : undefined}
           data-testid="seat-avatar"
+          onClick={() => setNameOpen(true)}
         >
           <span
             className="block overflow-hidden"
@@ -152,6 +155,8 @@ export const TableSeat = memo(function TableSeat({
           name={name}
           isOffline={isOffline}
           maxWidthClass={nameWidth}
+          open={nameOpen}
+          onOpenChange={setNameOpen}
         />
         {canManage && !actionsAtAvatar && (
           // Keeps the 44px tap target without making the seat 44px taller.

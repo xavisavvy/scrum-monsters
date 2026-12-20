@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 
@@ -77,9 +77,26 @@ describe('PlayerNameplate', () => {
     render(<PlayerNameplate playerId="o" name="Bo" isOffline maxWidthClass="" />);
     expect(screen.getByText('Bo').getAttribute('title')).toBe('Bo (offline)');
   });
+  it('shows the full name in a popover when tapped (touch has no title)', () => {
+    render(<PlayerNameplate playerId="o" name="Maximiliano" isOffline={false} maxWidthClass="max-w-[56px]" />);
+    expect(screen.queryByTestId('seat-fullname')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show full name: Maximiliano' }));
+    expect(screen.getByTestId('seat-fullname').textContent).toBe('Maximiliano');
+  });
+  it('adds offline to the popover text', () => {
+    render(<PlayerNameplate playerId="o" name="Bo" isOffline maxWidthClass="" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show full name: Bo (offline)' }));
+    expect(screen.getByTestId('seat-fullname').textContent).toBe('Bo (offline)');
+  });
 });
 
 describe('TableSeat', () => {
+  it('opens the full-name popover when the avatar is tapped', () => {
+    render(<TableSeat {...base} name="Wilhelmina" cardState="hidden" />);
+    expect(screen.queryByTestId('seat-fullname')).toBeNull();
+    fireEvent.click(screen.getByTestId('seat-avatar'));
+    expect(screen.getByTestId('seat-fullname').textContent).toBe('Wilhelmina');
+  });
   it('positions and renders idle sprite, nameplate and card', () => {
     const { container } = render(<TableSeat {...base} cardState="hidden" />);
     const seat = screen.getByTestId('table-seat');
@@ -179,7 +196,8 @@ describe('SpectatorBench', () => {
     expect(screen.getByRole('region', { name: 'Watching' })).toBeTruthy();
     expect(screen.getByText('Wat')).toBeTruthy();
     expect(screen.getByText('Chr')).toBeTruthy();
-    expect(container.querySelector('[data-state]')).toBeNull();
+    // Seat cards carry data-flips; the nameplate popover trigger has data-state too.
+    expect(container.querySelector('[data-flips]')).toBeNull();
   });
   it('shows Watcher in full with a 120px max width, long names truncate with title', () => {
     const long = 'A'.repeat(60);
