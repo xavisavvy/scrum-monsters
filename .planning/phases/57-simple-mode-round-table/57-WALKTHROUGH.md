@@ -162,6 +162,9 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 |---|--------|--------------|----------|---------|
 | Stop 1 of 5 | Phone portrait, 4 voters per team | Phone joined FCQHF5 mid-round (late joiner) on Developers; round 1 LOGIN-42 | Looks right: oval fits the seats, "Watcher" in full, no Online pill, cast card stays cast | No change |
 | Stop 2 of 5 | Phone address-bar scroll, 8+ seats | Phone in portrait, scrolled until the address bar hid and back | No resizing (60svh holds). The phone had dropped after the 9-minute grace, so it showed its last table (9 seats), not the 13 on the server | No change |
+| Stop 3 of 5 | Phone, 16 voters with long names, upright then sideways | Host plus 14 long-named bots plus the phone on the rim, Watcher on the bench | Both look right: long names truncate with "…", no overlaps; stool rows below the oval accepted in place of the outer ring (D-04/D-34) | No change |
+| Stop 4 of 5 | Desktop 1280 px, 32 voters revealed | New lobby 43QW42 (FCQHF5 was reaped while the machine slept): host plus 31 long-named bots, no spectator (the 32 cap counts spectators); bots voted ☕/5/8, host 5, revealed | Looks right: 14 rim seats plus 18 on stool rows, no overlaps (checked by bounding box), no sideways scroll, per-team results below. Pane screenshots were taken with a 0.84 CSS scale because the pane crops wide frames at devicePixelRatio 1.19 | No change |
+| Stop 5 of 5 | Revealed ☕ on seat card and phone hand card; Lobby Settings wording | 43QW42 cut to host plus 7 bots, ticket 2 CART-7; phone rejoined as "Preston" (its first ☕ went to last night's dead page) and voted ☕; host revealed. Settings checked in a throwaway Simple lobby (P8OTUH) in a second pane tab | All looks right: ☕ face up on the phone's seat and hand card, "☕ 4 want a break", "Preston: need a break"; the setting reads "Auto-advance to next ticket on consensus (5s countdown)" with no team-attack clause | No change |
 
 Notes:
 
@@ -169,3 +172,10 @@ Notes:
   reconnect window got seats 12+; when those seats expired nobody moved up, so the oval held only the host.
   Seats staying put is by design. The user asked to note it for later: `deferred-items.md`. The bot
   controller now sends `leave_lobby` before disconnecting, so a reset frees seats at once.
+- Overnight reap (before Stop 4): the machine slept with the host tab connected; on wake the host's grace
+  expired and the idle reaper removed FCQHF5 with all its bots. Stops 4 and 5 used a new lobby, 43QW42.
+- The pane's screenshots crop wide frames when the page's devicePixelRatio is 1.19. The Stop 4 shots were
+  taken with a temporary `transform: scale(0.84)` on `<html>` (layout unchanged), removed afterwards.
+- A phone left on a dead page still lets you tap cards; nothing tells you the vote went nowhere. Reload fixed it.
+
+Result: all five gap-closure stops passed with no changes. Only deferred item: empty oval after churn.
