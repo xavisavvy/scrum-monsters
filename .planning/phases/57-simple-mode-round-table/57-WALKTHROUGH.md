@@ -155,7 +155,17 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 - Lobby: "Gap Closure Walkthrough", code FCQHF5. Host in the browser pane (Developers); bots from a scratchpad controller
   (socket.io-client, not in the repo): 7 voters plus "Watcher" on the bench, topped up with long-named bots for Stops 3-4.
   The player cap is 32, so the 32-voter stop drops the spectator.
-- Phone: http://192.168.0.161:5002/play (same QR code as Stop 6 above), join with FCQHF5.
+- Phone: started on http://192.168.0.161:5002/play, but the phone was away from the LAN, so a temporary ngrok tunnel
+  (`ngrok http 5002`, an ngrok-free.app URL, stopped after the walkthrough) carried it. Joined as "Test phone".
 
 | # | Screen | How to reach | Feedback | Outcome |
 |---|--------|--------------|----------|---------|
+| Stop 1 of 5 | Phone portrait, 4 voters per team | Phone joined FCQHF5 mid-round (late joiner) on Developers; round 1 LOGIN-42 | Looks right: oval fits the seats, "Watcher" in full, no Online pill, cast card stays cast | No change |
+| Stop 2 of 5 | Phone address-bar scroll, 8+ seats | Phone in portrait, scrolled until the address bar hid and back | No resizing (60svh holds). The phone had dropped after the 9-minute grace, so it showed its last table (9 seats), not the 13 on the server | No change |
+
+Notes:
+
+- Empty oval after churn (setup for Stop 3): new bots that joined while the old ones were still in their
+  reconnect window got seats 12+; when those seats expired nobody moved up, so the oval held only the host.
+  Seats staying put is by design. The user asked to note it for later: `deferred-items.md`. The bot
+  controller now sends `leave_lobby` before disconnecting, so a reset frees seats at once.
