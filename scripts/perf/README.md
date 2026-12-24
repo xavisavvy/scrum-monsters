@@ -48,3 +48,52 @@ The snapshot is taken in the page rather than through CDP, because a saturated m
 Keep `.cpuprofile` files out of the repo (write them to a temp directory). Under CDP CPU throttling the profile's own clock runs slower than wall time (a 30 s window spans about 70 s of profile time), so compare percentages, not absolute milliseconds.
 
 Both BEFORE and AFTER runs must use the same build mode and machine, or the numbers are not comparable. Headless Chromium uses software GL (SwiftShader) unless the machine exposes a GPU, so absolute FPS is low; compare ratios between runs.
+
+# Throttled throwing harness
+
+`simple-throw.ts` checks that a busy throwing table stays smooth on a slow machine (phase 58, plan 15). One throttled Chromium page is the host at 375x812 on an open Simple table. Socket bots fill the other seats, have all voted and are Expert, so class moves happen. It measures four windows in the order idle, throwing, idle, throwing. While throwing, every bot throws a random item at a random other voter every 2 s. The bots stay connected and voted in the idle windows.
+
+The bar: throwing's slowest-5% fps is at least 90% of idle's.
+
+## Set-up
+
+It needs the production bundle. With `DATABASE_URL` unset (not empty, which fails validation), `NODE_ENV=test` serves the built client with in-memory storage and accepts `dev_grant_class_xp`:
+
+```bash
+npm run build
+env -u DATABASE_URL NODE_ENV=test PORT=5013 LOG_LEVEL=warn node dist/index.js
+```
+
+The script stops if the page is not the production bundle, and refuses any host but `localhost` and `127.0.0.1`.
+
+## Usage
+
+```bash
+npx tsx scripts/perf/simple-throw.ts --players 32 --quality low --label low-32 --out perf-throw.md
+```
+
+| Flag | Meaning | Default |
+|---|---|---|
+| `--players <n>` | seats, host included | 12 |
+| `--quality <high\|low>` | quality level, always with Full animations | high |
+| `--cpu <n>` | CPU throttle rate, on for the whole run | 4 |
+| `--window-seconds <n>` | length of each window | 12 |
+| `--label <text>` | label column | run |
+| `--out <path>` | markdown file the row is appended to | perf-results.md |
+| `--base-url <url>` | local server under test | http://localhost:5013 |
+| `--slow-throwing-ms <n>` | self-test: block the page this long per frame in the throwing windows only | 0 |
+| `--screenshot <path>` | picture of the table just before the first throwing window | off |
+
+## Reading the output
+
+Run nothing else heavy at the same time.
+
+- **fps per second** lists the frames painted in each whole second (`requestAnimationFrame`, recorded in the page). Headless Chromium caps at 60.
+- **median** and **p5** (slowest-5% fps) are the nearest-rank percentiles of those seconds, rounded down, as in `throttled-battle.ts`. The result row pools both windows of a kind.
+- **noise** is the difference between the two idle windows' p5. Over 10%, the verdict is `NOISY, rerun`: use longer windows.
+- **ratio** is throwing p5 over idle p5, and **verdict** is `MET` at 90% or more. A miss still exits 0.
+- **start**, **end** and **max** count the thrown items, splats, marks and class moves on the page. The run fails if an idle window has any, if no item was ever seen in flight, if something is still there 15 s after throwing stops, or if the server refused a bot.
+
+Limits: the CPU throttle slows the page's main thread only, not compositing or raster (software GL here). The server allows 8 throws a second per lobby and a flight takes 650 ms, so only about 5 items are ever in the air: the splat caps are exercised, the flight caps of Medium and High are not.
+
+To check that the script can see a slowdown, run with `--slow-throwing-ms 40`. It must report `MISSED` with a far lower ratio than a plain run.
