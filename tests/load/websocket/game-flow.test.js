@@ -21,9 +21,15 @@ import { getWsThresholds } from '../utils/thresholds.js';
 export const options = {
   scenarios: {
     game_flow: {
-      executor: 'constant-vus',
-      vus: 100,
-      duration: '30s',
+      // Ramped, not all at once: each player starts a whole battle on connecting,
+      // so 100 in the same instant would measure queueing, not connect time.
+      executor: 'ramping-vus',
+      startVUs: 0,
+      stages: [
+        { duration: '5s', target: 100 },
+        { duration: '30s', target: 100 },
+      ],
+      gracefulStop: '30s', // Let the last 28s sessions finish
     },
   },
   thresholds: getWsThresholds(__ENV.ENVIRONMENT || 'ci'),

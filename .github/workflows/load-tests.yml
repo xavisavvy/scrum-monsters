@@ -158,7 +158,7 @@ jobs:
         run: |
           {
             echo "## WebSocket Load Test Results"
-            echo "### Game Flow Test (100 VUs, 30s)"
+            echo "### Game Flow Test (100 VUs, 5s ramp + 30s)"
             echo '```'
             tail -n 60 summary-ws-game.txt || echo "Test did not run"
             echo '```'
