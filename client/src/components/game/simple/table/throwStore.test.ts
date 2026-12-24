@@ -66,6 +66,7 @@ describe('THROW_TIMING', () => {
       splatHoldMs: 3000,
       splatFadeMs: 1000,
       announceMs: 3000,
+      reannounceMs: 100,
     });
   });
 });
@@ -317,6 +318,20 @@ describe('announcement', () => {
     store().receiveMissed({ targetId: 'sam', throwableId: 'mug' });
     tick(2000);
     expect(store().announcement).toBe('Your mug missed Sam.');
+  });
+
+  it('empties the region before saying the same thing again', () => {
+    const text = 'Your tomato hit Sam.';
+    store().receiveThrown(thrown('t1', { fromId: 'me' }));
+    tick(2000);
+    store().receiveThrown(thrown('t2', { fromId: 'me' }));
+    expect(store().announcement).toBe('');
+    tick(THROW_TIMING.reannounceMs);
+    expect(store().announcement).toBe(text);
+    tick(THROW_TIMING.announceMs - THROW_TIMING.reannounceMs - 1);
+    expect(store().announcement).toBe(text);
+    tick(1);
+    expect(store().announcement).toBe('');
   });
 
   it("stays empty for other people's throws", () => {

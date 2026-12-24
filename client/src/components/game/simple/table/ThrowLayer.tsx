@@ -41,7 +41,7 @@ const measureRect: MeasureRect = (el, layer) => {
   };
 };
 
-/** What was measured when an entry appeared. */
+/** What was measured when an entry appeared, or when the table last changed size. */
 interface Scene {
   /** The target's avatar box. */
   box: HTMLElement;
@@ -53,6 +53,8 @@ interface Scene {
   layer: LayerSize;
   /** Where the thrower is: 1 right of the target, -1 left of it. */
   side: 1 | -1;
+  /** Where a blocked flight ends, in the avatar box. */
+  stop: Point;
 }
 
 /** What has landed on one avatar, oldest first. */
@@ -107,7 +109,7 @@ function throwerSide(dx: number, avatarPx: number, team: string | undefined): 1 
 }
 
 /** Where a blocked flight ends, in the target's avatar box. */
-function stopInBox({ from, centre, avatarPx, size }: Scene): Point {
+function stopInBox({ from, centre, avatarPx, size }: Omit<Scene, 'stop'>): Point {
   const stop = stopPoint(centre, from, THROW_SIZES[size].stopPx);
   return { x: stop.x - centre.x + avatarPx / 2, y: stop.y - centre.y + avatarPx / 2 };
 }
@@ -267,12 +269,29 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
     }
   }, [phase]);
 
-  // Measure each new entry once, and drop any whose target has left the table.
-  // Seats come before this layer, so they are in the DOM by now.
+  // Turning a phone resizes the avatars but keeps their elements, so what is on
+  // screen has to be measured again. Items in the air keep their path.
+  const [resizes, setResizes] = useState(0);
+  useEffect(() => {
+    const root = layerRef.current?.parentElement;
+    if (!root || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (useThrowStore.getState().entries.length > 0) setResizes((n) => n + 1);
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, []);
+
+  // Measure each entry when it appears and after a resize, and drop any whose
+  // target has left the table. Seats come before this layer, so they are in the
+  // DOM by now.
+  const measuredAt = useRef(resizes);
   useLayoutEffect(() => {
     const layer = layerRef.current;
     const root = layer?.parentElement;
     if (!layer || !root) return;
+    const resized = measuredAt.current !== resizes;
+    measuredAt.current = resizes;
     const next = new Map<string, Scene>();
     let changed = false;
     for (const entry of entries) {
@@ -282,7 +301,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
         continue;
       }
       let scene = scenes.get(entry.throwId);
-      if (scene?.box !== box) {
+      if (resized || scene?.box !== box) {
         // offsetWidth ignores a wobble in progress; a rotated rectangle doesn't.
         const rect = measure(box, layer);
         const avatarPx = box.offsetWidth || rect.width;
@@ -291,7 +310,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
         const from = findStart(root, entry.fromId, layer, measure, THROW_SIZES[size].item);
         const centre = centreOf(rect);
         const team = players?.find((p) => p.id === entry.targetId)?.team;
-        scene = {
+        const measured = {
           box,
           avatarPx,
           size,
@@ -300,12 +319,13 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
           layer: { width, height },
           side: throwerSide(from.x - centre.x, avatarPx, team),
         };
+        scene = { ...measured, stop: stopInBox(measured) };
         changed = true;
       }
       next.set(entry.throwId, scene);
     }
     if (changed || next.size !== scenes.size) setScenes(next);
-  }, [entries, players, scenes, measure]);
+  }, [entries, players, scenes, measure, resizes]);
 
   // D-14: only the avatar moves. A new hit on it restarts the wobble.
   const wobbled = useRef(new Set<string>());
@@ -374,7 +394,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
                   avatarPx={scene.avatarPx}
                   size={scene.size}
                   side={scene.side}
-                  stop={stopInBox(scene)}
+                  stop={scene.stop}
                   reduced={reduced}
                   lowQuality={lowQuality}
                 />

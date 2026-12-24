@@ -151,12 +151,17 @@ export class ThrowManager {
 
   /** D-23, D-24: the most-hit player, or every player tied for it. */
   getTitle(lobbyId: string): ThrowTitle | undefined {
-    const tallies = [...(this.lobbies.get(lobbyId)?.tally.values() ?? [])];
-    if (tallies.length === 0) return undefined;
-    const count = Math.max(...tallies.map((entry) => entry.count));
-    const names = tallies
-      .filter((entry) => entry.count === count)
-      .map((entry) => entry.name)
+    // Summed by name: someone who leaves and rejoins gets a new id, and two
+    // players in one lobby never share a name.
+    const byName = new Map<string, number>();
+    for (const { name, count } of this.lobbies.get(lobbyId)?.tally.values() ?? []) {
+      byName.set(name, (byName.get(name) ?? 0) + count);
+    }
+    if (byName.size === 0) return undefined;
+    const count = Math.max(...byName.values());
+    const names = [...byName]
+      .filter(([, hits]) => hits === count)
+      .map(([name]) => name)
       .sort((a, b) => a.localeCompare(b));
     return { names, count };
   }

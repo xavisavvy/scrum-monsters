@@ -316,6 +316,35 @@ describe('ThrowLayer splats and marks', () => {
   });
 });
 
+describe('ThrowLayer resize', () => {
+  let resize: () => void;
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resize = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('fits a splat to the avatar again when turning the phone changes its size', () => {
+    render(<Table />);
+    thrown();
+    advance(650);
+    expect(splats('p2')[0].style.width).toBe(`${THROW_SIZES.wide.splat}px`);
+    // The same element, now 28px.
+    boxOf('p2').dataset.rect = '200,300,28,28';
+    act(() => resize());
+    expect(splats('p2')).toHaveLength(1);
+    expect(splats('p2')[0].style.width).toBe(`${THROW_SIZES.portrait.splat}px`);
+  });
+});
+
 describe('ThrowLayer flip lock', () => {
   it('locks once on the change to discussion', () => {
     const lock = vi.spyOn(useThrowStore.getState(), 'lockForFlip');
