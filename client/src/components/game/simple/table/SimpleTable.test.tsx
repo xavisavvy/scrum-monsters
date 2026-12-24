@@ -380,6 +380,8 @@ describe('SimpleTable throws', () => {
 
   it('adds no seat renders for throws', () => {
     vi.useFakeTimers();
+    // happy-dom's own animate rejects a promise on cancel that a browser marks handled.
+    vi.spyOn(HTMLElement.prototype, 'animate').mockReturnValue({ cancel: vi.fn() } as any);
     render(<SimpleTable />);
     const before = seatRenders.count;
     for (const [i, outcome] of (['hit', 'hit', 'blocked'] as const).entries()) {
@@ -397,6 +399,7 @@ describe('SimpleTable throws', () => {
     expect(screen.getAllByTestId('throw-splat')).toHaveLength(2);
     expect(screen.getByTestId('throw-mark')).toBeTruthy();
     expect(seatRenders.count).toBe(before);
+    vi.restoreAllMocks();
   });
 });
 

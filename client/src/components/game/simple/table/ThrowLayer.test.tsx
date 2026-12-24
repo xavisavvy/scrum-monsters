@@ -4,7 +4,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useQuality } from '@/lib/settings/qualitySettings';
 import { ThrowLayer, type MeasureRect } from './ThrowLayer';
 import { useThrowStore } from './throwStore';
-import { SPLAT_SPOTS, splatJitter } from './throwMotion';
+import { SPLAT_SPOTS, flightPath, splatJitter, stopPoint } from './throwMotion';
 import { THROW_SIZES } from './throwArt';
 
 const motionPrefs = vi.hoisted(() => ({ reduced: false }));
@@ -108,7 +108,25 @@ const all = (testId: string) =>
 const entry = (throwId: string) =>
   useThrowStore.getState().entries.find((e) => e.throwId === throwId)!;
 
+/** Every element.animate call. happy-dom's own rejects a promise on cancel. */
+let calls: Array<{
+  el: Element;
+  frames: Array<{ transform: string }>;
+  options: unknown;
+  cancel: ReturnType<typeof vi.fn>;
+}>;
+
 beforeEach(() => {
+  calls = [];
+  vi.spyOn(HTMLElement.prototype, 'animate').mockImplementation(function (
+    this: HTMLElement,
+    frames: unknown,
+    options: unknown,
+  ) {
+    const cancel = vi.fn();
+    calls.push({ el: this, frames: frames as Array<{ transform: string }>, options, cancel });
+    return { cancel } as any;
+  });
   vi.useFakeTimers();
   motionPrefs.reduced = false;
   useQuality.setState({ effectiveLevel: 'high', animations: 'full' });
@@ -118,6 +136,7 @@ afterEach(() => {
   cleanup();
   useThrowStore.getState().reset();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe('ThrowLayer mount', () => {
@@ -289,5 +308,192 @@ describe('ThrowLayer flip lock', () => {
     expect(useThrowStore.getState().flipLocked).toBe(true);
     advance(1500);
     expect(useThrowStore.getState().flipLocked).toBe(false);
+  });
+});
+
+describe('ThrowLayer flight', () => {
+  const ITEM = THROW_SIZES.wide.item;
+  const P1 = { x: 124, y: 224 };
+  const P2 = { x: 524, y: 224 };
+  const items = () => all('throw-item');
+  const animated = (el: HTMLElement) => ({
+    initial: JSON.parse(el.dataset.initial!),
+    animate: JSON.parse(el.dataset.animate!),
+    transition: JSON.parse(el.dataset.transition!),
+  });
+  /** Where the item's centre is at keyframe i. */
+  const centreAt = (el: HTMLElement, i: number) => {
+    const { animate } = animated(el);
+    return { x: animate.x[i] + ITEM / 2, y: animate.y[i] + ITEM / 2 };
+  };
+
+  const endOf = (el: HTMLElement) => {
+    const { animate } = animated(el);
+    return { x: animate.x.at(-1) + ITEM / 2, y: animate.y.at(-1) + ITEM / 2 };
+  };
+
+  it("arcs from the thrower's avatar over the apex and is removed at 650 ms", () => {
+    const { getByTestId } = render(<Table />);
+    const id = thrown();
+    expect(items()).toHaveLength(1);
+    expect(getByTestId('throw-layer').contains(items()[0])).toBe(true);
+    const { initial, animate, transition } = animated(items()[0]);
+    expect(initial.x + ITEM / 2).toBe(P1.x);
+    expect(initial.y + ITEM / 2).toBe(P1.y);
+    const { spot } = entry(id);
+    const splat = THROW_SIZES.wide.splat;
+    const { dx, dy } = splatJitter(id);
+    const end = {
+      x: 500 + SPLAT_SPOTS[spot].x * (48 - splat) + dx + splat / 2,
+      y: 200 + SPLAT_SPOTS[spot].y * (48 - splat) + dy + splat / 2,
+    };
+    expect(endOf(items()[0]).x).toBeCloseTo(end.x);
+    expect(endOf(items()[0]).y).toBeCloseTo(end.y);
+    expect(animate.y[1] + ITEM / 2).toBeCloseTo(flightPath(P1, end, LAYER, ITEM).apex.y);
+    expect(transition.x).toEqual({ duration: 0.65, ease: 'linear' });
+    expect(transition.y).toEqual({ duration: 0.65, times: [0, 0.5, 1], ease: ['easeOut', 'easeIn'] });
+    expect(animate.rotate).toEqual([0, 360]);
+    advance(649);
+    expect(items()).toHaveLength(1);
+    advance(1);
+    expect(items()).toHaveLength(0);
+  });
+
+  it('ends a hit exactly where its splat is drawn', () => {
+    render(<Table />);
+    thrown();
+    const end = endOf(items()[0]);
+    advance(650);
+    const splat = splats('p2')[0];
+    const size = THROW_SIZES.wide.splat;
+    expect(500 + parseFloat(splat.style.left) + size / 2).toBeCloseTo(end.x);
+    expect(200 + parseFloat(splat.style.top) + size / 2).toBeCloseTo(end.y);
+  });
+
+  it('spins the other way going left', () => {
+    render(<Table />);
+    thrown({ fromId: 'p2', targetId: 'p1' });
+    expect(animated(items()[0]).animate.rotate).toEqual([0, -360]);
+  });
+
+  it("stops a blocked item short of the target after 520 ms", () => {
+    render(<Table />);
+    thrown({ outcome: 'blocked' });
+    const stop = stopPoint(P2, P1, THROW_SIZES.wide.stopPx);
+    expect(endOf(items()[0])).toEqual(stop);
+    expect(animated(items()[0]).transition.x.duration).toBe(0.52);
+    advance(519);
+    expect(items()).toHaveLength(1);
+    advance(1);
+    expect(items()).toHaveLength(0);
+  });
+
+  it("starts a spectator's throw at their bench sprite", () => {
+    render(<Table bench={[{ id: 's1', rect: '40,300,80,80' }]} />);
+    thrown({ fromId: 's1' });
+    const { initial } = animated(items()[0]);
+    expect({ x: initial.x + ITEM / 2, y: initial.y + ITEM / 2 }).toEqual({ x: 80, y: 340 });
+  });
+
+  it('starts an unknown thrower at the bottom centre of the layer', () => {
+    render(<Table />);
+    thrown({ fromId: 'nobody' });
+    const { initial } = animated(items()[0]);
+    expect({ x: initial.x + ITEM / 2, y: initial.y + ITEM / 2 }).toEqual({
+      x: 400,
+      y: 400 - ITEM / 2,
+    });
+  });
+
+  it('sails a miss over the target and off the nearer side, fading at the end', () => {
+    render(<Table />);
+    missed();
+    expect(items()).toHaveLength(1);
+    const flight = animated(items()[0]);
+    const pass = centreAt(items()[0], 1);
+    const end = centreAt(items()[0], 2);
+    expect(centreAt(items()[0], 0)).toEqual(P1);
+    expect(pass).toEqual({ x: P2.x, y: 200 - 12 - ITEM / 2 });
+    // p2 is right of the middle, so the item leaves on the right.
+    expect(end).toEqual({ x: 800 + ITEM, y: pass.y + 24 });
+    expect(flight.transition.x).toEqual({ duration: 0.9, times: [0, 0.7, 1], ease: 'linear' });
+    expect(flight.transition.y.ease).toEqual(['easeOut', 'easeIn']);
+    expect(flight.animate.opacity).toEqual([1, 1, 0]);
+    expect(flight.transition.opacity.times[1]).toBeCloseTo(700 / 900);
+    expect(splats('p2')).toHaveLength(0);
+    expect(marks('p2')).toHaveLength(0);
+    advance(900);
+    expect(items()).toHaveLength(0);
+    expect(splats('p2')).toHaveLength(0);
+    expect(marks('p2')).toHaveLength(0);
+    expect(calls).toHaveLength(0);
+  });
+});
+
+describe('ThrowLayer wobble', () => {
+  const angles = (frames: Array<{ transform: string }>) => frames.map((f) => f.transform);
+  const degrees = (...list: number[]) => list.map((d) => `rotate(${d}deg)`);
+
+  it("wobbles only the target's avatar box when the hit lands", () => {
+    render(<Table />);
+    thrown();
+    expect(calls).toHaveLength(0);
+    advance(650);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].el).toBe(boxOf('p2'));
+    expect(angles(calls[0].frames)).toEqual(degrees(0, -6, 5, -3, 0));
+    expect(calls[0].options).toEqual({ duration: 300 });
+    expect(boxOf('p2').style.transformOrigin).toBe('50% 100%');
+  });
+
+  it('uses smaller angles on a compact avatar', () => {
+    render(<Table seats={SEATS.map((s) => ({ ...s, rect: s.rect.replace('48,48', '40,40') }))} />);
+    thrown();
+    advance(650);
+    expect(angles(calls[0].frames)).toEqual(degrees(0, -3, 2, -1, 0));
+  });
+
+  it('restarts on a second hit', () => {
+    render(<Table />);
+    thrown();
+    advance(100);
+    thrown();
+    advance(550);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].cancel).not.toHaveBeenCalled();
+    advance(100);
+    expect(calls).toHaveLength(2);
+    expect(calls[0].cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not wobble for a block', () => {
+    render(<Table />);
+    thrown({ outcome: 'blocked' });
+    advance(520);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('on Low with Full animations keeps flight and splat, without spin or wobble', () => {
+    useQuality.setState({ effectiveLevel: 'low' });
+    render(<Table />);
+    thrown();
+    const item = all('throw-item')[0];
+    expect(JSON.parse(item.dataset.animate!).rotate).toBeUndefined();
+    advance(650);
+    expect(splats('p2')).toHaveLength(1);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('with reduced motion never draws an item or calls animate', () => {
+    motionPrefs.reduced = true;
+    render(<Table />);
+    thrown();
+    expect(all('throw-item')).toHaveLength(0);
+    thrown({ outcome: 'blocked' });
+    expect(all('throw-item')).toHaveLength(0);
+    missed();
+    expect(all('throw-item')).toHaveLength(0);
+    advance(5000);
+    expect(calls).toHaveLength(0);
   });
 });

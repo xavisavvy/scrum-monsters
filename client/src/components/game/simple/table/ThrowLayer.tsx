@@ -4,17 +4,26 @@
  * seat. Seats are found in the DOM, and what lands on a player is portalled
  * into their avatar box, which clips it away from the card and the name.
  */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion, type Transition } from 'framer-motion';
 import { useQuality } from '@/lib/settings/qualitySettings';
 import { useGameState } from '@/lib/stores/useGameState';
 import { OutcomeMark } from './OutcomeMark';
+import { PixelArt } from './PixelArt';
 import { Splat } from './Splat';
-import { THROW_SIZES, seatSizeFromAvatarPx } from './throwArt';
-import type { LayerRect } from './throwMotion';
+import { splatPlace } from './splatPlace';
+import { ITEM_ART, THROW_SIZES, seatSizeFromAvatarPx } from './throwArt';
+import {
+  flightPath,
+  missPath,
+  stopPoint,
+  type LayerRect,
+  type LayerSize,
+  type Point,
+} from './throwMotion';
 import type { SeatSize } from './tableGeometry';
-import { useThrowStore, type ThrowEntry } from './throwStore';
+import { THROW_TIMING, useThrowStore, type ThrowEntry } from './throwStore';
 
 /** An element's rectangle relative to the layer. */
 export type MeasureRect = (el: Element, layer: Element) => LayerRect;
@@ -36,6 +45,10 @@ interface Scene {
   box: HTMLElement;
   avatarPx: number;
   size: SeatSize;
+  /** Centres of the thrower's and the target's avatar, relative to the layer. */
+  from: Point;
+  centre: Point;
+  layer: LayerSize;
 }
 
 /** What has landed on one avatar, oldest first. */
@@ -56,6 +69,124 @@ function findAvatarBox(root: Element, playerId: string): HTMLElement | null {
   return null;
 }
 
+const centreOf = (r: LayerRect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+
+/** A seat's avatar, else a spectator's bench sprite, else the bottom of the layer. */
+function findStart(
+  root: Element,
+  playerId: string,
+  layer: Element,
+  measure: MeasureRect,
+  itemPx: number,
+): Point {
+  const el =
+    findAvatarBox(root, playerId) ??
+    Array.from(root.querySelectorAll<HTMLElement>('[data-throw-anchor]')).find(
+      (anchor) => anchor.dataset.throwAnchor === playerId,
+    );
+  if (el) return centreOf(measure(el, layer));
+  const { width, height } = measure(layer, layer);
+  return { x: width / 2, y: height - itemPx / 2 };
+}
+
+/** One turn in four 90-degree steps. */
+const quarterSteps = (t: number) => Math.floor(t * 4) / 4;
+
+/** Keyframes for an item's top left corner; transforms and opacity only. */
+function buildFlight(entry: ThrowEntry, scene: Scene, spins: boolean) {
+  const { from, centre, layer, avatarPx, size } = scene;
+  const { item, splat, stopPx } = THROW_SIZES[size];
+  const half = item / 2;
+  const turn = (to: Point, duration: number) =>
+    spins
+      ? {
+          animate: { rotate: [0, to.x < from.x ? -360 : 360] },
+          transition: { rotate: { duration, ease: quarterSteps } },
+        }
+      : { animate: {}, transition: {} };
+  const initial = { x: from.x - half, y: from.y - half };
+
+  if (entry.kind === 'missed') {
+    const rect = {
+      x: centre.x - avatarPx / 2,
+      y: centre.y - avatarPx / 2,
+      width: avatarPx,
+      height: avatarPx,
+    };
+    const { pass, end } = missPath(from, rect, layer, item);
+    const duration = THROW_TIMING.missMs / 1000;
+    const times = [0, 0.7, 1];
+    const spin = turn(end, duration);
+    return {
+      initial: { ...initial, opacity: 1 },
+      animate: {
+        x: [from.x, pass.x, end.x].map((x) => x - half),
+        y: [from.y, pass.y, end.y].map((y) => y - half),
+        // Fades over the last 200 ms.
+        opacity: [1, 1, 0],
+        ...spin.animate,
+      },
+      transition: {
+        x: { duration, times, ease: 'linear' },
+        y: { duration, times, ease: ['easeOut', 'easeIn'] },
+        opacity: { duration, times: [0, 1 - 200 / THROW_TIMING.missMs, 1] },
+        ...spin.transition,
+      } as Transition,
+    };
+  }
+
+  let to: Point;
+  if (entry.kind === 'blocked') {
+    to = stopPoint(centre, from, stopPx);
+  } else {
+    const place = splatPlace(entry.spot, entry.throwId, avatarPx, splat);
+    to = {
+      x: centre.x - avatarPx / 2 + place.x + splat / 2,
+      y: centre.y - avatarPx / 2 + place.y + splat / 2,
+    };
+  }
+  const { apex } = flightPath(from, to, layer, item);
+  const duration =
+    (entry.kind === 'hit' ? THROW_TIMING.flightMs : THROW_TIMING.blockFlightMs) / 1000;
+  const spin = turn(to, duration);
+  return {
+    initial,
+    animate: {
+      x: [from.x - half, to.x - half],
+      y: [from.y, apex.y, to.y].map((y) => y - half),
+      ...spin.animate,
+    },
+    transition: {
+      x: { duration, ease: 'linear' },
+      y: { duration, times: [0, 0.5, 1], ease: ['easeOut', 'easeIn'] },
+      ...spin.transition,
+    } as Transition,
+  };
+}
+
+/** One item in the air. Its path is fixed when it appears; the store ends it. */
+const Flight = memo(function Flight({
+  entry,
+  scene,
+  spins,
+}: {
+  entry: ThrowEntry;
+  scene: Scene;
+  spins: boolean;
+}) {
+  const [path] = useState(() => buildFlight(entry, scene, spins));
+  return (
+    <motion.div data-testid="throw-item" className="absolute left-0 top-0 block" {...path}>
+      <PixelArt grid={ITEM_ART[entry.throwableId]} size={THROW_SIZES[scene.size].item} />
+    </motion.div>
+  );
+});
+
+const WOBBLE_DEG = [0, -6, 5, -3, 0];
+/** The card is only 2px from a compact avatar. */
+const WOBBLE_COMPACT_DEG = [0, -3, 2, -1, 0];
+const WOBBLE_MS = 300;
+
 export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect }) {
   const layerRef = useRef<HTMLDivElement>(null);
   const entries = useThrowStore((s) => s.entries);
@@ -64,6 +195,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
   const prefersReduced = useReducedMotion();
   const animations = useQuality((s) => s.animations);
   const reduced = !!prefersReduced || animations === 'reduced';
+  const lowQuality = useQuality((s) => s.effectiveLevel) === 'low';
   const [scenes, setScenes] = useState<ReadonlyMap<string, Scene>>(() => new Map());
 
   useEffect(() => {
@@ -103,14 +235,48 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
       let scene = scenes.get(entry.throwId);
       if (scene?.box !== box) {
         // offsetWidth ignores a wobble in progress; a rotated rectangle doesn't.
-        const avatarPx = box.offsetWidth || measure(box, layer).width;
-        scene = { box, avatarPx, size: seatSizeFromAvatarPx(avatarPx) };
+        const rect = measure(box, layer);
+        const avatarPx = box.offsetWidth || rect.width;
+        const size = seatSizeFromAvatarPx(avatarPx);
+        const { width, height } = measure(layer, layer);
+        scene = {
+          box,
+          avatarPx,
+          size,
+          from: findStart(root, entry.fromId, layer, measure, THROW_SIZES[size].item),
+          centre: centreOf(rect),
+          layer: { width, height },
+        };
         changed = true;
       }
       next.set(entry.throwId, scene);
     }
     if (changed || next.size !== scenes.size) setScenes(next);
   }, [entries, players, scenes, measure]);
+
+  // D-14: only the avatar box moves. A new hit on it restarts the wobble.
+  const wobbled = useRef(new Set<string>());
+  const wobbles = useRef(new WeakMap<Element, ReturnType<Element['animate']> | undefined>());
+  useLayoutEffect(() => {
+    for (const entry of entries) {
+      const scene = scenes.get(entry.throwId);
+      if (!scene || entry.kind !== 'hit' || entry.stage !== 'result') continue;
+      if (wobbled.current.has(entry.throwId)) continue;
+      wobbled.current.add(entry.throwId);
+      if (reduced || lowQuality) continue;
+      const { box, size } = scene;
+      wobbles.current.get(box)?.cancel();
+      box.style.transformOrigin = '50% 100%';
+      const angles = size === 'compact' ? WOBBLE_COMPACT_DEG : WOBBLE_DEG;
+      wobbles.current.set(
+        box,
+        box.animate?.(
+          angles.map((deg) => ({ transform: `rotate(${deg}deg)` })),
+          { duration: WOBBLE_MS },
+        ),
+      );
+    }
+  }, [entries, scenes, reduced, lowQuality]);
 
   const targets = new Map<HTMLElement, Target>();
   for (const entry of entries) {
@@ -128,6 +294,12 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
       aria-hidden="true"
       className="absolute inset-0 !mt-0 z-10 overflow-hidden pointer-events-none"
     >
+      {entries.map((entry) => {
+        const scene = scenes.get(entry.throwId);
+        return scene && entry.stage === 'flight' ? (
+          <Flight key={entry.throwId} entry={entry} scene={scene} spins={!lowQuality} />
+        ) : null;
+      })}
       {Array.from(targets, ([box, { id, scene, splats, marks }]) =>
         createPortal(
           <>
