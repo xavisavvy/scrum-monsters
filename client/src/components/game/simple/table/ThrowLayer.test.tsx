@@ -626,3 +626,38 @@ describe('ThrowLayer class moves', () => {
     expect(part('p3', 'pose').dataset.mirrored).toBe(mirrored);
   });
 });
+
+describe('ThrowLayer class move items', () => {
+  const block = (blockerClass: string, extra: Record<string, unknown> = {}) =>
+    thrown({ outcome: 'blocked', blockerClass, ...extra });
+  const bobs = () => all('throw-bob');
+
+  it("draws the item in the box where the layer's item stopped", () => {
+    render(<Table />);
+    block('warrior', { fromId: 'p3' });
+    const flight = all('throw-item')[0];
+    const { x, y } = JSON.parse(flight.dataset.animate!);
+    advance(520);
+    expect(all('throw-item')).toHaveLength(0);
+    const item = boxOf('p2').querySelector<HTMLElement>('[data-part="item"]')!;
+    // p2's box starts at 500,200.
+    expect(500 + parseFloat(item.style.left)).toBeCloseTo(x.at(-1));
+    expect(200 + parseFloat(item.style.top)).toBeCloseTo(y.at(-1));
+  });
+
+  it("bobs the item twice on its way to a bard, and no one else", () => {
+    render(<Table />);
+    block('bard');
+    expect(JSON.parse(bobs()[0].dataset.animate!)).toEqual({ y: [0, -6, 0, -6, 0] });
+    expect(JSON.parse(bobs()[0].dataset.transition!).duration).toBe(0.52);
+    expect(bobs()[0].contains(all('throw-item')[0])).toBe(true);
+    advance(2000);
+    for (const other of ['warrior', 'rogue']) {
+      block(other);
+      expect(bobs()).toHaveLength(0);
+      advance(2000);
+    }
+    thrown();
+    expect(bobs()).toHaveLength(0);
+  });
+});

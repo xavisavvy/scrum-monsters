@@ -12,8 +12,8 @@ import { motion, type Easing, type Transition } from 'framer-motion';
 import { PixelArt } from './PixelArt';
 import { SpriteCell } from './SpriteCell';
 import { resolveMove } from './resolveMove';
-import { EFFECT_ART, THROW_SIZES, type EffectId, type PixelGrid } from './throwArt';
-import type { ClassMove } from './classMoves';
+import { EFFECT_ART, ITEM_ART, THROW_SIZES, type EffectId, type PixelGrid } from './throwArt';
+import type { ClassMove, ItemFate } from './classMoves';
 import type { Point } from './throwMotion';
 import type { SeatSize } from './tableGeometry';
 import { THROW_TIMING, type ThrowEntry } from './throwStore';
@@ -35,6 +35,20 @@ const step = (ms: number, before: number, after: number): Key[] => [
 /** On until `ms`, then gone. */
 const shownUntil = (ms: number) => step(ms, 1, 0);
 
+/** Fades out between the two times. */
+const fade = (from: number, to: number): Key[] => [
+  [0, 1],
+  [from, 1],
+  [to, 0],
+];
+
+/** Appears at `at`, then fades between `from` and the end of the move. */
+const appearThenFade = (at: number, from: number): Key[] => [
+  ...step(at, 0, 1),
+  [from, 1],
+  [MOVE_MS, 0],
+];
+
 /** Framer keyframes over the whole move; x and y are offsets from the piece's place. */
 function animation(tracks: Tracks, ease: Partial<Record<keyof Tracks, Easing[]>> = {}) {
   const initial: Record<string, number> = {};
@@ -54,7 +68,7 @@ function animation(tracks: Tracks, ease: Partial<Record<keyof Tracks, Easing[]>>
   return { initial, animate, transition: transition as Transition };
 }
 
-/** One drawing in the box. */
+/** One drawing in the box: the item, an effect or what a fate leaves behind. */
 interface Piece {
   part: string;
   grid: PixelGrid;
@@ -67,6 +81,169 @@ interface Piece {
   /** Static styling of the drawing: a half, or the white tint. */
   look?: CSSProperties;
 }
+
+interface FateContext {
+  px: number;
+  /** 1 when the thrower is on the right, -1 on the left. */
+  side: 1 | -1;
+  stop: Point;
+  item: Piece;
+  effectPx: number;
+  /** The ranger's tomato comes apart on the arrow. */
+  split: boolean;
+}
+
+/** How far a half moves along the arrow, as a share of the item. */
+const HALF_GAP = 0.2;
+
+/** What happens to the blocked item (UI-SPEC "Item fates"). */
+const FATES: Record<ItemFate, (c: FateContext) => Piece[]> = {
+  bounce: ({ px, side, item }) => [
+    {
+      ...item,
+      tracks: {
+        x: [
+          [0, 0],
+          [400, side * 0.3 * px],
+        ],
+        y: [
+          [0, 0],
+          [200, -0.1 * px],
+          [400, 0.2 * px],
+        ],
+        opacity: fade(250, 400),
+      },
+      ease: { y: ['easeOut', 'easeIn', 'linear'] },
+    },
+  ],
+
+  burn: ({ px, stop, item, effectPx }) => [
+    { ...item, tracks: { opacity: shownUntil(200) } },
+    {
+      part: 'ash',
+      grid: EFFECT_ART.ash,
+      size: effectPx,
+      at: stop,
+      tracks: {
+        y: [
+          [0, 0],
+          [200, 0],
+          [500, 0.3 * px],
+        ],
+        opacity: appearThenFade(200, 500),
+      },
+    },
+  ],
+
+  light: ({ px, item }) => {
+    const y: Key[] = [
+      [0, 0],
+      [500, -0.3 * px],
+    ];
+    return [
+      { ...item, tracks: { y, opacity: shownUntil(200) } },
+      {
+        ...item,
+        part: 'item-white',
+        look: { filter: 'brightness(0) invert(1)' },
+        tracks: { y, opacity: appearThenFade(200, 500) },
+      },
+    ];
+  },
+
+  // On past the target, to the edge away from the thrower.
+  slip: ({ px, side, stop, item }) => [
+    {
+      ...item,
+      tracks: {
+        x: [
+          [0, 0],
+          [500, (side > 0 ? 0 : px) - stop.x],
+        ],
+        opacity: fade(300, 500),
+      },
+    },
+  ],
+
+  // The arrow leaves the archer in the middle of the box and takes the item.
+  pin: ({ px, side, stop, item, effectPx, split }) => {
+    const drop: Key[] = [
+      [0, 0],
+      [200, 0],
+      [350, 0.3 * px],
+    ];
+    const opacity = fade(500, 700);
+    const dx = stop.x - px / 2;
+    const dy = stop.y - px / 2;
+    const items: Piece[] = split
+      ? ([-1, 1] as const).map((half) => ({
+          ...item,
+          part: 'item-half',
+          look: { clipPath: half < 0 ? 'inset(0 50% 0 0)' : 'inset(0 0 0 50%)' },
+          tracks: { x: step(200, 0, half * HALF_GAP * item.size), y: drop, opacity },
+        }))
+      : [{ ...item, tracks: { y: drop, opacity } }];
+    return [
+      ...items,
+      {
+        part: 'arrow',
+        grid: EFFECT_ART.arrow,
+        size: effectPx,
+        at: { x: px / 2, y: px / 2 },
+        flip: side < 0,
+        tracks: {
+          x: [
+            [0, 0],
+            [200, dx],
+          ],
+          y: [
+            [0, 0],
+            [200, dy],
+            [350, dy + 0.3 * px],
+          ],
+          opacity,
+          // Under the item until it strikes, then through it.
+          zIndex: step(200, 1, 3),
+        },
+      },
+    ];
+  },
+
+  // To the mouth, then two bites. The mug tips towards the face.
+  consume: ({ px, side, stop, item }) => [
+    {
+      ...item,
+      tracks: {
+        x: [
+          [0, 0],
+          [150, px / 2 - stop.x],
+        ],
+        y: [
+          [0, 0],
+          [150, 0.4 * px - stop.y],
+        ],
+        scale: [...step(250, 1, 0.6), [450, 0.6], [450, 0]],
+        ...(item.grid === ITEM_ART.mug && {
+          rotate: [
+            [0, 0],
+            [150, -90 * side],
+          ] as Key[],
+        }),
+      },
+    },
+  ],
+
+  puddle: ({ px, item, effectPx }) => [
+    { ...item, tracks: { opacity: shownUntil(200) } },
+    {
+      part: 'puddle',
+      grid: EFFECT_ART.puddle,
+      size: effectPx,
+      at: { x: px / 2, y: px - effectPx / 2 },
+      tracks: { opacity: appearThenFade(200, 500) },
+    },
+  ],
+};
 
 /** How each effect moves or blinks, in full motion. */
 const EFFECT_TRACKS: Partial<
@@ -227,8 +404,10 @@ function Move({
       </motion.div>
     );
 
+  // A full-motion pin draws the arrow itself, and Low quality keeps that one.
+  const drawnByFate = !reduced && move.fate === 'pin' && move.effect === 'arrow';
   let effect: Piece | null = null;
-  if (reduced || !lowQuality) {
+  if (!drawnByFate && (reduced || !lowQuality)) {
     const small = !!move.effectSmall;
     effect = {
       part: 'effect',
@@ -243,17 +422,33 @@ function Move({
   }
   const effectView = effect && <PieceView piece={effect} z={top} still={reduced} />;
 
+  const items = reduced
+    ? []
+    : FATES[move.fate]({
+        px,
+        side,
+        stop,
+        item: { part: 'item', grid: ITEM_ART[entry.throwableId], size: sizes.item, at: stop },
+        effectPx: sizes.effect,
+        split: entry.blockerClass === 'ranger' && entry.throwableId === 'tomato',
+      });
+  const itemViews = items.map((piece, i) => (
+    <PieceView key={`${piece.part}-${i}`} piece={piece} z={top} still={false} />
+  ));
+
   return (
     <div ref={rootRef} data-testid="throw-move" data-effect={move.effect} data-fate={move.fate}>
       {behind ? (
         <>
           {effectView}
+          {itemViews}
           {pose}
         </>
       ) : (
         <>
           {pose}
-          {effectView}
+          {atItem(move.effect) ? itemViews : effectView}
+          {atItem(move.effect) ? effectView : itemViews}
         </>
       )}
     </div>
