@@ -452,13 +452,13 @@ Plans:
 **Wave 3** *(needs Wave 2)*
 - [x] 58-07-PLAN.md — Host switch in Lobby Settings and the host bar
 - [x] 58-08-PLAN.md — Server wiring, summary title, privacy contract test
-- [ ] 58-09-PLAN.md — Contact sheet and the user's art, class swap and sound approval (blocking)
+- [x] 58-09-PLAN.md — Contact sheet and the user's art, class swap and sound approval (blocking)
 - [x] 58-10-PLAN.md — Throw picker in the seat popover, phone tap area
 - [x] 58-11-PLAN.md — Throw layer: flights, splats, wobble, private miss
 - [x] 58-12-PLAN.md — One-time hint, screen-reader line, Tomato Magnet card
 
 **Wave 4** *(needs the approval in 58-09)*
-- [ ] 58-13-PLAN.md — Class-move animations
+- [x] 58-13-PLAN.md — Class-move animations
 
 **Wave 5**
 - [ ] 58-14-PLAN.md — End-to-end, layout, reduced-motion and accessibility checks
@@ -606,7 +606,7 @@ Plans:
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
-| 58. Throwing | 11/16 | In progress | - |
+| 58. Throwing | 13/16 | In progress | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
