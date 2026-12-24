@@ -1,6 +1,6 @@
 /**
- * Pixel art for throwing (Phase 58, UI-SPEC Surface 4 and 6): items, splats
- * and the block and miss marks, as string grids.
+ * Pixel art for throwing (Phase 58, UI-SPEC Surface 4 and 6): items, splats,
+ * class-move effects and the block and miss marks, as string grids.
  *
  * Every drawing is data under a fixed key, so one the user rejects is replaced
  * here without touching the components that draw it. No React at run time, so
@@ -14,6 +14,20 @@ export interface PixelGrid {
   rows: readonly string[];
   palette: Readonly<Record<string, string>>;
 }
+
+export type EffectId =
+  | 'shield'
+  | 'holyShield'
+  | 'darkFlame'
+  | 'lightRays'
+  | 'notes'
+  | 'arrow'
+  | 'shadow'
+  | 'fireball'
+  | 'magicPuff'
+  | 'strike'
+  | 'ash'
+  | 'puddle';
 
 export type MarkId = 'block' | 'miss';
 
@@ -227,6 +241,242 @@ export const SPLAT_ART: Record<ThrowableId, PixelGrid> = {
     'aaaaaaaaaaaaaaaA',
     '.AAAAAAAAAAAAAA.',
     '................',
+  ),
+};
+
+/**
+ * Class-move effects and item fates, 16 x 16. The arrow points right (flip it
+ * for the other way). The puddle sits on the bottom rows of its grid, so align
+ * the grid's bottom edge with the foot of the avatar.
+ */
+export const EFFECT_ART: Record<EffectId, PixelGrid> = {
+  // Warrior: a round steel shield, banded in a cross around a stud.
+  shield: grid(
+    '................',
+    '................',
+    '................',
+    '................',
+    '......oooo......',
+    '....ooTTTToo....',
+    '...oTwtTTttTo...',
+    '..oTwwtTTtttTo..',
+    '..oTwttTTtttTo..',
+    '..oTTTTwwTTTTo..',
+    '..oTTTTwtTTTTo..',
+    '..oTtttTTtttTo..',
+    '...oTttTTttTo...',
+    '....ooTTTToo....',
+    '......oooo......',
+    '................',
+  ),
+  // Paladin: a glowing kite shield with a gold cross.
+  holyShield: grid(
+    '................',
+    '................',
+    '................',
+    '...gggggggggg...',
+    '...ghhhhhhhhg...',
+    '...ghhhgghhhg...',
+    '...ghhhgghhhg...',
+    '...ghgggggghg...',
+    '...ghgggggghg...',
+    '...ghhhgghhhg...',
+    '...ghhhgghhhg...',
+    '....ghhhhhhg....',
+    '.....ghhhhg.....',
+    '......ghhg......',
+    '.......gg.......',
+    '................',
+  ),
+  // Oathbreaker: violet flames rising from the floor, below the face.
+  darkFlame: grid(
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '.......v........',
+    '..v...vv....v...',
+    '..vv..vVv..vv...',
+    '.vVv.vVVv.vVvv..',
+    '.vVVvvVVVvvVVv..',
+    'vvVVVVvvVVVVVvv.',
+    'vVVvVvvvvVvVVVvv',
+    'vVvvvvvvvvvvvVVv',
+    '.vvvvvvvvvvvvvv.',
+  ),
+  // Cleric: thin shafts of light falling either side of the face.
+  lightRays: grid(
+    '....gh.hh.hg....',
+    '....gh.hh.hg....',
+    '...gh..hh..hg...',
+    '...gh..hh..hg...',
+    '..gh...gg...hg..',
+    '..gh........hg..',
+    '.gh..........hg.',
+    '.gh..........hg.',
+    'gh............hg',
+    'gh............hg',
+    'g..............g',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ),
+  // Bard: a quaver on the left and a beamed pair on the right, up high.
+  notes: grid(
+    '.........ggggggg',
+    '.........ggggggg',
+    '.........g.....g',
+    '..g......g.....g',
+    '..gg.....g.....g',
+    '..g.g..ggg...ggg',
+    '..g....ghg...ghg',
+    '..g....ggg...ggg',
+    'ggg.............',
+    'ghg.............',
+    'ggg.............',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+  ),
+  // Ranger: an arrow pointing right.
+  arrow: grid(
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '..........o.....',
+    '..oo......oo....',
+    '..ollooooootto..',
+    '...olnnnnnnttTo.',
+    '..ollooooootTo..',
+    '..oo......oo....',
+    '..........o.....',
+    '................',
+    '................',
+    '................',
+    '................',
+  ),
+  // Rogue: the see-through shape of someone who was just here.
+  shadow: grid(
+    '................',
+    '......vvvv......',
+    '.....vV.V.v.....',
+    '....v.V.V.Vv....',
+    '....vV.V.V.v....',
+    '.....vV.V.v.....',
+    '...vv.V.V.Vvv...',
+    '..vV.V.V.V.V.v..',
+    '..v.V.V.V.V.Vv..',
+    '..vv..V.V...vv..',
+    '....vV.V.V.v....',
+    '....V.V..V.V....',
+    '...v.V....V.v...',
+    '....v....v......',
+    '..v.........v...',
+    '................',
+  ),
+  // Sorcerer: a ball of fire.
+  fireball: grid(
+    '................',
+    '................',
+    '................',
+    '.......f........',
+    '.....f.ff.f.....',
+    '.....ffffff.....',
+    '....ffFFFFff....',
+    '....fFFFFFFf....',
+    '....fFFFFFFf....',
+    '....ffFFFFfR....',
+    '.....ffFFfR.....',
+    '......RRRR......',
+    '................',
+    '................',
+    '................',
+    '................',
+  ),
+  // Wizard: a small blue puff of smoke with sparkles.
+  magicPuff: grid(
+    '................',
+    '..w..........w..',
+    '.www........www.',
+    '..w..........w..',
+    '......bbbb......',
+    '....bbbwwbbb....',
+    '...bbwwbbbbbb...',
+    '...bwbbbbbbbb...',
+    '...bbbbbbwwbb...',
+    '....bbbbbbbb....',
+    '.....bb.bbb.....',
+    '................',
+    '..w..........w..',
+    '.www........www.',
+    '..w..........w..',
+    '................',
+  ),
+  // Monk: an eight-point impact burst.
+  strike: grid(
+    '................',
+    '................',
+    '................',
+    '.......gg.......',
+    '...g...gg...g...',
+    '....gg.gg.gg....',
+    '.....ghhhhg.....',
+    '...ggghhhhggg...',
+    '...ggghhhhggg...',
+    '.....ghhhhg.....',
+    '....gg.gg.gg....',
+    '...g...gg...g...',
+    '.......gg.......',
+    '................',
+    '................',
+    '................',
+  ),
+  // What a burned item leaves: a crumbling heap.
+  ash: grid(
+    '................',
+    '................',
+    '................',
+    '................',
+    '......x.........',
+    '.........x......',
+    '....x..x........',
+    '.......xx...x...',
+    '......xxxx......',
+    '....x.xxTxx.....',
+    '...xxxxTTxxxx...',
+    '..xxTxxxxxTTxx..',
+    '.xxxxxTTxxxxxxx.',
+    '................',
+    '................',
+    '................',
+  ),
+  // A melted snowball, flat on the floor.
+  puddle: grid(
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '................',
+    '.....iiiiii.....',
+    '..iiiWwwWWWiii..',
+    '.iWWwwWWWWWWWWi.',
+    'iWWWWWWWWwwwWWWi',
+    '.iiiWWWWWWWWiii.',
+    '....iiiiiiii....',
   ),
 };
 
