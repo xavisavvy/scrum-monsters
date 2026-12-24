@@ -31,6 +31,7 @@ const BAR = 0.9;
 
 const HELP = `Usage: npx tsx scripts/perf/simple-throw.ts [flags]
   --players <n>            seats at the table, host included (default 12)
+  --throwers <n>           how many of the other players throw (default all)
   --quality <high|low>     quality level, always with Full animations (default high)
   --cpu <n>                CPU throttle rate (default 4)
   --window-seconds <n>     length of each of the four windows (default 12)
@@ -54,6 +55,7 @@ interface Args {
   out: string;
   baseUrl: string;
   slowMs: number;
+  throwers?: number;
   screenshot?: string;
   profile?: string;
 }
@@ -69,6 +71,7 @@ function parseArgs(argv: string[]): Args {
     switch (k) {
       case "--help": case "-h": console.log(HELP); process.exit(0); break;
       case "--players": a.players = Number(v()); break;
+      case "--throwers": a.throwers = Number(v()); break;
       case "--quality": a.quality = v() as Args["quality"]; break;
       case "--cpu": a.cpu = Number(v()); break;
       case "--window-seconds": a.windowSeconds = Math.round(Number(v())); break;
@@ -359,7 +362,7 @@ async function main() {
       const throwing = name.startsWith("throwing");
       console.log(`${name}:`);
       if (throwing) {
-        stopThrowing = startThrowing(bots, playerIds);
+        stopThrowing = startThrowing(bots.slice(0, a.throwers ?? bots.length), playerIds);
         await sleep(WARMUP_MS);
         if (a.screenshot && name === "throwing 1") await page.screenshot({ path: a.screenshot });
       } else if (!windows.length) {
