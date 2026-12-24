@@ -288,13 +288,15 @@ describe('SimpleHostBar throwing switch (Phase 58 D-22)', () => {
     });
   }
 
-  const toggle = () => screen.getByRole('button', { name: 'Throwing' });
+  const toggle = () => screen.getByRole('button', { name: /^Throwing/ });
 
   it.each(['battle', 'discussion'] as const)('shows the host an On switch during %s when the setting is absent', (phase) => {
     seed(phase);
     render(<SimpleHostBar />);
     expect(toggle().getAttribute('aria-pressed')).toBe('true');
     expect(toggle().textContent).toBe('On');
+    // WCAG 2.5.3: the word on the button is part of its name.
+    expect(toggle().getAttribute('aria-label')).toBe('Throwing: On');
     expect(toggle().title).toBe('Throwing is on. Turn it off for everyone.');
   });
 
@@ -307,7 +309,7 @@ describe('SimpleHostBar throwing switch (Phase 58 D-22)', () => {
   it('shows a plain player no switch', () => {
     seed('battle', {}, 'player');
     render(<SimpleHostBar />);
-    expect(screen.queryByRole('button', { name: 'Throwing' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Throwing/ })).toBeNull();
   });
 
   it('one tap turns throwing off, keeps every other setting and saves the preset', () => {

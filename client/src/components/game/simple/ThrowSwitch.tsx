@@ -32,7 +32,8 @@ export function ThrowSwitch() {
   return (
     <button
       type="button"
-      aria-label="Throwing"
+      // Holds the word on the button, so voice control can find it (WCAG 2.5.3).
+      aria-label={`Throwing: ${on ? 'On' : 'Off'}`}
       aria-pressed={on}
       title={
         on
