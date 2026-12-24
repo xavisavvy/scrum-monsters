@@ -1,8 +1,12 @@
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { SettingsPopover } from './SettingsPopover';
 import { useQuality } from '@/lib/settings/qualitySettings';
 import { useAudio } from '@/lib/stores/useAudio';
+import { useGameState } from '@/lib/stores/useGameState';
+import { useWebSocket } from '@/lib/stores/useWebSocket';
+import { THROW_PREFS_KEY, useThrowPrefs } from '@/lib/settings/throwPrefs';
+import type { Lobby } from '@shared/gameEvents';
 
 let mockCanPlayMusic = false;
 vi.mock('@/lib/permissions', () => ({
@@ -149,5 +153,111 @@ describe('SettingsPopover', () => {
     act(() => useAudio.setState({ masterVolume: 0 }));
     render(<SettingsPopover variant="volumeOnly" />);
     expect(screen.getByRole('button', { name: 'Sound settings' }).textContent).toBe('🔇');
+  });
+});
+
+describe('SettingsPopover throw opt-out', () => {
+  const NAME = 'Let others throw things at me';
+  const emit = vi.fn();
+  const originalEmit = useWebSocket.getState().emit;
+
+  function enterLobby(gameMode: 'battle' | 'simple', throwingEnabled = true) {
+    const lobby = {
+      id: 'L1',
+      name: 'Round table',
+      players: [],
+      gameMode,
+      estimationSettings: { throwingEnabled },
+    } as unknown as Lobby;
+    act(() => useGameState.setState({ currentLobby: lobby }));
+  }
+
+  beforeEach(() => {
+    reset();
+    emit.mockClear();
+    act(() => {
+      useWebSocket.setState({ emit });
+      useThrowPrefs.setState({ allowThrows: true, hintDismissed: false });
+      useGameState.setState({ currentLobby: null });
+    });
+  });
+
+  afterEach(() => {
+    act(() => {
+      useWebSocket.setState({ emit: originalEmit });
+      useGameState.setState({ currentLobby: null });
+    });
+  });
+
+  it('is on, with the word On, in a Simple lobby', () => {
+    enterLobby('simple');
+    render(<SettingsPopover />);
+    open();
+    const toggle = screen.getByRole('switch', { name: NAME });
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('On')).toBeTruthy();
+    expect(screen.getByText("You can still throw. Others aren't told.")).toBeTruthy();
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  it('turning it off saves it, tells the server once and shows Off', () => {
+    enterLobby('simple');
+    render(<SettingsPopover />);
+    open();
+    fireEvent.click(screen.getByRole('switch', { name: NAME }));
+    expect(screen.getByRole('switch', { name: NAME }).getAttribute('aria-checked')).toBe('false');
+    expect(screen.getByText('Off')).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem(THROW_PREFS_KEY)!).allowThrows).toBe(false);
+    expect(emit.mock.calls).toEqual([['set_throw_preference', { allowThrows: false }]]);
+  });
+
+  it('the row text toggles the switch too', () => {
+    enterLobby('simple');
+    render(<SettingsPopover />);
+    open();
+    fireEvent.click(screen.getByText(NAME));
+    expect(useThrowPrefs.getState().allowThrows).toBe(false);
+    expect(emit).toHaveBeenCalledTimes(1);
+  });
+
+  it('sits between Volume and Quality', () => {
+    enterLobby('simple');
+    render(<SettingsPopover />);
+    open();
+    const toggle = screen.getByRole('switch', { name: NAME });
+    const slider = screen.getByRole('slider', { name: 'Master volume' });
+    const quality = screen.getByRole('radiogroup', { name: 'Graphics quality' });
+    expect(slider.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(toggle.compareDocumentPosition(quality) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('is absent in a Battle lobby', () => {
+    enterLobby('battle');
+    render(<SettingsPopover />);
+    open();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByText(NAME)).toBeNull();
+  });
+
+  it('is absent with no lobby', () => {
+    render(<SettingsPopover />);
+    open();
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('is absent in the volumeOnly variant', () => {
+    enterLobby('simple');
+    render(<SettingsPopover variant="volumeOnly" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Sound settings' }));
+    expect(screen.queryByRole('switch')).toBeNull();
+  });
+
+  it('still works when the host has turned throwing off', () => {
+    enterLobby('simple', false);
+    render(<SettingsPopover />);
+    open();
+    fireEvent.click(screen.getByRole('switch', { name: NAME }));
+    expect(useThrowPrefs.getState().allowThrows).toBe(false);
+    expect(emit.mock.calls).toEqual([['set_throw_preference', { allowThrows: false }]]);
   });
 });
