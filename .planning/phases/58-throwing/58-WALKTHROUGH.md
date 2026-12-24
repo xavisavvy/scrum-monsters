@@ -35,8 +35,8 @@ and Full animations, and its tutorials were marked as seen.
 | 4 | Stop 4 of 8: Settings popover (THROW-04) | Gear at the table | "Proceed" (found on the way: "Off" hung past the margin, fixed) | fixed and accepted |
 | 5 | Stop 5 of 8: Host bar and reveal (THROW-02, 05, 06) | Tomato button, Reveal cards, spectator throws | "Proceed" | accepted |
 | 6 | Stop 6 of 8: Session summary (THROW-07) | Finish the last ticket | "Proceed" | accepted |
-| 7 | Stop 7 of 8: Your phone, upright (THROW-01) | Join the same table over the local network |  |  |
-| 8 | Stop 8 of 8: Your phone, sideways (THROW-01) | Turn the phone |  |  |
+| 7 | Stop 7 of 8: Your phone, upright (THROW-01) | Join the same table over the local network | "the phone looks fine, it doesn't do any of the throwing animations" (Android phone, Chrome 159). Cause: Auto puts every Adreno, Mali and PowerVR phone on Low, and Low hides flights (D-26). Told this, the user said "Keep it as is". Flights were not seen on a real phone, so their speed there is untested | accepted |
+| 8 | Stop 8 of 8: Your phone, sideways (THROW-01) | Turn the phone | "Looks good" (2026-12-24). No phone was connected at this stop: judged from pictures of a simulated Pixel 7 (Chromium, 740x360), where the menu fits and its buttons are 44px. Real sideways touch is untested | accepted |
 
 ## Checks before the walkthrough
 
@@ -46,3 +46,19 @@ and Full animations, and its tutorials were marked as seen.
   table: in the lobby, the test's pointer rested on a toast, which stops it timing out, and the toast covered Add. The
   test helper now moves the pointer away and waits. The affected test then passed 6 of 6 before the helper change, and
   12 of 12 related tests passed after it.
+
+## Checks after the walkthrough
+
+Fixed since the first checks: the rogue's art, the settings label, a co-host's name at the table, a test helper, and what
+the code review found (`58-REVIEW.md`).
+
+- `npm test`: 3240 passed, 3 skipped. Lint: 0 errors. Type check, name check and build: clean.
+- Both Simple end-to-end files, Chromium and Firefox, on the fixed build: 93 of 94 passed. The one failure (class moves at
+  1280x800, Firefox) was the test's own: it wanted all twelve moves on screen at the same instant. Timed over 10 runs, all
+  twelve appeared every time, and the first sometimes ended before the last began. It failed on the earlier code too. The
+  test now counts every move it sees, and passed 12 of 12.
+
+## Not checked on a real phone
+
+- Flights: Android phones start on Low quality, which hides them. The user kept that.
+- The table held sideways: no phone was connected at Stop 8.
