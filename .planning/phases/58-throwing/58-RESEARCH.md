@@ -501,13 +501,13 @@ Omitted: not a rename or migration phase.
 | A4 | happy-dom lacks `element.animate` | 8 | None with optional call |
 | A5 | A 1500 ms post-reveal delay feels right | 5 | One constant |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **A session ended early shows no title.** `abandon_quest` returns to the lobby without a summary. Recommendation: accept (matches how the existing Simple summary works) and tell the user; showing it on End Session would be new scope.
-2. **Offline targets.** Not covered by D-01 to D-24. Recommendation: greyed "Away", server drops silently.
-3. **Low quality means no flight by default** (existing coupling of Low to reduced animations). Recommendation: keep it.
-4. **Art details that differ from the sheets:** the warrior sprite has no shield and the ranger frames show a sword, not a bow. The effect overlay draws them; settle at art approval.
-5. **Miss under reduced motion** would be invisible. Recommendation: a short "Missed" label for the thrower only.
+1. **A session ended early shows no title.** `abandon_quest` returns to the lobby without a summary. Recommendation: accept (matches how the existing Simple summary works) and tell the user; showing it on End Session would be new scope. **RESOLVED:** D-25: the title shows only after a finished game.
+2. **Offline targets.** Not covered by D-01 to D-24. Recommendation: greyed "Away", server drops silently. **RESOLVED:** D-27: greyed out as "Away"; the server drops the throw.
+3. **Low quality means no flight by default** (existing coupling of Low to reduced animations). Recommendation: keep it. **RESOLVED:** D-26: Low keeps its reduced animations.
+4. **Art details that differ from the sheets:** the warrior sprite has no shield and the ranger frames show a sword, not a bow. The effect overlay draws them; settle at art approval. **RESOLVED:** D-28 swaps the ranger and rogue art, so the ranger has a bow. The warrior's shield is drawn as effect art. Both are checked at the art approval (plan 58-09).
+5. **Miss under reduced motion** would be invisible. Recommendation: a short "Missed" label for the thrower only. **RESOLVED:** UI-SPEC Surface 4: a pixel miss mark on the avatar, seen by the thrower only, instead of a "Missed" label.
 
 ## Environment Availability
 
