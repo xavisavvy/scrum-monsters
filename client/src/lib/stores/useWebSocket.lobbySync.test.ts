@@ -46,4 +46,23 @@ describe('useWebSocket lobby_sync', () => {
     expect(useGameState.getState().currentPlayer).toMatchObject({ id: 'p2', name: 'Mira' });
     expect(useWebSocket.getState().lastLobbySnapshot?.player.name).toBe('Mira');
   });
+
+  // D-20: the server only knows the opt-out because every way into a lobby
+  // (create, join, token reconnect) ends in lobby_sync.
+  it.each([
+    ['nothing is stored', null, true],
+    ['an opt-out is stored', { allowThrows: false, hintDismissed: false }, false],
+  ])('re-sends the throw preference when %s', async (_label, stored, allowThrows) => {
+    if (stored) localStorage.setItem('scrum-monsters-throw-prefs', JSON.stringify(stored));
+    fakeSocket.emit.mockClear();
+    const { useWebSocket } = await import('@/lib/stores/useWebSocket');
+    useWebSocket.getState().connect();
+
+    const mira = { id: 'p2', name: 'Mira', team: 'developers', isHost: false, hasSelectedAvatar: false };
+    const lobby = { id: 'MKAE97', name: 'Repro host', players: [mira], gamePhase: 'lobby' };
+    handlers.get('lobby_sync')!({ lobby, yourPlayer: mira, reconnectToken: 'tok' });
+
+    const sent = fakeSocket.emit.mock.calls.filter(([event]) => event === 'set_throw_preference');
+    expect(sent).toEqual([['set_throw_preference', { allowThrows }]]);
+  });
 });
