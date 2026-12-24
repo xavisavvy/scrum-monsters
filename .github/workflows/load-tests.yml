@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+defaults:
+  run:
+    # Explicit bash turns on pipefail, so a missed k6 threshold fails the step through tee.
+    shell: bash
+
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
   NODE_VERSION: '24'
@@ -53,20 +58,21 @@ jobs:
           cache: 'npm'
 
       - name: Start application and install k6
+        id: app
         uses: ./.github/actions/start-load-test-app
         with:
           database-url: postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test
           k6-version: ${{ env.K6_VERSION }}
 
       - name: Run HTTP smoke test
-        continue-on-error: true
-        run: k6 run tests/load/http/smoke.test.js --out json=results-http-smoke.json
+        run: k6 run --quiet --no-color tests/load/http/smoke.test.js --out json=results-http-smoke.json 2>&1 | tee summary-http-smoke.txt
         env:
           K6_ENV: ci
 
       - name: Run HTTP average load test
-        continue-on-error: true
-        run: k6 run tests/load/http/average-load.test.js --out json=results-http-load.json
+        # Run this even if the smoke test missed a threshold, but not without an app.
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
+        run: k6 run --quiet --no-color tests/load/http/average-load.test.js --out json=results-http-load.json 2>&1 | tee summary-http-load.txt
         env:
           K6_ENV: ci
 
@@ -83,27 +89,17 @@ jobs:
       - name: Generate HTTP summary
         if: always()
         run: |
-          echo "## HTTP Load Test Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          echo "### Smoke Test (5 VUs, 30s)" >> $GITHUB_STEP_SUMMARY
-          if [ -f results-http-smoke.json ]; then
-            echo '```json' >> $GITHUB_STEP_SUMMARY
-            tail -1 results-http-smoke.json | jq -r '.metrics | to_entries | map("\(.key): \(.value.values | to_entries | map("\(.key)=\(.value|tostring)") | join(", "))") | .[]' >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "Parse error" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-          else
-            echo "No results file found" >> $GITHUB_STEP_SUMMARY
-          fi
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          echo "### Average Load Test (100 VUs, 40s)" >> $GITHUB_STEP_SUMMARY
-          if [ -f results-http-load.json ]; then
-            echo '```json' >> $GITHUB_STEP_SUMMARY
-            tail -1 results-http-load.json | jq -r '.metrics | to_entries | map("\(.key): \(.value.values | to_entries | map("\(.key)=\(.value|tostring)") | join(", "))") | .[]' >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "Parse error" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-          else
-            echo "No results file found" >> $GITHUB_STEP_SUMMARY
-          fi
+          {
+            echo "## HTTP Load Test Results"
+            echo "### Smoke Test (5 VUs, 30s)"
+            echo '```'
+            tail -n 60 summary-http-smoke.txt || echo "Test did not run"
+            echo '```'
+            echo "### Average Load Test (100 VUs, 40s)"
+            echo '```'
+            tail -n 60 summary-http-load.txt || echo "Test did not run"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   websocket-load-tests:
     name: WebSocket Load Tests
@@ -136,14 +132,14 @@ jobs:
           cache: 'npm'
 
       - name: Start application and install k6
+        id: app
         uses: ./.github/actions/start-load-test-app
         with:
           database-url: postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test
           k6-version: ${{ env.K6_VERSION }}
 
       - name: Run WebSocket game flow test
-        continue-on-error: true
-        run: k6 run tests/load/websocket/game-flow.test.js --out json=results-ws-game.json
+        run: k6 run --quiet --no-color tests/load/websocket/game-flow.test.js --out json=results-ws-game.json 2>&1 | tee summary-ws-game.txt
         env:
           K6_ENV: ci
 
@@ -160,17 +156,13 @@ jobs:
       - name: Generate WebSocket summary
         if: always()
         run: |
-          echo "## WebSocket Load Test Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          echo "### Game Flow Test (100 VUs, 30s)" >> $GITHUB_STEP_SUMMARY
-          if [ -f results-ws-game.json ]; then
-            echo '```json' >> $GITHUB_STEP_SUMMARY
-            tail -1 results-ws-game.json | jq -r '.metrics | to_entries | map("\(.key): \(.value.values | to_entries | map("\(.key)=\(.value|tostring)") | join(", "))") | .[]' >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "Parse error" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-          else
-            echo "No results file found" >> $GITHUB_STEP_SUMMARY
-          fi
+          {
+            echo "## WebSocket Load Test Results"
+            echo "### Game Flow Test (100 VUs, 30s)"
+            echo '```'
+            tail -n 60 summary-ws-game.txt || echo "Test did not run"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   idle-connection-test:
     name: Idle Connection Test
@@ -204,14 +196,14 @@ jobs:
           cache: 'npm'
 
       - name: Start application and install k6
+        id: app
         uses: ./.github/actions/start-load-test-app
         with:
           database-url: postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test
           k6-version: ${{ env.K6_VERSION }}
 
       - name: Run idle connection test
-        continue-on-error: true
-        run: k6 run tests/load/websocket/idle-connection.test.js --out json=results-idle.json
+        run: k6 run --quiet --no-color tests/load/websocket/idle-connection.test.js --out json=results-idle.json 2>&1 | tee summary-idle.txt
         env:
           K6_ENV: ci
 
@@ -228,14 +220,10 @@ jobs:
       - name: Generate idle connection summary
         if: always()
         run: |
-          echo "## Idle Connection Test Results" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-
-          echo "### Idle Connection Test (50 VUs, 5 minutes)" >> $GITHUB_STEP_SUMMARY
-          if [ -f results-idle.json ]; then
-            echo '```json' >> $GITHUB_STEP_SUMMARY
-            tail -1 results-idle.json | jq -r '.metrics | to_entries | map("\(.key): \(.value.values | to_entries | map("\(.key)=\(.value|tostring)") | join(", "))") | .[]' >> $GITHUB_STEP_SUMMARY 2>/dev/null || echo "Parse error" >> $GITHUB_STEP_SUMMARY
-            echo '```' >> $GITHUB_STEP_SUMMARY
-          else
-            echo "No results file found" >> $GITHUB_STEP_SUMMARY
-          fi
+          {
+            echo "## Idle Connection Test Results"
+            echo "### Idle Connection Test (50 VUs, 5 minutes)"
+            echo '```'
+            tail -n 60 summary-idle.txt || echo "Test did not run"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
