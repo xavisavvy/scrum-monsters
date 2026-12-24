@@ -53,7 +53,7 @@ jobs:
     name: Playwright E2E Tests
     needs: pre-check
     runs-on: '${{ fromJSON((github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == ''dependabot[bot]'') && ''["ubuntu-latest"]'' || ''["self-hosted", "Linux", "X64"]'') }}'
-    timeout-minutes: 30
+    timeout-minutes: 45
     env:
       # Firefox refuses to launch as root when $HOME isn't owned by root —
       # the container's default $HOME (/github/home) is owned by the host

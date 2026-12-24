@@ -42,7 +42,7 @@ completed: 2026-12-24
 
 **Throwing is now checked in Chromium and Firefox at four screen sizes with real sockets, and the checks found two product bugs, both fixed.**
 
-**Open before merge:** the CI e2e job is likely to exceed its 30-minute cutoff (see "CI time").
+**CI:** the e2e job would likely have passed its 30-minute cutoff, so the limit is now 45 (see "CI time").
 
 ## Product bugs fixed
 
@@ -68,14 +68,14 @@ Each has a unit test that was seen to fail first (7 failures before the fix).
 | New spec, Firefox, 1 worker | 22 of 22 in 7.1 min |
 | New spec with `CI=1`, both browsers, 1 worker | 28 of 28 in 9.4 min |
 
-**The one failure:** `simple-table.spec.ts` "manual reveal" on Firefox. It failed once in the final run and in 2 of 3 runs right afterwards, then passed the next 21 times. The page showed "Scrum Monsters was updated", which catches any error thrown while a route renders. The error was not captured, so the cause is unknown, and the test was not run against the code before this plan.
+**The one failure:** `simple-table.spec.ts` "manual reveal" on Firefox. It failed once in the final run and in 2 of 3 runs right afterwards, then passed the next 21 times. The page showed "Scrum Monsters was updated", which catches any error thrown while a route renders. The cause was found after the plan landed: React can't read some Firefox events. It is older than this phase; see `deferred-items.md`.
 
 ## CI time
 
 - The new spec takes 14.4 minutes on both browsers with one worker on this machine, so the plan's rule applied: CI runs the size loops at 320x640 and 1280x800 only, which takes 9.4 minutes here.
 - The latest e2e job on `main` took 25.0 minutes (23.1 in the test step) against `timeout-minutes: 30`.
 - **Estimate:** about 34 minutes with this spec, so the job would be cut off. The estimate adds a time from this machine to a CI time, so it is rough.
-- Not changed: `.github/workflows/e2e.yml` is outside this plan. Raising `timeout-minutes` to 45 is the smallest fix. The alternative is running less of this spec in CI.
+- Raised to 45 minutes in `.github/workflows/e2e.yml` after the plan landed.
 
 ## Deviations from Plan
 
@@ -99,7 +99,7 @@ Not reproduced. Neither the page nor the screen element scrolls sideways, in eit
 
 - Safari or WebKit, and no real phone.
 - The new spec inside the CI container.
-- The wobble and the clipped corners were measured, not looked at.
+- The wobble was measured by this plan, then looked at in still frames of its widest angles at 1280 and 320px after landing: no visible clipping, nameplates clear.
 - Whether Tab also gets stuck in the music frame in a desktop Firefox (`deferred-items.md`).
 
 ## Known Stubs
