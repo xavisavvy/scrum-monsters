@@ -234,4 +234,174 @@ describe('ThrowManager', () => {
       expect(toss('ann', 'late')).toBe('hit');
     });
   });
+
+  /** A first vote by `playerId` while `ticketId` is the current ticket. */
+  const vote = (playerId: string, ticketId: string) => {
+    lobby.currentTicket = { id: ticketId } as Lobby['currentTicket'];
+    bus.emit('estimation:vote_cast', { lobbyId: lobby.id, playerId, vote: 3, team: 'developers' });
+  };
+  const unlock = (playerId: string) => {
+    for (let i = 0; i < THROW_RULES.unlockTickets; i++) vote(playerId, `ticket${i}`);
+  };
+  /** A fresh throw, far enough on that no hit window or lobby allowance is in the way. */
+  const laterToss = (to: string) => {
+    t += THROW_RULES.hitWindowMs + 1;
+    return freshToss(to);
+  };
+
+  describe('class moves', () => {
+    it('unlocks on the third ticket voted', () => {
+      roll = 0;
+      vote('bob', 'one');
+      vote('bob', 'two');
+      expect(freshToss('bob')).toBe('hit');
+      vote('bob', 'three');
+      expect(freshToss('bob')).toBe('blocked');
+    });
+
+    it('counts tickets, not vote events', () => {
+      roll = 0;
+      vote('bob', 'one');
+      vote('bob', 'one');
+      vote('bob', 'one');
+      expect(freshToss('bob')).toBe('hit');
+    });
+
+    it.each(['Expert', 'Master'] as const)('lets a player at %s tier block on the first ticket', (tier) => {
+      roll = 0;
+      tiers.set('bob:warrior', tier);
+      expect(freshToss('bob')).toBe('blocked');
+    });
+
+    it('does not let a Novice block before unlocking', () => {
+      roll = 0;
+      vote('bob', 'one');
+      expect(freshToss('bob')).toBe('hit');
+      expect(rng).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['Novice', 0.25],
+      ['Expert', 0.3],
+      ['Master', 0.35],
+    ] as const)('blocks below the %s chance of %s and not at it', (tier, edge) => {
+      tiers.set('bob:warrior', tier);
+      unlock('bob');
+      roll = edge - 0.01;
+      expect(freshToss('bob')).toBe('blocked');
+      roll = edge;
+      expect(freshToss('bob')).toBe('hit');
+    });
+
+    it('names the current class of the blocker, and only on a block', () => {
+      get('bob').avatar = 'warrior';
+      get('bob').avatarClass = 'monk';
+      tiers.set('bob:monk', 'Expert');
+      roll = 0;
+      freshToss('bob');
+      roll = 0.99;
+      freshToss('bob');
+      expect(thrown[0]).toMatchObject({ outcome: 'blocked', blockerClass: 'monk' });
+      expect(thrown[1].outcome).toBe('hit');
+      expect(thrown[1]).not.toHaveProperty('blockerClass');
+    });
+
+    it('leaves blocks out of the hit limit and the title', () => {
+      unlock('bob');
+      roll = 0;
+      for (let i = 0; i < THROW_RULES.hitLimit + 1; i++) expect(freshToss('bob')).toBe('blocked');
+      expect(manager.getTitle('L')).toBeUndefined();
+      roll = 0.99;
+      for (let i = 0; i < THROW_RULES.hitLimit; i++) expect(freshToss('bob')).toBe('hit');
+      expect(manager.getTitle('L')).toEqual({ names: ['bob'], count: THROW_RULES.hitLimit });
+    });
+  });
+
+  describe('title', () => {
+    it('is absent when nobody was hit', () => {
+      manager.setPreference('bob', false);
+      freshToss('bob');
+      expect(manager.getTitle('L')).toBeUndefined();
+      expect(manager.getTitle('nowhere')).toBeUndefined();
+    });
+
+    it('names the single most-hit player', () => {
+      laterToss('bob');
+      laterToss('bob');
+      laterToss('cat');
+      expect(manager.getTitle('L')).toEqual({ names: ['bob'], count: 2 });
+    });
+
+    it('shares a tie, names in alphabetical order', () => {
+      laterToss('cat');
+      laterToss('ann');
+      expect(manager.getTitle('L')).toEqual({ names: ['ann', 'cat'], count: 1 });
+    });
+
+    it('still names a leader who has left', () => {
+      laterToss('bob');
+      lobby.players = lobby.players.filter((p) => p.id !== 'bob');
+      bus.emit('session:player_left', { lobbyId: 'L', playerId: 'bob' });
+      expect(manager.getTitle('L')).toEqual({ names: ['bob'], count: 1 });
+    });
+  });
+
+  describe('cleanup', () => {
+    it('forgets hits and voted tickets for a new game but keeps opt-outs', () => {
+      manager.setPreference('cat', false);
+      unlock('bob');
+      laterToss('bob');
+      manager.resetSession('L');
+      expect(manager.getTitle('L')).toBeUndefined();
+      roll = 0;
+      expect(laterToss('bob')).toBe('hit');
+      expect(laterToss('cat')).toBe('miss');
+    });
+
+    it('forgets the opt-out and voted tickets of a player who left', () => {
+      manager.setPreference('bob', false);
+      unlock('bob');
+      bus.emit('session:player_left', { lobbyId: 'L', playerId: 'bob' });
+      roll = 0;
+      expect(freshToss('bob')).toBe('hit');
+    });
+
+    it('forgets the cooldown of a player who left', () => {
+      expect(toss('ann', 'bob')).toBe('hit');
+      bus.emit('session:player_left', { lobbyId: 'L', playerId: 'ann' });
+      expect(toss('ann', 'bob')).toBe('hit');
+    });
+
+    it('forgets the hit window of a player who left', () => {
+      for (let i = 0; i < THROW_RULES.hitLimit; i++) freshToss('bob');
+      bus.emit('session:player_left', { lobbyId: 'L', playerId: 'bob' });
+      expect(freshToss('bob')).toBe('hit');
+    });
+
+    it('forgets everything about a destroyed lobby', () => {
+      manager.setPreference('cat', false);
+      unlock('bob');
+      for (let i = 0; i < THROW_RULES.lobbyBurst; i++) freshToss('cat');
+      laterToss('ann');
+      for (let i = 0; i < THROW_RULES.lobbyBurst; i++) freshToss('cat');
+      bus.emit('session:lobby_destroyed', { lobbyId: 'L' });
+      expect(manager.getTitle('L')).toBeUndefined();
+      roll = 0;
+      expect(freshToss('cat')).toBe('hit');
+      expect(freshToss('bob')).toBe('hit');
+    });
+  });
+
+  it('emits nothing but the throw event across hits, blocks and misses', () => {
+    tiers.set('cat:warrior', 'Expert');
+    manager.setPreference('bob', false);
+    const emit = vi.spyOn(bus, 'emit');
+    expect(toss('ann', 'bob')).toBe('miss');
+    expect(freshToss('ann')).toBe('hit');
+    roll = 0;
+    expect(freshToss('cat')).toBe('blocked');
+    manager.getTitle('L');
+    manager.resetSession('L');
+    expect(emit.mock.calls.map(([name]) => name)).toEqual(['simple:item_thrown', 'simple:item_thrown']);
+  });
 });
