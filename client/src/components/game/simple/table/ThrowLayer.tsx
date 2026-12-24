@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { motion, useReducedMotion, type Transition } from 'framer-motion';
 import { useQuality } from '@/lib/settings/qualitySettings';
 import { useGameState } from '@/lib/stores/useGameState';
+import { ClassMoveFx } from './ClassMoveFx';
 import { OutcomeMark } from './OutcomeMark';
 import { PixelArt } from './PixelArt';
 import { Splat } from './Splat';
@@ -49,6 +50,8 @@ interface Scene {
   from: Point;
   centre: Point;
   layer: LayerSize;
+  /** Where the thrower is: 1 right of the target, -1 left of it. */
+  side: 1 | -1;
 }
 
 /** What has landed on one avatar, oldest first. */
@@ -87,6 +90,21 @@ function findStart(
   if (el) return centreOf(measure(el, layer));
   const { width, height } = measure(layer, layer);
   return { x: width / 2, y: height - itemPx / 2 };
+}
+
+/**
+ * A thrower almost straight above or below counts as being on the card's side,
+ * which is towards the centre: right for Developers, left for QA.
+ */
+function throwerSide(dx: number, avatarPx: number, team: string | undefined): 1 | -1 {
+  if (Math.abs(dx) >= avatarPx / 2) return dx > 0 ? 1 : -1;
+  return team === 'qa' ? -1 : 1;
+}
+
+/** Where a blocked flight ends, in the target's avatar box. */
+function stopInBox({ from, centre, avatarPx, size }: Scene): Point {
+  const stop = stopPoint(centre, from, THROW_SIZES[size].stopPx);
+  return { x: stop.x - centre.x + avatarPx / 2, y: stop.y - centre.y + avatarPx / 2 };
 }
 
 /** One turn in four 90-degree steps. */
@@ -239,13 +257,17 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
         const avatarPx = box.offsetWidth || rect.width;
         const size = seatSizeFromAvatarPx(avatarPx);
         const { width, height } = measure(layer, layer);
+        const from = findStart(root, entry.fromId, layer, measure, THROW_SIZES[size].item);
+        const centre = centreOf(rect);
+        const team = players?.find((p) => p.id === entry.targetId)?.team;
         scene = {
           box,
           avatarPx,
           size,
-          from: findStart(root, entry.fromId, layer, measure, THROW_SIZES[size].item),
-          centre: centreOf(rect),
+          from,
+          centre,
           layer: { width, height },
+          side: throwerSide(from.x - centre.x, avatarPx, team),
         };
         changed = true;
       }
@@ -312,6 +334,20 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
                 still={reduced}
               />
             ))}
+            {marks.map((entry) =>
+              entry.kind === 'blocked' ? (
+                <ClassMoveFx
+                  key={`move-${entry.throwId}`}
+                  entry={entry}
+                  avatarPx={scene.avatarPx}
+                  size={scene.size}
+                  side={scene.side}
+                  stop={stopInBox(scene)}
+                  reduced={reduced}
+                  lowQuality={lowQuality}
+                />
+              ) : null,
+            )}
             {marks.map((entry) => (
               <OutcomeMark
                 key={entry.throwId}
