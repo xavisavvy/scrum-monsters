@@ -1,7 +1,7 @@
 /**
  * k6 WebSocket Idle Connection Stability Test
  *
- * Tests long-running connection stability (5 minutes) with periodic heartbeats.
+ * Tests long-running connection stability (5 minutes), answering server heartbeats.
  * Validates that WebSocket connections survive inactivity periods.
  *
  * Runs nightly on schedule AND via manual trigger.
@@ -13,7 +13,8 @@ import { check } from 'k6';
 import {
   performHandshake,
   emitEvent,
-  sendPing,
+  parseMessage,
+  sendPong,
   getSocketUrl
 } from '../utils/socketio.js';
 
@@ -39,23 +40,22 @@ export default function () {
   const res = ws.connect(url, function (socket) {
     socket.on('open', function () {
       performHandshake(socket);
-
-      // Create lobby to establish session
-      emitEvent(socket, 'create_lobby', {
-        lobbyName,
-        hostName: playerName,
-      });
-
-      // Send periodic heartbeat every 25 seconds
-      // This prevents proxy/infrastructure timeouts
-      socket.setInterval(function () {
-        sendPing(socket);
-      }, 25000);
     });
 
-    socket.on('message', function (_msg) {
-      // Minimal processing - just keep alive
-      // Log pong responses if needed for debugging
+    socket.on('message', function (msg) {
+      const parsed = parseMessage(msg);
+
+      if (parsed.type === 'ping') {
+        sendPong(socket);
+      }
+
+      if (parsed.type === 'connect') {
+        // Create lobby to establish session
+        emitEvent(socket, 'create_lobby', {
+          lobbyName,
+          hostName: playerName,
+        });
+      }
     });
 
     socket.on('close', function () {

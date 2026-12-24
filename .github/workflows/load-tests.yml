@@ -18,7 +18,8 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
   NODE_VERSION: '24'
-  K6_VERSION: 'v0.52.0'
+  # v0.53.0 or later: older releases can't parse the scripts' ?. and object spread.
+  K6_VERSION: 'v1.8.3'
 
 jobs:
   http-load-tests:

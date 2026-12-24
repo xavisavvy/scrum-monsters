@@ -2,17 +2,18 @@
  * k6 WebSocket Game Flow Load Test
  *
  * Simulates full game flow with 100 concurrent WebSocket connections:
- * connect → create lobby → start battle → vote → reveal
+ * connect → create lobby → join team and add ticket → start battle → vote → reveal
  *
  * Tests real-time responsiveness with stricter latency requirements (p95 < 100ms in prod)
  */
 
 import ws from 'k6/ws';
-import { check, sleep } from 'k6';
+import { check } from 'k6';
 import {
   performHandshake,
   emitEvent,
   parseMessage,
+  sendPong,
   getSocketUrl
 } from '../utils/socketio.js';
 import { getWsThresholds } from '../utils/thresholds.js';
@@ -41,17 +42,21 @@ export default function () {
 
     socket.on('open', function () {
       performHandshake(socket);
-      sleep(0.1); // Small delay after handshake
-
-      // Create lobby
-      emitEvent(socket, 'create_lobby', {
-        lobbyName,
-        hostName: playerName,
-      });
     });
 
     socket.on('message', function (msg) {
       const parsed = parseMessage(msg);
+
+      if (parsed.type === 'ping') {
+        sendPong(socket);
+      }
+
+      if (parsed.type === 'connect') {
+        emitEvent(socket, 'create_lobby', {
+          lobbyName,
+          hostName: playerName,
+        });
+      }
 
       if (parsed.type === 'event') {
         if (parsed.eventName === 'lobby_created') {
@@ -60,7 +65,12 @@ export default function () {
             'lobby has id': (d) => d.lobby && d.lobby.id,
           });
 
-          // Start battle
+          // Start battle (the server requires a voter and at least one ticket;
+          // new hosts are spectators)
+          emitEvent(socket, 'change_own_team', { team: 'developers' });
+          emitEvent(socket, 'add_tickets', {
+            tickets: [{ id: `LOAD-${__VU}`, title: 'Load test ticket', description: '' }],
+          });
           emitEvent(socket, 'start_battle');
         }
 
@@ -75,9 +85,9 @@ export default function () {
           emitEvent(socket, 'submit_score', { score: vote });
         }
 
-        if (parsed.eventName === 'scores_revealed') {
+        if (parsed.eventName === 'estimation:votes_revealed') {
           check(parsed.data, {
-            'has team scores': (d) => d.teamScores,
+            'has revealed votes': (d) => Object.keys(d.votes).length > 0,
           });
         }
       }
