@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { THROWABLE_IDS } from '@shared/throwableTypes';
 import { PixelArt } from './PixelArt';
 import {
+  EFFECT_ART,
   ITEM_ART,
   MARK_ART,
   PALETTE,
@@ -21,6 +22,7 @@ const groups: Array<[string, Record<string, PixelGrid>, number, number]> = [
   ['item', ITEM_ART, 12, 20],
   ['splat', SPLAT_ART, 16, 20],
   ['mark', MARK_ART, 16, 10],
+  ['effect', EFFECT_ART, 16, 10],
 ];
 
 const filled = (g: PixelGrid) => g.rows.join('').replace(/\./g, '').length;
@@ -28,7 +30,11 @@ const silhouette = (g: PixelGrid) => g.rows.map((r) => r.replace(/[^.]/g, '#')).
 const colours = (g: PixelGrid) => Object.values(g.palette);
 
 describe('throwing pixel art', () => {
-  it('draws every item, splat and both marks', () => {
+  it('draws every item, splat, effect and both marks', () => {
+    expect(Object.keys(EFFECT_ART)).toEqual([
+      'shield', 'holyShield', 'darkFlame', 'lightRays', 'notes', 'arrow',
+      'shadow', 'fireball', 'magicPuff', 'strike', 'ash', 'puddle',
+    ]);
     expect(Object.keys(ITEM_ART)).toEqual([...THROWABLE_IDS]);
     expect(Object.keys(SPLAT_ART)).toEqual([...THROWABLE_IDS]);
     expect(Object.keys(MARK_ART)).toEqual(['block', 'miss']);
@@ -59,6 +65,12 @@ describe('throwing pixel art', () => {
       expect(colours(g)).toContain(OUTLINE);
     }
     for (const g of Object.values(SPLAT_ART)) expect(colours(g)).not.toContain(OUTLINE);
+  });
+
+  it('outlines the solid props, and leaves glows, ash and puddle without one', () => {
+    for (const [key, g] of Object.entries(EFFECT_ART)) {
+      expect(colours(g).includes(OUTLINE), key).toBe(key === 'shield' || key === 'arrow');
+    }
   });
 
   it('merges a run of one colour into one rectangle', () => {
