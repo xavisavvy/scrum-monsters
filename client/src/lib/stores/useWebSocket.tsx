@@ -4,6 +4,7 @@ import { LobbySnapshot, ReconnectResponse, LobbySync, ClientToServerEvents, Serv
 import { useProgression } from './useProgression';
 import { useClassMastery } from './useClassMastery';
 import { useGameState } from './useGameState';
+import { useThrowPrefs } from '@/lib/settings/throwPrefs';
 import { toast } from 'sonner';
 import {
   loadSession,
@@ -254,6 +255,11 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
       // lobby" and never sets the player. Without this the joiner has no
       // currentPlayer: no avatar selection, an empty battle screen, no vote.
       useGameState.getState().setPlayer(lobbySync.yourPlayer);
+
+      // The server keeps the throw opt-out apart from the lobby, so tell it on
+      // every way in (create, join, reconnect). Sent for true as well: a player
+      // who opted back in while disconnected must be corrected too (D-20).
+      get().emit('set_throw_preference', { allowThrows: useThrowPrefs.getState().allowThrows });
 
       // Clear reconnection state since we're successfully synced
       set(state => ({
