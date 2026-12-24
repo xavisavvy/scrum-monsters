@@ -150,3 +150,26 @@ describe('LobbySettingsStorage autoReveal (SIMPLE-10)', () => {
     expect(LobbySettingsStorage.loadSettings().estimationSettings?.autoReveal).toBe(false);
   });
 });
+
+describe('LobbySettingsStorage throwingEnabled (Phase 58 D-22)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('defaults to on', () => {
+    expect(LobbySettingsStorage.loadSettings().estimationSettings?.throwingEnabled).toBe(true);
+  });
+
+  it('round-trips false', () => {
+    LobbySettingsStorage.updateEstimationSettings({ scaleType: 'fibonacci', throwingEnabled: false });
+    expect(LobbySettingsStorage.loadSettings().estimationSettings?.throwingEnabled).toBe(false);
+  });
+
+  it.each(['no', 0, null, undefined])('turns a non-boolean (%j) into on', (bad) => {
+    localStorage.setItem(
+      'scrum-monsters-lobby-settings',
+      JSON.stringify({ estimationSettings: { scaleType: 'fibonacci', throwingEnabled: bad } }),
+    );
+    expect(LobbySettingsStorage.loadSettings().estimationSettings?.throwingEnabled).toBe(true);
+  });
+});

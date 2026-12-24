@@ -338,6 +338,44 @@ describe('LobbySettingsDialog — Simple auto-reveal setting (SIMPLE-10)', () =>
     ).toBeTruthy();
   });
 
+  const throwBox = () => screen.getByLabelText('Let players throw things') as HTMLInputElement;
+
+  it('shows a ticked throwing checkbox with its helper when the setting is absent', () => {
+    renderSettings('simple', 'lobby', { scaleType: 'fibonacci' });
+    expect(throwBox().checked).toBe(true);
+    expect(screen.getByText('A bit of fun while waiting. It never changes a vote.')).toBeTruthy();
+  });
+
+  it('shows the throwing checkbox unticked when the lobby turned it off', () => {
+    renderSettings('simple', 'lobby', { scaleType: 'fibonacci', throwingEnabled: false });
+    expect(throwBox().checked).toBe(false);
+  });
+
+  it('has no throwing checkbox in a Battle lobby', () => {
+    renderSettings('battle', 'lobby');
+    expect(screen.queryByText('Let players throw things')).toBeNull();
+  });
+
+  it('leaves the throwing checkbox enabled outside the lobby phase for an editor', () => {
+    renderSettings('simple', 'battle');
+    expect(throwBox().disabled).toBe(false);
+  });
+
+  it('sends the full settings with throwingEnabled false when unticked', () => {
+    const current = { scaleType: 'doubling', autoAdvance: true, autoReveal: true } as const;
+    const update = renderSettings('simple', 'lobby', current);
+    fireEvent.click(throwBox());
+    expect(update).toHaveBeenCalledWith({ ...current, throwingEnabled: false });
+  });
+
+  it('keeps throwingEnabled false when the scale changes', () => {
+    const update = renderSettings('simple', 'lobby', { scaleType: 'fibonacci', throwingEnabled: false });
+    fireEvent.change(document.querySelector('select[name="estimationScaleType"]') as Element, { target: { value: 'doubling' } });
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ scaleType: 'doubling', throwingEnabled: false }),
+    );
+  });
+
   it('keeps autoReveal when auto-advance is toggled', () => {
     const update = renderSettings('simple', 'lobby', { scaleType: 'fibonacci', autoReveal: true, autoAdvance: true });
     fireEvent.click(screen.getByLabelText(/Auto-advance to next ticket/));

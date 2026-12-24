@@ -114,7 +114,8 @@ export class LobbySettingsStorage {
       estimationSettings: {
         scaleType: 'fibonacci',
         autoAdvance: false,
-        autoReveal: false
+        autoReveal: false,
+        throwingEnabled: true
       },
       gameMode: DEFAULT_GAME_MODE
     };
@@ -159,7 +160,11 @@ export class LobbySettingsStorage {
         // SIMPLE-10: only a real boolean survives a load
         autoReveal: typeof settings.estimationSettings?.autoReveal === 'boolean'
           ? settings.estimationSettings.autoReveal
-          : false
+          : false,
+        // Phase 58 D-22: throwing is on unless a real boolean says otherwise
+        throwingEnabled: typeof settings.estimationSettings?.throwingEnabled === 'boolean'
+          ? settings.estimationSettings.throwingEnabled
+          : true
       },
       gameMode: (GAME_MODES as readonly string[]).includes(settings.gameMode)
         ? settings.gameMode

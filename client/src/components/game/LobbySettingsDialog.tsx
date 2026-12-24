@@ -256,6 +256,23 @@ export function LobbySettingsDialog({
                     <span className="text-sm font-medium">Auto-reveal when everyone has voted</span>
                   </label>
                   <p className="text-xs text-gray-400">Off: the host reveals the cards.</p>
+
+                  {/* Phase 58 D-22: may change mid-game, so it is not tied to the phase */}
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500 focus:ring-2"
+                      checked={currentLobby.estimationSettings?.throwingEnabled !== false}
+                      onChange={(e) => onEstimationUpdate({
+                        ...currentLobby.estimationSettings,
+                        scaleType: currentLobby.estimationSettings?.scaleType ?? 'fibonacci',
+                        throwingEnabled: e.target.checked,
+                      })}
+                      disabled={!canEdit}
+                    />
+                    <span className="text-sm font-medium">Let players throw things</span>
+                  </label>
+                  <p className="text-xs text-gray-400">A bit of fun while waiting. It never changes a vote.</p>
                 </div>
               )}
 
