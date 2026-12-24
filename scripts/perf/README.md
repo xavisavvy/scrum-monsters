@@ -83,6 +83,7 @@ npx tsx scripts/perf/simple-throw.ts --players 32 --quality low --label low-32 -
 | `--base-url <url>` | local server under test | http://localhost:5013 |
 | `--slow-throwing-ms <n>` | self-test: block the page this long per frame in the throwing windows only | 0 |
 | `--screenshot <path>` | picture of the table just before the first throwing window | off |
+| `--profile <prefix>` | CPU profiles of the first idle and throwing windows, plus main-thread times and the top self-time functions. Build the client with `npx vite build --minify false` to get readable names; keep the files out of the repo. A profiled run is for diagnosis, not for the numbers. | off |
 
 ## Reading the output
 

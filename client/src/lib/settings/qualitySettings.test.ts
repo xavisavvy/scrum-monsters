@@ -112,9 +112,9 @@ describe('quality store', () => {
 
 describe('throw caps per level', () => {
   it.each([
-    ['low', 4, 8, 2],
-    ['medium', 8, 16, 3],
-    ['high', 12, 24, 3],
+    ['low', 2, 4, 1],
+    ['medium', 8, 12, 2],
+    ['high', 12, 12, 2],
   ] as const)('%s: %i in flight, %i splats, %i per avatar', (level, flights, splats, perAvatar) => {
     expect(QUALITY_BUDGETS[level]).toMatchObject({
       maxThrowsInFlight: flights,
