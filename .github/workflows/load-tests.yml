@@ -26,6 +26,21 @@ jobs:
     runs-on: '${{ fromJSON((github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == ''dependabot[bot]'') && ''["ubuntu-latest"]'' || ''["self-hosted", "Linux", "X64"]'') }}'
     timeout-minutes: 15
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test
+        ports:
+          # No fixed host port: these jobs can share one Docker daemon.
+          - 5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -36,38 +51,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build application
-        run: npm run build
-
-      - name: Start application
-        run: npm run start &
-        env:
-          NODE_ENV: production
-          PORT: 5000
-
-      - name: Wait for application health check
-        run: |
-          echo "Waiting for application to be ready..."
-          for i in {1..30}; do
-            if curl -f http://localhost:5000/api/health; then
-              echo "Application is ready"
-              exit 0
-            fi
-            echo "Attempt $i failed, retrying..."
-            sleep 2
-          done
-          echo "Application failed to start"
-          exit 1
-
-      - name: Install k6
-        run: |
-          curl -L https://github.com/grafana/k6/releases/download/${{ env.K6_VERSION }}/k6-${{ env.K6_VERSION }}-linux-amd64.tar.gz -o k6.tar.gz
-          tar -xzf k6.tar.gz
-          sudo mv k6-${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
-          k6 version
+      - name: Start application and install k6
+        uses: ./.github/actions/start-load-test-app
+        with:
+          database-url: postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test
+          k6-version: ${{ env.K6_VERSION }}
 
       - name: Run HTTP smoke test
         continue-on-error: true
@@ -86,7 +74,9 @@ jobs:
         if: always()
         with:
           name: http-load-test-results
-          path: results-http-*.json
+          path: |
+            results-http-*.json
+            app.log
           retention-days: 30
 
       - name: Generate HTTP summary
@@ -119,6 +109,21 @@ jobs:
     runs-on: '${{ fromJSON((github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == ''dependabot[bot]'') && ''["ubuntu-latest"]'' || ''["self-hosted", "Linux", "X64"]'') }}'
     timeout-minutes: 15
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test
+        ports:
+          # No fixed host port: these jobs can share one Docker daemon.
+          - 5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -129,38 +134,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build application
-        run: npm run build
-
-      - name: Start application
-        run: npm run start &
-        env:
-          NODE_ENV: production
-          PORT: 5000
-
-      - name: Wait for application health check
-        run: |
-          echo "Waiting for application to be ready..."
-          for i in {1..30}; do
-            if curl -f http://localhost:5000/api/health; then
-              echo "Application is ready"
-              exit 0
-            fi
-            echo "Attempt $i failed, retrying..."
-            sleep 2
-          done
-          echo "Application failed to start"
-          exit 1
-
-      - name: Install k6
-        run: |
-          curl -L https://github.com/grafana/k6/releases/download/${{ env.K6_VERSION }}/k6-${{ env.K6_VERSION }}-linux-amd64.tar.gz -o k6.tar.gz
-          tar -xzf k6.tar.gz
-          sudo mv k6-${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
-          k6 version
+      - name: Start application and install k6
+        uses: ./.github/actions/start-load-test-app
+        with:
+          database-url: postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test
+          k6-version: ${{ env.K6_VERSION }}
 
       - name: Run WebSocket game flow test
         continue-on-error: true
@@ -173,7 +151,9 @@ jobs:
         if: always()
         with:
           name: websocket-load-test-results
-          path: results-ws-*.json
+          path: |
+            results-ws-*.json
+            app.log
           retention-days: 30
 
       - name: Generate WebSocket summary
@@ -197,6 +177,21 @@ jobs:
     timeout-minutes: 10
     if: github.event.inputs.run_idle_test == 'true' || github.event_name == 'schedule'
 
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test
+        ports:
+          # No fixed host port: these jobs can share one Docker daemon.
+          - 5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -207,38 +202,11 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build application
-        run: npm run build
-
-      - name: Start application
-        run: npm run start &
-        env:
-          NODE_ENV: production
-          PORT: 5000
-
-      - name: Wait for application health check
-        run: |
-          echo "Waiting for application to be ready..."
-          for i in {1..30}; do
-            if curl -f http://localhost:5000/api/health; then
-              echo "Application is ready"
-              exit 0
-            fi
-            echo "Attempt $i failed, retrying..."
-            sleep 2
-          done
-          echo "Application failed to start"
-          exit 1
-
-      - name: Install k6
-        run: |
-          curl -L https://github.com/grafana/k6/releases/download/${{ env.K6_VERSION }}/k6-${{ env.K6_VERSION }}-linux-amd64.tar.gz -o k6.tar.gz
-          tar -xzf k6.tar.gz
-          sudo mv k6-${{ env.K6_VERSION }}-linux-amd64/k6 /usr/local/bin/
-          k6 version
+      - name: Start application and install k6
+        uses: ./.github/actions/start-load-test-app
+        with:
+          database-url: postgresql://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/test
+          k6-version: ${{ env.K6_VERSION }}
 
       - name: Run idle connection test
         continue-on-error: true
@@ -251,7 +219,9 @@ jobs:
         if: always()
         with:
           name: idle-connection-test-results
-          path: results-idle.json
+          path: |
+            results-idle.json
+            app.log
           retention-days: 30
 
       - name: Generate idle connection summary

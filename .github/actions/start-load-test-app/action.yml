@@ -1,0 +1,80 @@
+name: Start app for load testing
+description: >-
+  Build the app, start it in production mode on a free port against the given
+  database, wait until it is healthy, and install k6. Exports BASE_URL for the
+  k6 scripts. The app's output goes to app.log, printed here if it fails to start.
+
+inputs:
+  database-url:
+    description: Postgres URL. The app refuses to start in production mode without one.
+    required: true
+  k6-version:
+    description: k6 release tag, e.g. v0.52.0
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install dependencies
+      shell: bash
+      run: npm ci
+
+    - name: Build application
+      shell: bash
+      run: npm run build
+
+    - name: Apply migrations
+      shell: bash
+      run: npm run db:migrate
+      env:
+        DATABASE_URL: ${{ inputs.database-url }}
+
+    - name: Start application and wait until healthy
+      shell: bash
+      env:
+        NODE_ENV: production
+        DATABASE_URL: ${{ inputs.database-url }}
+        # Throwaway CI server. Production mode only requires a non-default value.
+        SESSION_SECRET: ci-load-tests-not-a-real-secret
+      run: |
+        # The load test jobs run at the same time, often on one self-hosted
+        # machine. With a fixed port only one app could bind it, and the other
+        # jobs would health-check (and load) that job's app instead of their own.
+        PORT=$(node -e 'const s = require("net").createServer().listen(0, () => { console.log(s.address().port); s.close(); })')
+        export PORT
+        BASE_URL="http://localhost:$PORT"
+
+        npm run start > app.log 2>&1 &
+        app_pid=$!
+
+        for _ in {1..30}; do
+          if curl -fsS "$BASE_URL/api/health"; then
+            echo
+            echo "Application is ready at $BASE_URL"
+            echo "BASE_URL=$BASE_URL" >> "$GITHUB_ENV"
+            exit 0
+          fi
+          if ! kill -0 "$app_pid" 2>/dev/null; then
+            echo "::error::Application exited during startup"
+            cat app.log
+            exit 1
+          fi
+          sleep 2
+        done
+        echo "::error::Application did not become healthy within 60 seconds"
+        cat app.log
+        exit 1
+
+    - name: Install k6
+      shell: bash
+      env:
+        K6_VERSION: ${{ inputs.k6-version }}
+      run: |
+        # Installed under RUNNER_TEMP: the self-hosted runners have no passwordless sudo.
+        curl -fsSL "https://github.com/grafana/k6/releases/download/${K6_VERSION}/k6-${K6_VERSION}-linux-amd64.tar.gz" \
+          | tar -xz -C "$RUNNER_TEMP"
+        k6_dir="$RUNNER_TEMP/k6-${K6_VERSION}-linux-amd64"
+        "$k6_dir/k6" version
+        echo "$k6_dir" >> "$GITHUB_PATH"
+        # Some k6 scripts write their summary to results/, and k6 won't create it.
+        mkdir -p results
