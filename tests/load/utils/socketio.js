@@ -100,9 +100,9 @@ export function sendPing(socket) {
  * - EIO=4 (Engine.IO protocol version 4)
  * - transport=websocket (WebSocket transport)
  *
- * @param {string} baseUrl - Base URL (e.g., 'localhost:5000')
+ * @param {string} baseUrl - HTTP base URL; defaults to BASE_URL, like the HTTP tests
  * @returns {string} WebSocket URL with Socket.IO query params
  */
-export function getSocketUrl(baseUrl = 'localhost:5000') {
-  return `ws://${baseUrl}/socket.io/?EIO=4&transport=websocket`;
+export function getSocketUrl(baseUrl = __ENV.BASE_URL || 'http://localhost:5000') {
+  return `${baseUrl.replace(/^http/, 'ws')}/socket.io/?EIO=4&transport=websocket`;
 }
