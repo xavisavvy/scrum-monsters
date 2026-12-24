@@ -256,14 +256,16 @@ interface Scene {
   zoom?: number;
   mirrored?: boolean;
   poseDx?: number;
+  /** Drawn under the pose, so the character is never covered. */
+  behind?: Layer[];
   layers: Layer[];
 }
 
 /** An avatar box as the game clips it: the pose, then what sits on top. */
-function scene({ cls, move, px, zoom = 1, mirrored = false, poseDx = 0, layers }: Scene): string {
+function scene({ cls, move, px, zoom = 1, mirrored = false, poseDx = 0, behind = [], layers }: Scene): string {
   const side = px * zoom;
   const pose = cellClass(cls, move.cell.row, move.cell.col);
-  const drawn = layers
+  const draw = (list: Layer[]) => list
     .map(({ grid, size, dx = 0, dy = 0, flip, turn }) => {
       const left = (px / 2 + dx - size / 2) * zoom;
       const top = (px / 2 + dy - size / 2) * zoom;
@@ -271,7 +273,7 @@ function scene({ cls, move, px, zoom = 1, mirrored = false, poseDx = 0, layers }
       return svg(grid, size * zoom, `left:${left}px;top:${top}px;transform:${transform}`);
     })
     .join("");
-  return `<span class="box" style="width:${side}px;height:${side}px"><span class="pose ${pose}" style="left:${poseDx * zoom}px;${mirrored ? "transform:scaleX(-1)" : ""}"></span>${drawn}</span>`;
+  return `<span class="box" style="width:${side}px;height:${side}px">${draw(behind)}<span class="pose ${pose}" style="left:${poseDx * zoom}px;${mirrored ? "transform:scaleX(-1)" : ""}"></span>${draw(layers)}</span>`;
 }
 
 const seatFor = (px: 28 | 48) => THROW_SIZES[px === 28 ? "portrait" : "wide"];
@@ -279,6 +281,13 @@ const seatFor = (px: 28 | 48) => THROW_SIZES[px === 28 ? "portrait" : "wide"];
 /** The registry says "small" without a number; two thirds stands in for it. */
 const effectSize = (move: ClassMove, px: 28 | 48) =>
   move.effectSmall ? Math.round((seatFor(px).effect * 2) / 3) : seatFor(px).effect;
+
+/** How far the rogue steps away from the item, in game px. */
+const SLIDE_PX = 8;
+
+/** These are drawn for a thrower on the right; the shadow follows its pose instead. */
+const flipsEffect = (move: ClassMove, throwerOnLeft: boolean) =>
+  (move.effect === "arrow" || move.effect === "shield") && throwerOnLeft;
 
 const FATE_WORDS: Record<ItemFate, string> = {
   bounce: "bounces back and drops",
@@ -331,17 +340,25 @@ function withItem(cls: AvatarClass, item: ThrowableId, move: ClassMove): string 
     grid: EFFECT_ART[move.effect],
     size: effectSize(move, px),
     dx: atItem ? stop : 0,
-    flip: move.effect === "arrow" && side < 0,
+    flip: flipsEffect(move, side < 0),
   };
-  const poseDx = move.effect === "shadow" ? -side * 8 : 0;
-  const base = { cls, move, px, zoom, poseDx } as const;
+  const shadow = move.effect === "shadow";
+  const base = {
+    cls, move, px, zoom,
+    poseDx: shadow ? -side * SLIDE_PX : 0,
+    behind: shadow ? [effect] : [],
+  } as const;
 
   // An effect aimed at the item has to cover it, or the item hides it.
-  const arriving = atItem ? [itemLayer, effect] : [effect, itemLayer];
+  const arriving = shadow ? [itemLayer] : atItem ? [itemLayer, effect] : [effect, itemLayer];
   const frames = [figure(scene({ ...base, layers: arriving }), "The item arrives")];
   const after = (layers: Layer[], caption: string) =>
     frames.push(figure(scene({ ...base, layers }), caption));
 
+  if (move.fate === "bounce") {
+    const back = { ...itemLayer, dx: stop + side * 0.3 * px, dy: 0.2 * px };
+    after([effect, back], "Then: bounces off");
+  }
   if (move.fate === "burn") after([{ grid: EFFECT_ART.ash, size: seat.effect, dx: stop }], "Then: ash");
   if (move.fate === "puddle") {
     after([{ grid: EFFECT_ART.puddle, size: seat.effect, dy: (px - seat.effect) / 2 }], "Then: a puddle");
@@ -359,23 +376,27 @@ function withItem(cls: AvatarClass, item: ThrowableId, move: ClassMove): string 
 
 /** Pose and effect at true size, as drawn and mirrored. */
 function trueSize(cls: AvatarClass, move: ClassMove): string {
-  const one = (px: 28 | 48, mirrored: boolean) =>
-    figure(
+  const shadow = move.effect === "shadow";
+  const one = (px: 28 | 48, mirrored: boolean) => {
+    const throwerOnLeft = mirrored !== (move.faces === "left");
+    const effect: Layer = {
+      grid: EFFECT_ART[move.effect],
+      size: effectSize(move, px),
+      flip: shadow ? mirrored : flipsEffect(move, throwerOnLeft),
+    };
+    return figure(
       scene({
         cls,
         move,
         px,
         mirrored,
-        layers: [
-          {
-            grid: EFFECT_ART[move.effect],
-            size: effectSize(move, px),
-            flip: move.effect === "arrow" && mirrored !== (move.faces === "left"),
-          },
-        ],
+        poseDx: shadow ? (throwerOnLeft ? SLIDE_PX : -SLIDE_PX) : 0,
+        behind: shadow ? [effect] : [],
+        layers: shadow ? [] : [effect],
       }),
       `${px}px${mirrored ? " mirrored" : ""}`,
     );
+  };
   const shots = [one(48, false), one(28, false)];
   if (move.faces !== "front") shots.push(one(48, true), one(28, true));
   return `<p class="note">Real size, without the item:</p><div class="row">${shots.join("")}</div>`;
