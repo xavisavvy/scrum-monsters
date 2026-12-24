@@ -524,15 +524,16 @@ export const MARK_ART: Record<MarkId, PixelGrid> = {
 
 /**
  * Drawn sizes per seat size in CSS px (UI-SPEC "Spacing Scale"). `stopPx` is how
- * far from the avatar centre a blocked item stops.
+ * far from the avatar centre a blocked item stops. `badge` is the block mark: a
+ * third of the avatar, so that it leaves the class move in view.
  */
 export const THROW_SIZES: Record<
   SeatSize,
-  { item: number; splat: number; effect: number; mark: number; stopPx: number }
+  { item: number; splat: number; effect: number; mark: number; badge: number; stopPx: number }
 > = {
-  portrait: { item: 18, splat: 16, effect: 32, mark: 16, stopPx: 5 },
-  compact: { item: 24, splat: 24, effect: 32, mark: 16, stopPx: 8 },
-  wide: { item: 24, splat: 32, effect: 48, mark: 32, stopPx: 12 },
+  portrait: { item: 18, splat: 16, effect: 32, mark: 16, badge: 12, stopPx: 5 },
+  compact: { item: 24, splat: 24, effect: 32, mark: 16, badge: 16, stopPx: 8 },
+  wide: { item: 24, splat: 32, effect: 48, mark: 32, badge: 16, stopPx: 12 },
 };
 
 /** The seat size whose avatar (28, 40 or 48 px) is nearest to a measured width. */

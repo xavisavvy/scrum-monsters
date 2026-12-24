@@ -108,6 +108,12 @@ function stopInBox({ from, centre, avatarPx, size }: Scene): Point {
   return { x: stop.x - centre.x + avatarPx / 2, y: stop.y - centre.y + avatarPx / 2 };
 }
 
+/** The block mark goes behind the character: away from the item, or from where the rogue steps to. */
+function markCorner(entry: ThrowEntry, side: 1 | -1): 'left' | 'right' {
+  const dodges = resolveMove(entry.blockerClass, entry.throwableId)?.effect === 'shadow';
+  return side > 0 !== dodges ? 'left' : 'right';
+}
+
 /** The bard's music makes the item dance: two 6px bobs on its way in. */
 function bardBob(entry: ThrowEntry) {
   if (entry.kind !== 'blocked') return undefined;
@@ -369,13 +375,22 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
                 />
               ) : null,
             )}
-            {marks.map((entry) => (
-              <OutcomeMark
-                key={entry.throwId}
-                mark={entry.kind === 'blocked' ? 'block' : 'miss'}
-                size={THROW_SIZES[scene.size].mark}
-              />
-            ))}
+            {marks.map((entry) =>
+              entry.kind === 'blocked' ? (
+                <OutcomeMark
+                  key={entry.throwId}
+                  mark="block"
+                  size={THROW_SIZES[scene.size].badge}
+                  corner={markCorner(entry, scene.side)}
+                />
+              ) : (
+                <OutcomeMark
+                  key={entry.throwId}
+                  mark="miss"
+                  size={THROW_SIZES[scene.size].mark}
+                />
+              ),
+            )}
           </>,
           box,
           id,

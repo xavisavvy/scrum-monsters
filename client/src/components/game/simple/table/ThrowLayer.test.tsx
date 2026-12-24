@@ -220,6 +220,34 @@ describe('ThrowLayer splats and marks', () => {
     expect(marks('p2')).toHaveLength(0);
   });
 
+  it('keeps the block mark small and in the corner behind the character', () => {
+    render(<Table />);
+    const towards = (from: string, to: string) => {
+      thrown({ fromId: from, targetId: to, outcome: 'blocked', blockerClass: 'warrior' });
+      advance(520);
+      const [mark] = marks(to);
+      const move = boxOf(to).querySelector('[data-testid="throw-move"] [data-part="pose"]')!;
+      return { mark, throwerOnLeft: move.getAttribute('data-mirrored') === 'true' };
+    };
+    for (const [from, to] of [['p1', 'p2'], ['p2', 'p1']]) {
+      const { mark, throwerOnLeft } = towards(from, to);
+      expect(mark.style[throwerOnLeft ? 'right' : 'left']).toMatch(/^0(px)?$/);
+      expect(mark.style[throwerOnLeft ? 'left' : 'right']).toBe('');
+      expect(mark.querySelector('svg')!.getAttribute('width')).toBe(String(THROW_SIZES.wide.badge));
+      expect(THROW_SIZES.wide.badge).toBeLessThanOrEqual(48 / 3);
+    }
+    // The rogue steps into that corner, so its mark takes the other one.
+    advance(900);
+    const corner = (blockerClass: string) => {
+      thrown({ outcome: 'blocked', blockerClass });
+      advance(520);
+      const { left } = marks('p2')[0].style;
+      advance(900);
+      return left === '' ? 'right' : 'left';
+    };
+    expect(corner('rogue')).not.toBe(corner('warrior'));
+  });
+
   it('with reduced motion shows the splat at once with no animation', () => {
     motionPrefs.reduced = true;
     render(<Table />);
