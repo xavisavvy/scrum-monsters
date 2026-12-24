@@ -82,7 +82,7 @@ D-20 to D-23 are Claude's recommended answers. The user replied to those questio
 
 ### Decided after research (2026-12-24)
 - **D-25:** **The title appears only after a finished game**, when the Simple summary is shown. "End Session" still goes straight to the lobby with no summary.
-- **D-26:** **Low quality keeps its reduced animations by default**, so those players see splats but no flights unless they pick Full animations. No exception is added to the existing setting.
+- **D-26:** **Low quality keeps its reduced animations by default**, so those players see splats but no flights unless they pick Full animations. No exception is added to the existing setting. Confirmed at the walkthrough (2026-12-24), after the user was told that Auto puts nearly every Android phone on Low: "Keep it as is".
 - **D-27:** **Offline players can't be thrown at.** Their item buttons are greyed out with the reason "Away", and the server drops such a throw without an animation.
 - **D-28:** **Swap the ranger's and rogue's art.** Today the rogue's portrait and sprite show a green-hooded archer with a bow, while the ranger's portrait is an armoured knight and its sprite is a byte-for-byte copy of the old warrior sheet (copied in `d0e0f16d`). Swap both files for both classes: `client/public/images/sprites/{ranger,rogue}.png` and `client/public/images/avatars/{ranger,rogue}.png`. The ranger's bow moves in D-19 then fit. The user knows this changes how both classes look across the whole game, Battle included, and that a knight portrait is still an odd fit for a rogue. Class names, descriptions, stats and saved class choices don't change. The older ranger sheet in git isn't a drop-in: it has 12 poses instead of 16 and an opaque background.
 

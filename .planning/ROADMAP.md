@@ -467,7 +467,7 @@ Plans:
 - [x] 58-15-PLAN.md — Throttled performance measurement and cap tuning
 
 **Wave 7**
-- [ ] 58-16-PLAN.md — Walkthrough on a computer and a real phone (blocking), then ask before shipping
+- [x] 58-16-PLAN.md — Walkthrough on a computer and a real phone (blocking), then ask before shipping
 
 **UI hint**: yes
 **Research flag**: Deeper research during planning (splat caps, cooldown and per-target cap numbers need playtest, mobile performance)
@@ -606,7 +606,7 @@ Plans:
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
-| 58. Throwing | 15/16 | In progress | - |
+| 58. Throwing | 16/16 | In progress | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |

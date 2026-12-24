@@ -9,3 +9,13 @@ Found during 58-14 and left alone: neither is caused by this phase.
   - **How often:** 14 of 100 loads of the production table page in Playwright's Firefox 159. Launching that Firefox normally, with nothing controlling it, gave 4 of 30. A stock Firefox was not tested.
   - **Not from this phase:** the calls come from `useTableLayout.ts`, `useViewport` and store updates, which are older.
   - **Likely fix:** in `client/src/main.tsx`, before React starts, wrap the `window.event` getter so an unreadable event comes back as `undefined`.
+
+Left open by the code review (`58-REVIEW.md`), all minor:
+
+- **Keyboard focus is lost if the target leaves while the throw picker is open** (`TableSeat.tsx`). It drops to the page; moving it to the table would fix it.
+- **32 players all throwing without pause reach the lobby cap of 8 a second**, and about half the throws are dropped with no message. If a playtest shows it, let the cap grow with the number of players.
+- **Leaving and rejoining resets the thrower's 2-second wait.** The hit limit and the lobby cap still hold.
+- **No test covers the per-connection flood caps** in `server/websocket.ts`: they are switched off under test.
+- **A first vote cast during discussion doesn't count towards the class-move unlock**, because it sends no `estimation:vote_cast`.
+
+Not tested on a real phone: flights (Android phones start on Low quality, which hides them, and the user kept that), and the table held sideways.

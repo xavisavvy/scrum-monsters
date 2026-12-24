@@ -45,14 +45,14 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 
 ### Throwing
 
-- [ ] **THROW-01**: A player who has voted can throw an item at another player who has voted; it arcs across the table and leaves a splat that fades after a few seconds
-- [ ] **THROW-02**: Throws are refused during the countdown and reveal, at yourself, and at players still voting
-- [ ] **THROW-03**: The server rate-limits throws (per-thrower cooldown, per-target cap), and throws never give XP or do damage
-- [ ] **THROW-04**: A player can opt out of being thrown at; throws at them are silently refused
-- [ ] **THROW-05**: The host can turn throwing off while staying in Simple mode
-- [ ] **THROW-06**: Spectators can throw at eligible players
-- [ ] **THROW-07**: The session summary shows who was thrown at most (that session only)
-- [ ] **THROW-08**: A player who has voted on enough tickets in the session sometimes dodges or blocks a throw with a cosmetic class move, which leaves no splat and has no gameplay effect
+- [x] **THROW-01**: A player who has voted can throw an item at another player who has voted; it arcs across the table and leaves a splat that fades after a few seconds
+- [x] **THROW-02**: Throws are refused during the countdown and reveal, at yourself, and at players still voting
+- [x] **THROW-03**: The server rate-limits throws (per-thrower cooldown, per-target cap), and throws never give XP or do damage
+- [x] **THROW-04**: A player can opt out of being thrown at; throws at them are silently refused
+- [x] **THROW-05**: The host can turn throwing off while staying in Simple mode
+- [x] **THROW-06**: Spectators can throw at eligible players
+- [x] **THROW-07**: The session summary shows who was thrown at most (that session only)
+- [x] **THROW-08**: A player who has voted on enough tickets in the session sometimes dodges or blocks a throw with a cosmetic class move, which leaves no splat and has no gameplay effect
 
 ### New Bosses
 
@@ -155,14 +155,14 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | SIMPLE-09 | Phase 57 | Complete |
 | SIMPLE-10 | Phase 57 | Complete |
 | SIMPLE-11 | Phase 57 | Complete |
-| THROW-01 | Phase 58 | Pending |
-| THROW-02 | Phase 58 | Pending |
-| THROW-03 | Phase 58 | Pending |
-| THROW-04 | Phase 58 | Pending |
-| THROW-05 | Phase 58 | Pending |
-| THROW-06 | Phase 58 | Pending |
-| THROW-07 | Phase 58 | Pending |
-| THROW-08 | Phase 58 | Pending |
+| THROW-01 | Phase 58 | Complete |
+| THROW-02 | Phase 58 | Complete |
+| THROW-03 | Phase 58 | Complete |
+| THROW-04 | Phase 58 | Complete |
+| THROW-05 | Phase 58 | Complete |
+| THROW-06 | Phase 58 | Complete |
+| THROW-07 | Phase 58 | Complete |
+| THROW-08 | Phase 58 | Complete |
 | BOSS-07 | Phase 59 | Pending |
 | BOSS-08 | Phase 59 | Pending |
 | BOSS-09 | Phase 59 | Pending |
@@ -194,4 +194,4 @@ Which phases cover which requirements. Filled in during roadmap creation.
 
 ---
 *Requirements defined: 2026-12-11*
-*Last updated: 2026-12-24: THROW-08 (class moves) added during the Phase 58 discussion*
+*Last updated: 2026-12-24: THROW-01 to THROW-08 complete, accepted at the Phase 58 walkthrough*
