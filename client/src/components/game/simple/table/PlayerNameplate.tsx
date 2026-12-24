@@ -38,7 +38,7 @@ export function PlayerNameplate({
           data-testid="seat-nameplate"
           className={`flex items-center justify-center gap-0.5 text-xs leading-tight bg-gray-800/80 border border-gray-600 rounded px-1 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${maxWidthClass}`}
         >
-          <RoleBadge playerId={playerId} />
+          <RoleBadge playerId={playerId} compact />
           <span className="text-xs truncate" title={fullName}>
             {name}
           </span>
