@@ -11,12 +11,18 @@ export interface QualityBudget {
   dropShadow: boolean;
   /** Live floating damage/heal numbers kept per avatar. */
   maxDamageNumbers: number;
+  /** Thrown items flying at once on the Simple table; further ones skip the flight. */
+  maxThrowsInFlight: number;
+  /** Splats kept on the whole table. */
+  maxSplats: number;
+  /** Splats kept on one avatar. */
+  maxSplatsPerAvatar: number;
 }
 
 export const QUALITY_BUDGETS: Record<QualityLevel, QualityBudget> = {
-  low: { maxHz: 30, maxProjectiles: 10, particleScale: 0.4, dropShadow: false, maxDamageNumbers: 2 },
-  medium: { maxHz: 60, maxProjectiles: 25, particleScale: 0.7, dropShadow: false, maxDamageNumbers: 4 },
-  high: { maxHz: 60, maxProjectiles: 60, particleScale: 1, dropShadow: true, maxDamageNumbers: 8 },
+  low: { maxHz: 30, maxProjectiles: 10, particleScale: 0.4, dropShadow: false, maxDamageNumbers: 2, maxThrowsInFlight: 4, maxSplats: 8, maxSplatsPerAvatar: 2 },
+  medium: { maxHz: 60, maxProjectiles: 25, particleScale: 0.7, dropShadow: false, maxDamageNumbers: 4, maxThrowsInFlight: 8, maxSplats: 16, maxSplatsPerAvatar: 3 },
+  high: { maxHz: 60, maxProjectiles: 60, particleScale: 1, dropShadow: true, maxDamageNumbers: 8, maxThrowsInFlight: 12, maxSplats: 24, maxSplatsPerAvatar: 3 },
 };
 
 export const QUALITY_SETTINGS_KEY = 'scrum-monsters-quality-settings';

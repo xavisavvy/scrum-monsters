@@ -109,3 +109,17 @@ describe('quality store', () => {
     expect(getQualityBudget()).toBe(QUALITY_BUDGETS.medium);
   });
 });
+
+describe('throw caps per level', () => {
+  it.each([
+    ['low', 4, 8, 2],
+    ['medium', 8, 16, 3],
+    ['high', 12, 24, 3],
+  ] as const)('%s: %i in flight, %i splats, %i per avatar', (level, flights, splats, perAvatar) => {
+    expect(QUALITY_BUDGETS[level]).toMatchObject({
+      maxThrowsInFlight: flights,
+      maxSplats: splats,
+      maxSplatsPerAvatar: perAvatar,
+    });
+  });
+});
