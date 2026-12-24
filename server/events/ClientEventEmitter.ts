@@ -21,6 +21,7 @@ import { ScopedEventBus } from './ScopedEventBus';
 import { LobbyEventSequencer, BufferedEvent } from './LobbyEventSequencer';
 import { Lobby, Player, ServerToClientEvents, ActiveEffectSnapshot } from '../../shared/gameEvents';
 import type { LobbySpellSnapshotEntry } from '../../shared/lobbySpells';
+import type { ThrowTitle } from '../../shared/throwableTypes';
 
 /**
  * Phases in which per-player vote values (`currentScore`) are still secret.
@@ -88,6 +89,8 @@ export interface ClientEventEmitterDeps {
    * player who reloads or rejoins there still gets the Battle Report.
    */
   getSessionSummaries?: (lobbyId: string) => Record<string, unknown>;
+  /** D-23: the most-hit title, sent with stats:session_summary. Undefined when nobody was hit. */
+  getThrowTitle?: (lobbyId: string) => ThrowTitle | undefined;
 }
 
 /**
@@ -114,6 +117,7 @@ export class ClientEventEmitter {
   private getEffectsSnapshot?: (lobbyId: string) => ActiveEffectSnapshot[];
   private getLobbySpellSnapshot?: (lobbyId: string) => LobbySpellSnapshotEntry[];
   private getSessionSummaries?: (lobbyId: string) => Record<string, unknown>;
+  private getThrowTitle?: (lobbyId: string) => ThrowTitle | undefined;
 
   constructor(deps: ClientEventEmitterDeps) {
     this.io = deps.io;
@@ -122,6 +126,7 @@ export class ClientEventEmitter {
     this.getEffectsSnapshot = deps.getEffectsSnapshot;
     this.getLobbySpellSnapshot = deps.getLobbySpellSnapshot;
     this.getSessionSummaries = deps.getSessionSummaries;
+    this.getThrowTitle = deps.getThrowTitle;
 
     this.setupInternalEventListeners();
   }
@@ -614,8 +619,39 @@ export class ClientEventEmitter {
     this.eventBus.on('stats:session_complete', (payload) => {
       this.emitToLobby(payload.lobbyId, 'stats:session_summary', {
         summaries: payload.summaries,
+        ...this.throwTitleFields(payload.lobbyId),
       });
     });
+
+    // =============================================================================
+    // Throwing (Phase 58)
+    // =============================================================================
+
+    // Fields are listed one by one so nothing else on the domain payload reaches the wire.
+    this.eventBus.on('simple:item_thrown', (payload) => {
+      this.emitTransient(payload.lobbyId, 'simple:item_thrown', {
+        throwId: payload.throwId,
+        fromId: payload.fromId,
+        targetId: payload.targetId,
+        throwableId: payload.throwableId,
+        outcome: payload.outcome,
+        ...(payload.blockerClass ? { blockerClass: payload.blockerClass } : {}),
+      });
+    });
+  }
+
+  /** Spread into a summary payload: no throwTitle key at all when there is no title. */
+  private throwTitleFields(lobbyId: string): { throwTitle?: ThrowTitle } {
+    const throwTitle = this.getThrowTitle?.(lobbyId);
+    return throwTitle ? { throwTitle } : {};
+  }
+
+  /**
+   * Emit to the lobby with no sequence number and no replay buffer, for moments
+   * that must not be replayed after a gap (throws).
+   */
+  private emitTransient(lobbyId: string, event: keyof ServerToClientEvents, data: Record<string, unknown>): void {
+    this.io.to(lobbyId).emit(event as string, data);
   }
 
   /**
@@ -703,7 +739,9 @@ export class ClientEventEmitter {
     ) {
       const summaries = this.getSessionSummaries(lobbyId);
       if (Object.keys(summaries).length > 0) {
-        this.io.to(socketId ?? lobbyId).emit('stats:session_summary', { summaries, seq, timestamp });
+        this.io
+          .to(socketId ?? lobbyId)
+          .emit('stats:session_summary', { summaries, ...this.throwTitleFields(lobbyId), seq, timestamp });
       }
     }
   }
@@ -730,8 +768,8 @@ export class ClientEventEmitter {
 }
 
 /**
- * Compile-time guard: every wire name the bridge emits via emitToLobby must be
- * listed here. Add a new entry whenever a new this.emitToLobby(...) call is added
+ * Compile-time guard: every wire name the bridge emits to a lobby (emitToLobby or
+ * emitTransient) must be listed here. Add a new entry whenever such a call is added
  * to setupInternalEventListeners(). Failing to add it = tsc error at this object.
  *
  * Notable remaps (domain event → wire name):
@@ -790,6 +828,7 @@ const _BRIDGE_COVERAGE = {
   'item:used': true,
   'item:effect_applied': true,
   'stats:session_summary': true,
+  'simple:item_thrown': true,
 } satisfies Partial<Record<keyof ServerToClientEvents, true>>;
 
 // Suppress unused variable warning — _BRIDGE_COVERAGE exists for compile-time checking only.
