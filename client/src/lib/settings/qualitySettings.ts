@@ -20,9 +20,9 @@ export interface QualityBudget {
 }
 
 export const QUALITY_BUDGETS: Record<QualityLevel, QualityBudget> = {
-  low: { maxHz: 30, maxProjectiles: 10, particleScale: 0.4, dropShadow: false, maxDamageNumbers: 2, maxThrowsInFlight: 4, maxSplats: 8, maxSplatsPerAvatar: 2 },
-  medium: { maxHz: 60, maxProjectiles: 25, particleScale: 0.7, dropShadow: false, maxDamageNumbers: 4, maxThrowsInFlight: 8, maxSplats: 16, maxSplatsPerAvatar: 3 },
-  high: { maxHz: 60, maxProjectiles: 60, particleScale: 1, dropShadow: true, maxDamageNumbers: 8, maxThrowsInFlight: 12, maxSplats: 24, maxSplatsPerAvatar: 3 },
+  low: { maxHz: 30, maxProjectiles: 10, particleScale: 0.4, dropShadow: false, maxDamageNumbers: 2, maxThrowsInFlight: 2, maxSplats: 4, maxSplatsPerAvatar: 1 },
+  medium: { maxHz: 60, maxProjectiles: 25, particleScale: 0.7, dropShadow: false, maxDamageNumbers: 4, maxThrowsInFlight: 8, maxSplats: 12, maxSplatsPerAvatar: 2 },
+  high: { maxHz: 60, maxProjectiles: 60, particleScale: 1, dropShadow: true, maxDamageNumbers: 8, maxThrowsInFlight: 12, maxSplats: 12, maxSplatsPerAvatar: 2 },
 };
 
 export const QUALITY_SETTINGS_KEY = 'scrum-monsters-quality-settings';

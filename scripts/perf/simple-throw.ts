@@ -9,7 +9,7 @@
  * See scripts/perf/README.md. Not part of the Playwright suite and not
  * type-checked by `npm run check`.
  */
-import { chromium, type Page } from "@playwright/test";
+import { chromium, type CDPSession, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
@@ -40,6 +40,9 @@ const HELP = `Usage: npx tsx scripts/perf/simple-throw.ts [flags]
   --slow-throwing-ms <n>   self-test: block the page this long per frame in the
                            throwing windows only; the run must then miss the bar
   --screenshot <path>      save a picture of the table just before throwing 1 is measured
+  --profile <prefix>       write CPU profiles of idle 1 and throwing 1 to
+                           <prefix>-idle.cpuprofile and <prefix>-throwing.cpuprofile,
+                           and print where the main thread's time went
   --help                   this text`;
 
 interface Args {
@@ -52,6 +55,7 @@ interface Args {
   baseUrl: string;
   slowMs: number;
   screenshot?: string;
+  profile?: string;
 }
 
 function parseArgs(argv: string[]): Args {
@@ -73,6 +77,7 @@ function parseArgs(argv: string[]): Args {
       case "--base-url": a.baseUrl = v().replace(/\/$/, ""); break;
       case "--slow-throwing-ms": a.slowMs = Number(v()); break;
       case "--screenshot": a.screenshot = v(); break;
+      case "--profile": a.profile = v(); break;
       default: console.error(`Unknown flag ${k}\n${HELP}`); process.exit(2);
     }
   }
@@ -238,6 +243,42 @@ const total = (c: Counts) => Object.values(c).reduce((a, b) => a + b, 0);
 const show = (c: Counts) =>
   `items ${c["throw-item"]}, splats ${c["throw-splat"]}, marks ${c["throw-mark"]}, moves ${c["throw-move"]}`;
 
+/** Records a CPU profile and main-thread times around one window. */
+async function profiled<T>(cdp: CDPSession, path: string, run: () => Promise<T>): Promise<T> {
+  const metrics = async () =>
+    Object.fromEntries((await cdp.send("Performance.getMetrics")).metrics.map((m) => [m.name, m.value]));
+  await cdp.send("Performance.enable");
+  await cdp.send("Profiler.enable");
+  await cdp.send("Profiler.setSamplingInterval", { interval: 1000 });
+  const before = await metrics();
+  await cdp.send("Profiler.start");
+  const result = await run();
+  const after = await metrics();
+  const { profile } = await cdp.send("Profiler.stop");
+  writeFileSync(path, JSON.stringify(profile));
+  const spent = (k: string) => (after[k] - before[k]).toFixed(1);
+  console.log(
+    `  main thread, seconds over ${spent("Timestamp")} s: tasks ${spent("TaskDuration")}, script ${spent("ScriptDuration")}, ` +
+    `style ${spent("RecalcStyleDuration")}, layout ${spent("LayoutDuration")}`,
+  );
+
+  const self = new Map<number, number>();
+  profile.samples?.forEach((id, i) => self.set(id, (self.get(id) ?? 0) + (profile.timeDeltas?.[i] ?? 0)));
+  const byFunction = new Map<string, number>();
+  let all = 0;
+  for (const node of profile.nodes) {
+    const { functionName, url, lineNumber } = node.callFrame;
+    const key = `${functionName || "(anonymous)"}${url ? ` ${url.split("/").pop()}:${lineNumber + 1}` : ""}`;
+    const us = self.get(node.id) ?? 0;
+    all += us;
+    byFunction.set(key, (byFunction.get(key) ?? 0) + us);
+  }
+  const top = [...byFunction].sort((x, y) => y[1] - x[1]).slice(0, 25);
+  console.log(`  CPU profile ${path}, self time:`);
+  for (const [key, us] of top) console.log(`    ${((us / all) * 100).toFixed(1).padStart(5)}%  ${key}`);
+  return result;
+}
+
 /** Waits at least SETTLE_MIN_MS and until nothing thrown is left on the page. */
 async function settle(page: Page): Promise<void> {
   const started = Date.now();
@@ -324,7 +365,10 @@ async function main() {
       } else if (!windows.length) {
         await settle(page);
       }
-      const w = await measureWindow(page, name, a.windowSeconds, throwing ? a.slowMs : 0);
+      const measure = () => measureWindow(page, name, a.windowSeconds, throwing ? a.slowMs : 0);
+      const w = a.profile && name.endsWith(" 1")
+        ? await profiled(cdp, `${a.profile}-${name.split(" ")[0]}.cpuprofile`, measure)
+        : await measure();
       windows.push(w);
       console.log(
         `  fps per second ${w.fps.join(" ")} | median ${median(w.fps)}, p5 ${slowest5(w.fps)}, >50ms ${w.slowFrames}, long tasks ${w.longTasks}\n` +

@@ -494,7 +494,8 @@ test.describe("Simple table throwing", () => {
       third.throwAt(magnet.playerId, "pie");
       await throwFromPopover(page, magnet, "mug");
       magnet.throwAt(other.playerId, "snowball");
-      await expect(avatarBox(page, magnet.playerId).getByTestId("throw-splat")).toHaveCount(3);
+      // Three hits, but High keeps only two splats on one avatar.
+      await expect(avatarBox(page, magnet.playerId).getByTestId("throw-splat")).toHaveCount(2);
       await expect(avatarBox(page, other.playerId).getByTestId("throw-splat")).toHaveCount(1);
 
       await reveal(page);

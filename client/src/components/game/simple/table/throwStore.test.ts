@@ -240,8 +240,8 @@ describe('caps', () => {
       store().receiveThrown(thrown(id));
       tick(THROW_TIMING.flightMs);
     }
-    expect(QUALITY_BUDGETS.low.maxSplatsPerAvatar).toBe(2);
-    expect(ids()).toEqual(['t2', 't3']);
+    expect(QUALITY_BUDGETS.low.maxSplatsPerAvatar).toBe(1);
+    expect(ids()).toEqual(['t3']);
   });
 
   it('removes the oldest splat on the table over the table cap, and its timers', () => {
