@@ -17,6 +17,7 @@ import { TutorialOverlay } from '@/components/tutorial/TutorialOverlay';
 import { YoutubeAudioPlayer } from '@/components/ui/YoutubeAudioPlayer';
 import { QualityRuntime } from '@/lib/settings/QualityRuntime';
 import { SimpleReport } from '@/components/game/simple/SimpleReport';
+import { ThrowTitleCard } from '@/components/game/simple/ThrowTitleCard';
 import { useLobbyTheme } from '@/lib/hooks/useLobbyTheme';
 import { failGameModeRequest } from '@/lib/utils/gameModeRequest';
 import {
@@ -463,7 +464,17 @@ export default function GamePage() {
 
     if (phase === 'victory') {
       if (isSimple) {
-        return renderEndScreen(<VictoryScreen report={<SimpleReport />} />, phase);
+        return renderEndScreen(
+          <VictoryScreen
+            report={
+              <>
+                <SimpleReport />
+                <ThrowTitleCard />
+              </>
+            }
+          />,
+          phase
+        );
       }
       return renderEndScreen(
         <VictoryScreen
@@ -480,7 +491,12 @@ export default function GamePage() {
         return renderEndScreen(
           <GameOverScreen
             headline={<p className="text-sm text-gray-300">The host ended the session</p>}
-            report={<SimpleReport />}
+            report={
+              <>
+                <SimpleReport />
+                <ThrowTitleCard />
+              </>
+            }
           />,
           phase
         );
