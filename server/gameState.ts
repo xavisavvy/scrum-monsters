@@ -11,7 +11,7 @@ import type { Server as SocketIOServer } from 'socket.io';
 // Phase 42-02b: emit fine-grained session:phase_changed via the shared eventBus
 // when the voting timeout safety net auto-advances battle->reveal. Avoids the
 // retired lobby_updated full-state push.
-import { eventBus, combatManager, estimationManager, statsTracker } from './domains/index.js';
+import { eventBus, combatManager, estimationManager, statsTracker, throwManager } from './domains/index.js';
 
 
 const LOBBY_CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -284,6 +284,7 @@ export class GameStateManager {
     // A new game: the end screens' session stats start from zero (lifetime
     // stats in storage are kept).
     statsTracker.resetSession(lobby.id);
+    throwManager.resetSession(lobby.id);
     // returnToLobby keeps the last game's completedTickets; a new game must not
     // inherit them, or closeTicket's index arithmetic skips tickets and the end
     // screens count the old game. battle_started sends the reset lobby to clients.
