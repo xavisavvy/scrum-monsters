@@ -54,7 +54,7 @@ function ThrowOptOutSection() {
           className="data-[state=checked]:bg-blue-600 data-[state=unchecked]:bg-[#4b5563] [&>span]:bg-white"
         />
         {/* The switch already reports its state; the word is for sighted players. */}
-        <span aria-hidden="true" className="w-6">
+        <span aria-hidden="true" className="w-9 shrink-0 text-right">
           {allowThrows ? 'On' : 'Off'}
         </span>
       </label>
