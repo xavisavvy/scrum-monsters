@@ -38,7 +38,9 @@ vi.mock('./TableSeat', () => ({
         data-can-manage={String(p.canManage)}
         style={{ left: `${p.position.x}%`, top: `${p.position.y}%` }}
       >
-        <span data-testid="seat-avatar-box" />
+        <span data-testid="seat-avatar-box">
+          <span data-testid="seat-avatar-content" />
+        </span>
       </div>
     );
   },

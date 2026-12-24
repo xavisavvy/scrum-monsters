@@ -73,6 +73,10 @@ function findAvatarBox(root: Element, playerId: string): HTMLElement | null {
   return null;
 }
 
+/** What a hit wobbles and throws are drawn in. The box around it stays put and clips it. */
+const contentOf = (box: HTMLElement): HTMLElement =>
+  box.querySelector<HTMLElement>(':scope > [data-testid="seat-avatar-content"]')!;
+
 const centreOf = (r: LayerRect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
 
 /** A seat's avatar, else a spectator's bench sprite, else the bottom of the layer. */
@@ -303,7 +307,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
     if (changed || next.size !== scenes.size) setScenes(next);
   }, [entries, players, scenes, measure]);
 
-  // D-14: only the avatar box moves. A new hit on it restarts the wobble.
+  // D-14: only the avatar moves. A new hit on it restarts the wobble.
   const wobbled = useRef(new Set<string>());
   const wobbles = useRef(new WeakMap<Element, ReturnType<Element['animate']> | undefined>());
   useLayoutEffect(() => {
@@ -315,11 +319,12 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
       if (reduced || lowQuality) continue;
       const { box, size } = scene;
       wobbles.current.get(box)?.cancel();
-      box.style.transformOrigin = '50% 100%';
+      const content = contentOf(box);
+      content.style.transformOrigin = '50% 100%';
       const angles = size === 'compact' ? WOBBLE_COMPACT_DEG : WOBBLE_DEG;
       wobbles.current.set(
         box,
-        box.animate?.(
+        content.animate?.(
           angles.map((deg) => ({ transform: `rotate(${deg}deg)` })),
           { duration: WOBBLE_MS },
         ),
@@ -392,7 +397,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
               ),
             )}
           </>,
-          box,
+          contentOf(box),
           id,
         ),
       )}
