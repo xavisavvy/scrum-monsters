@@ -497,3 +497,132 @@ describe('ThrowLayer wobble', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('ThrowLayer class moves', () => {
+  const moves = () => all('throw-move');
+  const spriteOf = (id: string) =>
+    boxOf(id).querySelector<HTMLElement>('[data-testid="seat-avatar-sprite"]')!;
+  const block = (extra: Record<string, unknown> = {}) =>
+    thrown({ outcome: 'blocked', blockerClass: 'warrior', ...extra });
+  const part = (id: string, name: string) =>
+    boxOf(id).querySelector<HTMLElement>(`[data-part="${name}"]`)!;
+  const hidden = () =>
+    SEATS.filter((s) => spriteOf(s.id)?.style.visibility === 'hidden').map((s) => s.id);
+  const setTeam = (id: string, team: string) =>
+    useGameState.setState({
+      currentLobby: {
+        ...useGameState.getState().currentLobby!,
+        players: players.map((p) => (p.id === id ? { ...p, team } : p)) as any,
+      },
+    });
+
+  it("plays one move in the target's box when the block arrives, then gives the sprite back", () => {
+    render(<Table />);
+    block();
+    expect(moves()).toHaveLength(0);
+    advance(520);
+    expect(moves()).toHaveLength(1);
+    expect(boxOf('p2').contains(moves()[0])).toBe(true);
+    expect(marks('p2')).toHaveLength(1);
+    expect(hidden()).toEqual(['p2']);
+    advance(700);
+    expect(moves()).toHaveLength(0);
+    expect(hidden()).toEqual([]);
+    expect(marks('p2')).toHaveLength(1);
+  });
+
+  it('with reduced motion holds the still for 900 ms', () => {
+    motionPrefs.reduced = true;
+    render(<Table />);
+    block();
+    advance(899);
+    expect(moves()).toHaveLength(1);
+    expect(hidden()).toEqual(['p2']);
+    advance(1);
+    expect(moves()).toHaveLength(0);
+    expect(hidden()).toEqual([]);
+  });
+
+  it('shows only the mark when the class is missing', () => {
+    render(<Table />);
+    block({ blockerClass: undefined });
+    advance(520);
+    expect(moves()).toHaveLength(0);
+    expect(marks('p2')).toHaveLength(1);
+    expect(hidden()).toEqual([]);
+  });
+
+  it('restarts on a second block and restores the sprite at the end', () => {
+    render(<Table />);
+    block();
+    advance(520 + 200);
+    block();
+    advance(520);
+    expect(moves()).toHaveLength(1);
+    advance(699);
+    expect(hidden()).toEqual(['p2']);
+    advance(1);
+    expect(hidden()).toEqual([]);
+  });
+
+  it('keeps two targets apart and leaves both sprites showing', () => {
+    render(<Table />);
+    block();
+    block({ targetId: 'p3', blockerClass: 'monk' });
+    advance(520);
+    expect(moves()).toHaveLength(2);
+    expect(hidden()).toEqual(['p2', 'p3']);
+    advance(700);
+    expect(hidden()).toEqual([]);
+  });
+
+  it('gives the sprite back when the layer unmounts mid-move', () => {
+    const { rerender } = render(<Table />);
+    block();
+    advance(520);
+    const sprite = spriteOf('p2');
+    rerender(<div />);
+    expect(sprite.style.visibility).toBe('');
+  });
+
+  it('gives the sprite back when the target leaves mid-move', () => {
+    const { rerender } = render(<Table />);
+    block();
+    advance(520);
+    const sprite = spriteOf('p2');
+    rerender(<Table seats={SEATS.filter((s) => s.id !== 'p2')} />);
+    act(() =>
+      useGameState.setState({
+        currentLobby: {
+          ...useGameState.getState().currentLobby!,
+          players: players.filter((p) => p.id !== 'p2') as any,
+        },
+      }),
+    );
+    expect(sprite.style.visibility).toBe('');
+    expect(moves()).toHaveLength(0);
+  });
+
+  it("takes the thrower's side from the two avatars", () => {
+    render(<Table />);
+    block({ fromId: 'p1' });
+    advance(520);
+    // p1 is left of p2; the warrior faces right, so it is mirrored.
+    expect(part('p2', 'pose').dataset.mirrored).toBe('true');
+    advance(900);
+    block({ fromId: 'p2', targetId: 'p1' });
+    advance(520);
+    expect(part('p1', 'pose').dataset.mirrored).toBe('false');
+  });
+
+  it.each([
+    ['developers', 'false'],
+    ['qa', 'true'],
+  ])("counts a thrower straight below a %s target as on the card's side", (team, mirrored) => {
+    render(<Table seats={[...SEATS, { id: 's1', rect: '310,300,48,48' }]} />);
+    act(() => setTeam('p3', team));
+    block({ fromId: 's1', targetId: 'p3' });
+    advance(520);
+    expect(part('p3', 'pose').dataset.mirrored).toBe(mirrored);
+  });
+});
