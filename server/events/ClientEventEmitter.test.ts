@@ -346,6 +346,98 @@ describe('ClientEventEmitter', () => {
     });
   });
 
+  describe('throws are transient (Phase 58)', () => {
+    const thrown = {
+      lobbyId: 'TEST-LOBBY',
+      throwId: 'abc',
+      fromId: 'p1',
+      targetId: 'p2',
+      throwableId: 'pie' as const,
+      outcome: 'hit' as const,
+    };
+
+    it('sends a hit to the lobby with exactly the wire fields', () => {
+      eventBus.emit('simple:item_thrown', { ...thrown, extra: 'never' } as any);
+
+      expect(emittedEvents.map((x) => [x.room, x.event])).toEqual([['TEST-LOBBY', 'simple:item_thrown']]);
+      expect(Object.keys(emittedEvents[0].data)).toEqual([
+        'throwId',
+        'fromId',
+        'targetId',
+        'throwableId',
+        'outcome',
+      ]);
+    });
+
+    it('adds blockerClass to a blocked throw only', () => {
+      eventBus.emit('simple:item_thrown', { ...thrown, outcome: 'blocked', blockerClass: 'bard' });
+
+      expect(Object.keys(emittedEvents[0].data)).toEqual([
+        'throwId',
+        'fromId',
+        'targetId',
+        'throwableId',
+        'outcome',
+        'blockerClass',
+      ]);
+      expect(emittedEvents[0].data.blockerClass).toBe('bard');
+    });
+
+    it('takes no sequence number and is never buffered for replay', () => {
+      eventBus.emit('combat:player_dodged', { lobbyId: 'TEST-LOBBY', playerId: 'p1' });
+      const seq = sequencer.getCurrentSeq('TEST-LOBBY');
+      const buffered = JSON.stringify(emitter.getMissedEvents('TEST-LOBBY', 0));
+
+      eventBus.emit('simple:item_thrown', thrown);
+
+      expect(sequencer.getCurrentSeq('TEST-LOBBY')).toBe(seq);
+      expect(JSON.stringify(emitter.getMissedEvents('TEST-LOBBY', 0))).toBe(buffered);
+    });
+  });
+
+  describe('throw title in the session summary (D-23)', () => {
+    const summaries = { p1: { totalVotes: 3 } };
+    const title = { names: ['Sam'], count: 14 };
+    function build(getThrowTitle?: (lobbyId: string) => typeof title | undefined) {
+      const bus = new ScopedEventBus();
+      const e = new ClientEventEmitter({
+        io: mockIo,
+        eventBus: bus,
+        sequencer: new LobbyEventSequencer(),
+        getSessionSummaries: () => summaries,
+        getThrowTitle,
+      });
+      return { e, bus };
+    }
+    const summaryOf = () => emittedEvents.find((x) => x.event === 'stats:session_summary')!.data;
+
+    it('travels with the summary when the session completes', () => {
+      const getThrowTitle = vi.fn(() => title);
+      build(getThrowTitle).bus.emit('stats:session_complete', { lobbyId: 'TEST-LOBBY', summaries } as any);
+
+      expect(summaryOf().throwTitle).toEqual(title);
+      expect(getThrowTitle).toHaveBeenCalledWith('TEST-LOBBY');
+    });
+
+    it('has no throwTitle key at completion when nobody was hit', () => {
+      build(() => undefined).bus.emit('stats:session_complete', { lobbyId: 'TEST-LOBBY', summaries } as any);
+
+      expect(summaryOf()).not.toHaveProperty('throwTitle');
+    });
+
+    it.each(['victory', 'game_over'])('is re-sent on a reload of %s', (gamePhase) => {
+      build(() => title).e.sendFullState('TEST-LOBBY', { id: 'TEST-LOBBY', players: [], gamePhase } as any, 's1');
+
+      expect(summaryOf().throwTitle).toEqual(title);
+    });
+
+    it.each(['victory', 'game_over'])('has no throwTitle key on a reload of %s with no hits', (gamePhase) => {
+      build(() => undefined).e.sendFullState('TEST-LOBBY', { id: 'TEST-LOBBY', players: [], gamePhase } as any, 's1');
+
+      expect(summaryOf()).not.toHaveProperty('throwTitle');
+    });
+  });
+
   describe('sendFullState effects snapshot (D-14)', () => {
     const mockLobby: any = { id: 'TEST-LOBBY', players: [], gamePhase: 'lobby' };
     const effects = [

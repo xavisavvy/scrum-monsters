@@ -52,6 +52,7 @@ export function initializeClientEventEmitter(io: Server): ClientEventEmitter {
     getEffectsSnapshot: (lobbyId) => effectStore.snapshot(lobbyId),
     getLobbySpellSnapshot: (lobbyId) => lobbySpellLog.snapshot(lobbyId),
     getSessionSummaries: (lobbyId) => statsTracker.getAllSessionSummaries(lobbyId),
+    getThrowTitle: (lobbyId) => throwManager.getTitle(lobbyId),
   });
 
   return clientEventEmitter;
