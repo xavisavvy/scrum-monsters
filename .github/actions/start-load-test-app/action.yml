@@ -9,7 +9,7 @@ inputs:
     description: Postgres URL. The app refuses to start in production mode without one.
     required: true
   k6-version:
-    description: k6 release tag, e.g. v0.52.0
+    description: k6 release tag, e.g. v1.8.3
     required: true
 
 runs:

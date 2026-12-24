@@ -6,17 +6,16 @@
  */
 
 /**
- * Perform Engine.IO handshake after WebSocket connection
+ * Join the default Socket.IO namespace after the WebSocket opens
  *
- * Engine.IO handshake sequence:
- * 1. Send "2probe" (PING with probe)
- * 2. Send "5" (UPGRADE to WebSocket transport)
+ * The server replies with a 'connect' message. Emit events only after that:
+ * it closes the connection on an event from a socket outside the namespace.
+ * No Engine.IO probe/upgrade is needed, as we connect over WebSocket directly.
  *
  * @param {WebSocket} socket - k6 WebSocket connection
  */
 export function performHandshake(socket) {
-  socket.send('2probe');  // Engine.IO probe
-  socket.send('5');       // Engine.IO upgrade
+  socket.send('40');
 }
 
 /**
@@ -83,14 +82,15 @@ export function parseMessage(msg) {
 }
 
 /**
- * Send Engine.IO ping (heartbeat)
+ * Answer an Engine.IO ping (heartbeat)
  *
- * Prevents proxy/infrastructure timeouts during idle connections
+ * In protocol v4 the server pings and the client answers. The server closes
+ * connections that don't answer, and also those that send a ping themselves.
  *
  * @param {WebSocket} socket - k6 WebSocket connection
  */
-export function sendPing(socket) {
-  socket.send('2');
+export function sendPong(socket) {
+  socket.send('3');
 }
 
 /**
