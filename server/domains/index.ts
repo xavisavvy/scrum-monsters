@@ -27,6 +27,8 @@ import { storage } from '../storage';
 
 // Create shared event bus instance
 const eventBus = new ScopedEventBus();
+// One shared bus for every domain: session:lobby_destroyed alone has more than Node's default of 10.
+eventBus.setMaxListeners(20);
 
 // Create sequencer for event ordering
 const lobbyEventSequencer = new LobbyEventSequencer();
