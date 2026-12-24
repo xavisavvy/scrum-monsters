@@ -10,6 +10,7 @@ import { TableSeat } from './TableSeat';
 import { SpectatorBench, type BenchSpectator } from './SpectatorBench';
 import { SrVoterList, type TableVoter } from './SrVoterList';
 import { TeamHalfResult } from './TeamHalfResult';
+import { ThrowLayer } from './ThrowLayer';
 import { selectTeamStatuses } from './finalizePicksStore';
 import { useTableLayout } from './useTableLayout';
 import {
@@ -182,7 +183,7 @@ export function SimpleTable() {
   );
 
   return (
-    <div className="space-y-3" data-testid="simple-table">
+    <div className="relative space-y-3" data-testid="simple-table">
       <div ref={containerRef} className={portrait ? 'px-10' : 'px-6'}>
         {
           // The team labels sit above the oval where no seat or card can cover
@@ -307,6 +308,8 @@ export function SimpleTable() {
 
       <SpectatorBench spectators={benchSpectators} canManage={canManage} />
       <SrVoterList voters={srVoters} revealed={revealed} />
+      {/* Last, so it paints over the seats; it takes no space and no pointer. */}
+      <ThrowLayer />
     </div>
   );
 }
