@@ -1,8 +1,9 @@
 /**
  * ThrowManager - the only judge of a throw (Phase 58).
  *
- * Decides who may throw at whom and when, holds the rate limits and keeps the
- * opt-outs. Nothing here touches sockets and nothing here is persisted.
+ * Decides who may throw at whom and when, holds the rate limits and opt-outs,
+ * rolls the cosmetic class moves and tallies hits for the session title.
+ * Nothing here touches sockets and nothing here is persisted.
  *
  * Privacy (D-08, D-21): an opted-out target and a target at the hit limit share
  * one branch and one answer. Opt-outs live only in this class, and it writes no
@@ -14,7 +15,12 @@ import { TokenBucket } from '../middleware/socketRateLimiter';
 import type { AvatarClass, Lobby, Player } from '../../shared/gameEvents';
 import type { MasteryTier } from '../../shared/classMasteryTypes';
 import { isSimpleMode } from '../../shared/gameMode';
-import { THROW_RULES, type ThrowableId } from '../../shared/throwableTypes';
+import {
+  THROW_RULES,
+  type ThrowableId,
+  type ThrowOutcome,
+  type ThrowTitle,
+} from '../../shared/throwableTypes';
 
 export interface ThrowManagerDeps {
   eventBus: ScopedEventBus;
@@ -40,10 +46,14 @@ interface PlayerThrowState {
   lastThrowAt?: number;
   /** When recent hits on this player landed, oldest first. */
   hits: number[];
+  /** D-17: ids of the tickets this player has voted on this session. */
+  votedTickets: Set<string>;
 }
 
 interface LobbyThrowState {
   players: Map<string, PlayerThrowState>;
+  /** Hits per target id this session. Keeps the name so it outlives the player. */
+  tally: Map<string, { name: string; count: number }>;
   bucket?: TokenBucket;
   revealedAt?: number;
 }
@@ -65,6 +75,13 @@ export class ThrowManager {
       }
       const state = this.lobbies.get(lobbyId);
       if (state) state.revealedAt = undefined;
+    });
+    // A team switch can fire this twice for one ticket, so tickets are a set.
+    deps.eventBus.on('estimation:vote_cast', ({ lobbyId, playerId }) => {
+      // The payload has no ticket id; listeners run synchronously, so it is still current.
+      const ticketId = this.deps.getLobby(lobbyId)?.currentTicket?.id;
+      if (ticketId === undefined) return;
+      this.playerState(this.lobbyState(lobbyId), playerId).votedTickets.add(ticketId);
     });
     deps.eventBus.on('session:player_left', ({ lobbyId, playerId }) => {
       this.lobbies.get(lobbyId)?.players.delete(playerId);
@@ -101,16 +118,27 @@ export class ThrowManager {
       return { outcome: 'miss' };
     }
 
+    const announce = (outcome: ThrowOutcome, blockerClass?: AvatarClass): ThrowResult => {
+      this.deps.eventBus.emit('simple:item_thrown', {
+        lobbyId: lobby.id,
+        throwId: randomBytes(8).toString('hex'),
+        fromId: thrower.id,
+        targetId: target.id,
+        throwableId,
+        outcome,
+        ...(blockerClass ? { blockerClass } : {}),
+      });
+      return { outcome };
+    };
+
+    // A blocked throw counts for nothing: not the hit limit, not the title.
+    const blockerClass = this.rollBlock(lobby.id, target, to);
+    if (blockerClass) return announce('blocked', blockerClass);
+
     to.hits.push(now);
-    this.deps.eventBus.emit('simple:item_thrown', {
-      lobbyId: lobby.id,
-      throwId: randomBytes(8).toString('hex'),
-      fromId: thrower.id,
-      targetId: target.id,
-      throwableId,
-      outcome: 'hit',
-    });
-    return { outcome: 'hit' };
+    const count = (state.tally.get(target.id)?.count ?? 0) + 1;
+    state.tally.set(target.id, { name: target.name, count });
+    return announce('hit');
   }
 
   /** D-20: remembers who does not want to be thrown at. */
@@ -119,6 +147,35 @@ export class ThrowManager {
     const lobby = this.deps.getPlayerLobby(playerId);
     if (!lobby) return;
     this.playerState(this.lobbyState(lobby.id), playerId).optedOut = !allowThrows;
+  }
+
+  /** D-23, D-24: the most-hit player, or every player tied for it. */
+  getTitle(lobbyId: string): ThrowTitle | undefined {
+    const tallies = [...(this.lobbies.get(lobbyId)?.tally.values() ?? [])];
+    if (tallies.length === 0) return undefined;
+    const count = Math.max(...tallies.map((entry) => entry.count));
+    const names = tallies
+      .filter((entry) => entry.count === count)
+      .map((entry) => entry.name)
+      .sort((a, b) => a.localeCompare(b));
+    return { names, count };
+  }
+
+  /** A new game: hits and class-move unlocks start over, opt-outs stay. */
+  resetSession(lobbyId: string): void {
+    const state = this.lobbies.get(lobbyId);
+    if (!state) return;
+    state.tally.clear();
+    for (const player of state.players.values()) player.votedTickets.clear();
+  }
+
+  /** D-16 to D-18: the target's class when a class move stops the throw. */
+  private rollBlock(lobbyId: string, target: Player, state: PlayerThrowState): AvatarClass | undefined {
+    // Read at throw time: players can change class mid-game.
+    const avatarClass = target.avatarClass ?? target.avatar;
+    const tier = this.deps.getMasteryTier(lobbyId, target.id, avatarClass);
+    const unlocked = state.votedTickets.size >= THROW_RULES.unlockTickets || tier !== 'Novice';
+    return unlocked && this.rng() < THROW_RULES.blockChance[tier] ? avatarClass : undefined;
   }
 
   private isEligible(lobby: Lobby, thrower: Player, target: Player): boolean {
@@ -151,7 +208,7 @@ export class ThrowManager {
   private lobbyState(lobbyId: string): LobbyThrowState {
     let state = this.lobbies.get(lobbyId);
     if (!state) {
-      state = { players: new Map() };
+      state = { players: new Map(), tally: new Map() };
       this.lobbies.set(lobbyId, state);
     }
     return state;
@@ -160,7 +217,7 @@ export class ThrowManager {
   private playerState(lobby: LobbyThrowState, playerId: string): PlayerThrowState {
     let state = lobby.players.get(playerId);
     if (!state) {
-      state = { optedOut: false, hits: [] };
+      state = { optedOut: false, hits: [], votedTickets: new Set() };
       lobby.players.set(playerId, state);
     }
     return state;
