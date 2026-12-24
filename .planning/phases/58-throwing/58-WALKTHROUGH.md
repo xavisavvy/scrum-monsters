@@ -11,7 +11,8 @@
 
 The user chose "Change the rogue". A draft was made from art already in the repo: the rogue's own sheet recoloured
 (dark hood and clothes), and the hooded portrait without its bow and arrows, darkened, with a face mask. It keeps every
-pose, so the class move and its shadow still fit. Waiting for the user's answer before it goes in.
+pose, so the class move and its shadow still fit. The user answered "Use the new rogue". Both files were replaced; the
+outline of every pose is unchanged, and the dodge was filmed at the table and looks right. Battle mode uses the same art.
 
 ## Speed decision
 
@@ -28,7 +29,7 @@ and Full animations, and its tutorials were marked as seen.
 
 | # | Screen | How to reach | Feedback | Outcome |
 |---|--------|--------------|----------|---------|
-| 1 | Stop 1 of 8: Lobby (THROW-05) | Create a lobby, switch to Simple, open Lobby Settings |  |  |
+| 1 | Stop 1 of 8: Lobby (THROW-05) | Create a lobby, switch to Simple, open Lobby Settings | "Change the rogue", then "Use the new rogue" |  |
 | 2 | Stop 2 of 8: Round table while voting (THROW-01, 02, 03) | Start, vote, tap a seat |  |  |
 | 3 | Stop 3 of 8: Round table, class moves (THROW-03, 08) | Bots made Master, throw until they block |  |  |
 | 4 | Stop 4 of 8: Settings popover (THROW-04) | Gear at the table |  |  |
