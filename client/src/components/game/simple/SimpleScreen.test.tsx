@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { useGameState } from '@/lib/stores/useGameState';
+import { useThrowPrefs } from '@/lib/settings/throwPrefs';
+import { useThrowStore } from './table/throwStore';
 import { SimpleScreen } from './SimpleScreen';
 
 vi.mock('@/lib/stores/useWebSocket', () => ({
@@ -245,5 +247,115 @@ describe('SimpleScreen', () => {
     ]) {
       expect(src).not.toContain(name);
     }
+  });
+});
+
+const HINT = 'Waiting? Tap a teammate to throw something.';
+const WAITING = 'Waiting for the others…';
+
+describe('SimpleScreen throw hint and announcement', () => {
+  /** Viewer p1, teammate p2 and a third voter still choosing, so not everyone is in. */
+  function seedHint(
+    opts: Parameters<typeof seed>[0] & { otherVoted?: boolean; other?: Record<string, unknown> } = {},
+  ) {
+    const { otherVoted = true, other = {}, ...rest } = opts;
+    seed({ voted: true, ...rest });
+    const lobby = useGameState.getState().currentLobby as any;
+    const players = lobby.players.map((p: any) =>
+      p.id === 'p2' ? { ...p, hasSubmittedScore: otherVoted, ...other } : p,
+    );
+    const pending = { id: 'p4', name: 'Slow', team: 'developers', avatar: 'wizard', hasSubmittedScore: false };
+    useGameState.setState({ currentLobby: { ...lobby, players: [...players, pending] } });
+  }
+
+  beforeEach(() => {
+    mockCountdown = null;
+    tableThrows = false;
+    localStorage.clear();
+    useThrowPrefs.setState({ hintDismissed: false });
+    useThrowStore.getState().reset();
+  });
+
+  it('replaces the waiting line once a teammate has also voted', () => {
+    seedHint();
+    render(<SimpleScreen />);
+    expect(screen.getByText(HINT)).toBeTruthy();
+    expect(screen.queryByText(WAITING)).toBeNull();
+  });
+
+  it('counts a teammate whose first vote set only currentScore', () => {
+    seedHint({ otherVoted: false, other: { currentScore: 5 } });
+    render(<SimpleScreen />);
+    expect(screen.getByText(HINT)).toBeTruthy();
+  });
+
+  it.each([
+    ['for a spectator', { team: 'spectators' }],
+    ["before the viewer's vote", { voted: false }],
+    ['when only the viewer has voted', { otherVoted: false }],
+    ['when the only other voter is offline', { offline: ['p2'] }],
+    ['when throwing is off', { extra: { estimationSettings: { throwingEnabled: false } } }],
+  ])('is not shown %s', (_name, opts) => {
+    seedHint(opts);
+    render(<SimpleScreen />);
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it('gives way to the countdown', () => {
+    mockCountdown = 2;
+    seedHint();
+    render(<SimpleScreen />);
+    expect(screen.getByText('Revealing in 2…')).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it("trusts the lobby entry, not currentPlayer, for the viewer's own vote", () => {
+    seedHint();
+    const me = useGameState.getState().currentPlayer as any;
+    useGameState.setState({ currentPlayer: { ...me, hasSubmittedScore: false } });
+    const { unmount } = render(<SimpleScreen />);
+    expect(screen.getByText(HINT)).toBeTruthy();
+    unmount();
+
+    seedHint({ voted: false });
+    const stale = useGameState.getState().currentPlayer as any;
+    useGameState.setState({ currentPlayer: { ...stale, hasSubmittedScore: true } });
+    render(<SimpleScreen />);
+    expect(screen.getByText('Pick a card to vote.')).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it('goes away for good once dismissed', () => {
+    seedHint();
+    const { unmount } = render(<SimpleScreen />);
+    act(() => useThrowPrefs.getState().dismissHint());
+    expect(screen.getByText(WAITING)).toBeTruthy();
+    expect(screen.queryByText(HINT)).toBeNull();
+    unmount();
+    render(<SimpleScreen />);
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it('reserves the status line height', () => {
+    seedHint();
+    render(<SimpleScreen />);
+    const classes = screen.getByText(HINT).className.split(' ');
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        'leading-[18px]', 'min-h-[36px]', 'max-[359px]:min-h-[54px]', 'min-[680px]:min-h-0',
+      ]),
+    );
+  });
+
+  it('puts throw results in their own live region', () => {
+    render(<SimpleScreen />);
+    const region = screen.getByTestId('throw-announcement');
+    expect(region.getAttribute('aria-live')).toBe('polite');
+    expect(region.className).toContain('sr-only');
+    expect(region.textContent).toBe('');
+    const votes = screen.getByTestId('simple-announcement').textContent;
+    act(() => useThrowStore.setState({ announcement: 'Your tomato hit Other.' }));
+    expect(region.textContent).toBe('Your tomato hit Other.');
+    expect(screen.getByTestId('simple-announcement').textContent).toBe(votes);
   });
 });
