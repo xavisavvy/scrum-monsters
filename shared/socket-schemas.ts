@@ -25,6 +25,7 @@ import { z } from 'zod';
 import type { ClientToServerEvents } from './gameEvents';
 import { isSafeJiraBaseUrl } from './jiraUrl';
 import { GAME_MODES } from './gameMode';
+import { THROWABLE_IDS } from './throwableTypes';
 
 /** Battle or Simple (Phase 56) */
 export const GameModeSchema = z.enum(GAME_MODES);
@@ -149,6 +150,8 @@ export const EstimationSettingsSchema = z.object({
   customTshirtMapping: z.record(z.string(), z.number()).optional(),
   autoAdvance: z.boolean().optional().default(false),
   autoReveal: z.boolean().optional().default(false),
+  // No default: absent must stay absent, and absent means on (Phase 58 D-22).
+  throwingEnabled: z.boolean().optional(),
 });
 
 /**
@@ -481,6 +484,20 @@ export const TargetPlayerPayloadSchema = z.object({
   targetPlayerId: z.string().min(1).max(64),
 }).strict();
 
+/**
+ * Throw an item at a seated player (Phase 58). Strict: the sender comes from
+ * socket.data, and no coordinates or outcome can be sent.
+ */
+export const ThrowItemPayloadSchema = z.object({
+  targetId: z.string().min(1).max(64),
+  throwableId: z.enum(THROWABLE_IDS),
+}).strict();
+
+/** "Let others throw things at me" switch (Phase 58 D-20) */
+export const SetThrowPreferencePayloadSchema = z.object({
+  allowThrows: z.boolean(),
+}).strict();
+
 /** Heal-party ability use (paladin/cleric) */
 export const HealPartyPayloadSchema = z.object({}).strict();
 
@@ -764,6 +781,8 @@ export const ClientEventSchemas = {
   use_ability: UseAbilityPayloadSchema,
   dev_grant_class_xp: DevGrantClassXPPayloadSchema,
   use_item: UseItemPayloadSchema,
+  throw_item: ThrowItemPayloadSchema,
+  set_throw_preference: SetThrowPreferencePayloadSchema,
   client_heartbeat: EmptyPayloadSchema,
 } satisfies Record<keyof ClientToServerEvents, z.ZodTypeAny>;
 

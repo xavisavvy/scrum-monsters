@@ -41,6 +41,8 @@ describe('ClientEventSchemas contract (M-2)', () => {
       ['lobby_player_pos', { x: 12.5, y: 80 }], // direction optional
       ['finalize_estimate', { qa: 5 }], // Phase 63 D-10: per-team picks
       ['finalize_estimate', { storyPoints: 5 }], // Phase 63 D-16: single ticket pick
+      ['throw_item', { targetId: 'p2', throwableId: 'mug' }], // Phase 58
+      ['set_throw_preference', { allowThrows: false }],
     ];
     for (const [event, payload] of valid) {
       const r = validatePayload(ClientEventSchemas[event] as never, payload);
@@ -60,6 +62,9 @@ describe('ClientEventSchemas contract (M-2)', () => {
       ['lobby_player_pos', { x: 'nope', y: 80 }],                  // wrong type
       ['finalize_estimate', { estimate: 5 }],                      // Phase 63 D-10: old shape
       ['finalize_estimate', { storyPoints: '5' }],                 // D-16: numbers only
+      ['throw_item', { targetId: 'p2', throwableId: 'anvil' }],    // unknown item
+      ['throw_item', { targetId: 'p2', throwableId: 'mug', x: 1 }], // no coordinates
+      ['set_throw_preference', { allowThrows: 'no' }],             // wrong type
     ];
     for (const [event, payload] of invalid) {
       const r = validatePayload(ClientEventSchemas[event] as never, payload);

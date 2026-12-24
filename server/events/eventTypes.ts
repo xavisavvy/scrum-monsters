@@ -14,6 +14,7 @@ import type { VoteValue } from '../../shared/voteValue';
  */
 
 import { GamePhase, TeamType, AvatarClass, CompletedTicket } from '../../shared/gameEvents';
+import type { ThrowableId, ThrowOutcome } from '../../shared/throwableTypes';
 import type {
   ProgressionXPAwardedPayload,
   ProgressionLevelUpPayload,
@@ -467,6 +468,22 @@ export interface TransitionRejectedPayload {
 }
 
 // =============================================================================
+// Throwing Events (Phase 58)
+// =============================================================================
+
+/** Emitted when a throw is accepted and animates for the whole lobby */
+export interface SimpleItemThrownPayload {
+  lobbyId: string;
+  throwId: string;
+  fromId: string;
+  targetId: string;
+  throwableId: ThrowableId;
+  outcome: ThrowOutcome;
+  /** The target's class, when a class move blocked the throw. */
+  blockerClass?: AvatarClass;
+}
+
+// =============================================================================
 // Domain Event Map
 // =============================================================================
 
@@ -554,6 +571,9 @@ export interface DomainEventMap {
 
   // Stats events
   'stats:session_complete': StatsSessionCompletePayload;
+
+  // Throwing events
+  'simple:item_thrown': SimpleItemThrownPayload;
 
   // System events
   'transition_rejected': TransitionRejectedPayload;

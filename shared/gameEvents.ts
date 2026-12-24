@@ -6,6 +6,7 @@ import type { LobbySpellSnapshotEntry } from './lobbySpells';
 import type { TeamStatuses } from './teamConsensus';
 import type { GameMode } from './gameMode';
 import type { VoteValue } from './voteValue';
+import type { ThrowableId, ThrowOutcome, ThrowTitle } from './throwableTypes';
 
 export { BREAK_VOTE, isBreakVote, BREAK_VOTE_GLYPH, BREAK_VOTE_LABEL } from './voteValue';
 export type { VoteValue, BreakVote } from './voteValue';
@@ -160,6 +161,11 @@ export interface EstimationSettings {
   autoAdvance?: boolean; // Default false (host-only opt-in); gates consensus countdown auto-advance
   /** Simple lobbies only (D-25, SIMPLE-10). Default false: the host reveals. */
   autoReveal?: boolean;
+  /**
+   * Simple lobbies only (Phase 58 D-22): whether players may throw items at the
+   * table. Absent means on. May change mid-game.
+   */
+  throwingEnabled?: boolean;
 }
 
 export interface TimerState {
@@ -410,6 +416,10 @@ export interface ClientToServerEvents {
   dev_grant_class_xp: (data: { tier: 'Expert' | 'Master' }) => void;
   // Items
   use_item: (data: { itemType: ItemType }) => void;
+  // Throwing (Phase 58). The server knows the sender from the socket and picks
+  // the outcome and positions, so only the target and item are sent.
+  throw_item: (data: { targetId: string; throwableId: ThrowableId }) => void;
+  set_throw_preference: (data: { allowThrows: boolean }) => void;
 }
 
 export interface TeamScores {
@@ -483,6 +493,17 @@ export interface ServerToClientEvents {
     targetPlayerId?: string;
     projectileId: string;
   }) => void;
+  // Phase 58: unsequenced on purpose, so a throw can never replay after a gap.
+  'simple:item_thrown': (data: {
+    throwId: string;
+    fromId: string;
+    targetId: string;
+    throwableId: ThrowableId;
+    outcome: ThrowOutcome;
+    blockerClass?: AvatarClass;
+  }) => void;
+  // Sent to the thrower only, and never carries a reason (D-08, D-21).
+  'simple:throw_missed': (data: { targetId: string; throwableId: ThrowableId }) => void;
   // Reconnection events
   // Phase 45-03: player_reconnected removed — superseded by lobby_sync to the
   // reconnecting client. Other peers receive no fine-grained reconnection
@@ -669,6 +690,8 @@ export interface ServerToClientEvents {
       deaths: number;
       itemsUsed: number;
     }>;
+    /** Phase 58 D-23: the most-hit players and their shared count. No per-player hits. */
+    throwTitle?: ThrowTitle;
   }>) => void;
 
   // System events
