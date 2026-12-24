@@ -80,6 +80,12 @@ D-20 to D-23 are Claude's recommended answers. The user replied to those questio
 - **D-23:** **Summary:** one playful title card, such as "Tomato Magnet: Sam, hit 14 times". Ties share it. It is hidden if nobody was hit. Other players' counts are not listed.
 - **D-24:** **Only hits count** towards the title. Blocked and refused throws don't.
 
+### Decided after research (2026-12-24)
+- **D-25:** **The title appears only after a finished game**, when the Simple summary is shown. "End Session" still goes straight to the lobby with no summary.
+- **D-26:** **Low quality keeps its reduced animations by default**, so those players see splats but no flights unless they pick Full animations. No exception is added to the existing setting.
+- **D-27:** **Offline players can't be thrown at.** Their item buttons are greyed out with the reason "Away", and the server drops such a throw without an animation.
+- **D-28:** **Swap the ranger's and rogue's art.** Today the rogue's portrait and sprite show a green-hooded archer with a bow, while the ranger's portrait is an armoured knight and its sprite is a byte-for-byte copy of the old warrior sheet (copied in `d0e0f16d`). Swap both files for both classes: `client/public/images/sprites/{ranger,rogue}.png` and `client/public/images/avatars/{ranger,rogue}.png`. The ranger's bow moves in D-19 then fit. The user knows this changes how both classes look across the whole game, Battle included, and that a knight portrait is still an odd fit for a rogue. Class names, descriptions, stats and saved class choices don't change. The older ranger sheet in git isn't a drop-in: it has 12 poses instead of 16 and an opaque background.
+
 ### Carried forward (already locked)
 - No throws at yourself or at players still voting. Spectators can throw from the bench (THROW-06) but have not voted, so they can't be targets.
 - Phase 57 D-02/D-35: positions come from server-assigned seats. A client sends only the target and the item, never coordinates.
@@ -95,6 +101,7 @@ D-20 to D-23 are Claude's recommended answers. The user replied to those questio
 - Who counts as "has voted" in discussion after a timer expiry. THROW-01 says both players must have voted; keep to that unless it plays badly.
 - How spectators on the bench throw, using the same seat popover.
 - Exact copy for the reasons, hint, switches and summary title.
+- How a miss (D-08) shows under reduced motion, where nothing flies. Research suggests a short "Missed" label for the thrower only.
 
 </decisions>
 
@@ -138,17 +145,18 @@ D-20 to D-23 are Claude's recommended answers. The user replied to those questio
 - `shared/classMasteryTypes.ts` and `server/domains/ClassMasteryManager.ts`: mastery tier per class (D-17, D-18).
 
 ### Established Patterns
+- Send the throw event unsequenced, so it can't replay after a gap (58-RESEARCH.md §1).
 - New events: define in `shared/gameEvents.ts`, validate in `shared/socket-schemas.ts`, handle through the `on(...)` wrapper, bridge in `ClientEventEmitter`, and keep the parity guards passing.
 - `WS_RATE_LIMITS` in `server/websocket.ts` sends a `game_error` toast on refusal. Throws must not toast, so follow `projectileRelayThrottle.ts` instead.
 - Don't reuse `use_item`, `ItemManager` or `player_projectile`: they carry combat behaviour.
 - Registry-first: `Record<ThrowableId, …>` and `Record<AvatarClass, …>`, so a missing entry fails the build. Phase 60 adds the Artificer, which will then need a class move.
 
 ### Integration Points
-- `StatsTracker` / `SessionSummary` (`shared/statsTypes.ts`): session-only hit counter. `SessionSummary` also feeds Battle's report.
+- Session-only hit tally: **don't add it to `SessionSummary`**. Every client receives every player's record, which would list everyone's counts (58-RESEARCH.md §7). Send only the title.
 - `StatsTracker.handleVoteCast` adds to `totalVotes` on every `estimation:vote_cast` event. Check whether a changed vote fires it again; the unlock in D-17 must count tickets, not vote changes.
 - `SessionManager.updateEstimationSettings` locks auto-reveal outside the lobby. The throwing switch must be accepted mid-game (D-22).
 - The server picks the outcome (hit, blocked, refused) with an injectable random source so tests are deterministic. The refusal sent to the thrower must not carry the reason (D-08, D-21).
-- The opt-out must survive a reload and reconnect, and must be stripped from lobby data sent to others (`redactLobbyForWire` in `server/websocket.ts`).
+- The opt-out must survive a reload and reconnect. Research found that `redactLobbyForWire` passes the lobby through unchanged in discussion, so **keep the opt-out off the `Lobby` and `Player` objects entirely** (58-RESEARCH.md §3) instead of stripping it.
 
 </code_context>
 
