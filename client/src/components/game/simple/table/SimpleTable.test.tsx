@@ -9,6 +9,12 @@ import {
   TABLE_TOP_CLEARANCE_PX,
 } from './tableGeometry';
 import { SimpleTable } from './SimpleTable';
+import { useThrowStore } from './throwStore';
+
+const seatRenders = vi.hoisted(() => ({ count: 0 }));
+vi.mock('@/lib/stores/useAudio', () => ({
+  useAudio: { getState: () => ({ playSplat: vi.fn() }) },
+}));
 
 vi.mock('@/lib/stores/useWebSocket', () => ({
   useWebSocket: (selector?: (s: unknown) => unknown) => {
@@ -20,17 +26,22 @@ vi.mock('@/components/game/discussion/TeamFinalizePanel', () => ({
   TeamFinalizePanel: () => <div data-testid="ticket-finalize" />,
 }));
 vi.mock('./TableSeat', () => ({
-  TableSeat: (p: any) => (
-    <div
-      data-testid="table-seat"
-      data-state={p.cardState}
-      data-label={p.cardLabel ?? ''}
-      data-delay={p.flipDelayMs}
-      data-dimmed={String(p.dimmed)}
-      data-can-manage={String(p.canManage)}
-      style={{ left: `${p.position.x}%`, top: `${p.position.y}%` }}
-    />
-  ),
+  TableSeat: (p: any) => {
+    seatRenders.count++;
+    return (
+      <div
+        data-testid="table-seat"
+        data-state={p.cardState}
+        data-label={p.cardLabel ?? ''}
+        data-delay={p.flipDelayMs}
+        data-dimmed={String(p.dimmed)}
+        data-can-manage={String(p.canManage)}
+        style={{ left: `${p.position.x}%`, top: `${p.position.y}%` }}
+      >
+        <span data-testid="seat-avatar-box" />
+      </div>
+    );
+  },
 }));
 vi.mock('@/components/game/SpriteRenderer', () => ({ SpriteRenderer: () => null }));
 vi.mock('@/components/game/PlayerActionsMenu', () => ({ PlayerActionsMenu: () => null }));
@@ -354,6 +365,38 @@ describe('SimpleTable phone oval shrink', () => {
       expect(ovalHeight()).toBeGreaterThan(h);
       expect(base.map((p) => seatOf(p.id)?.getAttribute('style'))).toEqual(before);
     });
+  });
+});
+
+describe('SimpleTable throws', () => {
+  beforeEach(() => seed(votingPlayers()));
+
+  it('mounts the throw layer last in a positioned root', () => {
+    render(<SimpleTable />);
+    const root = screen.getByTestId('simple-table');
+    expect(root.className).toContain('relative');
+    expect(root.lastElementChild).toBe(screen.getByTestId('throw-layer'));
+  });
+
+  it('adds no seat renders for throws', () => {
+    vi.useFakeTimers();
+    render(<SimpleTable />);
+    const before = seatRenders.count;
+    for (const [i, outcome] of (['hit', 'hit', 'blocked'] as const).entries()) {
+      act(() =>
+        useThrowStore.getState().receiveThrown({
+          throwId: `r${i}`,
+          fromId: 'p1',
+          targetId: 'p3',
+          throwableId: 'mug',
+          outcome,
+        }),
+      );
+      act(() => void vi.advanceTimersByTime(700));
+    }
+    expect(screen.getAllByTestId('throw-splat')).toHaveLength(2);
+    expect(screen.getByTestId('throw-mark')).toBeTruthy();
+    expect(seatRenders.count).toBe(before);
   });
 });
 
