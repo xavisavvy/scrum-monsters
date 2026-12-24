@@ -56,11 +56,10 @@ export async function startSimpleTable(
   const simple = page.getByRole("radio", { name: /simple/i }).first();
   await simple.click();
   await expect(simple).toBeChecked({ timeout: 10000 });
-  // The mode-switch toast can sit over the tickets panel's Add button.
-  await page
-    .getByText("Host switched to Simple mode")
-    .waitFor({ state: "hidden", timeout: 15000 })
-    .catch(() => {});
+  // Toasts can sit over the tickets panel's Add button, and one under the
+  // pointer never times out, so move the pointer away before waiting.
+  await page.mouse.move(0, 0);
+  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 20000 });
 
   const ticketInput = page.getByPlaceholder(/add tickets/i);
   await expect(ticketInput).toBeVisible();
