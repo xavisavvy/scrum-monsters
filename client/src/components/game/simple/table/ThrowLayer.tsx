@@ -12,6 +12,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { ClassMoveFx } from './ClassMoveFx';
 import { OutcomeMark } from './OutcomeMark';
 import { PixelArt } from './PixelArt';
+import { resolveMove } from './resolveMove';
 import { Splat } from './Splat';
 import { splatPlace } from './splatPlace';
 import { ITEM_ART, THROW_SIZES, seatSizeFromAvatarPx } from './throwArt';
@@ -107,6 +108,16 @@ function stopInBox({ from, centre, avatarPx, size }: Scene): Point {
   return { x: stop.x - centre.x + avatarPx / 2, y: stop.y - centre.y + avatarPx / 2 };
 }
 
+/** The bard's music makes the item dance: two 6px bobs on its way in. */
+function bardBob(entry: ThrowEntry) {
+  if (entry.kind !== 'blocked') return undefined;
+  if (resolveMove(entry.blockerClass, entry.throwableId)?.effect !== 'notes') return undefined;
+  return {
+    animate: { y: [0, -6, 0, -6, 0] },
+    transition: { duration: THROW_TIMING.blockFlightMs / 1000, ease: 'easeInOut' } as Transition,
+  };
+}
+
 /** One turn in four 90-degree steps. */
 const quarterSteps = (t: number) => Math.floor(t * 4) / 4;
 
@@ -136,6 +147,7 @@ function buildFlight(entry: ThrowEntry, scene: Scene, spins: boolean) {
     const times = [0, 0.7, 1];
     const spin = turn(end, duration);
     return {
+      bob: undefined,
       initial: { ...initial, opacity: 1 },
       animate: {
         x: [from.x, pass.x, end.x].map((x) => x - half),
@@ -168,6 +180,7 @@ function buildFlight(entry: ThrowEntry, scene: Scene, spins: boolean) {
     (entry.kind === 'hit' ? THROW_TIMING.flightMs : THROW_TIMING.blockFlightMs) / 1000;
   const spin = turn(to, duration);
   return {
+    bob: bardBob(entry),
     initial,
     animate: {
       x: [from.x - half, to.x - half],
@@ -192,11 +205,19 @@ const Flight = memo(function Flight({
   scene: Scene;
   spins: boolean;
 }) {
-  const [path] = useState(() => buildFlight(entry, scene, spins));
-  return (
+  const [{ bob, ...path }] = useState(() => buildFlight(entry, scene, spins));
+  const item = (
     <motion.div data-testid="throw-item" className="absolute left-0 top-0 block" {...path}>
       <PixelArt grid={ITEM_ART[entry.throwableId]} size={THROW_SIZES[scene.size].item} />
     </motion.div>
+  );
+  // A wrapper of its own, so the bob adds to the arc and doesn't turn with it.
+  return bob ? (
+    <motion.div data-testid="throw-bob" className="absolute left-0 top-0" {...bob}>
+      {item}
+    </motion.div>
+  ) : (
+    item
   );
 });
 
