@@ -423,7 +423,7 @@ Plans:
 
 **Goal**: Players at the table can throw items at each other for fun, safely and without gameplay effect
 **Depends on**: Phase 57
-**Requirements**: THROW-01, THROW-02, THROW-03, THROW-04, THROW-05, THROW-06, THROW-07
+**Requirements**: THROW-01, THROW-02, THROW-03, THROW-04, THROW-05, THROW-06, THROW-07, THROW-08
 **Success Criteria** (what must be TRUE):
 
   1. A player who has voted can throw an item at another player who has voted; it arcs across the table and leaves a splat that fades after a few seconds
@@ -431,6 +431,7 @@ Plans:
   3. Rapid throwing is rate-limited, and throws never give XP or do damage
   4. A player can opt out of being thrown at, and the host can turn throwing off while staying in Simple mode
   5. The session summary shows who was thrown at most in that session only
+  6. A player who has voted on enough tickets in the session sometimes blocks a throw with a class move, which leaves no splat and has no gameplay effect
 
 **Plans**: TBD
 **UI hint**: yes
