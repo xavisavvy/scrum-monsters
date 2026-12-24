@@ -20,6 +20,11 @@ describe('RoleBadge', () => {
     render(<RoleBadge playerId="c" />);
     expect(screen.getByLabelText('Co-host').textContent).toBe('Co-host');
   });
+
+  it('shortens the co-host badge to + where space is tight', () => {
+    render(<RoleBadge playerId="c" compact />);
+    expect(screen.getByLabelText('Co-host').textContent).toBe('+');
+  });
   it('renders nothing for others', () => {
     const { container } = render(<RoleBadge playerId="x" />);
     expect(container.innerHTML).toBe('');

@@ -32,9 +32,9 @@ and Full animations, and its tutorials were marked as seen.
 | 1 | Stop 1 of 8: Lobby (THROW-05) | Create a lobby, switch to Simple, open Lobby Settings | "Change the rogue", then "Use the new rogue", then "Proceed" | fixed and accepted |
 | 2 | Stop 2 of 8: Round table while voting (THROW-01, 02, 03) | Start, vote, tap a seat | "Proceed" | accepted |
 | 3 | Stop 3 of 8: Round table, class moves (THROW-03, 08) | Bots made Master, throw until they block | "Proceed" (wait, hit limit and block rate kept) | accepted |
-| 4 | Stop 4 of 8: Settings popover (THROW-04) | Gear at the table |  |  |
-| 5 | Stop 5 of 8: Host bar and reveal (THROW-02, 05, 06) | Tomato button, Reveal cards, spectator throws |  |  |
-| 6 | Stop 6 of 8: Session summary (THROW-07) | Finish the last ticket |  |  |
+| 4 | Stop 4 of 8: Settings popover (THROW-04) | Gear at the table | "Proceed" (found on the way: "Off" hung past the margin, fixed) | fixed and accepted |
+| 5 | Stop 5 of 8: Host bar and reveal (THROW-02, 05, 06) | Tomato button, Reveal cards, spectator throws | "Proceed" | accepted |
+| 6 | Stop 6 of 8: Session summary (THROW-07) | Finish the last ticket | "Proceed" | accepted |
 | 7 | Stop 7 of 8: Your phone, upright (THROW-01) | Join the same table over the local network |  |  |
 | 8 | Stop 8 of 8: Your phone, sideways (THROW-01) | Turn the phone |  |  |
 
