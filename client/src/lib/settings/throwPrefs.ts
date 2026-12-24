@@ -31,9 +31,10 @@ export function loadThrowPrefs(): ThrowPrefs {
   }
 }
 
-function saveThrowPrefs({ allowThrows, hintDismissed }: ThrowPrefs): void {
+/** Saves only what changed, so an older tab can't undo another tab's opt-out. */
+function saveThrowPrefs(change: Partial<ThrowPrefs>): void {
   try {
-    localStorage.setItem(THROW_PREFS_KEY, JSON.stringify({ allowThrows, hintDismissed }));
+    localStorage.setItem(THROW_PREFS_KEY, JSON.stringify({ ...loadThrowPrefs(), ...change }));
   } catch (error) {
     console.warn('Failed to save throw preferences:', error);
   }
@@ -44,16 +45,16 @@ export interface ThrowPrefsState extends ThrowPrefs {
   dismissHint(): void;
 }
 
-export const useThrowPrefs = create<ThrowPrefsState>((set, get) => ({
+export const useThrowPrefs = create<ThrowPrefsState>((set) => ({
   ...loadThrowPrefs(),
 
   setAllowThrows: (allowThrows) => {
     set({ allowThrows });
-    saveThrowPrefs(get());
+    saveThrowPrefs({ allowThrows });
   },
 
   dismissHint: () => {
     set({ hintDismissed: true });
-    saveThrowPrefs(get());
+    saveThrowPrefs({ hintDismissed: true });
   },
 }));

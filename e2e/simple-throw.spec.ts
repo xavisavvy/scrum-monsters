@@ -174,7 +174,10 @@ interface Watched {
   sideScroll: number;
   /** Pieces drawn on a target outside an avatar box, which is what clips them. */
   unclipped: number;
-  /** Most of each piece seen at once. */
+  /**
+   * How many of each piece were seen. Not how many at once: on a busy computer
+   * the first can be gone before the last appears.
+   */
   items: number;
   moves: number;
   splats: number;
@@ -197,7 +200,8 @@ async function watchTable(page: Page, still: boolean, during: () => void): Promi
       motion: new Set<string>(),
     };
     const first = new WeakMap<Element, string>();
-    const count = (id: string) => document.querySelectorAll(`[data-testid="${id}"]`).length;
+    const pieces = { items: "throw-item", moves: "throw-move", splats: "throw-splat", marks: "throw-mark" } as const;
+    const counted = new WeakSet<Element>();
     const table = document.querySelector('[data-testid="simple-table"]')!;
     const screen = document.querySelector('[data-testid="simple-screen"]')!;
     let running = true;
@@ -230,10 +234,10 @@ async function watchTable(page: Page, still: boolean, during: () => void): Promi
         root.scrollWidth - root.clientWidth,
         screen.scrollWidth - screen.clientWidth,
       );
-      const pieces = document.querySelectorAll(
+      const landed = document.querySelectorAll(
         '[data-testid="throw-move"], [data-testid="throw-splat"], [data-testid="throw-mark"]',
       );
-      for (const piece of pieces) {
+      for (const piece of landed) {
         const box = piece.closest('[data-testid="seat-avatar-box"]');
         if (!box || window.getComputedStyle(box).overflow !== "hidden") seen.unclipped++;
         if (!still) continue;
@@ -255,10 +259,13 @@ async function watchTable(page: Page, still: boolean, during: () => void): Promi
           }
         }
       }
-      seen.items = Math.max(seen.items, count("throw-item"));
-      seen.moves = Math.max(seen.moves, count("throw-move"));
-      seen.splats = Math.max(seen.splats, count("throw-splat"));
-      seen.marks = Math.max(seen.marks, count("throw-mark"));
+      for (const kind of ["items", "moves", "splats", "marks"] as const) {
+        for (const el of document.querySelectorAll(`[data-testid="${pieces[kind]}"]`)) {
+          if (counted.has(el)) continue;
+          counted.add(el);
+          seen[kind]++;
+        }
+      }
     };
     const tick = () => {
       if (!running) return;
@@ -522,7 +529,8 @@ test.describe("Simple table throwing", () => {
       await table(page, "Layout", TWELVE);
       expect(await sideScroll(page), "no horizontal scroll").toBe(0);
 
-      // Check: a throw layer mounted or unmounted moves nothing.
+      // Check: the throw layer covers the table exactly, and mounted or
+      // unmounted it moves nothing.
       const layerMoves = await page.evaluate(() => {
         const table = document.querySelector('[data-testid="simple-table"]')!;
         const layer = table.querySelector('[data-testid="throw-layer"]')!;
@@ -530,6 +538,9 @@ test.describe("Simple table throwing", () => {
           JSON.stringify(
             [table, table.querySelector('[data-testid="table-seat"]')!].map((el) => el.getBoundingClientRect()),
           );
+        const [box, cover] = [table, layer].map((el) => el.getBoundingClientRect());
+        const gaps = [cover.left - box.left, cover.top - box.top, box.right - cover.right, box.bottom - cover.bottom];
+        if (gaps.some((gap) => Math.abs(gap) > 1)) return { gaps };
         const mounted = read();
         const next = layer.nextSibling;
         layer.remove();
@@ -537,7 +548,7 @@ test.describe("Simple table throwing", () => {
         table.insertBefore(layer, next);
         return mounted === unmounted ? null : [mounted, unmounted];
       });
-      expect(layerMoves, "the layer moves nothing").toBeNull();
+      expect(layerMoves, "the layer fits the table and moves nothing").toBeNull();
 
       // Check: popover fully on screen, four 44px buttons on one row inside the
       // border, no horizontal scroll. A top, a bottom and a side seat.
@@ -687,7 +698,7 @@ test.describe("Simple table throwing", () => {
       const inject = await fullTable(page);
 
       const blocks = await watchTable(page, false, inject.blocks);
-      expect(blocks.moves, "moves at once").toBe(12);
+      expect(blocks.moves, "moves seen").toBe(12);
       const rest = await watchTable(page, false, inject.rest);
       expect(rest.moves).toBe(2);
       expect(rest.splats).toBe(10);

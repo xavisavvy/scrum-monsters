@@ -24,6 +24,8 @@ export const THROW_TIMING = Object.freeze({
   splatHoldMs: 3000,
   splatFadeMs: 1000,
   announceMs: 3000,
+  /** How long the live region is empty before it repeats itself. */
+  reannounceMs: 100,
 } as const);
 
 export interface ThrowEntry {
@@ -136,7 +138,11 @@ export const useThrowStore = create<ThrowState>()((set, get) => {
     useAudio.getState().playSplat();
   };
 
-  /** Only the thrower's own throw is announced (UI-SPEC Surface 11). */
+  /**
+   * Only the thrower's own throw is announced (UI-SPEC Surface 11). A screen
+   * reader reads a live region only when its text changes, so a repeat of what
+   * is showing is cleared first.
+   */
   const announce = (kind: ThrowEntry['kind'], targetId: string, throwableId: ThrowableId) => {
     const name = useGameState.getState().currentLobby?.players?.find((p) => p.id === targetId)?.name;
     if (!name) return;
@@ -146,8 +152,10 @@ export const useThrowStore = create<ThrowState>()((set, get) => {
       blocked: `${name} blocked your ${item}.`,
       missed: `Your ${item} missed ${name}.`,
     }[kind];
+    const repeated = get().announcement === announcement;
     cancel('@announce');
-    set({ announcement });
+    set({ announcement: repeated ? '' : announcement });
+    if (repeated) after('@announce', THROW_TIMING.reannounceMs, () => set({ announcement }));
     after('@announce', THROW_TIMING.announceMs, () => set({ announcement: '' }));
   };
 

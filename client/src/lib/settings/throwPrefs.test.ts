@@ -50,6 +50,14 @@ describe('throwPrefs', () => {
     expect(second.useThrowPrefs.getState().hintDismissed).toBe(true);
   });
 
+  it("keeps another tab's opt-out when this tab dismisses the hint", async () => {
+    const tabB = await fresh();
+    const tabA = await fresh();
+    tabA.useThrowPrefs.getState().setAllowThrows(false);
+    tabB.useThrowPrefs.getState().dismissHint();
+    expect(tabB.loadThrowPrefs()).toEqual({ allowThrows: false, hintDismissed: true });
+  });
+
   it('does not throw when localStorage fails', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(localStorage, 'getItem').mockImplementation(() => {

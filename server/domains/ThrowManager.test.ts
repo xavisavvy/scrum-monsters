@@ -344,6 +344,19 @@ describe('ThrowManager', () => {
       bus.emit('session:player_left', { lobbyId: 'L', playerId: 'bob' });
       expect(manager.getTitle('L')).toEqual({ names: ['bob'], count: 1 });
     });
+
+    it('adds up the hits of a player who left and rejoined under a new id', () => {
+      laterToss('bob');
+      laterToss('cat');
+      laterToss('cat');
+      lobby.players = lobby.players.filter((p) => p.id !== 'bob');
+      bus.emit('session:player_left', { lobbyId: 'L', playerId: 'bob' });
+      add(player('bob2', { name: 'bob' }));
+      laterToss('bob2');
+      expect(manager.getTitle('L')).toEqual({ names: ['bob', 'cat'], count: 2 });
+      laterToss('bob2');
+      expect(manager.getTitle('L')).toEqual({ names: ['bob'], count: 3 });
+    });
   });
 
   describe('cleanup', () => {

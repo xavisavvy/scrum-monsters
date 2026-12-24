@@ -26,7 +26,13 @@ export function ThrowSwitch() {
       throwingEnabled: !on,
     };
     emit('update_estimation_settings', { estimationSettings });
-    LobbySettingsStorage.updateEstimationSettings(estimationSettings);
+    // Only this choice is remembered: a co-host's own saved scale and other
+    // settings are not the lobby's.
+    LobbySettingsStorage.updateEstimationSettings({
+      scaleType: 'fibonacci',
+      ...LobbySettingsStorage.loadSettings().estimationSettings,
+      throwingEnabled: !on,
+    });
   };
 
   return (

@@ -312,7 +312,9 @@ describe('SimpleHostBar throwing switch (Phase 58 D-22)', () => {
     expect(screen.queryByRole('button', { name: /^Throwing/ })).toBeNull();
   });
 
-  it('one tap turns throwing off, keeps every other setting and saves the preset', () => {
+  it('one tap turns throwing off for the lobby and changes only that in the saved preset', () => {
+    // A co-host's own preset can differ from the lobby's settings.
+    LobbySettingsStorage.updateEstimationSettings({ scaleType: 'tshirt', autoReveal: false });
     seed('battle');
     render(<SimpleHostBar />);
     fireEvent.click(toggle());
@@ -320,7 +322,8 @@ describe('SimpleHostBar throwing switch (Phase 58 D-22)', () => {
       ['update_estimation_settings', { estimationSettings: { ...settings, throwingEnabled: false } }],
     ]);
     expect(LobbySettingsStorage.loadSettings().estimationSettings).toMatchObject({
-      ...settings,
+      scaleType: 'tshirt',
+      autoReveal: false,
       throwingEnabled: false,
     });
   });
