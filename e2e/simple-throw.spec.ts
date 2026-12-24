@@ -1,14 +1,18 @@
 import type { Browser, Locator, Page } from "@playwright/test";
 import { test, expect } from "./helpers/a11y-fixture";
+import { filterBlockingViolations, formatViolation } from "./helpers/a11y-helpers";
 import { seedName, seedTutorialSeen } from "./helpers/solo-battle";
 import {
   addBots,
+  botsVote,
   disconnectAll,
   startRound,
   startSimpleTable,
   type Bot,
   type BotSpec,
 } from "./helpers/simple-table";
+import type { AvatarClass } from "../shared/gameEvents";
+import type { ThrowableId } from "../shared/throwableTypes";
 
 /**
  * Throwing at the Simple round table (Phase 58), in real browsers over real
@@ -108,6 +112,191 @@ async function joinAsSpectator(browser: Browser, lobbyId: string, name: string) 
   await spectators.click();
   await expect(spectators).toContainText("1 player");
   return { context, page, frames };
+}
+
+/**
+ * Every size runs locally. This file takes over 10 minutes on two browsers with
+ * one worker, so CI (a 30-minute job) keeps the narrowest and widest.
+ */
+const VIEWPORTS = [
+  { w: 320, h: 640, phone: true },
+  { w: 375, h: 812, phone: true },
+  { w: 667, h: 375, phone: true },
+  { w: 1280, h: 800, phone: false },
+].filter((vp) => !process.env.CI || vp.w === 320 || vp.w === 1280);
+/** The host and eleven bots: the twelve voters of the layout checks. */
+const TWELVE = voterSpecs(11);
+
+/** How far the page, or the screen element that scrolls, is wider than it shows. */
+async function sideScroll(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    const screen = document.querySelector('[data-testid="simple-screen"]')!;
+    const root = document.documentElement;
+    return Math.max(root.scrollWidth - root.clientWidth, screen.scrollWidth - screen.clientWidth);
+  });
+}
+
+/** Passes socket traffic through and lets the test add server events. Call before the page loads. */
+async function injectable(page: Page) {
+  let socket: { send(message: string): void } | undefined;
+  await page.routeWebSocket(/socket\.io/, (route) => {
+    const server = route.connectToServer();
+    route.onMessage((message) => server.send(message));
+    server.onMessage((message) => route.send(message));
+    socket = route;
+  });
+  return (event: "simple:item_thrown" | "simple:throw_missed", data: object) =>
+    socket!.send(`42${JSON.stringify([event, data])}`);
+}
+
+/** Every class move, then the four item and class pairs that have their own. */
+const BLOCKS: ReadonlyArray<readonly [AvatarClass, ThrowableId]> = [
+  ["warrior", "pie"],
+  ["paladin", "pie"],
+  ["oathbreaker", "pie"],
+  ["cleric", "pie"],
+  ["bard", "tomato"],
+  ["ranger", "pie"],
+  ["rogue", "pie"],
+  ["sorcerer", "pie"],
+  ["wizard", "pie"],
+  ["monk", "pie"],
+  ["monk", "mug"],
+  ["bard", "pie"],
+  ["sorcerer", "snowball"],
+  ["ranger", "tomato"],
+];
+const ITEM_IDS: readonly ThrowableId[] = ["tomato", "pie", "snowball", "mug"];
+
+interface Watched {
+  /** Avatar boxes found over a card or a name row. */
+  overlaps: string[];
+  sideScroll: number;
+  /** Pieces drawn on a target outside an avatar box, which is what clips them. */
+  unclipped: number;
+  /** Most of each piece seen at once. */
+  items: number;
+  moves: number;
+  splats: number;
+  marks: number;
+  /** Reduced motion only: what moved, turned or faded. */
+  motion: string[];
+}
+
+/** Looks at the table on every animation frame while `during` runs and until the table is clear. */
+async function watchTable(page: Page, still: boolean, during: () => void): Promise<Watched> {
+  await page.evaluate((still) => {
+    const seen = {
+      overlaps: new Set<string>(),
+      sideScroll: 0,
+      unclipped: 0,
+      items: 0,
+      moves: 0,
+      splats: 0,
+      marks: 0,
+      motion: new Set<string>(),
+    };
+    const first = new WeakMap<Element, string>();
+    const count = (id: string) => document.querySelectorAll(`[data-testid="${id}"]`).length;
+    const table = document.querySelector('[data-testid="simple-table"]')!;
+    const screen = document.querySelector('[data-testid="simple-screen"]')!;
+    let running = true;
+    const look = () => {
+      const seats = [...table.querySelectorAll('[data-testid="table-seat"]')];
+      const solids = seats.flatMap((s) => {
+        const name = s.getAttribute("aria-label");
+        const card = s.querySelector('[data-testid="seat-card-slot"]')?.firstElementChild;
+        return [
+          { what: `card of ${name}`, r: card?.getBoundingClientRect() },
+          { what: `name of ${name}`, r: s.children[1].getBoundingClientRect() },
+        ];
+      });
+      for (const s of seats) {
+        const box = s.querySelector('[data-testid="seat-avatar-box"]')!;
+        const a = box.getBoundingClientRect();
+        for (const { what, r } of solids) {
+          if (!r) continue;
+          const x = Math.min(a.right, r.right) - Math.max(a.left, r.left);
+          const y = Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top);
+          if (x > 0.5 && y > 0.5) {
+            seen.overlaps.add(`${s.getAttribute("aria-label")} avatar over ${what}: ${Math.min(x, y).toFixed(1)}px`);
+          }
+        }
+        if (still && window.getComputedStyle(box).transform !== "none") seen.motion.add("avatar box transform");
+      }
+      const root = document.documentElement;
+      seen.sideScroll = Math.max(
+        seen.sideScroll,
+        root.scrollWidth - root.clientWidth,
+        screen.scrollWidth - screen.clientWidth,
+      );
+      const pieces = document.querySelectorAll(
+        '[data-testid="throw-move"], [data-testid="throw-splat"], [data-testid="throw-mark"]',
+      );
+      for (const piece of pieces) {
+        const box = piece.closest('[data-testid="seat-avatar-box"]');
+        if (!box || window.getComputedStyle(box).overflow !== "hidden") seen.unclipped++;
+        if (!still) continue;
+        for (const el of [piece, ...piece.querySelectorAll("*")]) {
+          const style = window.getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          const b = box!.getBoundingClientRect();
+          const now = [style.transform, style.opacity, Math.round(r.x - b.x), Math.round(r.y - b.y), Math.round(r.width)].join(" ");
+          const before = first.get(el);
+          if (before === undefined) first.set(el, now);
+          else if (before !== now) seen.motion.add(`${piece.getAttribute("data-testid")}: ${before} -> ${now}`);
+        }
+      }
+      if (still) {
+        for (const animation of document.getAnimations()) {
+          const target = (animation.effect as { target?: Element | null } | null)?.target;
+          if (animation.playState === "running" && target && table.contains(target)) {
+            seen.motion.add(`running animation on ${target.getAttribute("data-testid") ?? target.className}`);
+          }
+        }
+      }
+      seen.items = Math.max(seen.items, count("throw-item"));
+      seen.moves = Math.max(seen.moves, count("throw-move"));
+      seen.splats = Math.max(seen.splats, count("throw-splat"));
+      seen.marks = Math.max(seen.marks, count("throw-mark"));
+    };
+    const tick = () => {
+      if (!running) return;
+      look();
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    (window as unknown as { stopWatching: () => unknown }).stopWatching = () => {
+      running = false;
+      return { ...seen, overlaps: [...seen.overlaps], motion: [...seen.motion] };
+    };
+  }, still);
+
+  during();
+  const drawn = page.locator(
+    '[data-testid="throw-item"], [data-testid="throw-move"], [data-testid="throw-splat"], [data-testid="throw-mark"]',
+  );
+  await expect(drawn.first()).toBeAttached();
+  await expect(drawn).toHaveCount(0, { timeout: 8000 });
+  return page.evaluate(() => (window as unknown as { stopWatching: () => Watched }).stopWatching());
+}
+
+/** A settled popover box: it zooms in as it opens. */
+async function settledBox(el: Locator) {
+  await el.evaluate((node) => Promise.all(node.getAnimations().map((a) => a.finished)));
+  return (await el.boundingBox())!;
+}
+
+/** Page-absolute rectangles, so a scroll between two readings doesn't count as movement. */
+async function rects(page: Page, selectors: string[]): Promise<number[][]> {
+  return page.evaluate(
+    (list) =>
+      list.map((selector) => {
+        const r = document.querySelector(selector)!.getBoundingClientRect();
+        return [r.x + window.scrollX, r.y + window.scrollY, r.width, r.height].map(Math.round);
+      }),
+    selectors,
+  );
 }
 
 test.describe("Simple table throwing", () => {
@@ -211,6 +400,8 @@ test.describe("Simple table throwing", () => {
     await expect(avatarBox(page, host!).getByTestId("throw-splat")).toBeVisible();
   });
 
+  // Check: a non-thrower's DOM and events cannot tell an opted-out player from
+  // anyone else.
   test("a throw at an opted-out player looks like a miss to the thrower and nothing to others", async ({
     page,
     browser,
@@ -320,4 +511,263 @@ test.describe("Simple table throwing", () => {
       await watcher.context.close();
     }
   });
+
+  for (const vp of VIEWPORTS) {
+    const size = `${vp.w}x${vp.h}`;
+
+    test(`layout ${size}: popover, tap area, host bar, hint and layer`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width: vp.w, height: vp.h });
+      await table(page, "Layout", TWELVE);
+      expect(await sideScroll(page), "no horizontal scroll").toBe(0);
+
+      // Check: a throw layer mounted or unmounted moves nothing.
+      const layerMoves = await page.evaluate(() => {
+        const table = document.querySelector('[data-testid="simple-table"]')!;
+        const layer = table.querySelector('[data-testid="throw-layer"]')!;
+        const read = () =>
+          JSON.stringify(
+            [table, table.querySelector('[data-testid="table-seat"]')!].map((el) => el.getBoundingClientRect()),
+          );
+        const mounted = read();
+        const next = layer.nextSibling;
+        layer.remove();
+        const unmounted = read();
+        table.insertBefore(layer, next);
+        return mounted === unmounted ? null : [mounted, unmounted];
+      });
+      expect(layerMoves, "the layer moves nothing").toBeNull();
+
+      // Check: popover fully on screen, four 44px buttons on one row inside the
+      // border, no horizontal scroll. A top, a bottom and a side seat.
+      const ids = new Set(bots.map((b) => b.playerId));
+      const seats = (
+        await page.locator("[data-player-id]").evaluateAll((els) =>
+          els.map((el) => {
+            const r = el.firstElementChild!.getBoundingClientRect();
+            return { id: (el as HTMLElement).dataset.playerId!, x: r.x, y: r.y };
+          }),
+        )
+      ).filter((s) => ids.has(s.id));
+      const pick = (by: (a: (typeof seats)[number], b: (typeof seats)[number]) => number) =>
+        bots.find((b) => b.playerId === [...seats].sort(by)[0].id)!;
+      for (const target of [pick((a, b) => a.y - b.y), pick((a, b) => b.y - a.y), pick((a, b) => a.x - b.x)]) {
+        const dialog = await openThrow(page, target);
+        const box = await settledBox(dialog);
+        expect(box.x, `${target.name} popover left`).toBeGreaterThanOrEqual(0);
+        expect(box.y, `${target.name} popover top`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${target.name} popover right`).toBeLessThanOrEqual(vp.w);
+        expect(box.y + box.height, `${target.name} popover bottom`).toBeLessThanOrEqual(vp.h);
+        const buttons = [];
+        for (const button of await items(dialog).all()) buttons.push((await button.boundingBox())!);
+        expect(buttons).toHaveLength(4);
+        for (const b of buttons) {
+          expect(b.width).toBeGreaterThanOrEqual(43.5);
+          expect(b.height).toBeGreaterThanOrEqual(43.5);
+          expect(Math.abs(b.y - buttons[0].y), "one row").toBeLessThan(1);
+          expect(b.x).toBeGreaterThan(box.x);
+          expect(b.x + b.width).toBeLessThan(box.x + box.width);
+        }
+        expect(await sideScroll(page), "no horizontal scroll with the popover open").toBe(0);
+        await closePopover(page);
+      }
+
+      // Check: host bar height is the same with and without the switch.
+      const heights = await page.getByRole("navigation", { name: "Host controls" }).evaluate((bar) => {
+        const button = bar.querySelector('[aria-label^="Throwing"]')!;
+        const withSwitch = bar.getBoundingClientRect().height;
+        const next = button.nextSibling;
+        button.remove();
+        const without = bar.getBoundingClientRect().height;
+        bar.insertBefore(button, next);
+        return { withSwitch, without };
+      });
+      expect(heights.withSwitch).toBe(heights.without);
+
+      // Check: status line, table and hand do not move when the hint appears or goes.
+      const still = [
+        '[data-testid="simple-announcement"]',
+        '[data-testid="simple-table"]',
+        '[data-testid="table-oval"]',
+        ".score-hand-card",
+      ];
+      const hint = page.getByText("Waiting? Tap a teammate to throw something.");
+      const waiting = page.getByText("Waiting for the others…");
+      await hostVotes(page);
+      await expect(waiting).toBeVisible();
+      const statusLine = page.locator('p[aria-live="polite"]').first();
+      const before = [await rects(page, still), await statusLine.boundingBox()] as const;
+      bots[0].vote(5);
+      await expect(hint).toBeVisible();
+      expect(await rects(page, still), "nothing moves when the hint shows").toEqual(before[0]);
+      expect((await statusLine.boundingBox())!.height).toBe(before[1]!.height);
+      await throwFromPopover(page, bots[0], "tomato");
+      await expect(waiting).toBeVisible();
+      await expect(splats(page)).toHaveCount(1);
+      expect(await rects(page, still), "nothing moves when the hint goes").toEqual(before[0]);
+
+      // Check (phones): tapping anywhere in the avatar hit area opens that
+      // seat's popover; tapping the card or "⋯" does not.
+      botsVote(bots.slice(1), 5);
+      await expect(page.getByTestId("seat-card-slot").locator('[data-state="hidden"]')).toHaveCount(12);
+      const anyThrow = page.getByRole("dialog", { name: /^Throw at/ });
+      for (const bot of vp.phone ? bots : []) {
+        const hit = seat(page, bot.playerId).getByTestId("seat-avatar-hit");
+        // Centred, so the sticky host bar never covers the seat.
+        await hit.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        const area = (await hit.boundingBox())!;
+        // Firefox reports 43.99998 for 44.
+        expect(area.width).toBeCloseTo(44, 1);
+        expect(area.height).toBeCloseTo(44, 1);
+        // 4px in: a compact card starts 42px along, and Chromium snaps a point
+        // 1px short of an edge onto it (UI-SPEC: the compact target is 42 x 44).
+        for (const [dx, dy] of [[4, 4], [40, 4], [4, 40], [40, 40]]) {
+          await page.mouse.click(area.x + dx, area.y + dy);
+          await expect(popover(page, bot.name), `${bot.name} corner ${dx},${dy}`).toBeVisible();
+          await closePopover(page);
+        }
+        const card = (await seat(page, bot.playerId).locator('[data-testid="seat-card-slot"] [data-state]').boundingBox())!;
+        await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
+        await expect(anyThrow, `${bot.name} card`).toHaveCount(0);
+        await seat(page, bot.playerId).getByTestId("seat-actions").getByRole("button").click();
+        await expect(page.getByRole("menu")).toBeVisible();
+        await expect(anyThrow, `${bot.name} actions`).toHaveCount(0);
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("menu")).toHaveCount(0);
+      }
+
+      // The host's widest view: revealed, with Finalize ticket in the bar.
+      await reveal(page);
+      bots[1].revote(8);
+      await expect(page.getByRole("button", { name: "Finalize ticket" })).toBeVisible();
+      expect(await sideScroll(page), "no horizontal scroll once revealed").toBe(0);
+    });
+
+    /** Twelve voters with cards down, and a way to add server events. */
+    async function fullTable(page: Page) {
+      await page.setViewportSize({ width: vp.w, height: vp.h });
+      const send = await injectable(page);
+      await table(page, "Moves", TWELVE);
+      botsVote(bots, 5);
+      await hostVotes(page);
+      await expect(page.getByTestId("seat-card-slot").locator('[data-state="hidden"]')).toHaveCount(12);
+      const seatIds = await page
+        .locator("[data-player-id]")
+        .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.playerId!));
+      let n = 0;
+      /** Thrown from across the table, so throws come from both sides. */
+      const thrown = (target: number, outcome: "hit" | "blocked", throwableId: ThrowableId, blockerClass?: AvatarClass) =>
+        send("simple:item_thrown", {
+          throwId: `e2e-${n++}`,
+          fromId: seatIds[(target + 6) % 12],
+          targetId: seatIds[target % 12],
+          throwableId,
+          outcome,
+          blockerClass,
+        });
+      return {
+        /** One block on every seat. */
+        blocks: () => BLOCKS.slice(0, 12).forEach(([cls, item], i) => thrown(i, "blocked", item, cls)),
+        /** The other two blocks, and a hit on each of the other ten seats. */
+        rest: () => {
+          BLOCKS.slice(12).forEach(([cls, item], i) => thrown(i, "blocked", item, cls));
+          for (let i = 2; i < 12; i++) thrown(i, "hit", ITEM_IDS[i % 4]);
+        },
+        misses: () =>
+          seatIds.forEach((targetId, i) => send("simple:throw_missed", { targetId, throwableId: ITEM_IDS[i % 4] })),
+      };
+    }
+
+    // Check: no splat, pose, effect, item fate, stopped item or mark overlaps a
+    // card or nameplate, and no horizontal scroll, including during a miss.
+    test(`class moves ${size}: every hit, block and miss stays clear of cards and names`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await withMotion(page);
+      const inject = await fullTable(page);
+
+      const blocks = await watchTable(page, false, inject.blocks);
+      expect(blocks.moves, "moves at once").toBe(12);
+      const rest = await watchTable(page, false, inject.rest);
+      expect(rest.moves).toBe(2);
+      expect(rest.splats).toBe(10);
+      const misses = await watchTable(page, false, inject.misses);
+      expect(misses.items, "misses in the air").toBe(12);
+      for (const seen of [blocks, rest, misses]) {
+        expect(seen.overlaps).toEqual([]);
+        expect(seen.unclipped).toBe(0);
+        expect(seen.sideScroll, "no horizontal scroll").toBe(0);
+      }
+    });
+
+    // Check: with reduced motion, no element translates, rotates or fades for a
+    // hit, miss or block.
+    test(`reduced motion ${size}: hits, blocks and misses appear and go without moving`, async ({ page }) => {
+      test.setTimeout(120_000);
+      // The config asks for reduced motion already; say so where it matters.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const inject = await fullTable(page);
+
+      const blocks = await watchTable(page, true, inject.blocks);
+      expect(blocks.moves).toBe(12);
+      expect(blocks.marks).toBe(12);
+      const rest = await watchTable(page, true, inject.rest);
+      expect(rest.splats).toBe(10);
+      const misses = await watchTable(page, true, inject.misses);
+      expect(misses.marks, "miss marks").toBe(12);
+      for (const seen of [blocks, rest, misses]) {
+        expect(seen.items, "nothing flies").toBe(0);
+        expect(seen.motion).toEqual([]);
+        expect(seen.sideScroll).toBe(0);
+      }
+    });
+
+    test(`a11y ${size}: popover and switched-off table pass axe, and a throw works by keyboard`, async ({
+      page,
+      makeAxeBuilder,
+    }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize({ width: vp.w, height: vp.h });
+      await table(page, "A11y", TWELVE);
+      botsVote(bots, 5);
+      await hostVotes(page);
+      await expect(page.getByTestId("seat-card-slot").locator('[data-state="hidden"]')).toHaveCount(12);
+      const blocking = async (...include: string[]) => {
+        let axe = makeAxeBuilder();
+        for (const selector of ['[data-testid="simple-screen"]', ...include]) axe = axe.include(selector);
+        return filterBlockingViolations((await axe.analyze()).violations).map(formatViolation);
+      };
+
+      // Keyboard only: Tab to a nameplate, Enter, arrow to the mug, Enter. From
+      // a fresh load: after voting, Tab carries on from the hand towards the
+      // third-party music frame at the end of the page, which holds it for dozens
+      // of presses in Firefox.
+      await page.reload();
+      await expect(page.getByTestId("seat-card-slot").locator('[data-state="hidden"]')).toHaveCount(12);
+      const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? "");
+      let label = "";
+      for (let i = 0; i < 80 && !label.endsWith("Show name and throw"); i++) {
+        await page.keyboard.press("Tab");
+        label = await focused();
+      }
+      const target = bots.find((b) => label === `${b.name}. Show name and throw`)!;
+      expect(target, "Tab reaches a nameplate").toBeTruthy();
+      await page.keyboard.press("Enter");
+      const dialog = popover(page, target.name);
+      await expect(dialog.getByRole("button", { name: `Throw tomato at ${target.name}` })).toBeFocused();
+      await settledBox(dialog);
+      // The popover is outside the screen element, so it is included by itself.
+      expect(await blocking('[role="dialog"]'), "popover open").toEqual([]);
+      for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+      await expect(dialog.getByRole("button", { name: `Throw mug at ${target.name}` })).toBeFocused();
+      await page.keyboard.press("Enter");
+      await expect(dialog).toBeHidden();
+      await expect(announcement(page)).toHaveText(`Your mug hit ${target.name}.`);
+      await expect(seat(page, target.playerId).getByTestId("seat-nameplate")).toBeFocused();
+
+      const throwing = page.getByRole("button", { name: "Throwing" });
+      await throwing.click();
+      await expect(throwing).toHaveAttribute("aria-pressed", "false");
+      expect(await blocking(), "switch off").toEqual([]);
+    });
+  }
 });
