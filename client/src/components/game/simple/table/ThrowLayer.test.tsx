@@ -53,7 +53,9 @@ function Table({ seats = SEATS, bench = [] as Seat[] }) {
       {seats.map((s) => (
         <div key={s.id} data-player-id={s.id}>
           <span data-testid="seat-avatar-box" data-rect={s.rect}>
-            <span data-testid="seat-avatar-sprite" />
+            <span data-testid="seat-avatar-content">
+              <span data-testid="seat-avatar-sprite" />
+            </span>
           </span>
         </div>
       ))}
@@ -99,6 +101,8 @@ const missed = (targetId = 'p2') =>
 
 const boxOf = (id: string) =>
   document.querySelector<HTMLElement>(`[data-player-id="${id}"] [data-testid="seat-avatar-box"]`)!;
+const contentOf = (id: string) =>
+  boxOf(id).querySelector<HTMLElement>('[data-testid="seat-avatar-content"]')!;
 const splats = (id: string) =>
   Array.from(boxOf(id).querySelectorAll<HTMLElement>('[data-testid="throw-splat"]'));
 const marks = (id: string) =>
@@ -462,16 +466,19 @@ describe('ThrowLayer wobble', () => {
   const angles = (frames: Array<{ transform: string }>) => frames.map((f) => f.transform);
   const degrees = (...list: number[]) => list.map((d) => `rotate(${d}deg)`);
 
-  it("wobbles only the target's avatar box when the hit lands", () => {
+  // The box clips, so it stays put: a turning box dips into the nameplate.
+  it("wobbles only what is inside the target's avatar box when the hit lands", () => {
     render(<Table />);
     thrown();
     expect(calls).toHaveLength(0);
     advance(650);
     expect(calls).toHaveLength(1);
-    expect(calls[0].el).toBe(boxOf('p2'));
+    expect(calls[0].el).toBe(contentOf('p2'));
+    expect(splats('p2')[0].parentElement).toBe(contentOf('p2'));
     expect(angles(calls[0].frames)).toEqual(degrees(0, -6, 5, -3, 0));
     expect(calls[0].options).toEqual({ duration: 300 });
-    expect(boxOf('p2').style.transformOrigin).toBe('50% 100%');
+    expect(contentOf('p2').style.transformOrigin).toBe('50% 100%');
+    expect(boxOf('p2').style.transform).toBe('');
   });
 
   it('uses smaller angles on a compact avatar', () => {

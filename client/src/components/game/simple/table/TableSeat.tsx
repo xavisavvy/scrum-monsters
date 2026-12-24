@@ -123,17 +123,21 @@ export const TableSeat = memo(function TableSeat({
             style={{ width: avatarPx, height: avatarPx }}
             data-testid="seat-avatar-box"
           >
-            <span
-              className="block"
-              data-testid="seat-avatar-sprite"
-              style={{
-                width: SPRITE_NATIVE_PX,
-                height: SPRITE_NATIVE_PX,
-                transform: `scale(${avatarPx / SPRITE_NATIVE_PX})`,
-                transformOrigin: 'top left',
-              }}
-            >
-              <SpriteRenderer avatarClass={avatarClass} animation="idle" direction="down" />
+            {/* A hit wobbles this, not the box: a turning box would dip into the
+                nameplate. Throws are drawn in here too, so they turn with it. */}
+            <span className="relative block h-full w-full" data-testid="seat-avatar-content">
+              <span
+                className="block"
+                data-testid="seat-avatar-sprite"
+                style={{
+                  width: SPRITE_NATIVE_PX,
+                  height: SPRITE_NATIVE_PX,
+                  transform: `scale(${avatarPx / SPRITE_NATIVE_PX})`,
+                  transformOrigin: 'top left',
+                }}
+              >
+                <SpriteRenderer avatarClass={avatarClass} animation="idle" direction="down" />
+              </span>
             </span>
           </span>
         </span>

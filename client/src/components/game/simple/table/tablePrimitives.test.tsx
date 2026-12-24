@@ -279,7 +279,9 @@ describe('TableSeat throwing', () => {
     const box = screen.getByTestId('seat-avatar-box');
     expect(box.className.split(' ')).toContain('relative');
     const sprite = screen.getByTestId('seat-avatar-sprite');
-    expect(box.firstElementChild).toBe(sprite);
+    const content = screen.getByTestId('seat-avatar-content');
+    expect(box.firstElementChild).toBe(content);
+    expect(content.firstElementChild).toBe(sprite);
     expect(sprite.contains(screen.getByTestId('sprite'))).toBe(true);
     // The name row paints above the hit area, so the nameplate keeps its taps.
     const row = screen.getByTestId('seat-nameplate').parentElement!;
