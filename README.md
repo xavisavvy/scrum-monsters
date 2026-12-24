@@ -254,6 +254,7 @@ npm run test:watch   # Watch mode
 npm run test:coverage # With coverage report
 npm run test:e2e     # Run Playwright E2E tests
 npm run test:e2e:ui  # E2E tests with UI
+npm run test:browsers  # Download the test browsers (the commands above do this if any are missing)
 
 # Code Quality
 npm run lint         # Run ESLint
