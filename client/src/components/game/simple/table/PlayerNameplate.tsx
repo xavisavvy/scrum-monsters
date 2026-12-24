@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { RoleBadge } from '@/components/game/RoleBadge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
@@ -9,6 +10,8 @@ interface PlayerNameplateProps {
   /** Controlled open state, so the seat's avatar can open the same popover. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Shown under the full name, such as another player's throw picker. */
+  actions?: ReactNode;
 }
 
 /**
@@ -23,6 +26,7 @@ export function PlayerNameplate({
   maxWidthClass,
   open,
   onOpenChange,
+  actions,
 }: PlayerNameplateProps) {
   const fullName = isOffline ? `${name} (offline)` : name;
   return (
@@ -30,7 +34,7 @@ export function PlayerNameplate({
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label={`Show full name: ${fullName}`}
+          aria-label={actions ? `${fullName}. Show name and throw` : `Show full name: ${fullName}`}
           data-testid="seat-nameplate"
           className={`flex items-center justify-center gap-0.5 text-xs leading-tight bg-gray-800/80 border border-gray-600 rounded px-1 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400 ${maxWidthClass}`}
         >
@@ -43,10 +47,27 @@ export function PlayerNameplate({
       <PopoverContent
         side="top"
         sideOffset={6}
-        className="w-auto max-w-[min(80vw,320px)] px-2 py-1 text-xs break-words bg-gray-900/95 border-amber-500/40 text-white z-[200]"
-        data-testid="seat-fullname"
+        collisionPadding={actions ? 8 : undefined}
+        aria-label={actions ? `Throw at ${name}` : undefined}
+        onOpenAutoFocus={
+          actions
+            ? (e) => {
+                const first = (e.currentTarget as HTMLElement | null)?.querySelector('button');
+                if (!first) return;
+                e.preventDefault();
+                // preventScroll: opening the popover must never move the page.
+                first.focus({ preventScroll: true });
+              }
+            : undefined
+        }
+        className={`${
+          actions ? 'w-[220px] p-2' : 'w-auto max-w-[min(80vw,320px)] px-2 py-1'
+        } text-xs break-words bg-gray-900/95 border-amber-500/40 text-white z-[200]`}
       >
-        {fullName}
+        <div data-testid="seat-fullname" className={actions ? 'mb-2 font-bold' : undefined}>
+          {fullName}
+        </div>
+        {actions}
       </PopoverContent>
     </Popover>
   );

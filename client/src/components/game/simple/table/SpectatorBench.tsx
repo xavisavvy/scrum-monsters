@@ -32,6 +32,7 @@ export function SpectatorBench({
             <span
               className={`block rounded ${s.isOffline ? 'opacity-50' : ''}`}
               style={s.isSelf ? { outline: '2px solid #ffd700', outlineOffset: 2 } : undefined}
+              data-throw-anchor={s.id}
             >
               <SpriteRenderer avatarClass={s.avatarClass} animation="idle" size={1.33} />
             </span>

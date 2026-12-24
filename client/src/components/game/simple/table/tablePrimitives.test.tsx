@@ -1,10 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 
+const emit = vi.hoisted(() => vi.fn());
+
 vi.mock('@/lib/stores/useWebSocket', () => ({
   useWebSocket: (selector?: (s: unknown) => unknown) => {
-    const state = { emit: vi.fn(), socket: null };
+    const state = { emit, isConnected: true, socket: null };
     return selector ? selector(state) : state;
   },
 }));
@@ -31,6 +33,7 @@ import { PlayerNameplate } from './PlayerNameplate';
 import { TableSeat } from './TableSeat';
 import { SpectatorBench } from './SpectatorBench';
 import { SrVoterList } from './SrVoterList';
+import { useThrowStore } from './throwStore';
 
 function seed(viewerIsHost: boolean) {
   const me = { id: 'me', name: 'Me', team: 'developers', avatar: 'wizard' };
@@ -64,7 +67,11 @@ const base = {
   bobPaused: false,
 };
 
-beforeEach(() => seed(true));
+beforeEach(() => {
+  seed(true);
+  emit.mockReset();
+  useThrowStore.getState().reset();
+});
 
 describe('PlayerNameplate', () => {
   it('truncates with full name in title and shows host star', () => {
@@ -182,6 +189,104 @@ describe('TableSeat compact', () => {
   });
 });
 
+describe('TableSeat throwing', () => {
+  const nameplate = () => screen.getByRole('button', { name: 'Other. Show name and throw' });
+  const tomato = () => screen.getByRole('button', { name: 'Throw tomato at Other' });
+  const qa = { ...pos, angle: 160 };
+
+  function seedVoted() {
+    const lobby = useGameState.getState().currentLobby!;
+    useGameState.setState({
+      currentLobby: {
+        ...lobby,
+        players: lobby.players.map((p) => ({ ...p, hasSubmittedScore: true })),
+      },
+    });
+  }
+
+  it("another player's popover is labelled and holds the four items under the name", () => {
+    render(<TableSeat {...base} />);
+    fireEvent.click(nameplate());
+    const popover = screen.getByRole('dialog', { name: 'Throw at Other' });
+    expect(popover.className).toContain('w-[220px]');
+    expect(popover.className).toContain('p-2');
+    expect(screen.getByTestId('seat-fullname').textContent).toBe('Other');
+    expect(screen.getAllByRole('button', { name: /^Throw .* at Other$/ })).toHaveLength(4);
+  });
+
+  it('opening it from the nameplate puts focus on the tomato', () => {
+    render(<TableSeat {...base} />);
+    nameplate().focus();
+    fireEvent.click(nameplate());
+    expect(document.activeElement).toBe(tomato());
+  });
+
+  it('keeps the offline suffix in the label and the name', () => {
+    render(<TableSeat {...base} isOffline />);
+    fireEvent.click(screen.getByRole('button', { name: 'Other (offline). Show name and throw' }));
+    expect(screen.getByTestId('seat-fullname').textContent).toBe('Other (offline)');
+  });
+
+  it('throwing closes the popover and focus returns to the nameplate', async () => {
+    seedVoted();
+    render(<TableSeat {...base} />);
+    nameplate().focus();
+    fireEvent.click(nameplate());
+    fireEvent.click(tomato());
+    expect(emit).toHaveBeenCalledWith('throw_item', { targetId: 'o', throwableId: 'tomato' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(nameplate()));
+  });
+
+  it("the viewer's own seat shows the name only", () => {
+    render(<TableSeat {...base} isSelf playerId="me" name="Me" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Show full name: Me' }));
+    expect(screen.getByTestId('seat-fullname').textContent).toBe('Me');
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Throw / })).toBeNull();
+  });
+
+  it.each([
+    ['portrait', { layout: 'portrait' as const }],
+    ['compact', { compact: true }],
+  ])('%s seats have a 44px hit area that opens the popover', (_label, props) => {
+    const { rerender } = render(<TableSeat {...base} {...props} />);
+    const hit = screen.getByTestId('seat-avatar-hit');
+    expect(hit.parentElement!.firstElementChild).toBe(hit);
+    expect(hit.getAttribute('aria-hidden')).toBe('true');
+    expect(hit.hasAttribute('tabindex')).toBe(false);
+    expect(hit.style.width).toBe('44px');
+    expect(hit.style.height).toBe('44px');
+    expect(hit.className).toContain('absolute');
+    expect(hit.className).toContain('top-0');
+    // Developers: from the avatar's outer (left) edge toward the centre.
+    expect(hit.style.left).toBe('0px');
+    expect(hit.style.right).toBe('');
+    fireEvent.click(hit);
+    expect(tomato()).toBeTruthy();
+    rerender(<TableSeat {...base} {...props} position={qa} />);
+    expect(screen.getByTestId('seat-avatar-hit').style.right).toBe('0px');
+    expect(screen.getByTestId('seat-avatar-hit').style.left).toBe('');
+  });
+
+  it('wide seats have no hit area', () => {
+    render(<TableSeat {...base} />);
+    expect(screen.queryByTestId('seat-avatar-hit')).toBeNull();
+  });
+
+  it('gives the throw layer positioned boxes and a sprite wrapper to hide', () => {
+    render(<TableSeat {...base} />);
+    const box = screen.getByTestId('seat-avatar-box');
+    expect(box.className.split(' ')).toContain('relative');
+    const sprite = screen.getByTestId('seat-avatar-sprite');
+    expect(box.firstElementChild).toBe(sprite);
+    expect(sprite.contains(screen.getByTestId('sprite'))).toBe(true);
+    // The name row paints above the hit area, so the nameplate keeps its taps.
+    const row = screen.getByTestId('seat-nameplate').parentElement!;
+    expect(row.className.split(' ')).toContain('relative');
+  });
+});
+
 describe('SpectatorBench', () => {
   const specs = [
     { id: 's1', name: 'Wat', avatarClass: 'wizard' as any, isSelf: false, isOffline: false },
@@ -213,6 +318,14 @@ describe('SpectatorBench', () => {
     const w = screen.getByText('Watcher');
     expect(w.className + (w.parentElement?.className ?? '')).toContain('max-w-[120px]');
     expect(screen.getByText(long).getAttribute('title')).toBe(long);
+  });
+  it('anchors each sprite for the throw layer and offers no items', () => {
+    const { container } = render(<SpectatorBench spectators={specs} canManage={false} />);
+    const anchor = container.querySelector('[data-throw-anchor="s1"]')!;
+    expect(anchor.querySelector('[data-testid="sprite"]')).toBeTruthy();
+    expect(container.querySelectorAll('[data-throw-anchor]')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Show full name: Wat' }));
+    expect(screen.queryByRole('button', { name: /^Throw / })).toBeNull();
   });
   it('host gets a menu per non-self spectator', () => {
     render(<SpectatorBench spectators={specs} canManage />);
