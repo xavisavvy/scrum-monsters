@@ -175,6 +175,19 @@ With `--slow-throwing-ms 40` (a busy loop in the page, in the throwing windows o
 
 None.
 
+## Added after landing: milder conditions
+
+Same script and halved caps, High quality, one 12 s x 4 run each. `--throwers` was added for this: how many of the other players throw, each every 2 s.
+
+| set-up | players | throwing | cpu | idle | throwing | noise | ratio |
+|---|---|---|---|---|---|---|---|
+| all32-full-speed | 32 | all | 1x | 60/60 | 60/60 | 0.0% | 100.0% |
+| all32-half-speed | 32 | all | 2x | 60/60 | 60/60 | 0.0% | 100.0% |
+| six-of-32 | 32 | 6 | 4x | 60/60 | 54/50 | 3.4% | 83.3% |
+| four-of-12 | 12 | 4 | 4x | 60/60 | 59/58 | 1.7% | 96.7% |
+
+So the big misses need both a slow device and nearly everyone throwing without pause. The profile puts about 65% of the time in the browser's own drawing work, not in this app's code. A fix would aim there: flights as compositor-only transforms, and art as cached images instead of inline SVG. Neither has been tried.
+
 ## Self-Check: PASSED
 
 - `scripts/perf/simple-throw.ts` exists, is over 150 lines and sends `throw_item` every 2 s.
