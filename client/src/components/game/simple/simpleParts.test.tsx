@@ -4,6 +4,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { SimpleTicketCard } from './SimpleTicketCard';
 import { useFinalizePicks } from './table/finalizePicksStore';
 import { SimpleHostBar } from './SimpleHostBar';
+import { LobbySettingsStorage } from '@/lib/utils/lobbySettingsStorage';
 
 let mockCountdown: number | null = null;
 vi.mock('@/lib/hooks/useRevealCountdown', () => ({ useRevealCountdown: () => mockCountdown }));
@@ -263,5 +264,91 @@ describe('SimpleHostBar', () => {
     seedHost('battle', 'host');
     render(<SimpleHostBar />);
     expect(screen.queryByText(/Attack|Heal|Revive|Ability|Item/)).toBeNull();
+  });
+});
+
+describe('SimpleHostBar throwing switch (Phase 58 D-22)', () => {
+  const settings = { scaleType: 'doubling', autoAdvance: true, autoReveal: true };
+
+  beforeEach(() => {
+    mockEmit.mockClear();
+    mockCountdown = null;
+    localStorage.clear();
+    useFinalizePicks.setState({ ticketId: null, picks: {} });
+  });
+
+  function seed(phase: 'battle' | 'discussion', patch: any = {}, role: 'host' | 'player' = 'host') {
+    seedHost(phase, role);
+    useGameState.setState({
+      currentLobby: {
+        ...useGameState.getState().currentLobby!,
+        estimationSettings: settings,
+        ...patch,
+      } as any,
+    });
+  }
+
+  const toggle = () => screen.getByRole('button', { name: 'Throwing' });
+
+  it.each(['battle', 'discussion'] as const)('shows the host an On switch during %s when the setting is absent', (phase) => {
+    seed(phase);
+    render(<SimpleHostBar />);
+    expect(toggle().getAttribute('aria-pressed')).toBe('true');
+    expect(toggle().textContent).toBe('On');
+    expect(toggle().title).toBe('Throwing is on. Turn it off for everyone.');
+  });
+
+  it('shows a co-host the switch', () => {
+    seed('battle', { coHostIds: ['p1'] }, 'player');
+    render(<SimpleHostBar />);
+    expect(toggle()).toBeTruthy();
+  });
+
+  it('shows a plain player no switch', () => {
+    seed('battle', {}, 'player');
+    render(<SimpleHostBar />);
+    expect(screen.queryByRole('button', { name: 'Throwing' })).toBeNull();
+  });
+
+  it('one tap turns throwing off, keeps every other setting and saves the preset', () => {
+    seed('battle');
+    render(<SimpleHostBar />);
+    fireEvent.click(toggle());
+    expect(mockEmit.mock.calls).toEqual([
+      ['update_estimation_settings', { estimationSettings: { ...settings, throwingEnabled: false } }],
+    ]);
+    expect(LobbySettingsStorage.loadSettings().estimationSettings).toMatchObject({
+      ...settings,
+      throwingEnabled: false,
+    });
+  });
+
+  it('sends a default scale when the lobby has no settings yet', () => {
+    seed('battle', { estimationSettings: undefined });
+    render(<SimpleHostBar />);
+    fireEvent.click(toggle());
+    expect(mockEmit).toHaveBeenCalledWith('update_estimation_settings', {
+      estimationSettings: { scaleType: 'fibonacci', throwingEnabled: false },
+    });
+  });
+
+  it('shows Off when the lobby says off, and a tap turns it on', () => {
+    seed('discussion', { estimationSettings: { ...settings, throwingEnabled: false } });
+    render(<SimpleHostBar />);
+    expect(toggle().getAttribute('aria-pressed')).toBe('false');
+    expect(toggle().textContent).toBe('Off');
+    expect(toggle().title).toBe('Throwing is off. Turn it on for everyone.');
+    fireEvent.click(toggle());
+    expect(mockEmit).toHaveBeenCalledWith('update_estimation_settings', {
+      estimationSettings: { ...settings, throwingEnabled: true },
+    });
+  });
+
+  it('is first in the bar tab order and takes no flex space', () => {
+    seed('battle');
+    render(<SimpleHostBar />);
+    const nav = screen.getByRole('navigation', { name: 'Host controls' });
+    expect(nav.querySelector('button')).toBe(toggle());
+    expect(toggle().className).toContain('absolute');
   });
 });

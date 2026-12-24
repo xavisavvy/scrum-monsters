@@ -21,6 +21,7 @@ import {
   selectTeamStatuses,
   useFinalizePicks,
 } from './table/finalizePicksStore';
+import { ThrowSwitch } from './ThrowSwitch';
 
 /**
  * Sticky host/co-host controls for the Simple screen (Phase 56 D-09).
@@ -89,8 +90,11 @@ export function SimpleHostBar() {
         paddingTop: '8px',
         paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
         ...PILL_BAR_PADDING,
+        // Phase 58: keep a notch from pushing the throwing switch onto a button.
+        paddingLeft: 'max(16px, var(--pill-room), calc(env(safe-area-inset-left) + 52px))',
       }}
     >
+      <ThrowSwitch />
       <div className="max-w-3xl mx-auto flex flex-wrap justify-center gap-2">
         {showReveal && countdown === null && (
           <div className="flex flex-col items-center flex-1 sm:flex-none">
