@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import GamePage from './GamePage';
 
@@ -59,13 +59,16 @@ vi.mock('@/components/game/endScreens/TicketCompleteScreen', () => ({
 }));
 vi.mock('@/components/game/endScreens/VictoryScreen', () => ({
   VictoryScreen: (p: any) => (
-    <div data-testid="victory-screen" data-has-art={String(!!p.art)} data-has-subhead={String(!!p.subhead)} data-has-report={String(!!p.report)} />
+    <div data-testid="victory-screen" data-has-art={String(!!p.art)} data-has-subhead={String(!!p.subhead)} data-has-report={String(!!p.report)}>
+      {p.report}
+    </div>
   ),
 }));
 vi.mock('@/components/game/endScreens/GameOverScreen', () => ({
   GameOverScreen: (p: any) => (
     <div data-testid="game-over-screen" data-has-art={String(!!p.art)} data-has-report={String(!!p.report)}>
       {p.headline}
+      {p.report}
     </div>
   ),
 }));
@@ -147,6 +150,54 @@ describe('GamePage Simple routing', () => {
     themeCalls.length = 0;
     renderPhase('battle', 'battle');
     expect(themeCalls.at(-1)).toBe(false);
+  });
+});
+
+describe('GamePage throw title', () => {
+  beforeEach(() => {
+    handlers.clear();
+    useGameState.setState({
+      sessionSummaries: {} as any,
+      throwTitle: { names: ['Sam'], count: 14 },
+    });
+  });
+  afterEach(() => {
+    useGameState.setState({ throwTitle: null });
+  });
+
+  it.each([
+    ['victory', 'victory-screen'],
+    ['game_over', 'game-over-screen'],
+  ])('simple %s shows the card below the report, outside it', async (phase, testId) => {
+    renderPhase('simple', phase);
+    const screenEl = await screen.findByTestId(testId);
+    const report = screen.getByTestId('simple-report');
+    const title = screen.getByText('Tomato Magnet');
+    expect(screenEl.contains(title)).toBe(true);
+    expect(report.contains(title)).toBe(false);
+    expect(report.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('a spectator with no summary of their own still sees it', async () => {
+    useGameState.setState({
+      currentLobby: { id: 'ABC123', gameMode: 'simple', gamePhase: 'victory', tickets: [], completedTickets: [] } as any,
+      currentPlayer: { id: 's1', team: 'spectators', hasSelectedAvatar: true } as any,
+    });
+    render(
+      <MemoryRouter initialEntries={['/game/ABC123']}>
+        <Routes>
+          <Route path="/game/:lobbyId" element={<GamePage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText('Tomato Magnet')).toBeTruthy();
+    expect(screen.getByText('hit 14 times')).toBeTruthy();
+  });
+
+  it('battle victory never shows it', async () => {
+    renderPhase('battle', 'victory');
+    await screen.findByTestId('victory-screen');
+    expect(screen.queryByText('Tomato Magnet')).toBeNull();
   });
 });
 
