@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 58 planned (16 plans), ready to execute
-last_updated: "2026-12-24T09:06:00.986Z"
-last_activity: 2026-12-24 -- Phase 58 planning complete
+stopped_at: 58-09 checkpoint, waiting for the user's approval of the art, class swap and sound
+last_updated: "2026-12-24T10:07:12.120Z"
+last_activity: 2026-12-24 -- Phase 58 execution started
 progress:
   total_phases: 12
   completed_phases: 7
   total_plans: 119
-  completed_plans: 103
+  completed_plans: 114
   percent: 58
 ---
 
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 58 — Throwing (next)
+**Current focus:** Phase 58 — Throwing
 
 ## Current Position
 
-Phase: 58 (Throwing) — PLANNED
-Plan: 0 of 16
-Status: Ready to execute. Phase 57 is complete, pushed and deployed 2026-12-21
-Progress: [█████████░] 87%
-Last activity: 2026-12-24 -- Phase 58 planning complete
+Phase: 58 (Throwing) — EXECUTING
+Plan: 11 of 16 complete (waves 1 to 3, except 58-09)
+Status: 58-09 waits for the user's art and sound approval. 58-13 to 58-16 need it. Don't push main before then: a push deploys
+Progress: [██████████] 96%
+Last activity: 2026-12-24 -- Phase 58 plans 01 to 08 and 10 to 12 complete
 
 ## Performance Metrics
 

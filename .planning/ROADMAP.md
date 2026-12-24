@@ -440,22 +440,22 @@ Don't run this phase with `--auto` or `workflow.auto_advance`, and don't push `m
 Plans:
 
 **Wave 1**
-- [ ] 58-01-PLAN.md — Shared contract: items, limits, events and schemas
-- [ ] 58-02-PLAN.md — Ranger and rogue art swap (D-28), splat sound
+- [x] 58-01-PLAN.md — Shared contract: items, limits, events and schemas
+- [x] 58-02-PLAN.md — Ranger and rogue art swap (D-28), splat sound
 
 **Wave 2** *(needs Wave 1)*
-- [ ] 58-03-PLAN.md — ThrowManager: eligibility, limits, blocks, title
-- [ ] 58-04-PLAN.md — Pixel art and class-move registry
-- [ ] 58-05-PLAN.md — Client throw store, eligibility, motion maths, socket listeners
-- [ ] 58-06-PLAN.md — Personal opt-out in the settings popover
+- [x] 58-03-PLAN.md — ThrowManager: eligibility, limits, blocks, title
+- [x] 58-04-PLAN.md — Pixel art and class-move registry
+- [x] 58-05-PLAN.md — Client throw store, eligibility, motion maths, socket listeners
+- [x] 58-06-PLAN.md — Personal opt-out in the settings popover
 
 **Wave 3** *(needs Wave 2)*
-- [ ] 58-07-PLAN.md — Host switch in Lobby Settings and the host bar
-- [ ] 58-08-PLAN.md — Server wiring, summary title, privacy contract test
+- [x] 58-07-PLAN.md — Host switch in Lobby Settings and the host bar
+- [x] 58-08-PLAN.md — Server wiring, summary title, privacy contract test
 - [ ] 58-09-PLAN.md — Contact sheet and the user's art, class swap and sound approval (blocking)
-- [ ] 58-10-PLAN.md — Throw picker in the seat popover, phone tap area
-- [ ] 58-11-PLAN.md — Throw layer: flights, splats, wobble, private miss
-- [ ] 58-12-PLAN.md — One-time hint, screen-reader line, Tomato Magnet card
+- [x] 58-10-PLAN.md — Throw picker in the seat popover, phone tap area
+- [x] 58-11-PLAN.md — Throw layer: flights, splats, wobble, private miss
+- [x] 58-12-PLAN.md — One-time hint, screen-reader line, Tomato Magnet card
 
 **Wave 4** *(needs the approval in 58-09)*
 - [ ] 58-13-PLAN.md — Class-move animations
@@ -606,7 +606,7 @@ Plans:
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
-| 58. Throwing | 0/16 | Planned | - |
+| 58. Throwing | 11/16 | In progress | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
