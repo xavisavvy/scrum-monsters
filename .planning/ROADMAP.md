@@ -461,7 +461,7 @@ Plans:
 - [x] 58-13-PLAN.md — Class-move animations
 
 **Wave 5**
-- [ ] 58-14-PLAN.md — End-to-end, layout, reduced-motion and accessibility checks
+- [x] 58-14-PLAN.md — End-to-end, layout, reduced-motion and accessibility checks
 
 **Wave 6**
 - [ ] 58-15-PLAN.md — Throttled performance measurement and cap tuning
@@ -606,7 +606,7 @@ Plans:
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
-| 58. Throwing | 13/16 | In progress | - |
+| 58. Throwing | 14/16 | In progress | - |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
