@@ -36,6 +36,7 @@ beforeEach(() => {
     backgroundMusic: null,
     walkingSound: null,
     hitSound: null,
+    splatSound: null,
     youtubePlayer: null,
     fadeTimer: null,
     isMenuMusicPlaying: false,
@@ -212,5 +213,89 @@ describe('useAudio master volume', () => {
     useAudio.getState().playYoutubeAudio('abc');
     expect(yt.loadVideoById).toHaveBeenCalledWith('abc');
     expect(yt.setVolume).toHaveBeenCalledWith(50);
+  });
+});
+
+// D-12: the throw splat, capped at three live clones.
+describe('useAudio splat sound', () => {
+  function makeSplat(play: () => Promise<void> = () => Promise.resolve()) {
+    const clones: ReturnType<typeof makeSplatClone>[] = [];
+    function makeSplatClone() {
+      const listeners: Record<string, Array<() => void>> = {};
+      return {
+        volume: 1,
+        play: vi.fn(play),
+        addEventListener: vi.fn((type: string, fn: () => void) => {
+          (listeners[type] ??= []).push(fn);
+        }),
+        fire: (type: string) => listeners[type]?.forEach((fn) => fn()),
+      };
+    }
+    const cloneNode = vi.fn(() => {
+      const clone = makeSplatClone();
+      clones.push(clone);
+      return clone;
+    });
+    useAudio.setState({ splatSound: { cloneNode } as unknown as HTMLAudioElement });
+    return { clones, cloneNode };
+  }
+  const playSplat = () => useAudio.getState().playSplat();
+  // The live count is module state, so every test ends the clones it started.
+  const endAll = (clones: { fire: (type: string) => void }[]) =>
+    clones.forEach((c) => c.fire('ended'));
+
+  it('does nothing at effective volume 0', () => {
+    const { cloneNode } = makeSplat();
+    useAudio.setState({ masterVolume: 0, isMuted: true });
+    playSplat();
+    useAudio.setState({ masterVolume: 0.75, devMuteOverride: true });
+    playSplat();
+    expect(cloneNode).not.toHaveBeenCalled();
+  });
+
+  it('plays a clone at 0.35 times the effective volume', () => {
+    const { clones } = makeSplat();
+    useAudio.setState({ masterVolume: 0.5 });
+    playSplat();
+    expect(clones[0].volume).toBeCloseTo(0.175);
+    expect(clones[0].play).toHaveBeenCalledTimes(1);
+    endAll(clones);
+  });
+
+  it('plays at most 3 at once and frees a slot on ended', () => {
+    const { clones, cloneNode } = makeSplat();
+    for (let i = 0; i < 4; i++) playSplat();
+    expect(cloneNode).toHaveBeenCalledTimes(3);
+    clones[0].fire('ended');
+    playSplat();
+    expect(cloneNode).toHaveBeenCalledTimes(4);
+    endAll(clones);
+  });
+
+  it('frees a slot on error, only once per clone', () => {
+    const { clones, cloneNode } = makeSplat();
+    for (let i = 0; i < 3; i++) playSplat();
+    clones[0].fire('error');
+    clones[0].fire('error');
+    clones[0].fire('ended');
+    playSplat();
+    playSplat();
+    expect(cloneNode).toHaveBeenCalledTimes(4);
+    endAll(clones);
+  });
+
+  it('frees a slot when play() rejects, only once per clone', async () => {
+    let reject = true;
+    const { clones, cloneNode } = makeSplat(() =>
+      reject ? Promise.reject(new Error('blocked')) : Promise.resolve(),
+    );
+    for (let i = 0; i < 3; i++) playSplat();
+    await Promise.resolve();
+    await Promise.resolve();
+    clones.forEach((c) => c.fire('error'));
+    reject = false;
+    for (let i = 0; i < 4; i++) playSplat();
+    expect(cloneNode).toHaveBeenCalledTimes(6);
+    endAll(clones);
   });
 });

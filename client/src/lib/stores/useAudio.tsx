@@ -36,6 +36,7 @@ interface AudioState {
   explosionSound: HTMLAudioElement | null;
   walkingSound: HTMLAudioElement | null;
   levelUpSound: HTMLAudioElement | null;
+  splatSound: HTMLAudioElement | null;
   musicTracks: MusicTrack[];
   currentTrackIndex: number;
   isMuted: boolean; // derived: effectiveVolume() === 0
@@ -61,6 +62,7 @@ interface AudioState {
   setExplosionSound: (sound: HTMLAudioElement) => void;
   setWalkingSound: (sound: HTMLAudioElement) => void;
   setLevelUpSound: (sound: HTMLAudioElement) => void;
+  setSplatSound: (sound: HTMLAudioElement) => void;
   setMusicTracks: (tracks: MusicTrack[]) => void;
   setYoutubeUrl: (url: string) => void;
   
@@ -73,6 +75,7 @@ interface AudioState {
   playButtonSelect: () => void;
   playExplosion: () => void;
   playLevelUp: () => void;
+  playSplat: () => void;
   startWalkingSound: () => void;
   stopWalkingSound: () => void;
   playMenuMusic: () => void;
@@ -100,11 +103,16 @@ const SFX_BUTTON = 0.5;
 const SFX_EXPLOSION = 0.6;
 const SFX_SUCCESS = 0.5;
 const SFX_LEVEL_UP = 0.7;
+const SFX_SPLAT = 0.35;
 const WALK = 0.3;
 const MENU = 0.4;
 const LOBBY = 0.4;
 const BOSS = 0.6;
 const BACKGROUND = 0.3;
+
+// D-12: a burst of throws never stacks more than this many splats.
+const MAX_SPLAT_SOUNDS = 3;
+let liveSplatSounds = 0;
 
 // On the dev server every page load starts muted, so music never starts
 // playing in a background tab. This is a session-only override: it keeps the
@@ -137,6 +145,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   explosionSound: null,
   walkingSound: null,
   levelUpSound: null,
+  splatSound: null,
   musicTracks: [],
   currentTrackIndex: 0,
   isMuted: isDevServer || initialSettings.masterVolume === 0,
@@ -161,6 +170,7 @@ export const useAudio = create<AudioState>((set, get) => ({
   setExplosionSound: (sound: HTMLAudioElement) => set({ explosionSound: sound }),
   setWalkingSound: (sound: HTMLAudioElement) => set({ walkingSound: sound }),
   setLevelUpSound: (sound: HTMLAudioElement) => set({ levelUpSound: sound }),
+  setSplatSound: (sound: HTMLAudioElement) => set({ splatSound: sound }),
   setMusicTracks: (tracks) => set({ musicTracks: tracks }),
   setYoutubeUrl: (url) => set({ youtubeUrl: url }),
   
@@ -278,6 +288,26 @@ export const useAudio = create<AudioState>((set, get) => ({
     }
   },
   
+  playSplat: () => {
+    const { splatSound } = get();
+    if (!splatSound || get().effectiveVolume() === 0) return;
+    if (liveSplatSounds >= MAX_SPLAT_SOUNDS) return;
+
+    const soundClone = splatSound.cloneNode() as HTMLAudioElement;
+    soundClone.volume = scaled(SFX_SPLAT, get().effectiveVolume());
+    liveSplatSounds++;
+    // A clone can report its end more than once (error plus a rejected play()).
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      liveSplatSounds--;
+    };
+    soundClone.addEventListener('ended', release);
+    soundClone.addEventListener('error', release);
+    soundClone.play().catch(release);
+  },
+
   playSuccess: () => {
     const { successSound } = get();
     if (successSound) {

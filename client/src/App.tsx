@@ -43,6 +43,7 @@ function App() {
     setButtonSelectSound,
     setExplosionSound,
     setHitSound,
+    setSplatSound,
     setWalkingSound,
     setMusicTracks,
     fadeInMenuMusic,
@@ -110,6 +111,11 @@ function App() {
     hitAudio.preload = 'auto';
     setHitSound(hitAudio);
 
+    // Load throw splat sound
+    const splatAudio = new Audio('/sounds/splat.wav');
+    splatAudio.preload = 'auto';
+    setSplatSound(splatAudio);
+
     // Load explosion sound
     const explosionAudio = new Audio('/sounds/explosion.mp3');
     explosionAudio.preload = 'auto';
@@ -132,7 +138,7 @@ function App() {
     // the session there dropped the reconnect token, so the next load sent
     // join_lobby without one and the host came back as "Name (2)".
     return () => disconnect({ keepSession: true });
-  }, [connect, disconnect, setMenuMusic, setBossMusic, setButtonSelectSound, setExplosionSound, setHitSound, setWalkingSound, setMusicTracks]);
+  }, [connect, disconnect, setMenuMusic, setBossMusic, setButtonSelectSound, setExplosionSound, setHitSound, setSplatSound, setWalkingSound, setMusicTracks]);
 
   // Handle reconnection dialog visibility
   useEffect(() => {
