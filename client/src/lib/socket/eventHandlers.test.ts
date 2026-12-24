@@ -4,6 +4,7 @@ import { setupEventHandlers, teardownEventHandlers } from './eventHandlers';
 import { teardownSyncedHandlers } from './eventHandlerUtils';
 import { useEventSync } from '../stores/useEventSync';
 import { useGameState } from '../stores/useGameState';
+import { useThrowStore } from '@/components/game/simple/table/throwStore';
 
 /**
  * Phase 45-01 regression coverage for socket schema drift bugs C1/C2/C3/C5
@@ -971,6 +972,33 @@ describe('stats:session_summary is kept for screens that mount later', () => {
     teardownEventHandlers(socket);
     expect(socket.off).toHaveBeenCalledWith('stats:session_summary');
   });
+
+  it('stores the most-hit title, or null without one', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    const throwTitle = { names: ['Sam'], count: 14 };
+    handlers.get('stats:session_summary')!({ summaries: { p1: summary }, throwTitle, seq: 1, timestamp: 0 });
+    expect(useGameState.getState().throwTitle).toEqual(throwTitle);
+
+    handlers.get('stats:session_summary')!({ summaries: { p1: summary }, seq: 2, timestamp: 0 });
+    expect(useGameState.getState().throwTitle).toBeNull();
+  });
+
+  it('clears the title with the summaries, on a restart and on clearAll', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    const throwTitle = { names: ['Sam', 'Ana'], count: 9 };
+    handlers.get('stats:session_summary')!({ summaries: { p1: summary }, throwTitle, seq: 1, timestamp: 0 });
+
+    handlers.get('session:game_reset')!({ lobby: { ...seedLobby(seedBoss()), gamePhase: 'battle' }, seq: 2, timestamp: 0 });
+    expect(useGameState.getState().throwTitle).toEqual(throwTitle);
+    handlers.get('session:game_reset')!({ lobby: { ...seedLobby(seedBoss()), gamePhase: 'lobby' }, seq: 3, timestamp: 0 });
+    expect(useGameState.getState().throwTitle).toBeNull();
+
+    useGameState.getState().setSessionSummaries({ p1: summary }, throwTitle);
+    useGameState.getState().clearAll();
+    expect(useGameState.getState().throwTitle).toBeNull();
+  });
 });
 
 describe('Phase 53-08: timer re-arm and D-19 vote clear', () => {
@@ -1425,5 +1453,37 @@ describe('Phase 57-06: seats, Simple vote clear, reveal countdown and reason', (
     useGameState.setState({ currentLobby: seedSimple('battle') });
     handlers.get('estimation:votes_revealed')!({ votes: { p1: 5 }, team: 'developers', reason: 'timeout', seq: 1, timestamp: 0 });
     expect(useGameState.getState().currentLobby!.revealReason).toBe('timeout');
+  });
+});
+
+describe('Phase 58: throw events go to the throw store, unsequenced', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("passes 'simple:item_thrown' to receiveThrown", () => {
+    const receiveThrown = vi.spyOn(useThrowStore.getState(), 'receiveThrown').mockImplementation(() => {});
+    const { socket, deliver } = makeMockSocket();
+    setupEventHandlers(socket);
+    const data = { throwId: 't1', fromId: 'a', targetId: 'b', throwableId: 'pie', outcome: 'hit' };
+    deliver('simple:item_thrown', data);
+    expect(receiveThrown).toHaveBeenCalledWith(data);
+  });
+
+  it("passes 'simple:throw_missed' to receiveMissed", () => {
+    const receiveMissed = vi.spyOn(useThrowStore.getState(), 'receiveMissed').mockImplementation(() => {});
+    const { socket, deliver } = makeMockSocket();
+    setupEventHandlers(socket);
+    const data = { targetId: 'b', throwableId: 'mug' };
+    deliver('simple:throw_missed', data);
+    expect(receiveMissed).toHaveBeenCalledWith(data);
+  });
+
+  it('removes both listeners on teardown', () => {
+    const { socket } = makeMockSocket();
+    setupEventHandlers(socket);
+    teardownEventHandlers(socket);
+    expect(socket.off).toHaveBeenCalledWith('simple:item_thrown');
+    expect(socket.off).toHaveBeenCalledWith('simple:throw_missed');
   });
 });

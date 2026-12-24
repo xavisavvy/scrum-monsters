@@ -8,6 +8,7 @@ import { registerSyncedLobbyHandler, registerSyncedHandler, teardownSyncedHandle
 import { confirmGameMode } from '../utils/gameModeRequest';
 import { getGameMode } from '@shared/gameMode';
 import { deliverSpellSnapshot } from '../lobby/spellSnapshotBuffer';
+import { useThrowStore } from '@/components/game/simple/table/throwStore';
 
 // Phase 45-05: typed socket so payload shapes are inferred from the
 // ServerToClientEvents map; removes the per-file no-explicit-any override.
@@ -289,7 +290,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   // system:full_state carrying the full_state seq (already seen), and it
   // replaces the summaries wholesale, so applying it again is safe.
   registerSyncedHandler(socket, 'stats:session_summary', (data) => {
-    useGameState.getState().setSessionSummaries(data.summaries);
+    useGameState.getState().setSessionSummaries(data.summaries, data.throwTitle);
   }, { applyDuplicate: true });
 
   // MIXED: setLobby + requestBattleRemount
@@ -890,6 +891,16 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     deliverSpellSnapshot(data.entries);
   });
 
+  // NON-STANDARD (Phase 58): throws are unsequenced on purpose, so a throw is
+  // never replayed after a gap. The store drops what nobody can see.
+  socket.on('simple:item_thrown', (data) => {
+    useThrowStore.getState().receiveThrown(data);
+  });
+
+  socket.on('simple:throw_missed', (data) => {
+    useThrowStore.getState().receiveMissed(data);
+  });
+
   // NON-STANDARD: handleMissedEventsReplay
   socket.on('system:missed_events', (data) => {
     const { handleMissedEventsReplay } = useEventSync.getState();
@@ -950,6 +961,8 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('system:full_state');
   socket.off('combat:effects_snapshot');
   socket.off('lobby:spell_snapshot');
+  socket.off('simple:item_thrown');
+  socket.off('simple:throw_missed');
   socket.off('system:missed_events');
   if (lobbyCreatedSeqReset) {
     socket.off('lobby_created', lobbyCreatedSeqReset);
