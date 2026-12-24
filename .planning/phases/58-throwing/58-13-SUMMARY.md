@@ -75,6 +75,12 @@ completed: 2026-12-24
 - No server or browser. Tests mock `motion.div`. A temporary test rendered every class and item with the real framer-motion and saw no errors other than happy-dom's animation-cancel rejections; it was not committed and does not show what is painted.
 - Playback of the stepped keyframes (repeated `times`) is untested in a real browser.
 
+## Change after filming it in the real app (2026-12-24)
+
+- **The block mark covered the character.** UI-SPEC Surface 4 put it at the top centre, 32px wide on a 48px avatar, so it hid the head for the whole move. It is now a small badge (12px on phones, 16px elsewhere: `THROW_SIZES.badge`) in the top corner behind the character. The rogue steps into that corner, so its badge takes the other one. The miss mark is unchanged.
+- All fourteen moves were filmed in Chromium at 1280x800 and 375x812, on Low quality and with reduced motion: every sprite came back, no move was left over, no horizontal scroll and no console errors.
+- Not filmed: 320x640, 667x375, Firefox, a real phone.
+
 ## Self-Check: PASSED
 
 - The three new and two modified files are in `de551c09` and `51616ce8`.

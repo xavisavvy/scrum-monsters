@@ -85,9 +85,9 @@ describe('throwing pixel art', () => {
   });
 
   it('sizes art by seat size', () => {
-    expect(THROW_SIZES.portrait).toEqual({ item: 18, splat: 16, effect: 32, mark: 16, stopPx: 5 });
-    expect(THROW_SIZES.compact).toEqual({ item: 24, splat: 24, effect: 32, mark: 16, stopPx: 8 });
-    expect(THROW_SIZES.wide).toEqual({ item: 24, splat: 32, effect: 48, mark: 32, stopPx: 12 });
+    expect(THROW_SIZES.portrait).toEqual({ item: 18, splat: 16, effect: 32, mark: 16, badge: 12, stopPx: 5 });
+    expect(THROW_SIZES.compact).toEqual({ item: 24, splat: 24, effect: 32, mark: 16, badge: 16, stopPx: 8 });
+    expect(THROW_SIZES.wide).toEqual({ item: 24, splat: 32, effect: 48, mark: 32, badge: 16, stopPx: 12 });
   });
 
   it.each([
