@@ -1,5 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
+import type { AvatarClass } from "../../shared/gameEvents";
+import type { ThrowableId } from "../../shared/throwableTypes";
 import { seedName, seedTutorialSeen } from "./solo-battle";
 
 export type BotTeam = "developers" | "qa" | "spectators";
@@ -8,12 +10,18 @@ export type BotVote = number | "?" | "break";
 export interface BotSpec {
   name: string;
   team: BotTeam;
+  /** Defaults to warrior. */
+  avatarClass?: AvatarClass;
 }
 
 /** A socket.io-client voter that joins the lobby like a real player. */
 export interface Bot {
   name: string;
   team: BotTeam;
+  /** The id the server gave this bot, as seats and throws use it. */
+  playerId: string;
+  throwAt(targetId: string, throwableId: ThrowableId): void;
+  setAllowThrows(value: boolean): void;
   vote(score: BotVote): void;
   revote(score: BotVote): void;
   disconnect(): void;
@@ -98,6 +106,9 @@ function connectBot(baseURL: string, lobbyId: string, spec: BotSpec): Promise<Bo
       resolve({
         name: spec.name,
         team: spec.team,
+        playerId: botId,
+        throwAt: (targetId, throwableId) => socket.emit("throw_item", { targetId, throwableId }),
+        setAllowThrows: (allowThrows) => socket.emit("set_throw_preference", { allowThrows }),
         vote: (score) => socket.emit("submit_score", { score }),
         revote: (score) => socket.emit("update_discussion_vote", { score }),
         disconnect: () => socket.disconnect(),
@@ -110,7 +121,7 @@ function connectBot(baseURL: string, lobbyId: string, spec: BotSpec): Promise<Bo
     socket.on("session:team_changed", onTeam);
     socket.on("lobby_joined", (payload: { player?: { id?: string } }) => {
       botId = payload?.player?.id ?? "";
-      socket.emit("select_avatar", { avatarClass: "warrior" });
+      socket.emit("select_avatar", { avatarClass: spec.avatarClass ?? "warrior" });
       socket.emit("change_own_team", { team: spec.team });
       // New players join as developers: no team_changed is emitted for that.
       if (spec.team === "developers") done();
