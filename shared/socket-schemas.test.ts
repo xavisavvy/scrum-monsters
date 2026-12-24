@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { FinalizeEstimatePayloadSchema, TargetPlayerPayloadSchema, ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema, PlayerSchema, UpdateEstimationSettingsPayloadSchema } from './socket-schemas';
+import { FinalizeEstimatePayloadSchema, TargetPlayerPayloadSchema, ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema, PlayerSchema, UpdateEstimationSettingsPayloadSchema, EstimationSettingsSchema } from './socket-schemas';
 import { isSafeJiraBaseUrl } from './jiraUrl';
 
 describe('ClientEventSchemas', () => {
-  it('has exactly 50 entries (parity with ClientToServerEvents)', () => {
-    expect(Object.keys(ClientEventSchemas).length).toBe(50);
+  it('has exactly 52 entries (parity with ClientToServerEvents)', () => {
+    expect(Object.keys(ClientEventSchemas).length).toBe(52);
   });
 });
 
@@ -204,5 +204,56 @@ describe('break vote and Simple-mode contracts (Phase 57-03)', () => {
       expect(PlayerSchema.safeParse({ ...base, seatIndex: -1 }).success).toBe(false);
       expect(PlayerSchema.safeParse({ ...base, seatIndex: 1.5 }).success).toBe(false);
     });
+  });
+});
+
+describe('throw_item schema (Phase 58)', () => {
+  const schema = ClientEventSchemas.throw_item;
+  const ok = { targetId: 'p2', throwableId: 'mug' };
+  it('accepts a target and an item', () => {
+    expect(schema.safeParse(ok).success).toBe(true);
+    expect(schema.safeParse({ ...ok, targetId: 'x'.repeat(64) }).success).toBe(true);
+  });
+  it('rejects an unknown item or a bad targetId', () => {
+    expect(schema.safeParse({ ...ok, throwableId: 'anvil' }).success).toBe(false);
+    expect(schema.safeParse({ ...ok, targetId: '' }).success).toBe(false);
+    expect(schema.safeParse({ ...ok, targetId: 'x'.repeat(65) }).success).toBe(false);
+    expect(schema.safeParse({ targetId: 'p2' }).success).toBe(false);
+    expect(schema.safeParse(undefined).success).toBe(false);
+  });
+  it('rejects any extra key, so no coordinates, outcome or sender can be sent', () => {
+    for (const extra of [{ x: 1 }, { outcome: 'hit' }, { fromId: 'p1' }]) {
+      expect(schema.safeParse({ ...ok, ...extra }).success).toBe(false);
+    }
+  });
+});
+
+describe('set_throw_preference schema (Phase 58)', () => {
+  const schema = ClientEventSchemas.set_throw_preference;
+  it('accepts a boolean', () => {
+    expect(schema.safeParse({ allowThrows: false }).success).toBe(true);
+    expect(schema.safeParse({ allowThrows: true }).success).toBe(true);
+  });
+  it('rejects non-booleans and extra keys', () => {
+    expect(schema.safeParse({ allowThrows: 'no' }).success).toBe(false);
+    expect(schema.safeParse({}).success).toBe(false);
+    expect(schema.safeParse({ allowThrows: false, playerId: 'p1' }).success).toBe(false);
+  });
+});
+
+describe('EstimationSettingsSchema throwingEnabled (D-22)', () => {
+  const base = { scaleType: 'fibonacci' };
+  it('keeps true and false', () => {
+    expect(EstimationSettingsSchema.parse({ ...base, throwingEnabled: true }).throwingEnabled).toBe(true);
+    expect(EstimationSettingsSchema.parse({ ...base, throwingEnabled: false }).throwingEnabled).toBe(false);
+  });
+  it('leaves it absent when absent (no default)', () => {
+    expect(EstimationSettingsSchema.parse(base)).not.toHaveProperty('throwingEnabled');
+  });
+  it('survives the update_estimation_settings payload', () => {
+    const r = UpdateEstimationSettingsPayloadSchema.parse({
+      estimationSettings: { ...base, throwingEnabled: false },
+    });
+    expect(r.estimationSettings.throwingEnabled).toBe(false);
   });
 });
