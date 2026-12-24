@@ -5,6 +5,7 @@ import { withTeamsDerived } from '../withTeamsDerived';
 import type { ServerToClientEvents, ActiveEffectSnapshot } from '@shared/gameEvents';
 import type { ActiveEffectType } from '@shared/abilityTypes';
 import type { GameMode } from '@shared/gameMode';
+import type { ThrowTitle } from '@shared/throwableTypes';
 
 /** Per-player session stats from stats:session_summary, keyed by playerId. */
 export type SessionSummaries = Parameters<ServerToClientEvents['stats:session_summary']>[0]['summaries'];
@@ -139,6 +140,8 @@ interface GameState {
    * victory or game-over screen mounts a listener of its own (v6.0 audit INT-5).
    */
   sessionSummaries: SessionSummaries | null;
+  /** The most-hit title sent with the summaries (Phase 58 D-23); null when nobody was hit. */
+  throwTitle: ThrowTitle | null;
   /** Game mode the host requested and the server has not yet confirmed (WR-02). */
   pendingGameMode: GameMode | null;
   /**
@@ -182,7 +185,7 @@ interface GameState {
   // (matches the previous GamePage behavior: 100ms unmount window so React
   // disposes the old <BattleScreen> tree before the new key mounts).
   requestBattleRemount: () => void;
-  setSessionSummaries: (summaries: SessionSummaries | null) => void;
+  setSessionSummaries: (summaries: SessionSummaries | null, throwTitle?: ThrowTitle) => void;
   setPendingGameMode: (mode: GameMode | null) => void;
   setLeavingLobby: (leaving: boolean) => void;
   clearAll: () => void;
@@ -221,6 +224,7 @@ export const useGameState = create<GameState>()(
     battleRemountKey: 0,
     isBattleUnmounting: false,
     sessionSummaries: null,
+    throwTitle: null,
     pendingGameMode: null,
     isLeavingLobby: false,
 
@@ -367,7 +371,8 @@ export const useGameState = create<GameState>()(
       }, 100);
     },
 
-    setSessionSummaries: (summaries) => set({ sessionSummaries: summaries }),
+    setSessionSummaries: (summaries, throwTitle) =>
+      set({ sessionSummaries: summaries, throwTitle: throwTitle ?? null }),
     setPendingGameMode: (mode) => set({ pendingGameMode: mode }),
 
     setLeavingLobby: (leaving) => set({ isLeavingLobby: leaving }),
@@ -395,6 +400,7 @@ export const useGameState = create<GameState>()(
       battleRemountKey: 0,
       isBattleUnmounting: false,
       sessionSummaries: null,
+      throwTitle: null,
       pendingGameMode: null,
       isLeavingLobby: false,
     })
