@@ -66,3 +66,45 @@ describe('SessionManager - updateEstimationSettings autoReveal lock', () => {
     expect(() => sm.updateEstimationSettings(a.id, { autoReveal: true } as never)).toThrow(PlayerNotHostError);
   });
 });
+
+describe('SessionManager - updateEstimationSettings throwing switch (Phase 58 D-22)', () => {
+  let sm: SessionManager;
+
+  beforeEach(() => {
+    sm = new SessionManager({ eventBus: new ScopedEventBus() });
+  });
+
+  function setup(phase: 'battle' | 'discussion') {
+    const lobby = sm.createLobby('Host', 'L');
+    const coHost = sm.joinLobby(lobby.id, 'Cody').player;
+    const player = sm.joinLobby(lobby.id, 'Alice').player;
+    lobby.coHostIds = [coHost.id];
+    lobby.estimationSettings = { scaleType: 'doubling', autoAdvance: true, autoReveal: true };
+    lobby.gamePhase = phase;
+    return { lobby, coHost, player };
+  }
+
+  it.each(['battle', 'discussion'] as const)(
+    'lets a co-host turn throwing off and on during %s without tripping the autoReveal lock',
+    (phase) => {
+      const { lobby, coHost } = setup(phase);
+      for (const throwingEnabled of [false, true]) {
+        sm.updateEstimationSettings(coHost.id, { ...lobby.estimationSettings!, throwingEnabled });
+        expect(lobby.estimationSettings).toEqual({
+          scaleType: 'doubling',
+          autoAdvance: true,
+          autoReveal: true,
+          throwingEnabled,
+        });
+      }
+    },
+  );
+
+  it.each(['battle', 'discussion'] as const)('refuses a plain player during %s', (phase) => {
+    const { lobby, player } = setup(phase);
+    expect(() =>
+      sm.updateEstimationSettings(player.id, { ...lobby.estimationSettings!, throwingEnabled: false }),
+    ).toThrow(PlayerNotHostError);
+    expect(lobby.estimationSettings?.throwingEnabled).toBeUndefined();
+  });
+});
