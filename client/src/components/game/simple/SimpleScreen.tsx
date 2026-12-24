@@ -14,6 +14,9 @@ import { useRevealCountdown } from '@/lib/hooks/useRevealCountdown';
 import { SimpleTable } from './table/SimpleTable';
 import { selectTeamStatuses } from './table/finalizePicksStore';
 import { SimpleHostBar } from './SimpleHostBar';
+import { useThrowPrefs } from '@/lib/settings/throwPrefs';
+import { hasVoted } from './table/throwEligibility';
+import { useThrowStore } from './table/throwStore';
 
 /** CSS-only tavern backdrop (no WebGL, so no second GL context on phones). */
 function TavernBackdrop({ short }: { short: boolean }) {
@@ -51,6 +54,20 @@ function TavernBackdrop({ short }: { short: boolean }) {
 const TEAM_LABEL = { developers: 'Developers', qa: 'QA' } as const;
 
 /**
+ * What the viewer's own throw did (Phase 58, UI-SPEC Surface 11). Its own
+ * component, so an announcement doesn't re-render the screen, and its own live
+ * region, so it never overwrites the vote or reveal announcements.
+ */
+function ThrowAnnouncement() {
+  const announcement = useThrowStore((s) => s.announcement);
+  return (
+    <p className="sr-only" aria-live="polite" data-testid="throw-announcement">
+      {announcement}
+    </p>
+  );
+}
+
+/**
  * Simple-mode round screen (Phase 56 D-02, Phase 57 D-14/D-17). Plain DOM,
  * scrolls as a page, no combat widgets. The round table carries the vote,
  * reveal and finalize flow; the hand sits below it for voters.
@@ -63,6 +80,8 @@ export function SimpleScreen() {
   const offlinePlayerIds = useGameState((s) => s.currentLobby?.offlinePlayerIds);
   const lobby = useGameState((s) => s.currentLobby);
   const team = useGameState((s) => s.currentPlayer?.team);
+  const viewerId = useGameState((s) => s.currentPlayer?.id);
+  const hintDismissed = useThrowPrefs((s) => s.hintDismissed);
   const hasSubmitted = useGameState(selectOwnHasSubmitted);
   const revealReason = useGameState((s) => s.currentLobby?.revealReason);
   const autoReveal = useGameState((s) => !!s.currentLobby?.estimationSettings?.autoReveal);
@@ -81,6 +100,13 @@ export function SimpleScreen() {
   const votedCount = voters.filter((p) => p.hasSubmittedScore).length;
   const allVoted = onlineVoters.length > 0 && onlineVoters.every((p) => p.hasSubmittedScore);
 
+  // The one-time throwing hint (D-04) stands in for the plain waiting line, once
+  // there is someone to throw at.
+  const showThrowHint =
+    !hintDismissed &&
+    lobby?.estimationSettings?.throwingEnabled !== false &&
+    onlineVoters.some((p) => p.id !== viewerId && hasVoted(p));
+
   let status: string;
   if (voting) {
     if (isSpectator) status = "You're watching this round.";
@@ -89,7 +115,12 @@ export function SimpleScreen() {
       status = canRunRound
         ? "Everyone has voted. Reveal when you're ready."
         : 'Everyone has voted. Waiting for the host to reveal.';
-    } else status = hasSubmitted ? 'Waiting for the others…' : 'Pick a card to vote.';
+    } else if (!hasSubmitted) status = 'Pick a card to vote.';
+    else {
+      status = showThrowHint
+        ? 'Waiting? Tap a teammate to throw something.'
+        : 'Waiting for the others…';
+    }
   } else {
     status =
       revealReason === 'timeout'
@@ -157,7 +188,12 @@ export function SimpleScreen() {
           </div>
         </div>
         <SimpleTicketCard />
-        <p aria-live="polite" className="text-xs text-gray-400 text-center">
+        {/* The tallest status is reserved at each width, so a change never
+            moves the table or hand. */}
+        <p
+          aria-live="polite"
+          className="text-xs text-gray-400 text-center leading-[18px] min-h-[36px] max-[359px]:min-h-[54px] min-[680px]:min-h-0"
+        >
           {status}
         </p>
         {phase === 'discussion' && !isSpectator && (
@@ -168,6 +204,7 @@ export function SimpleScreen() {
         <p className="sr-only" aria-live="polite" data-testid="simple-announcement">
           {announcement}
         </p>
+        <ThrowAnnouncement />
         <ErrorBoundary
           fallback={
             <p className="text-sm text-center text-gray-300">
