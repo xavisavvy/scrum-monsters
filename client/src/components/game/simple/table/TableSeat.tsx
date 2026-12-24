@@ -4,6 +4,7 @@ import { PlayerActionsMenu } from '@/components/game/PlayerActionsMenu';
 import type { AvatarClass } from '@/lib/gameTypes';
 import { PlayerNameplate } from './PlayerNameplate';
 import { SeatCard, type SeatCardState } from './SeatCard';
+import { ThrowPicker } from './ThrowPicker';
 import { SEAT_METRICS, getSeatSize, type SeatPosition, type TableLayout } from './tableGeometry';
 import './table.css';
 
@@ -64,7 +65,8 @@ export const TableSeat = memo(function TableSeat({
   bobPaused,
 }: TableSeatProps) {
   const portrait = layout === 'portrait';
-  const metrics = SEAT_METRICS[getSeatSize(layout, compact)];
+  const seatSize = getSeatSize(layout, compact);
+  const metrics = SEAT_METRICS[seatSize];
   const avatarPx = metrics.avatarPx;
   const rad = (position.angle * Math.PI) / 180;
   // The card goes straight across toward the centre line, beside the avatar.
@@ -81,7 +83,7 @@ export const TableSeat = memo(function TableSeat({
       ? 'max-w-[56px]'
       : 'max-w-[72px]';
   const actionsAtAvatar = metrics.actionsAt === 'avatar-side';
-  // Tapping the avatar opens the nameplate's full-name popover too.
+  // Tapping the avatar opens the nameplate's popover too.
   const [nameOpen, setNameOpen] = useState(false);
 
   return (
@@ -96,6 +98,18 @@ export const TableSeat = memo(function TableSeat({
       }}
     >
       <div className="relative flex">
+        {seatSize !== 'wide' && (
+          // Small avatars get a 44px tap area, from the outer edge inward so it
+          // never reaches the actions button. First child, so the card, the
+          // actions button and the name row all paint above it.
+          <span
+            aria-hidden="true"
+            data-testid="seat-avatar-hit"
+            className="absolute top-0 cursor-pointer"
+            style={{ width: 44, height: 44, [towardRight ? 'left' : 'right']: 0 }}
+            onClick={() => setNameOpen(true)}
+          />
+        )}
         <span
           className={`seat-bob block rounded ${bobPaused ? 'seat-bob-off' : ''} ${
             dimmed ? 'opacity-50' : ''
@@ -105,12 +119,13 @@ export const TableSeat = memo(function TableSeat({
           onClick={() => setNameOpen(true)}
         >
           <span
-            className="block overflow-hidden"
+            className="relative block overflow-hidden"
             style={{ width: avatarPx, height: avatarPx }}
             data-testid="seat-avatar-box"
           >
             <span
               className="block"
+              data-testid="seat-avatar-sprite"
               style={{
                 width: SPRITE_NATIVE_PX,
                 height: SPRITE_NATIVE_PX,
@@ -149,7 +164,7 @@ export const TableSeat = memo(function TableSeat({
           </span>
         )}
       </div>
-      <div className={`flex items-center ${towardRight ? 'flex-row-reverse' : ''}`}>
+      <div className={`relative flex items-center ${towardRight ? 'flex-row-reverse' : ''}`}>
         <PlayerNameplate
           playerId={playerId}
           name={name}
@@ -157,6 +172,11 @@ export const TableSeat = memo(function TableSeat({
           maxWidthClass={nameWidth}
           open={nameOpen}
           onOpenChange={setNameOpen}
+          actions={
+            isSelf ? undefined : (
+              <ThrowPicker targetId={playerId} onThrown={() => setNameOpen(false)} />
+            )
+          }
         />
         {canManage && !actionsAtAvatar && (
           // Keeps the 44px tap target without making the seat 44px taller.
