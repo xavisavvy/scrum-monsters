@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 57 complete (re-verified passed 2026-12-20)
-last_updated: "2026-12-20T19:30:00.000Z"
+stopped_at: Phase 58 context gathered
+last_updated: "2026-12-24T07:34:43.307Z"
 last_activity: 2026-12-20
 progress:
   total_phases: 12
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 Phase: 57 (Simple Mode Round Table) — COMPLETE
 Plan: 19 of 19
-Status: Phase complete; local commits not pushed
+Status: Phase complete; pushed and deployed 2026-12-21. Phase 58 context gathered
 Progress: [██████████] 99%
 Last activity: 2026-12-20
 
@@ -76,17 +76,7 @@ All decisions are logged in PROJECT.md Key Decisions. Per-plan decisions for v5.
 
 ### Pending Todos
 
-- **[HIGH] 2026-12-14: Stop the game choking weaker machines (FPS cap, quality settings, projectile budget) (area: ui)** — `.planning/todos/pending/2026-12-14-performance-on-weak-machines.md`
-- 2026-12-14: Re-sync active spell effects when a player rejoins a lobby (area: game) — `.planning/todos/pending/2026-12-14-resync-active-effects-on-lobby-rejoin.md`
-- 2026-12-14: Smooth lobby movement when walking and jumping together (area: ui) — `.planning/todos/pending/2026-12-14-smooth-lobby-walk-plus-jump-movement.md`
-- 2026-12-14: Fix haste/slow afterimages that stay on screen after jumping or flying (area: ui) — `.planning/todos/pending/2026-12-14-afterimages-stuck-after-airborne-haste-slow.md`
-- 2026-12-14: Make it clear what the discussion Finalize buttons set (area: ui) — `.planning/todos/pending/2026-12-14-clarify-discussion-finalize-buttons.md`
-- 2026-12-14: Make boss HP visibly drop during battle (HP scale and heal balance) (area: game) — `.planning/todos/pending/2026-12-14-boss-hp-bar-barely-moves.md`
-- 2026-12-14: Rebalance spectator minion damage (many players downed) (area: game) — `.planning/todos/pending/2026-12-14-spectator-minion-damage-too-high.md`
-- 2026-12-14: Investigate WebGL context losses (13 unrecovered in one game) (area: ui) — `.planning/todos/pending/2026-12-14-webgl-context-loss-in-live-game.md`
-- 2026-12-14: Log the reason whenever the server sends game_error (area: api) — `.planning/todos/pending/2026-12-14-log-game-error-reasons.md`
-- 2026-12-14: Add a saved volume control and default it to 75% (area: ui) — `.planning/todos/pending/2026-12-14-volume-control-setting.md`
-- 2026-12-14: Let hosts promote another player to host and add co-hosts (area: game) — `.planning/todos/pending/2026-12-14-host-transfer-and-co-hosts.md`
+None. All 11 todos from the 2026-12-14 playtest were completed in Phases 55.1 and 63.
 
 ### Blockers/Concerns
 
@@ -112,10 +102,10 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-20T19:30:00.000Z
-Stopped at: Phase 57 complete (re-verified passed 2026-12-20)
-Resume file: None
-Next action: Push the phase 57 commits to main when the user approves (auto-deploys), then plan Phase 58 (Throwing)
+Last session: 2026-12-24T07:34:43.297Z
+Stopped at: Phase 58 context gathered
+Resume file: .planning/phases/58-throwing/58-CONTEXT.md
+Next action: Plan Phase 58 (Throwing)
 
 ---
 *State initialized: 2026-02-11*
