@@ -22,6 +22,7 @@ import {
   eventBus,
   estimationManager,
   lobbySpellLog,
+  throwManager,
   initializeClientEventEmitter,
   getClientEventEmitter,
   LobbyNotFoundError,
@@ -38,6 +39,8 @@ import {
 import { redactLobbyForWire, redactPlayerForWire } from './events/ClientEventEmitter.js';
 import { SocketRateLimiter, type RateLimitConfig } from './middleware/socketRateLimiter.js';
 import { createProjectileRelayLimiter } from './projectileRelayThrottle.js';
+import { createThrowLimiter } from './throwThrottle.js';
+import { handleThrowItem, handleSetThrowPreference } from './websocket.throwHandlers.js';
 import { isCombatEventBlocked } from '../shared/gameMode.js';
 import { handleUpdateGameMode, handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers.js';
 import { handleTransferHost, handleAddCoHost, handleRemoveCoHost } from './websocket.hostHandlers.js';
@@ -297,6 +300,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     const isTest = process.env.NODE_ENV === 'test';
     const rateLimiter = new SocketRateLimiter(WS_RATE_LIMITS);
     const projectileRelayLimiter = createProjectileRelayLimiter();
+    const throwLimiter = createThrowLimiter();
     const notifyCombatRejection = createCombatRejectionNotifier();
 
     // Count every event sent to this socket, including room broadcasts: the
@@ -1038,6 +1042,17 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     on('transfer_host', (d) => handleTransferHost(socket, d, hostDeps));
     on('add_co_host', (d) => handleAddCoHost(socket, d, hostDeps));
     on('remove_co_host', (d) => handleRemoveCoHost(socket, d, hostDeps));
+
+    // Throwing (Phase 58). Floods are dropped silently, like the projectile relay.
+    const throwDeps = { throwManager };
+    on('throw_item', (data) => {
+      if (!isTest && !throwLimiter.allow('throw_item')) return;
+      handleThrowItem(socket, data, throwDeps);
+    });
+    on('set_throw_preference', (data) => {
+      if (!isTest && !throwLimiter.allow('set_throw_preference')) return;
+      handleSetThrowPreference(socket, data, throwDeps);
+    });
 
     on('youtube_play', ({ videoId, url }) => {
       const playerId = socket.data.playerId;

@@ -11,6 +11,7 @@ import { SessionManager } from './SessionManager';
 import { CombatManager } from './CombatManager';
 import { EffectStore } from './EffectStore';
 import { LobbySpellLog } from './LobbySpellLog';
+import { ThrowManager } from './ThrowManager';
 import { createDamageInterceptor, wireCombatEffects } from './combatEffects';
 import { ProgressionManager } from './ProgressionManager';
 import { ClassMasteryManager } from './ClassMasteryManager';
@@ -94,6 +95,14 @@ const classMasteryManager = new ClassMasteryManager({
 const effectStore = new EffectStore({ eventBus });
 // Buff-relevant lobby emotes, replayed to rejoining sockets (S4). Clears itself via eventBus.
 const lobbySpellLog = new LobbySpellLog({ eventBus });
+// Simple-mode throwing (Phase 58). Built with the bus so it counts votes from the first round.
+const throwManager = new ThrowManager({
+  eventBus,
+  getPlayerLobby: (playerId) => sessionManager.getPlayerLobby(playerId),
+  getLobby: (lobbyId) => sessionManager.getLobby(lobbyId),
+  getMasteryTier: (lobbyId, playerId, avatarClass) =>
+    classMasteryManager.getMasteryTier(lobbyId, playerId, avatarClass),
+});
 const combatManager = new CombatManager({
   eventBus,
   // Provide team lookup callback
@@ -412,7 +421,7 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
 wireDomains({ eventBus, abilityManager, comboManager, itemManager, combatManager, statsTracker, sessionManager, estimationManager, effectStore });
 
 // Export instances
-export { eventBus, sessionManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker, estimationManager, effectStore, lobbySpellLog };
+export { eventBus, sessionManager, combatManager, progressionManager, classMasteryManager, abilityManager, comboManager, itemManager, statsTracker, estimationManager, effectStore, lobbySpellLog, throwManager };
 
 // Export player-user ID mapping helpers
 export function registerPlayerUserId(playerId: string, userId: number): void {
@@ -438,6 +447,7 @@ export type { StatsTracker, StatsTrackerDeps } from './StatsTracker';
 export type { EstimationManager, EstimationManagerDeps } from './EstimationManager';
 export type { EffectStore, EffectStoreDeps } from './EffectStore';
 export type { LobbySpellLog } from './LobbySpellLog';
+export type { ThrowManager, ThrowManagerDeps } from './ThrowManager';
 
 // Re-export errors
 export * from '../errors/SessionErrors';
