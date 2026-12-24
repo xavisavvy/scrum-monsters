@@ -52,6 +52,7 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 - [ ] **THROW-05**: The host can turn throwing off while staying in Simple mode
 - [ ] **THROW-06**: Spectators can throw at eligible players
 - [ ] **THROW-07**: The session summary shows who was thrown at most (that session only)
+- [ ] **THROW-08**: A player who has voted on enough tickets in the session sometimes dodges or blocks a throw with a cosmetic class move, which leaves no splat and has no gameplay effect
 
 ### New Bosses
 
@@ -161,6 +162,7 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | THROW-05 | Phase 58 | Pending |
 | THROW-06 | Phase 58 | Pending |
 | THROW-07 | Phase 58 | Pending |
+| THROW-08 | Phase 58 | Pending |
 | BOSS-07 | Phase 59 | Pending |
 | BOSS-08 | Phase 59 | Pending |
 | BOSS-09 | Phase 59 | Pending |
@@ -186,10 +188,10 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | DEBT-08 | Phase 62 | Pending |
 
 **Coverage:**
-- v6.1 requirements: 55 total
-- Mapped to phases: 55
+- v6.1 requirements: 56 total
+- Mapped to phases: 56
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-11*
-*Last updated: 2026-12-11 after v6.1 roadmap creation (traceability filled)*
+*Last updated: 2026-12-24: THROW-08 (class moves) added during the Phase 58 discussion*
