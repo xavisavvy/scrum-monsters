@@ -78,7 +78,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 
 </details>
 
-## v6.1 Simple Mode & Content Expansion (Phases 53-63)
+## v6.1 Simple Mode & Content Expansion (Phases 53-64)
 
 **Milestone goal:** Add a no-combat Simple mode (round table, face-down cards, light item throwing) and expand combat content (ability effects, 2 bosses, 1 class, items, spectator reanimation), without breaking Battle mode.
 
@@ -100,6 +100,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
 - [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
+- [ ] **Phase 64: Kick Disconnected Players** - The host can remove an offline player from the lobby
 
 ### Phase Details
 
@@ -633,6 +634,23 @@ Plans:
 
 **UI hint**: yes
 
+### Phase 64: Kick Disconnected Players
+
+**Goal**: The host can remove a disconnected player from the lobby instead of waiting for the 10-minute grace period to end
+**Depends on**: Nothing (independent of Phases 59-62)
+**Requirements**: TBD
+**Origin**: User request with a screenshot (2026-12-25): on the Simple table, the menu of an offline player shows only a disabled "Make host" and "Make co-host"
+**Success Criteria** (what must be TRUE):
+
+  1. The player menu of an offline player offers a way to remove them, wherever that menu appears, in Battle and Simple
+  2. A removed player leaves the table and the player list for everyone at once, and no longer counts toward the vote
+  3. The server refuses the request for a connected player and from anyone without permission
+  4. If the player reconnects at the same moment, they are either removed or back in the game, never half of each
+
+**To settle in discuss-phase**: whether co-hosts can remove players too, whether to ask for confirmation, whether a removed player can rejoin with the invite link and what they get back, and what the removed player's screen says
+**Plans**: TBD
+**UI hint**: yes
+
 ## Progress
 
 | Phases | Milestone | Plans Complete | Status | Completed |
@@ -663,6 +681,7 @@ Plans:
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
+| 64. Kick Disconnected Players | 0/TBD | Not started | - |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 

@@ -85,6 +85,7 @@ None. All 11 todos from the 2026-12-14 playtest were completed in Phases 55.1 an
 
 ### Roadmap Evolution
 
+- Phase 64 added (2026-12-25): Kick Disconnected Players. The host can remove an offline player from the lobby; from a user request with a screenshot of the Simple table's player menu.
 - Phase 63 added (2026-12-12): Per-team Consensus. Developers and QA estimate separately; from the Phase 53 walkthrough. Spec in `.planning/phases/53-estimation-extraction-per-ticket-timeout/deferred-items.md`.
 - Phase 55.1 inserted after Phase 55: Live Playtest Fixes: 10 todos from the 2026-12-14 live prod game (HIGH: performance on weak machines). The Finalize-buttons todo goes to Phase 63. (URGENT)
 
