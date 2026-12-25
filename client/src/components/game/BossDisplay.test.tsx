@@ -127,6 +127,25 @@ describe.each([
     expect(queryByText('-48')).toBeNull();
   });
 
+  it('shows the warning in the status row, with Slowed still beside the HP bar', () => {
+    useGameState.setState({
+      activeEffects: { [BOSS_EFFECT_KEY]: [slow(6000)] },
+      specialWarning: {
+        id: 'w1',
+        kind: 'phase_out',
+        targetIds: [],
+        percent: 0,
+        effectDurationMs: 3000,
+        bossType: 'bug-hydra',
+      },
+    });
+    const { getByTestId, getByText } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
+    expect(getByTestId('boss-status-row').textContent).toContain('About to phase out');
+    expect(getByTestId('boss-status-row').classList.contains('h-8')).toBe(true);
+    expect(getByTestId('boss-slowed-chip')).toBeTruthy();
+    act(() => useGameState.setState({ specialWarning: null }));
+  });
+
   it('shows no chip without attack_slow', () => {
     const { queryByTestId } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
     expect(queryByTestId('boss-slowed-chip')).toBeNull();

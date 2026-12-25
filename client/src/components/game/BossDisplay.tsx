@@ -7,6 +7,7 @@ import { Boss } from '@/lib/gameTypes';
 import { ExplosionAnimation } from './ExplosionAnimation';
 import { HealthBar } from '@/components/ui/HealthBar';
 import { getBossImage, getLairBackground } from '@/lib/bossAssets';
+import { BossStatusRow } from './BossStatusRow';
 
 const CRIT_POPUP_MS = 1200;
 const SLOW_TICK_MS = 250;
@@ -451,9 +452,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
             <h2 className="text-2xl font-bold retro-text-glow mb-2">
               {boss.name}
             </h2>
-            <p className="text-sm text-gray-400 mb-3">
-              Phase {boss.phase} of {boss.maxPhases}
-            </p>
+            <BossStatusRow boss={boss} />
             
             {/* Health Bar */}
             <div className="flex items-center justify-center gap-2">
@@ -487,13 +486,12 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   return (
     <div className="relative">
       {/* Boss Name and Phase */}
-      <div className="text-center mb-4">
+      {/* mb-1: the 32px status row is 12px taller than the text line it replaced. */}
+      <div className="text-center mb-1">
         <h2 className="text-2xl font-bold retro-text-glow mb-2">
           {boss.name}
         </h2>
-        <p className="text-sm text-gray-400">
-          Phase {boss.phase} of {boss.maxPhases}
-        </p>
+        <BossStatusRow boss={boss} />
       </div>
 
       {/* Boss Sprite */}
