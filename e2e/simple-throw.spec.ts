@@ -139,7 +139,7 @@ async function sideScroll(page: Page): Promise<number> {
 /** Passes socket traffic through and lets the test add server events. Call before the page loads. */
 async function injectable(page: Page) {
   let socket: { send(message: string): void } | undefined;
-  await page.routeWebSocket(/socket\.io/, (route) => {
+  await page.routeWebSocket((url) => url.pathname.startsWith("/socket.io/"), (route) => {
     const server = route.connectToServer();
     route.onMessage((message) => server.send(message));
     server.onMessage((message) => route.send(message));
