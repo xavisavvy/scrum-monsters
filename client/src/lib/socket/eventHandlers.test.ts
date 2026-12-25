@@ -1487,3 +1487,164 @@ describe('Phase 58: throw events go to the throw store, unsequenced', () => {
     expect(socket.off).toHaveBeenCalledWith('simple:throw_missed');
   });
 });
+
+describe('Phase 59 special warnings and debuff popups', () => {
+  let handlers: Map<string, Handler>;
+  let socket: any;
+  let seq: number;
+
+  /** Deliver one sequenced event through the real handler. */
+  const send = (event: string, data: Record<string, unknown> = {}) =>
+    handlers.get(event)!({ ...data, seq: ++seq, timestamp: 0 });
+
+  const silence = (over: Record<string, unknown> = {}) =>
+    send('combat:boss_telegraph', {
+      kind: 'silence',
+      message: 'Silence',
+      delayMs: 2000,
+      targetIds: ['p1', 'p2'],
+      effectDurationMs: 5000,
+      bossType: 'meeting-lich',
+      ...over,
+    });
+
+  const ordinary = (delayMs = 300) =>
+    send('combat:boss_telegraph', { message: 'Chomp', delayMs, targetId: 'p1', visualEffect: 'shake' });
+
+  const warning = () => useGameState.getState().specialWarning;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useEventSync.getState().reset();
+    useGameState.getState().clearAll();
+    useGameState.setState({ currentLobby: seedLobby(seedBoss()) });
+    ({ socket, handlers } = makeMockSocket());
+    setupEventHandlers(socket);
+    seq = 0;
+  });
+
+  afterEach(() => {
+    teardownEventHandlers(socket);
+    useGameState.getState().clearAll();
+    vi.useRealTimers();
+  });
+
+  it('stores the warning, and not in telegraph', () => {
+    silence();
+    expect(warning()).toEqual({
+      id: 'warning-1',
+      kind: 'silence',
+      targetIds: ['p1', 'p2'],
+      percent: 0,
+      effectDurationMs: 5000,
+      bossType: 'meeting-lich',
+    });
+    expect(useGameState.getState().telegraph).toBeNull();
+  });
+
+  it('carries the drain percent and falls back to targetId', () => {
+    silence({ kind: 'drain', targetIds: undefined, targetId: 'p9', effectPercent: 30 });
+    expect(warning()).toMatchObject({ kind: 'drain', targetIds: ['p9'], percent: 30 });
+  });
+
+  it('keeps the warning unchanged for its full length through an ordinary attack', () => {
+    silence();
+    const before = warning();
+
+    vi.advanceTimersByTime(1000);
+    ordinary();
+    expect(warning()).toBe(before);
+
+    // The ordinary attack's own clear timer (delayMs + 500) runs.
+    vi.advanceTimersByTime(800);
+    expect(useGameState.getState().telegraph).toBeNull();
+    expect(warning()).toBe(before);
+
+    vi.advanceTimersByTime(199);
+    expect(warning()).toBe(before);
+    vi.advanceTimersByTime(1);
+    expect(warning()).toBeNull();
+  });
+
+  it("does not let a replaced warning's timer remove the newer one", () => {
+    silence();
+    vi.advanceTimersByTime(1500);
+    silence({ kind: 'drain', effectPercent: 25 });
+
+    vi.advanceTimersByTime(500);
+    expect(warning()).toMatchObject({ id: 'warning-2', kind: 'drain' });
+    vi.advanceTimersByTime(1500);
+    expect(warning()).toBeNull();
+  });
+
+  it('clears only the warning whose id is given', () => {
+    silence();
+    useGameState.getState().clearSpecialWarning('warning-0');
+    expect(warning()).not.toBeNull();
+    useGameState.getState().clearSpecialWarning('warning-1');
+    expect(warning()).toBeNull();
+  });
+
+  it.each([
+    ['boss defeat', 'combat:boss_defeated', {}],
+    ['reveal', 'estimation:votes_revealed', { votes: {}, team: 'developers' }],
+    ['a phase change', 'session:phase_changed', { oldPhase: 'battle', newPhase: 'discussion' }],
+  ])('is cleared at once on %s, leaving no timer', (_name, event, data) => {
+    silence();
+    send(event, data);
+    expect(warning()).toBeNull();
+    // The reveal arms no timer of its own here, and the warning's is gone.
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('leaves no timer behind after teardown or a store reset', () => {
+    silence();
+    teardownEventHandlers(socket);
+    expect(warning()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+
+    useGameState.getState().setSpecialWarning(
+      { id: 'w', kind: 'phase_out', targetIds: [], percent: 0, effectDurationMs: 3000, bossType: 'heisenbug' },
+      2000,
+    );
+    useGameState.getState().clearAll();
+    expect(warning()).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  const applied = (effectType: string, playerId: string) =>
+    send('combat:effect_applied', {
+      targetKind: 'player', playerId, effectType, value: 25, remainingMs: 5000, durationMs: 5000,
+    });
+
+  it('shows a popup for the player who is silenced or drained', () => {
+    applied('silenced', 'p1');
+    applied('drained', 'p2');
+    expect(useGameState.getState().debuffPopups).toEqual({
+      p1: { id: 'silenced-p1-1', type: 'silenced' },
+      p2: { id: 'drained-p2-2', type: 'drained' },
+    });
+  });
+
+  it('shows no debuff popup for a buff or a boss effect', () => {
+    applied('crit_boost', 'p1');
+    send('combat:effect_applied', {
+      targetKind: 'boss', effectType: 'phased_out', value: 0, remainingMs: 3000, durationMs: 3000,
+    });
+    expect(useGameState.getState().debuffPopups).toEqual({});
+  });
+
+  it('restores icons from the reconnect snapshot without a popup, and clearAll drops popups', () => {
+    handlers.get('combat:effects_snapshot')!({
+      effects: [
+        { targetKind: 'player', playerId: 'p1', effectType: 'silenced', value: 0, remainingMs: 2000, durationMs: 5000 },
+      ],
+    });
+    expect(useGameState.getState().activeEffects.p1).toHaveLength(1);
+    expect(useGameState.getState().debuffPopups).toEqual({});
+
+    applied('drained', 'p1');
+    useGameState.getState().clearAll();
+    expect(useGameState.getState().debuffPopups).toEqual({});
+  });
+});
