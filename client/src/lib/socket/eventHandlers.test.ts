@@ -1648,3 +1648,62 @@ describe('Phase 59 special warnings and debuff popups', () => {
     expect(useGameState.getState().debuffPopups).toEqual({});
   });
 });
+
+describe('Phase 59 attack misses', () => {
+  let handlers: Map<string, Handler>;
+  let socket: any;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useEventSync.getState().reset();
+    useGameState.getState().clearAll();
+    const boss = seedBoss();
+    useGameState.setState({
+      currentLobby: seedLobby(boss),
+      currentBoss: boss,
+      currentPlayer: { id: 'ranger-1' } as any,
+    });
+    ({ socket, handlers } = makeMockSocket());
+    setupEventHandlers(socket);
+  });
+
+  afterEach(() => {
+    teardownEventHandlers(socket);
+    vi.runOnlyPendingTimers();
+    useGameState.getState().clearAll();
+    vi.useRealTimers();
+  });
+
+  const miss = (playerId: string, seq: number) =>
+    handlers.get('combat:attack_missed')!({ playerId, seq, timestamp: 0 });
+  const animations = () => useGameState.getState().attackAnimations;
+
+  it("adds a 'boss_miss' animation with no damage for your own miss", () => {
+    miss('ranger-1', 1);
+    expect(animations()).toEqual([
+      expect.objectContaining({ id: 'miss-ranger-1-1', playerId: 'ranger-1', damage: 0, kind: 'boss_miss' }),
+    ]);
+  });
+
+  it("adds nothing for another player's miss", () => {
+    miss('wizard-2', 1);
+    expect(animations()).toEqual([]);
+  });
+
+  it("changes neither boss HP nor your earlier 'boss_hit' animation", () => {
+    handlers.get('combat:boss_damaged')!({ playerId: 'ranger-1', damage: 33, newHp: 67, seq: 1, timestamp: 0 });
+    const hit = animations()[0];
+
+    miss('ranger-1', 2);
+
+    const state = useGameState.getState();
+    expect(state.currentBoss!.currentHealth).toBe(67);
+    expect(state.currentLobby!.boss!.currentHealth).toBe(67);
+    expect(animations().filter((a) => a.kind === 'boss_hit')).toEqual([hit]);
+  });
+
+  it('removes the combat:attack_missed listener on teardown', () => {
+    teardownEventHandlers(socket);
+    expect(socket.off).toHaveBeenCalledWith('combat:attack_missed');
+  });
+});

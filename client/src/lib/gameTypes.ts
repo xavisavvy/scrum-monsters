@@ -21,8 +21,10 @@ export interface AttackAnimation {
   /**
    * 'boss_hit': your own hit on the boss, from combat:boss_damaged with the damage the
    * server applied. x/y are pixel offsets from the top centre of the boss sprite.
+   * 'boss_miss': your own attack that missed, from combat:attack_missed. Same x/y,
+   * damage 0.
    */
-  kind?: 'boss_hit';
+  kind?: 'boss_hit' | 'boss_miss';
   /** boss_hit only: the hit was a crit, so the CRIT! popup shows it instead of a number. */
   isCrit?: boolean;
 }

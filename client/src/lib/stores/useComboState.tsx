@@ -12,6 +12,7 @@ interface ActiveCombo {
   damageMultiplier: number;
   visualEffect: string;
   isConsensusUltimate: boolean;
+  missed?: boolean; // The boss was phased out
   votingDurationMs?: number; // Only for consensus ultimate
   timestamp: number; // When combo was received
 }
@@ -72,6 +73,7 @@ export function useComboSync() {
       damage: number;
       damageMultiplier: number;
       visualEffect: string;
+      missed?: boolean;
     }) => {
       useComboState.getState().showCombo({
         comboId: data.comboId,
@@ -80,6 +82,7 @@ export function useComboSync() {
         damageMultiplier: data.damageMultiplier,
         visualEffect: data.visualEffect,
         isConsensusUltimate: false,
+        missed: data.missed,
         timestamp: Date.now(),
       });
     };
