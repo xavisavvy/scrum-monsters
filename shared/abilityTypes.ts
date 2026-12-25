@@ -20,8 +20,14 @@ export type BuffType = 'damage_boost' | 'crit_boost' | 'dodge' | 'cooldown_reduc
  */
 export type DebuffType = 'attack_slow';
 
-/** Every kind of active effect the EffectStore tracks (player buffs, summed shield, boss debuffs). */
-export type ActiveEffectType = BuffType | 'shield' | DebuffType;
+/** Debuffs a boss puts on players. */
+export type PlayerDebuffType = 'silenced' | 'drained';
+
+/** Effects that sit on the boss. 'phased_out' is the boss's own, so it stays out of DebuffType. */
+export type BossEffectType = DebuffType | 'phased_out';
+
+/** Every kind of active effect the EffectStore tracks (player buffs and debuffs, summed shield, boss effects). */
+export type ActiveEffectType = BuffType | 'shield' | PlayerDebuffType | BossEffectType;
 
 /** D-01: a critical hit deals this multiple of the normal damage. */
 export const CRIT_DAMAGE_MULTIPLIER = 2;

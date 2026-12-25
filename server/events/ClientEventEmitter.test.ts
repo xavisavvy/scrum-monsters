@@ -238,6 +238,67 @@ describe('ClientEventEmitter', () => {
       expect(emittedEvents[0].data).not.toHaveProperty('lobbyId');
     });
 
+    it('bridges combat:attack_missed as { playerId } without lobbyId (D-01)', () => {
+      eventBus.emit('combat:attack_missed', { lobbyId: 'TEST-LOBBY', playerId: 'p1' });
+
+      expect(emittedEvents).toHaveLength(1);
+      expect(emittedEvents[0]).toMatchObject({
+        room: 'TEST-LOBBY',
+        event: 'combat:attack_missed',
+        data: { playerId: 'p1' },
+      });
+      expect(emittedEvents[0].data).not.toHaveProperty('lobbyId');
+    });
+
+    it('carries the mechanic fields on a warning telegraph (D-23)', () => {
+      eventBus.emit('combat:boss_telegraph', {
+        lobbyId: 'TEST-LOBBY',
+        message: 'warning',
+        delayMs: 2000,
+        kind: 'drain',
+        targetIds: ['p1', 'p2'],
+        effectPercent: 25,
+        effectDurationMs: 6000,
+      });
+
+      expect(emittedEvents[0].data).toMatchObject({
+        kind: 'drain',
+        targetIds: ['p1', 'p2'],
+        effectPercent: 25,
+        effectDurationMs: 6000,
+      });
+    });
+
+    it('adds no mechanic keys to an ordinary telegraph', () => {
+      eventBus.emit('combat:boss_telegraph', {
+        lobbyId: 'TEST-LOBBY',
+        message: 'ordinary',
+        delayMs: 1500,
+      });
+
+      expect(Object.keys(emittedEvents[0].data).sort()).toEqual(
+        ['attackType', 'bossType', 'delayMs', 'message', 'seq', 'targetId', 'timestamp', 'visualEffect'],
+      );
+    });
+
+    it('forwards missed on combo:triggered only when it is set', () => {
+      const combo = {
+        lobbyId: 'TEST-LOBBY',
+        comboId: 'shield_wall',
+        comboName: 'Shield Wall',
+        triggeringPlayerId: 'p1',
+        participantPlayerIds: ['p1', 'p2'],
+        damage: 0,
+        damageMultiplier: 1.3,
+        visualEffect: 'shield_barrier',
+      };
+      eventBus.emit('combo:triggered', { ...combo, missed: true });
+      eventBus.emit('combo:triggered', combo);
+
+      expect(emittedEvents[0].data.missed).toBe(true);
+      expect(emittedEvents[1].data).not.toHaveProperty('missed');
+    });
+
     it('bridges boss combat:effect_applied without lobbyId (D-13)', () => {
       eventBus.emit('combat:effect_applied', {
         lobbyId: 'TEST-LOBBY',

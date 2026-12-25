@@ -41,6 +41,7 @@ import type {
   StatsSessionCompletePayload,
 } from '../../shared/statsTypes';
 import type { ActiveEffectType } from '../../shared/abilityTypes';
+import type { BossMechanicKind } from '../../shared/bossTypes';
 import type { TeamStatuses } from '../../shared/teamConsensus';
 import type { ActiveEffectSnapshot } from '../../shared/gameEvents';
 
@@ -280,6 +281,11 @@ export interface CombatBossTelegraphPayload {
   delayMs: number;
   visualEffect?: 'charge' | 'glow' | 'shake' | 'particles' | 'none';
   bossType?: string;  // For boss-specific visual theming
+  // Mechanic warnings only; all four stay absent for ordinary attacks
+  kind?: BossMechanicKind;
+  targetIds?: string[];
+  effectPercent?: number;
+  effectDurationMs?: number;
 }
 
 /** Emitted when revival channeling starts */
@@ -443,6 +449,12 @@ export interface CombatPlayerDodgedPayload {
   playerId: string;
 }
 
+/** Emitted when a player's hit misses a phased-out boss (D-01) */
+export interface CombatAttackMissedPayload {
+  lobbyId: string;
+  playerId: string;
+}
+
 /** Emitted when an effect is applied or refreshed (D-14) */
 export interface CombatEffectAppliedPayload extends ActiveEffectSnapshot {
   lobbyId: string;
@@ -544,6 +556,7 @@ export interface DomainEventMap {
   'combat:boss_phase_transition': CombatBossPhaseTransitionPayload;
   'combat:shield_absorbed': CombatShieldAbsorbedPayload;
   'combat:player_dodged': CombatPlayerDodgedPayload;
+  'combat:attack_missed': CombatAttackMissedPayload;
   'combat:effect_applied': CombatEffectAppliedPayload;
   'combat:effect_expired': CombatEffectExpiredPayload;
 
