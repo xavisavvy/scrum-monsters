@@ -4,6 +4,7 @@ import { createModeProfiles, selectModeProfile, type ModeProfileDeps } from './i
 import { BATTLE_ESTIMATION_RULES } from './estimationRules';
 import { BOSS_BEHAVIORS } from '../boss-ai';
 import { mulberry32 } from '../../sim/rng';
+import { BOSS_INTRO_MS } from '../../../shared/bossTypes';
 
 function makeDeps() {
   const combatManager = {
@@ -235,5 +236,46 @@ describe('estimation rules (Phase 57)', () => {
     const profiles = createModeProfiles(makeDeps().deps);
     const lobby = makeLobby({ gameMode: 'simple' });
     expect(selectModeProfile(profiles, lobby).getEstimationRules(lobby).majorityRule).toBe(false);
+  });
+});
+
+describe('boss introduction (Phase 59 D-15)', () => {
+  const beast = BOSS_BEHAVIORS['scope-creep-beast'];
+  const saved = { unlockTicket: beast.unlockTicket, available: beast.available };
+  // Forces every boss to be the patched one, so the pick can't vary.
+  beforeEach(() => {
+    vi.stubEnv('DEV_FORCE_BOSS', beast.bossType);
+    beast.unlockTicket = 3;
+  });
+  afterEach(() => {
+    Object.assign(beast, saved);
+    vi.unstubAllEnvs();
+  });
+
+  it('holds the round the first time a new boss appears, and not the second', () => {
+    const { deps, combatManager } = makeDeps();
+    const battle = createModeProfiles(deps).battle;
+    const lobby = makeLobby();
+
+    expect(battle.onRoundBegin(lobby, 0)).toEqual({ introMs: BOSS_INTRO_MS });
+    expect(lobby.seenBossIntros).toEqual([beast.sprite]);
+    expect(combatManager.initializeCombat.mock.calls[0][4]).toMatchObject({ holdMs: BOSS_INTRO_MS });
+
+    expect(battle.onRoundBegin(lobby, 1)).toBeUndefined();
+    expect(lobby.seenBossIntros).toEqual([beast.sprite]);
+    expect(combatManager.initializeCombat.mock.calls[1][4]).not.toHaveProperty('holdMs');
+  });
+
+  it('introduces nothing for a boss available from ticket 1', () => {
+    beast.unlockTicket = saved.unlockTicket;
+    const lobby = makeLobby();
+    expect(createModeProfiles(makeDeps().deps).battle.onRoundBegin(lobby, 0)).toBeUndefined();
+    expect(lobby.seenBossIntros ?? []).toEqual([]);
+  });
+
+  it('introduces nothing in Simple', () => {
+    const lobby = makeLobby({ gameMode: 'simple' });
+    expect(createModeProfiles(makeDeps().deps).simple.onRoundBegin(lobby, 0)).toBeUndefined();
+    expect(lobby.seenBossIntros).toBeUndefined();
   });
 });

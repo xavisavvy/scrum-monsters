@@ -81,11 +81,14 @@ export function initializeCombatForTicket(
   lobby: Lobby,
   ticketIndex: number,
   combat: Pick<CombatManager, 'cleanupLobby' | 'initializeCombat' | 'getCombatState'>,
+  /** How long the boss waits before it acts, while it is being introduced (D-15). */
+  { holdMs }: { holdMs?: number } = {},
 ): void {
   combat.cleanupLobby(lobby.id);
   const combatPlayers = lobby.players.map(p => ({ id: p.id, team: p.team }));
   combat.initializeCombat(lobby.id, combatPlayers, ticketIndex, lobby.boss?.sprite, {
     expectedRoundMs: expectedRoundMsFor(lobby.timerSettings),
+    ...(holdMs ? { holdMs } : {}),
   });
 
   const combatBoss = combat.getCombatState(lobby.id)?.boss;

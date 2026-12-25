@@ -25,7 +25,8 @@ export interface GameModeProfile {
   readonly usesCombat: boolean;
   /** Whether closing a ticket awards per-ticket items (D-19). */
   readonly awardsTicketItems: boolean;
-  onRoundBegin(lobby: Lobby, ticketIndex: number): void;
+  /** `introMs` asks for the round's clocks to start that much later (a boss introduction, D-15). */
+  onRoundBegin(lobby: Lobby, ticketIndex: number): { introMs: number } | void;
   onTicketClosed(lobby: Lobby, info: { hasNext: boolean }): void;
   /** Reveal policy for rounds in this mode (Phase 57). */
   getEstimationRules(lobby: Lobby): EstimationRules;

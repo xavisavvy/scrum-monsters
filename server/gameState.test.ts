@@ -7,6 +7,7 @@ import { combatManager, effectStore, estimationManager, eventBus, sessionManager
 import { createBossFromTickets, initializeCombatForTicket } from './bossFactory';
 import { BOSS_BEHAVIORS } from './domains/boss-ai';
 import { computeBossMaxHp, expectedRoundMsFor } from './domains/bossHp';
+import { BOSS_INTRO_MS } from '@shared/bossTypes';
 
 /**
  * Phase 42-02a / FIX-05 — auto-advance toggle gate.
@@ -400,5 +401,63 @@ describe('Phase 59: nothing damages a player while the boss is phased out (D-04)
     expect(gameState.attackPlayer('s1', 'd1', 0)).not.toBeNull();
     expect(hp('d1')).toBeLessThan(100);
     expect(misses).toEqual(['s1']);
+  });
+});
+
+describe('Phase 59: the boss introduction (D-15)', () => {
+  let lobbyId: string;
+
+  function introducedLobby(gamePhase: Lobby['gamePhase']): Lobby {
+    const lobby = buildDiscussionLobby(undefined);
+    lobby.gamePhase = gamePhase;
+    lobby.hostId = 'd1';
+    lobby.seenBossIntros = ['heisenbug.png'];
+    lobby.bossIntro = { bossId: 'b', sprite: 'heisenbug.png' };
+    lobbyId = injectLobby(lobby);
+    for (const p of lobby.players) gs.playerToLobby.set(p.id, lobbyId);
+    return lobby;
+  }
+
+  afterEach(() => {
+    combatManager.cleanupLobby(lobbyId);
+    effectStore.cleanupLobby(lobbyId);
+    for (const id of ['d1', 'q1']) gs.playerToLobby.delete(id);
+    clearLobby(lobbyId);
+    vi.useRealTimers();
+  });
+
+  it('startBattle forgets the last game\'s introductions', () => {
+    const lobby = introducedLobby('lobby');
+    const result = gameState.startBattle('d1', [{ id: 't1', title: 'T1', description: '' }]);
+    expect(result).toEqual({ lobby });
+    expect(lobby.seenBossIntros).toEqual([]);
+    expect(lobby.bossIntro).toBeUndefined();
+  });
+
+  it('abandonQuest drops the card', () => {
+    const lobby = introducedLobby('battle');
+    expect(gameState.abandonQuest('d1')).toBe(lobby);
+    expect(lobby.bossIntro).toBeUndefined();
+  });
+
+  it('returnToLobby drops the card', () => {
+    const lobby = introducedLobby('victory');
+    expect(gameState.returnToLobby('d1')).toBe(lobby);
+    expect(lobby.bossIntro).toBeUndefined();
+  });
+
+  it('a client-reported boss hit does nothing during the hold', () => {
+    vi.useFakeTimers();
+    const lobby = introducedLobby('battle');
+    lobby.boss = createBossFromTickets([], 2);
+    initializeCombatForTicket(lobby, 0, combatManager, { holdMs: BOSS_INTRO_MS });
+    const hp = () => combatManager.getCombatState(lobbyId)!.players.get('d1')!.hp;
+
+    expect(gameState.bossDamagePlayer('d1', 10)).toBeNull();
+    expect(hp()).toBe(100);
+
+    vi.advanceTimersByTime(BOSS_INTRO_MS);
+    expect(gameState.bossDamagePlayer('d1', 10)).not.toBeNull();
+    expect(hp()).toBe(90);
   });
 });
