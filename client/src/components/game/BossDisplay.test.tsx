@@ -1,10 +1,15 @@
-import { render, act } from '@testing-library/react';
+import { render, act, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState, BOSS_EFFECT_KEY } from '@/lib/stores/useGameState';
+import { useQuality } from '@/lib/settings/qualitySettings';
 import { BossDisplay } from './BossDisplay';
 
-vi.mock('@/lib/stores/useAudio', () => ({
-  useAudio: () => ({ playExplosion: vi.fn(), fadeOutBossMusicSlowly: vi.fn() }),
+const audio = vi.hoisted(() => ({ playExplosion: vi.fn(), fadeOutBossMusicSlowly: vi.fn() }));
+vi.mock('@/lib/stores/useAudio', () => ({ useAudio: () => audio }));
+const motionPrefs = vi.hoisted(() => ({ reduced: false }));
+vi.mock('framer-motion', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  useReducedMotion: () => motionPrefs.reduced,
 }));
 vi.mock('./ExplosionAnimation', () => ({ ExplosionAnimation: () => null }));
 
@@ -139,7 +144,7 @@ describe.each([
         bossType: 'bug-hydra',
       },
     });
-    const { getByTestId, getByText } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
+    const { getByTestId } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
     expect(getByTestId('boss-status-row').textContent).toContain('About to phase out');
     expect(getByTestId('boss-status-row').classList.contains('h-8')).toBe(true);
     expect(getByTestId('boss-slowed-chip')).toBeTruthy();
@@ -204,5 +209,171 @@ describe('boss card bottom variable', () => {
     vi.stubGlobal('ResizeObserver', undefined);
     expect(() => render(<BossDisplay boss={boss} fullscreen />)).not.toThrow();
     expect(document.documentElement.style.getPropertyValue(VAR)).toBe('211px');
+  });
+});
+
+function phasedOut(remainingMs = 3000) {
+  const now = Date.now();
+  return {
+    effectType: 'phased_out',
+    value: 0,
+    durationMs: 3000,
+    startedAt: now - (3000 - remainingMs),
+    expiresAt: now + remainingMs,
+  } as any;
+}
+
+const phaseWarning = {
+  id: 'w1',
+  kind: 'phase_out' as const,
+  targetIds: [],
+  percent: 0,
+  effectDurationMs: 3000,
+  bossType: 'bug-hydra',
+};
+
+const miss = (id: string) => ({
+  id,
+  playerId: 'p1',
+  damage: 0,
+  timestamp: Date.now(),
+  x: 0,
+  y: 10,
+  kind: 'boss_miss' as const,
+});
+
+describe.each([
+  ['fullscreen', true],
+  ['non-fullscreen', false],
+])('BossDisplay phase-out (%s)', (_name, fullscreen) => {
+  const originalAnimations = useQuality.getState().animations;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    motionPrefs.reduced = false;
+    audio.playExplosion.mockClear();
+    useGameState.setState({ bossCrit: null, activeEffects: {}, attackAnimations: [], specialWarning: null });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    useQuality.setState({ animations: originalAnimations });
+  });
+
+  const view = (over: object = {}, onAttack?: () => void) => {
+    const utils = render(
+      <BossDisplay boss={{ ...boss, ...over }} fullscreen={fullscreen} onAttack={onAttack} />,
+    );
+    const wrapper = () => utils.getByTestId('boss-phase-wrapper');
+    const sprite = () => utils.getByAltText('Bug Hydra') as HTMLImageElement;
+    return { ...utils, wrapper, sprite };
+  };
+  const setEffects = (effects: object[]) =>
+    act(() => useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: effects as any } }));
+
+  it('wraps only the sprite, solid by default', () => {
+    const { wrapper, sprite } = view();
+    expect(sprite().parentElement).toBe(wrapper());
+    expect(wrapper().getAttribute('data-phase-state')).toBe('solid');
+    expect(wrapper().style.opacity).toBe('1');
+    expect(wrapper().querySelector('[data-hint-target]')).toBeNull();
+  });
+
+  it('fades to 0.35 while phased out and returns at expiry', () => {
+    const { wrapper } = view();
+    setEffects([phasedOut()]);
+    expect(wrapper().getAttribute('data-phase-state')).toBe('out');
+    expect(wrapper().style.opacity).toBe('0.35');
+    expect(wrapper().style.transition).toContain('200ms');
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(wrapper().getAttribute('data-phase-state')).toBe('solid');
+    expect(wrapper().style.opacity).toBe('1');
+  });
+
+  it('snaps back in 120 ms when the effect is broken early', () => {
+    const { wrapper } = view();
+    setEffects([phasedOut()]);
+    act(() => void vi.advanceTimersByTime(1000));
+    setEffects([]);
+    expect(wrapper().style.opacity).toBe('1');
+    expect(wrapper().style.transition).toContain('120ms');
+  });
+
+  it('takes 200 ms to return when the effect ends on time', () => {
+    const { wrapper } = view();
+    setEffects([phasedOut()]);
+    act(() => void vi.advanceTimersByTime(2900));
+    setEffects([]);
+    expect(wrapper().style.transition).toContain('200ms');
+  });
+
+  it('is solid once defeated, even with a live phased_out effect', () => {
+    useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: [phasedOut()] } });
+    const { wrapper } = view({ defeated: true, currentHealth: 0 });
+    expect(wrapper().getAttribute('data-phase-state')).toBe('solid');
+    expect(wrapper().style.opacity).toBe('1');
+  });
+
+  it('jitters during the warning and glitches for 500 ms at the start', () => {
+    const { wrapper } = view();
+    act(() => useGameState.setState({ specialWarning: phaseWarning }));
+    expect(wrapper().getAttribute('data-phase-state')).toBe('warning');
+    expect(wrapper().classList.contains('boss-phase-jitter')).toBe(true);
+    expect(wrapper().style.opacity).toBe('1');
+
+    act(() => useGameState.setState({ specialWarning: null }));
+    setEffects([phasedOut()]);
+    expect(wrapper().classList.contains('boss-phase-jitter')).toBe(false);
+    expect(wrapper().classList.contains('boss-phase-glitch')).toBe(true);
+    expect(wrapper().querySelectorAll('.boss-glitch-slice')).toHaveLength(2);
+    act(() => void vi.advanceTimersByTime(500));
+    expect(wrapper().classList.contains('boss-phase-glitch')).toBe(false);
+    expect(wrapper().querySelectorAll('.boss-glitch-slice')).toHaveLength(0);
+    expect(wrapper().style.opacity).toBe('0.35');
+  });
+
+  it('does not glitch when the phase-out is already under way', () => {
+    useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: [phasedOut(1500)] } });
+    const { wrapper } = view();
+    expect(wrapper().classList.contains('boss-phase-glitch')).toBe(false);
+  });
+
+  it.each([
+    ['the operating system setting', () => (motionPrefs.reduced = true)],
+    ['the game Animations setting', () => useQuality.setState({ animations: 'reduced' })],
+  ])('keeps only the fade with reduced animations from %s', (_label, reduce) => {
+    reduce();
+    const { wrapper } = view();
+    act(() => useGameState.setState({ specialWarning: phaseWarning }));
+    expect(wrapper().classList.contains('boss-phase-jitter')).toBe(false);
+    act(() => useGameState.setState({ specialWarning: null }));
+    setEffects([phasedOut()]);
+    expect(wrapper().classList.contains('boss-phase-glitch')).toBe(false);
+    expect(wrapper().querySelectorAll('.boss-glitch-slice')).toHaveLength(0);
+    expect(wrapper().style.opacity).toBe('0.35');
+  });
+
+  it('shows MISS with no flash or explosion, keeping the newest 3', () => {
+    const { queryAllByText, sprite } = view();
+    act(() => useGameState.setState({ attackAnimations: [miss('m1'), miss('m2'), miss('m3'), miss('m4')] }));
+    expect(queryAllByText('MISS')).toHaveLength(3);
+    expect(sprite().classList.contains('boss-damaged')).toBe(false);
+    expect(audio.playExplosion).not.toHaveBeenCalled();
+  });
+
+  it('still attacks on click while phased out, without flashing', () => {
+    useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: [phasedOut()] } });
+    const onAttack = vi.fn();
+    const { sprite } = view({}, onAttack);
+    expect(sprite().style.cursor).toBe('pointer');
+    fireEvent.click(sprite());
+    expect(onAttack).toHaveBeenCalledTimes(1);
+    expect(sprite().classList.contains('boss-damaged')).toBe(false);
+  });
+
+  it('leaves no timers behind when unmounted mid-glitch', () => {
+    const { unmount } = view();
+    setEffects([phasedOut()]);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
