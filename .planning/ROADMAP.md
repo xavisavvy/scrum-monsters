@@ -522,8 +522,8 @@ Plans:
 
 **Wave 7**
 
-- [ ] 59-13-PLAN.md — Meeting Lich, registered and tuned, still hidden
-- [ ] 59-14-PLAN.md — Server holds the round for a new boss's intro
+- [x] 59-13-PLAN.md — Meeting Lich, registered and tuned, still hidden
+- [x] 59-14-PLAN.md — Server holds the round for a new boss's intro
 
 **Wave 8**
 
@@ -658,7 +658,7 @@ Plans:
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
-| 59. New Bosses | 13/18 | In Progress|  |
+| 59. New Bosses | 15/18 | In Progress|  |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
