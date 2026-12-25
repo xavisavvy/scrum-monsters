@@ -6,6 +6,7 @@
 import type { ScopedEventBus, DomainEventMap } from '../events';
 import type { BossMechanicDeps, CombatManager, CombatManagerDeps } from './CombatManager';
 import type { AbilityManagerDeps } from './AbilityManager';
+import type { LandingEffect } from './boss-ai/types';
 import type { EffectStore } from './EffectStore';
 import {
   DEFAULT_BUFF_DURATION_MS,
@@ -54,6 +55,52 @@ export function createDamageInterceptor(
 }
 
 // =============================================================================
+// Boss debuffs on players (Phase 59 D-07 to D-10)
+// =============================================================================
+
+export interface DebuffApplierDeps {
+  eventBus: ScopedEventBus;
+  /** Defaults to Math.random. */
+  rng?: () => number;
+  /** Percent, as for damage. */
+  getDodgeChance: (lobbyId: string, playerId: string) => number;
+  effectStore: Pick<EffectStore, 'addPlayerDebuff'>;
+}
+
+/**
+ * Puts a pattern's landing effects on one player. Dodge is rolled once for the whole hit
+ * (D-10). Who may be targeted is CombatManager's call, made before this.
+ */
+export function createDebuffApplier(deps: DebuffApplierDeps): BossMechanicDeps['applyLanding'] {
+  const rng = deps.rng ?? (() => Math.random());
+  const apply = (lobbyId: string, playerId: string, effect: LandingEffect): void => {
+    switch (effect.kind) {
+      case 'silence':
+        deps.effectStore.addPlayerDebuff(lobbyId, playerId, 'silenced', 1, effect.durationMs);
+        return;
+      case 'drain':
+        deps.effectStore.addPlayerDebuff(lobbyId, playerId, 'drained', effect.percent, effect.durationMs);
+        return;
+      default: {
+        // A new kind of landing effect fails the type check here until it has a case.
+        const unhandled: never = effect;
+        return unhandled;
+      }
+    }
+  };
+
+  return (lobbyId, playerId, effects) => {
+    if (effects.length === 0) return;
+    const chance = deps.getDodgeChance(lobbyId, playerId);
+    if (chance > 0 && rng() * 100 < chance) {
+      deps.eventBus.emit('combat:player_dodged', { lobbyId, playerId });
+      return;
+    }
+    for (const effect of effects) apply(lobbyId, playerId, effect);
+  };
+}
+
+// =============================================================================
 // Effect wiring (D-23)
 // =============================================================================
 
@@ -62,7 +109,10 @@ export interface CombatEffectDepsOptions {
   effectStore: EffectStore;
   /** Gameplay rolls; left undefined in production, so each consumer defaults to Math.random. */
   rng?: () => number;
-  /** 'inert' reads every stat buff and debuff as 0 (the simulator's baseline). */
+  /**
+   * 'inert' reads every stat buff and boss debuff as 0 (the simulator's baseline). Debuffs a
+   * boss puts on players still apply: they belong to the boss.
+   */
   effects?: 'live' | 'inert';
 }
 
@@ -94,6 +144,8 @@ export function createCombatEffectDeps({
   const getCooldownReductionPercent = (lobbyId: string, playerId: string) =>
     live ? effectStore.getCooldownReductionPercent(lobbyId, playerId) : 0;
 
+  const isSilenced = (lobbyId: string, playerId: string) => effectStore.isSilenced(lobbyId, playerId);
+
   return {
     combat: {
       rng,
@@ -106,6 +158,10 @@ export function createCombatEffectDeps({
         setPhasedOut: (lobbyId, remainingMs, durationMs) =>
           effectStore.setPhasedOut(lobbyId, remainingMs, durationMs),
         clearPhasedOut: (lobbyId) => effectStore.clearPhasedOut(lobbyId),
+        applyLanding: createDebuffApplier({ eventBus, rng, getDodgeChance, effectStore }),
+        isSilenced,
+        getDrainPercent: (lobbyId, playerId) => effectStore.getDrainPercent(lobbyId, playerId),
+        clearDebuffs: (lobbyId) => effectStore.clearPlayerDebuffs(lobbyId),
       },
     },
     abilities: { getCooldownReductionPercent },

@@ -1,5 +1,5 @@
 /**
- * EffectStore - active buffs, layered shields and boss debuffs.
+ * EffectStore - active buffs, layered shields, player debuffs and boss debuffs.
  *
  * Extracted from server/domains/index.ts (Phase 54) so CombatManager, AbilityManager and the
  * fight simulator can read effects. Decisions:
@@ -11,15 +11,24 @@
  * - D-10: layers stay internal; events and reads expose one summed shield total.
  * - D-14: effect_applied / effect_expired events plus snapshot(lobbyId) with relative remainingMs.
  *
- * Internals: three maps (player buffs, shield layers, boss debuffs), each entry holding its own
- * expiry timer. Every read also checks expiresAt > now() on top of the timer (double guard).
+ * Player debuffs (Phase 59: silenced, drained) live in the buff map, so they expire, snapshot
+ * and clean up the same way.
+ *
+ * Internals: three maps (player buffs and debuffs, shield layers, boss debuffs), each entry
+ * holding its own expiry timer. Every read also checks expiresAt > now() on top of the timer (double guard).
  * The clock (`now`) is injectable; timers use global setTimeout/clearTimeout so tests and the
  * simulator can fake them. Randomness never lives here: crit and dodge rolls happen in consumers.
  * With no eventBus the store is silent.
  */
 
 import type { ScopedEventBus } from '../events';
-import type { ActiveEffectType, BossEffectType, BuffType, DebuffType } from '../../shared/abilityTypes';
+import type {
+  ActiveEffectType,
+  BossEffectType,
+  BuffType,
+  DebuffType,
+  PlayerDebuffType,
+} from '../../shared/abilityTypes';
 import type { ActiveEffectSnapshot } from '../../shared/gameEvents';
 
 export interface EffectStoreDeps {
@@ -33,6 +42,10 @@ export interface ShieldAbsorbResult {
   shieldRemaining: number;
 }
 
+/** What the per-player map holds: ability and item buffs, and boss debuffs on a player. */
+type PlayerEffectType = BuffType | PlayerDebuffType;
+const PLAYER_DEBUFFS: readonly PlayerDebuffType[] = ['silenced', 'drained'];
+
 interface Entry {
   value: number;
   durationMs: number;
@@ -42,7 +55,7 @@ interface Entry {
 
 export class EffectStore {
   private readonly deps: EffectStoreDeps;
-  private readonly buffs = new Map<string, Map<BuffType, Map<string, Entry>>>(); // `${lobbyId}:${playerId}` -> type -> source
+  private readonly buffs = new Map<string, Map<PlayerEffectType, Map<string, Entry>>>(); // `${lobbyId}:${playerId}` -> type -> source
   private readonly shields = new Map<string, Map<string, Entry>>(); // `${lobbyId}:${playerId}` -> source
   private readonly debuffs = new Map<string, Map<BossEffectType, Entry>>(); // lobbyId
 
@@ -112,6 +125,17 @@ export class EffectStore {
     durationMs: number,
     source: string = buffType,
   ): void {
+    this.setPlayerEffect(lobbyId, playerId, buffType, value, durationMs, source);
+  }
+
+  private setPlayerEffect(
+    lobbyId: string,
+    playerId: string,
+    buffType: PlayerEffectType,
+    value: number,
+    durationMs: number,
+    source: string,
+  ): void {
     const k = this.key(lobbyId, playerId);
     let byType = this.buffs.get(k);
     if (!byType) {
@@ -142,7 +166,7 @@ export class EffectStore {
     this.emitBuffSummary(lobbyId, playerId, buffType);
   }
 
-  private pruneBuffMaps(k: string, buffType: BuffType): void {
+  private pruneBuffMaps(k: string, buffType: PlayerEffectType): void {
     const byType = this.buffs.get(k);
     if (!byType) return;
     if (byType.get(buffType)?.size === 0) byType.delete(buffType);
@@ -150,7 +174,7 @@ export class EffectStore {
   }
 
   /** Strongest live entry of one buff type (ties: the one lasting longer). */
-  private buffSummary(lobbyId: string, playerId: string, buffType: BuffType): Entry | undefined {
+  private buffSummary(lobbyId: string, playerId: string, buffType: PlayerEffectType): Entry | undefined {
     const sources = this.buffs.get(this.key(lobbyId, playerId))?.get(buffType);
     if (!sources) return undefined;
     let best: Entry | undefined;
@@ -161,13 +185,13 @@ export class EffectStore {
     return best;
   }
 
-  private emitBuffSummary(lobbyId: string, playerId: string, buffType: BuffType): void {
+  private emitBuffSummary(lobbyId: string, playerId: string, buffType: PlayerEffectType): void {
     const summary = this.buffSummary(lobbyId, playerId, buffType);
     if (summary) this.emitApplied(lobbyId, 'player', playerId, buffType, summary.value, summary);
     else this.emitExpired(lobbyId, 'player', playerId, buffType);
   }
 
-  private readBuff(lobbyId: string, playerId: string, buffType: BuffType): number | undefined {
+  private readBuff(lobbyId: string, playerId: string, buffType: PlayerEffectType): number | undefined {
     return this.buffSummary(lobbyId, playerId, buffType)?.value;
   }
 
@@ -185,6 +209,51 @@ export class EffectStore {
 
   getCooldownReductionPercent(lobbyId: string, playerId: string): number {
     return this.readBuff(lobbyId, playerId, 'cooldown_reduction') ?? 0;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Player debuffs (Phase 59 D-08, D-09)
+  // ---------------------------------------------------------------------------
+
+  /** Add or refresh a debuff a boss put on a player. A second one restarts the time. */
+  addPlayerDebuff(
+    lobbyId: string,
+    playerId: string,
+    type: PlayerDebuffType,
+    value: number,
+    durationMs: number,
+  ): void {
+    this.setPlayerEffect(lobbyId, playerId, type, value, durationMs, type);
+  }
+
+  isSilenced(lobbyId: string, playerId: string): boolean {
+    return this.readBuff(lobbyId, playerId, 'silenced') !== undefined;
+  }
+
+  /** Percent taken off the player's own hits; 0 when not drained. */
+  getDrainPercent(lobbyId: string, playerId: string): number {
+    return this.readBuff(lobbyId, playerId, 'drained') ?? 0;
+  }
+
+  /**
+   * End every player debuff in the lobby, emitting effect_expired for each live one. Used
+   * when a fight ends; buffs and shields are left alone.
+   */
+  clearPlayerDebuffs(lobbyId: string): void {
+    const prefix = `${lobbyId}:`;
+    for (const [k, byType] of this.buffs) {
+      if (!k.startsWith(prefix)) continue;
+      const playerId = k.slice(prefix.length);
+      for (const type of PLAYER_DEBUFFS) {
+        const sources = byType.get(type);
+        if (!sources) continue;
+        const wasLive = this.buffSummary(lobbyId, playerId, type) !== undefined;
+        for (const e of sources.values()) clearTimeout(e.timer);
+        sources.clear();
+        this.pruneBuffMaps(k, type);
+        if (wasLive) this.emitExpired(lobbyId, 'player', playerId, type);
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------

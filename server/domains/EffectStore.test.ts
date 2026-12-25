@@ -24,6 +24,42 @@ describe('EffectStore', () => {
     vi.useRealTimers();
   });
 
+  describe('player debuffs (Phase 59)', () => {
+    it('silences and drains until the time runs out, with events and a snapshot', () => {
+      store.addPlayerDebuff(L, P, 'silenced', 1, 5000);
+      store.addPlayerDebuff(L, P, 'drained', 25, 6000);
+      expect(store.isSilenced(L, P)).toBe(true);
+      expect(store.getDrainPercent(L, P)).toBe(25);
+      vi.advanceTimersByTime(1000);
+      expect(store.snapshot(L).map((e) => [e.effectType, e.value, e.remainingMs])).toEqual([
+        ['silenced', 1, 4000],
+        ['drained', 25, 5000],
+      ]);
+      vi.advanceTimersByTime(5000);
+      expect(store.isSilenced(L, P)).toBe(false);
+      expect(store.getDrainPercent(L, P)).toBe(0);
+      expect(emit.mock.calls.filter(([name]) => name === 'combat:effect_expired')).toHaveLength(2);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('clears only the debuffs of one lobby, and tells the clients', () => {
+      store.addBuff(L, P, 'dodge', 30, 10_000);
+      store.addPlayerDebuff(L, P, 'silenced', 1, 5000);
+      store.addPlayerDebuff('lobby-2', P, 'drained', 25, 5000);
+      emit.mockClear();
+
+      store.clearPlayerDebuffs(L);
+
+      expect(store.isSilenced(L, P)).toBe(false);
+      expect(store.getDodgeChance(L, P)).toBe(30);
+      expect(store.getDrainPercent('lobby-2', P)).toBe(25);
+      expect(emit.mock.calls).toEqual([
+        ['combat:effect_expired', { lobbyId: L, targetKind: 'player', playerId: P, effectType: 'silenced' }],
+      ]);
+      expect(vi.getTimerCount()).toBe(2);
+    });
+  });
+
   describe('shield layers (D-08)', () => {
     it('sums layers and drains the earliest-expiring layer first', () => {
       store.addShield(L, P, HOLY, 40, 15000);
