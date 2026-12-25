@@ -6,6 +6,8 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createBossHarness, type BossHarness } from '../../test/bossHarness';
 import { BOSS_INTRO_TEXT, BOSS_NAMES } from '../../../shared/bossCopy';
 import { BOSS_SPRITES } from '../../../shared/bossTypes';
+import { ScopedEventBus } from '../../events';
+import { runFight } from '../../sim/runFight';
 import type { AvatarClass } from '../../../shared/gameEvents';
 import { CombatManager } from '../CombatManager';
 import { BOSS_BEHAVIORS } from './boss-definitions';
@@ -252,5 +254,175 @@ describe.each(PHASING)('boss contract: %s phasing out', (_label, type, patch) =>
     const firstWarning = cfg.periodMs - cfg.warnMs - cfg.durationMs;
     expect(warnedAt).toEqual([firstWarning, firstWarning + cfg.periodMs]);
     expect(outAt).toEqual(warnedAt.map((at) => at + cfg.warnMs));
+  });
+});
+
+const debuffPattern = (id: string, extra: Partial<AttackPattern>): AttackPattern => ({
+  id,
+  name: id,
+  phases: [1, 2, 3],
+  weight: 5,
+  telegraphMessage: id,
+  telegraphDurationMs: 2_000,
+  visualEffect: 'none',
+  attackType: 'special',
+  targetMode: 'all',
+  baseDamage: 0,
+  ...extra,
+});
+
+/** Bug Hydra with debuffs, the silence asking for more players than it may ever take. */
+const PATCHED_DEBUFFS: Partial<BossBehavior> = {
+  patterns: [
+    ...BOSS_BEHAVIORS['bug-hydra'].patterns,
+    debuffPattern('contract-silence', {
+      targetMode: 'multi',
+      targetCount: 8,
+      onLand: [{ kind: 'silence', durationMs: 5_000 }],
+    }),
+    debuffPattern('contract-drain', { onLand: [{ kind: 'drain', percent: 25, durationMs: 6_000 }] }),
+  ],
+};
+
+type DebuffCase = [string, BossBehavior['bossType'], Partial<BossBehavior>?];
+
+/** Every registered boss with a debuff, plus a patched one until the first is registered. */
+const DEBUFFING: DebuffCase[] = [
+  ...BOSSES.filter(([, boss]) => boss.patterns.some((p) => p.onLand)).map(([type]): DebuffCase => [type, type]),
+  ['a patched bug-hydra', 'bug-hydra', PATCHED_DEBUFFS],
+];
+
+describe.each(DEBUFFING)('boss contract: %s debuffing', (_label, type, patch) => {
+  let harness: BossHarness | undefined;
+  const start = (size: number) => {
+    harness = createBossHarness({ bossType: type, classes: PARTY_CLASSES.slice(0, size), patch });
+    return harness;
+  };
+  // Read through the patch: the harness hasn't applied it yet when a test first asks.
+  const onLandIds = (patch?.patterns ?? BOSS_BEHAVIORS[type].patterns).filter((p) => p.onLand).map((p) => p.id);
+  const isDebuff = (effectType: string) => effectType === 'silenced' || effectType === 'drained';
+  /** Keeps the party up, so the fight goes on for as long as a test needs. */
+  const advanceHealthy = (h: BossHarness, ms: number, size: number) => {
+    for (let waited = 0; waited < ms; waited += 100) {
+      h.advance(100);
+      for (let i = 0; i < size; i++) h.player(`p${i}`)!.hp = 100;
+    }
+  };
+
+  afterEach(() => {
+    harness?.stop();
+    harness = undefined;
+  });
+
+  it.each(PARTY_SIZES)('warns every debuff, silences no whole group and lets each expire, with %i players', (size) => {
+    const h = start(size);
+    const warnings: Array<{ landsAt: number; delayMs: number; targetIds: string[] }> = [];
+    h.bus.on('combat:boss_telegraph', (t) => {
+      if (t.kind === 'silence' || t.kind === 'drain') {
+        warnings.push({ landsAt: Date.now() + t.delayMs, delayMs: t.delayMs, targetIds: t.targetIds ?? [] });
+      }
+    });
+
+    const unwarned: string[] = [];
+    const everyoneSilenced: number[] = [];
+    /** When each running debuff is due to end. */
+    const running = new Map<string, number>();
+    const applied = { silenced: 0, drained: 0 };
+    let expired = 0;
+    h.bus.on('combat:effect_applied', (e) => {
+      if (!isDebuff(e.effectType)) return;
+      const playerId = e.playerId!;
+      applied[e.effectType as 'silenced' | 'drained']++;
+      running.set(`${playerId}:${e.effectType}`, Date.now() + e.durationMs);
+      const warned = warnings.some(
+        (w) => w.landsAt === Date.now() && w.delayMs >= MIN_MECHANIC_WARNING_MS && w.targetIds.includes(playerId),
+      );
+      if (!warned) unwarned.push(`${playerId}:${e.effectType}`);
+      if (e.effectType !== 'silenced') return;
+      const fighting = [...h.combat.getCombatState(h.lobbyId)!.players.values()].filter(
+        (p) => p.combatState === 'fighting',
+      );
+      if (fighting.length >= 2 && fighting.every((p) => h.effects.isSilenced(h.lobbyId, p.playerId))) {
+        everyoneSilenced.push(Date.now());
+      }
+    });
+    h.bus.on('combat:effect_expired', (e) => {
+      if (running.delete(`${e.playerId}:${e.effectType}`)) expired++;
+    });
+
+    const overdue: string[] = [];
+    const play = (ms: number) => {
+      for (let waited = 0; waited < ms; waited += 100) {
+        advanceHealthy(h, 100, size);
+        for (const [key, endsAt] of running) if (endsAt <= Date.now()) overdue.push(key);
+      }
+    };
+    // As the boss chooses, in its fastest HP phase so debuffs overlap, then each one on repeat.
+    h.setBossHp(Math.floor(h.boss().maxHp * 0.2));
+    play(60_000);
+    for (const id of onLandIds) {
+      h.forcePattern(id);
+      play(30_000);
+    }
+
+    expect(unwarned).toEqual([]);
+    expect(everyoneSilenced).toEqual([]);
+    expect(overdue).toEqual([]);
+    expect(applied.silenced + applied.drained).toBeGreaterThan(0);
+    expect(expired).toBeGreaterThan(0);
+  });
+
+  describe.each(ENDINGS)('once %s', (_name, end) => {
+    it.each(PARTY_SIZES)('applies no debuff, keeps none and leaves no timers, with %i players', (size) => {
+      expect(onLandIds.length).toBeGreaterThan(0);
+      for (const id of onLandIds) {
+        const h = start(size);
+        const active = () => h.effects.snapshot(h.lobbyId).filter((e) => isDebuff(e.effectType));
+        h.forcePattern(id);
+        // End the fight with one debuff running and the next one warned.
+        for (let waited = 0; active().length === 0 && waited < 60_000; waited += 100) advanceHealthy(h, 100, size);
+        expect(active().length).toBeGreaterThan(0);
+        const warned = h.events('combat:boss_telegraph').length;
+        for (let waited = 0; h.events('combat:boss_telegraph').length === warned && waited < 4_000; waited += 100) {
+          advanceHealthy(h, 100, size);
+        }
+
+        end(h);
+        expect(vi.getTimerCount()).toBe(0);
+        expect(active()).toEqual([]);
+
+        const counts = () => BOSS_ACTIVITY.map((name) => h.events(name).length);
+        const atEnd = counts();
+        h.advance(60_000);
+        expect(counts()).toEqual(atEnd);
+        h.stop();
+        harness = undefined;
+      }
+    });
+  });
+});
+
+describe('boss contract: a debuffing boss', () => {
+  const original = BOSS_BEHAVIORS['bug-hydra'];
+  afterEach(() => {
+    BOSS_BEHAVIORS['bug-hydra'] = original;
+  });
+
+  it('is refused by a CombatManager without the mechanics dependency', () => {
+    BOSS_BEHAVIORS['bug-hydra'] = { ...original, ...PATCHED_DEBUFFS };
+    const combat = new CombatManager({ eventBus: new ScopedEventBus() });
+    expect(() =>
+      combat.initializeCombat('no-mechanics', [{ id: 'p0', team: 'developers' }], 0, original.sprite),
+    ).toThrow('has no mechanics dependency');
+    expect(combat.getCombatState('no-mechanics')).toBeUndefined();
+  });
+
+  it('has its debuffs counted by the simulator, the same way for the same seed', () => {
+    BOSS_BEHAVIORS['bug-hydra'] = { ...original, ...PATCHED_DEBUFFS };
+    const fight = () => runFight({ bossType: 'bug-hydra', classes: PARTY_CLASSES.slice(0, 5), seed: 7 });
+    const first = fight();
+    expect(first.silences).toBeGreaterThan(0);
+    expect(first.drains).toBeGreaterThan(0);
+    expect(fight()).toEqual(first);
   });
 });

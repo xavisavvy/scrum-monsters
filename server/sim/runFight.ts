@@ -64,6 +64,9 @@ export interface FightResult {
   avoidedHits: number;
   /** Player attacks that missed a phased-out boss. */
   misses: number;
+  /** Silences and drains a boss put on players, one per player each time. */
+  silences: number;
+  drains: number;
   /** FNV-1a hex over the ordered combat event log. */
   eventLogHash: string;
 }
@@ -201,6 +204,16 @@ export function runFight(opts: RunFightOptions): FightResult {
     let playersDowned = 0;
     let abilityCasts = 0;
     let misses = 0;
+    let silences = 0;
+    let drains = 0;
+    // Only the player debuffs: hashing every effect would change the recorded hashes of
+    // fights that have none.
+    eventBus.on('combat:effect_applied', (payload) => {
+      if (payload.effectType === 'silenced') silences++;
+      else if (payload.effectType === 'drained') drains++;
+      else return;
+      hash = fnvStep(hash, `${Date.now()}|combat:effect_applied|${JSON.stringify(payload)}`);
+    });
     for (const name of LOGGED_EVENTS) {
       eventBus.on(name, (payload: unknown) => {
         hash = fnvStep(hash, `${Date.now()}|${name}|${JSON.stringify(payload)}`);
@@ -295,6 +308,8 @@ export function runFight(opts: RunFightOptions): FightResult {
       abilityCasts,
       avoidedHits,
       misses,
+      silences,
+      drains,
       eventLogHash: hash.toString(16).padStart(8, '0'),
     };
   } finally {
