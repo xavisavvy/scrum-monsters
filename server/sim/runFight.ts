@@ -16,7 +16,7 @@ import { ScopedEventBus } from '../events';
 import { CombatManager } from '../domains/CombatManager';
 import { AbilityManager } from '../domains/AbilityManager';
 import { EffectStore } from '../domains/EffectStore';
-import { createDamageInterceptor, wireCombatEffects } from '../domains/combatEffects';
+import { createCombatEffectDeps, wireCombatEffects } from '../domains/combatEffects';
 import { getBossBehavior, getBossTypeFromSprite } from '../domains/boss-ai';
 import type { BossType } from '../domains/boss-ai/types';
 import type { AvatarClass } from '../../shared/gameEvents';
@@ -147,12 +147,13 @@ export function runFight(opts: RunFightOptions): FightResult {
       return entry === 'all' || (entry !== undefined && entry.has(playerId));
     };
 
-    const baseInterceptor = createDamageInterceptor({
+    const effectDeps = createCombatEffectDeps({
       eventBus,
+      effectStore: store,
       rng,
-      getDodgeChance: live ? (l, p) => store.getDodgeChance(l, p) : () => 0,
-      shields: store,
+      effects: live ? 'live' : 'inert',
     });
+    const baseInterceptor = effectDeps.combat.damageInterceptor;
     const damageInterceptor: typeof baseInterceptor = (lobbyId, playerId, damage, applyFn) => {
       if (damage > 0 && isTelegraphedHit(playerId) && avoidRng() < avoidChance) {
         avoidedHits++;
@@ -169,10 +170,8 @@ export function runFight(opts: RunFightOptions): FightResult {
         getMasteryMultiplier: () => MASTERY_TIERS.Master.statMultiplier,
         getUnlockedAbilities: () => ['class_ability_1', 'class_ability_2'],
       },
+      ...effectDeps.combat,
       damageInterceptor,
-      rng,
-      getCritChance: live ? (l, p) => store.getCritChance(l, p) : () => 0,
-      getAttackSlowPercent: live ? (l) => store.getAttackSlowPercent(l) : () => 0,
     });
     combatManager = combat;
 
@@ -183,7 +182,7 @@ export function runFight(opts: RunFightOptions): FightResult {
         canUseClassAbility: (l, p, a) => combat.canUseClassAbility(l, p, a),
       },
       getPlayerClass,
-      getCooldownReductionPercent: live ? (l, p) => store.getCooldownReductionPercent(l, p) : () => 0,
+      ...effectDeps.abilities,
     });
     abilityManager = abilities;
 
