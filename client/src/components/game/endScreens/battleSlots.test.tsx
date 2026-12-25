@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { BOSS_VICTORY_LINES, pickVictoryLine } from '@shared/bossCopy';
 import {
@@ -272,5 +272,37 @@ describe('defeat slots', () => {
   it('BattleDefeatHeadline fallback without boss', () => {
     render(<BattleDefeatHeadline />);
     expect(screen.getByText('The boss has proven too powerful...')).toBeTruthy();
+  });
+});
+
+describe('next boss art preload', () => {
+  const loaded: string[] = [];
+
+  beforeEach(() => {
+    loaded.length = 0;
+    vi.stubGlobal(
+      'Image',
+      class {
+        set src(value: string) {
+          loaded.push(value);
+        }
+      },
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    useGameState.setState({ currentLobby: null } as any);
+  });
+
+  it('fetches the image and lair of lobby.boss', () => {
+    useGameState.setState({ currentLobby: { boss: { sprite: 'heisenbug.png' }, completedTickets: [] } as any });
+    render(<BattleTicketArt />);
+    expect(loaded).toEqual(['/images/bosses/heisenbug.png', '/images/lairs/test-lab-lair.png']);
+  });
+
+  it('fetches nothing without a boss', () => {
+    useGameState.setState({ currentLobby: { completedTickets: [] } as any });
+    render(<BattleTicketArt />);
+    expect(loaded).toEqual([]);
   });
 });

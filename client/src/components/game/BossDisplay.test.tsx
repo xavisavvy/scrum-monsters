@@ -3,6 +3,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState, BOSS_EFFECT_KEY } from '@/lib/stores/useGameState';
 import { useQuality } from '@/lib/settings/qualitySettings';
 import { BossDisplay } from './BossDisplay';
+import { BOSS_INTRO_TEXT, BOSS_NAMES } from '@shared/bossCopy';
+import { BOSS_SPRITES } from '@shared/bossTypes';
 
 const audio = vi.hoisted(() => ({ playExplosion: vi.fn(), fadeOutBossMusicSlowly: vi.fn() }));
 vi.mock('@/lib/stores/useAudio', () => ({ useAudio: () => audio }));
@@ -375,5 +377,31 @@ describe.each([
     setEffects([phasedOut()]);
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe('BossDisplay intro text for screen readers', () => {
+  beforeEach(() => {
+    useGameState.setState({ bossCrit: null, activeEffects: {}, attackAnimations: [] });
+  });
+
+  it.each(['heisenbug', 'meeting-lich'] as const)('holds %s\'s text in the boss card', type => {
+    const { getByText } = render(
+      <BossDisplay boss={{ ...boss, name: BOSS_NAMES[type], sprite: BOSS_SPRITES[type] }} fullscreen />,
+    );
+    const text = getByText(BOSS_INTRO_TEXT[type]!);
+    expect(text.className).toContain('sr-only');
+    expect(text.parentElement!.textContent).toContain(BOSS_NAMES[type]);
+  });
+
+  it.each([
+    'bug-hydra',
+    'sprint-demon',
+    'deadline-dragon',
+    'tech-debt-golem',
+    'scope-creep-beast',
+  ] as const)('adds nothing for %s', type => {
+    const { container } = render(<BossDisplay boss={{ ...boss, sprite: BOSS_SPRITES[type] }} fullscreen />);
+    expect(container.querySelector('p.sr-only')).toBeNull();
   });
 });

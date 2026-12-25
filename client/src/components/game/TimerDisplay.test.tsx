@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
+import { BOSS_INTRO_MS } from '@shared/bossTypes';
 import { TimerDisplay } from './TimerDisplay';
 import { useGameState } from '@/lib/stores/useGameState';
 
@@ -84,6 +85,21 @@ describe('TimerDisplay', () => {
     seed({ startedAt: T - 280000 });
     render(<TimerDisplay />);
     expect(screen.getByTestId('voting-timer').className).toContain('bg-red-900');
+  });
+
+  it('reads the full time, and no more, while the start is still ahead', () => {
+    seed({ startedAt: T + BOSS_INTRO_MS, durationMs: 180000 });
+    render(<TimerDisplay />);
+    const timer = () => screen.getByTestId('voting-timer').textContent;
+    expect(timer()).toContain('03:00');
+    act(() => {
+      vi.advanceTimersByTime(BOSS_INTRO_MS);
+    });
+    expect(timer()).toContain('03:00');
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(timer()).toContain('02:58');
   });
 
   it('restarts at full duration when the timer is re-armed', () => {

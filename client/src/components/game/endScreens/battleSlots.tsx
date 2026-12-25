@@ -1,9 +1,10 @@
+import { useEffect } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { BOSS_NAMES, pickVictoryLine } from '@shared/bossCopy';
 import { bossTypeFromSprite } from '@shared/bossTypes';
 import { useGameState } from '@/lib/stores/useGameState';
 import { usePhaseVictoryImage } from '@/lib/victoryImages';
-import { getDefeatImage } from '@/lib/bossAssets';
+import { getBossImage, getDefeatImage, getLairBackground } from '@/lib/bossAssets';
 import { SessionStatsCard } from '@/components/game/SessionStatsCard';
 import { asTicketList } from './formatResults';
 
@@ -32,7 +33,23 @@ const VICTORY_LINE_CLASS =
   'text-sm leading-normal sm:text-xl sm:leading-[1.4] ' +
   '[@media(max-height:500px)]:text-sm [@media(max-height:500px)]:leading-normal';
 
+/**
+ * The art is 1 to 3 MB and the intro card shows for only a few seconds, so fetch
+ * it early. The one place an end screen may read the next boss: everything it
+ * shows is about the beaten one.
+ */
+function usePreloadNextBoss() {
+  const sprite = useGameState((s) => s.currentLobby?.boss?.sprite);
+  useEffect(() => {
+    if (!sprite) return;
+    for (const src of [getBossImage(sprite), getLairBackground(sprite)]) {
+      new Image().src = src;
+    }
+  }, [sprite]);
+}
+
 export function BattleTicketArt() {
+  usePreloadNextBoss();
   const image = usePhaseVictoryImage('next_level');
   const boss = useBeatenBoss();
   return (
