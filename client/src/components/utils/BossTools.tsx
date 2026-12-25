@@ -4,39 +4,18 @@ import { RetroCard } from '../ui/retro-card';
 import { BossDisplay } from '../game/BossDisplay';
 import { Boss } from '@/lib/gameTypes';
 import { useAudio } from '@/lib/stores/useAudio';
+import { BOSS_ASSETS } from '@/lib/bossAssets';
+import { BOSS_NAMES } from '@shared/bossCopy';
+import { BOSS_SPRITES, type BossType } from '@shared/bossTypes';
 
 interface BossToolsProps {
   onBack: () => void;
 }
 
-// Available boss types (matching server-side data)
-const AVAILABLE_BOSSES = [
-  { 
-    sprite: 'bug-hydra.png', 
-    name: 'Bug Hydra', 
-    description: 'Legendary Beast of Endless Bugs' 
-  },
-  { 
-    sprite: 'sprint-demon.png', 
-    name: 'Sprint Demon', 
-    description: 'Infernal Master of Rushed Deadlines' 
-  },
-  { 
-    sprite: 'deadline-dragon.png', 
-    name: 'Deadline Dragon', 
-    description: 'Ancient Terror of Time Constraints' 
-  },
-  { 
-    sprite: 'technical-debt-golem.png', 
-    name: 'Technical Debt Golem', 
-    description: 'Crushing Burden of Legacy Code' 
-  },
-  { 
-    sprite: 'scope-creep-beast.png', 
-    name: 'Scope Creep Beast', 
-    description: 'Ever-Expanding Horror of Feature Bloat' 
-  }
-];
+const AVAILABLE_BOSSES = (Object.keys(BOSS_ASSETS) as BossType[]).map((type) => ({
+  sprite: BOSS_SPRITES[type],
+  name: BOSS_NAMES[type],
+}));
 
 export function BossTools({ onBack }: BossToolsProps) {
   const [selectedBossIndex, setSelectedBossIndex] = useState(0);
@@ -133,7 +112,6 @@ export function BossTools({ onBack }: BossToolsProps) {
                         </option>
                       ))}
                     </select>
-                    <p className="text-xs text-gray-400 mt-1">{selectedBoss.description}</p>
                   </div>
 
                   {/* Health Controls */}

@@ -6,55 +6,7 @@ import { useAudio } from '@/lib/stores/useAudio';
 import { Boss } from '@/lib/gameTypes';
 import { ExplosionAnimation } from './ExplosionAnimation';
 import { HealthBar } from '@/components/ui/HealthBar';
-
-// Boss images and lair backgrounds (using public URLs for better performance)
-const bugHydraImg = '/images/bosses/bug-hydra.png';
-const sprintDemonImg = '/images/bosses/sprint-demon.png';
-const deadlineDragonImg = '/images/bosses/deadline-dragon.png';
-const techDebtGolemImg = '/images/bosses/technical-debt-golem.png';
-const scopeCreepBeastImg = '/images/bosses/scope-creep-beast.png';
-
-const bugHydraLair = '/images/lairs/cave-lair.png';
-const sprintDemonLair = '/images/lairs/volcano-lair.png';
-const deadlineDragonLair = '/images/lairs/clocktower-lair.png';
-const techDebtGolemLair = '/images/lairs/golem_temple-lair.png';
-const scopeCreepBeastLair = '/images/lairs/void-lair.png';
-
-// Boss image mapping with simplified names
-const BOSS_IMAGE_MAP: Record<string, string> = {
-  'bug-hydra.png': bugHydraImg,
-  'sprint-demon.png': sprintDemonImg,
-  'deadline-dragon.png': deadlineDragonImg,
-  'technical-debt-golem.png': techDebtGolemImg,
-  'scope-creep-beast.png': scopeCreepBeastImg,
-};
-
-// Lair background mapping
-const LAIR_BACKGROUND_MAP: Record<string, string> = {
-  'bug-hydra.png': bugHydraLair,
-  'sprint-demon.png': sprintDemonLair,
-  'deadline-dragon.png': deadlineDragonLair,
-  'technical-debt-golem.png': techDebtGolemLair,
-  'scope-creep-beast.png': scopeCreepBeastLair,
-};
-
-const getBossImage = (sprite: string): string => {
-  const image = BOSS_IMAGE_MAP[sprite];
-  if (!image) {
-    console.warn(`Unknown boss sprite: ${sprite}, falling back to Bug Hydra`);
-    return bugHydraImg;
-  }
-  return image;
-};
-
-const getLairBackground = (sprite: string): string => {
-  const background = LAIR_BACKGROUND_MAP[sprite];
-  if (!background) {
-    console.warn(`Unknown lair background for sprite: ${sprite}, falling back to Bug Hydra lair`);
-    return bugHydraLair;
-  }
-  return background;
-};
+import { getBossImage, getLairBackground } from '@/lib/bossAssets';
 
 const CRIT_POPUP_MS = 1200;
 const SLOW_TICK_MS = 250;
