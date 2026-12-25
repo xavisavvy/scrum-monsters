@@ -132,7 +132,7 @@ export const HEISENBUG_BEHAVIOR: BossBehavior = {
   name: 'Heisenbug',
   sprite: 'heisenbug.png',
   description: 'A bug that stops when you watch it',
-  hpMultiplier: 5.0,
+  hpMultiplier: 4.8,
   phaseOut: {
     periodMs: 15_000,
     warnMs: 2_000,
