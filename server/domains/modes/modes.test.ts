@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Lobby } from '../../../shared/gameEvents';
 import { createModeProfiles, selectModeProfile, type ModeProfileDeps } from './index';
 import { BATTLE_ESTIMATION_RULES } from './estimationRules';
@@ -108,9 +108,12 @@ describe('mode profiles', () => {
 describe('battle boss order (Phase 59 D-12 to D-14)', () => {
   const beast = BOSS_BEHAVIORS['scope-creep-beast'];
   const saved = { unlockTicket: beast.unlockTicket, available: beast.available };
+  // A developer's own override mustn't change what these tests pick from.
+  beforeEach(() => vi.stubEnv('DEV_FORCE_BOSS', ''));
   afterEach(() => {
     Object.assign(beast, saved);
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   const TICKETS = 10;

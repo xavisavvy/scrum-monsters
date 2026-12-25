@@ -10,7 +10,8 @@
 import { randomBytes } from 'crypto';
 import type { Boss, JiraTicket, Lobby } from '../shared/gameEvents.js';
 import type { CombatManager } from './domains/CombatManager.js';
-import { pickBoss } from './domains/boss-ai/index.js';
+import { BOSS_BEHAVIORS, pickBoss } from './domains/boss-ai/index.js';
+import { resolveForcedBoss } from './devForceBoss.js';
 import { expectedRoundMsFor } from './domains/bossHp.js';
 import { gameLogger } from './logger.js';
 
@@ -46,7 +47,11 @@ export function createBossFromTickets(
   gameLogger.debug({ activeParticipants, participantScaling, scaledHealth }, 'Boss health scaling calculated');
 
   // Sprite, name, and description are authoritative on each BossBehavior.
-  const selectedBoss = pickBoss({ ticketNumber, previousSprite, rng });
+  // A local override skips the pick, and with it availability, the gate and no-repeat.
+  const forced = resolveForcedBoss(process.env);
+  const selectedBoss = forced
+    ? BOSS_BEHAVIORS[forced]
+    : pickBoss({ ticketNumber, previousSprite, rng });
 
   const bossName = activeParticipants > 1
     ? `${selectedBoss.name} of ${tickets.length} Challenge${tickets.length > 1 ? 's' : ''} (${activeParticipants} Warriors)`
