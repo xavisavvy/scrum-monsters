@@ -847,6 +847,22 @@ describe('EstimationManager.closeTicket', () => {
   });
 
   describe('beaten boss (Phase 59)', () => {
+    it.each([
+      ['names the next boss when a ticket remains', 2, 'next.png'],
+      ['names none after the last ticket', 1, undefined],
+    ])('%s', (_name, tickets, expected) => {
+      const lobby = discussionLobby(undefined, tickets);
+      const { deps, emitSpy, manager } = makeDeps(lobby);
+      vi.mocked(deps.battle.onTicketClosed).mockImplementation((l) => {
+        l.boss = { ...l.boss!, sprite: 'next.png' };
+      });
+
+      expect(manager.closeTicket('LOBBY1')).toBe(true);
+
+      const changed = emitSpy.mock.calls.find(c => c[0] === 'session:phase_changed')!;
+      expect((changed[1] as { nextBossSprite?: string }).nextBossSprite).toBe(expected);
+    });
+
     it('records the boss that was fought, though the next one is already in place', () => {
       const lobby = discussionLobby();
       const { deps, manager } = makeDeps(lobby);

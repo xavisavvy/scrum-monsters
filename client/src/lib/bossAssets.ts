@@ -69,6 +69,13 @@ export function getLairBackground(sprite: string): string {
   return art.lair;
 }
 
+/** Starts fetching a boss's art (1 to 3 MB a file) before it is needed. Unknown sprites fetch nothing. */
+export function preloadBossArt(sprite?: string): void {
+  const art = findBossArt(sprite);
+  if (!art) return;
+  for (const src of [art.image, art.lair]) new Image().src = src;
+}
+
 export function getDefeatImage(sprite?: string): string {
   return findBossArt(sprite)?.image ?? DEFEAT_FALLBACK;
 }

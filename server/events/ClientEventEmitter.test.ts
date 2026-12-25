@@ -1057,6 +1057,16 @@ describe('ClientEventEmitter', () => {
       expect(emittedEvents.map((e) => e.event)).toEqual(sessionEvents);
     });
 
+    it('bridges session:phase_changed with the next boss', () => {
+      eventBus.emit('session:phase_changed', {
+        lobbyId: 'L1', oldPhase: 'discussion', newPhase: 'next_level', nextBossSprite: 'heisenbug.png',
+      });
+      expect(emittedEvents[0]).toMatchObject({
+        event: 'session:phase_changed',
+        data: { newPhase: 'next_level', nextBossSprite: 'heisenbug.png' },
+      });
+    });
+
     it('bridges session:host_changed with newHostName', () => {
       eventBus.emit('session:host_changed', {
         lobbyId: 'L1', oldHostId: 'a', newHostId: 'b', newHostName: 'Bob',

@@ -526,7 +526,7 @@ export interface ServerToClientEvents {
   'session:host_changed': (data: Sequenced<{ oldHostId: string; newHostId: string; newHostName: string }>) => void;
   'session:co_hosts_changed': (data: Sequenced<{ coHostIds: string[]; changedPlayerId: string; added: boolean }>) => void;
   'session:player_connection_changed': (data: Sequenced<{ playerId: string; connected: boolean }>) => void;
-  'session:phase_changed': (data: Sequenced<{ oldPhase: GamePhase; newPhase: GamePhase; completedTickets?: CompletedTicket[] }>) => void;
+  'session:phase_changed': (data: Sequenced<{ oldPhase: GamePhase; newPhase: GamePhase; completedTickets?: CompletedTicket[]; /** Boss of the next ticket, to fetch its art early. */ nextBossSprite?: string }>) => void;
   'session:team_changed': (data: Sequenced<{ playerId: string; oldTeam: TeamType; newTeam: TeamType; seatIndex?: number }>) => void;
   'session:avatar_selected': (data: Sequenced<{ playerId: string; avatar: AvatarClass }>) => void;
   // Note: payload intentionally does not include hasSelectedAvatar — clients

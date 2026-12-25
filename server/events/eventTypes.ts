@@ -125,6 +125,8 @@ export interface SessionPhaseChangedPayload {
   oldPhase: GamePhase;
   newPhase: GamePhase;
   completedTickets?: CompletedTicket[];
+  /** The boss waiting on the next ticket, so clients can fetch its art early (Phase 59 D-15). */
+  nextBossSprite?: string;
 }
 
 /** Emitted when a lobby is destroyed (all players left or host closed) */
