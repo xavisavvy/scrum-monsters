@@ -1,6 +1,15 @@
+import type { Lobby } from '../../../shared/gameEvents';
 import { createBossFromTickets, initializeCombatForTicket } from '../../bossFactory';
 import { BATTLE_ESTIMATION_RULES } from './estimationRules';
 import type { GameModeProfile, ModeProfileDeps } from './index';
+
+/**
+ * The session's number for the next ticket to be fought. Counted from completed
+ * tickets, so it starts again at 1 when the team plays again.
+ */
+function upcomingTicketNumber(lobby: Lobby): number {
+  return (lobby.completedTickets?.length ?? 0) + 1;
+}
 
 export function createBattleProfile(deps: ModeProfileDeps): GameModeProfile {
   return {
@@ -14,9 +23,14 @@ export function createBattleProfile(deps: ModeProfileDeps): GameModeProfile {
       lobby.battleModifier = 0;
       lobby.battleStartTime = Date.now();
       if (ticketIndex === 0 || !lobby.boss) {
+        const lastCompleted = lobby.completedTickets?.[lobby.completedTickets.length - 1];
         lobby.boss = createBossFromTickets(
           lobby.tickets.slice(ticketIndex),
           deps.countActiveParticipants(lobby),
+          {
+            ticketNumber: upcomingTicketNumber(lobby),
+            previousSprite: lobby.boss?.sprite ?? lastCompleted?.bossSprite,
+          },
         );
       }
       initializeCombatForTicket(lobby, ticketIndex, deps.combatManager);
@@ -31,6 +45,7 @@ export function createBattleProfile(deps: ModeProfileDeps): GameModeProfile {
         lobby.boss = createBossFromTickets(
           lobby.tickets.slice(lobby.completedTickets.length),
           deps.countActiveParticipants(lobby),
+          { ticketNumber: upcomingTicketNumber(lobby), previousSprite: lobby.boss?.sprite },
         );
       }
     },
