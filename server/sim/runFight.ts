@@ -69,6 +69,8 @@ export interface FightResult {
 const LOBBY = 'sim-lobby';
 const DEFAULT_MAX_DURATION_MS = 600_000;
 const TICK_MS = 100;
+/** Virtual time at the start of a fight. Not 0, so no truthiness check can meet a zero clock. */
+export const SIM_EPOCH_MS = 1_000_000;
 
 /** Events folded into the event-log hash, in a fixed order. */
 const LOGGED_EVENTS = [
@@ -99,7 +101,7 @@ export function runFight(opts: RunFightOptions): FightResult {
 
   // Install the virtual clock BEFORE constructing anything that reads time or schedules timers.
   const clock = FakeTimers.install({
-    now: 0,
+    now: SIM_EPOCH_MS,
     toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
   });
 

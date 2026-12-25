@@ -371,7 +371,7 @@ export class CombatManager {
     });
 
     // If this is the first player entry, start combat loops
-    if (!combatState.battleStartTime) {
+    if (combatState.battleStartTime === undefined) {
       combatState.battleStartTime = Date.now();
 
       // Start boss attack loop
@@ -782,7 +782,7 @@ export class CombatManager {
         // starts attacking. elapsedMs used to hold only the latter, which read 850 ms for a
         // 138 s round in which nobody voted until the end (walkthrough Stop 4).
         roundMs: Date.now() - combatState.roundStartTime,
-        sinceFirstVoteMs: combatState.battleStartTime ? Date.now() - combatState.battleStartTime : 0,
+        sinceFirstVoteMs: combatState.battleStartTime !== undefined ? Date.now() - combatState.battleStartTime : 0,
       }, 'battle ended: boss hp fraction');
     }
     combatState.loopsStopped = true;
@@ -1121,7 +1121,7 @@ export class CombatManager {
       playerCount: combatState.players.size,
       fightingPlayerCount: Array.from(combatState.players.values())
         .filter(p => p.combatState === 'fighting').length,
-      timeSinceBattleStart: combatState.battleStartTime
+      timeSinceBattleStart: combatState.battleStartTime !== undefined
         ? Date.now() - combatState.battleStartTime : 0,
     };
 
