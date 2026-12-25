@@ -1005,6 +1005,104 @@ describe('CombatManager', () => {
       });
     });
 
+    describe('landing (D-23)', () => {
+      const DAMAGE = 10;
+      /** Longer than the longest attack interval, so two warnings can be in the air at once. */
+      const WARNING_MS = 20_000;
+
+      const pattern = (telegraphDurationMs: number) => ({
+        baseDamage: DAMAGE,
+        telegraphDurationMs,
+        attackType: 'heavy',
+        telegraphMessage: 'windup',
+        visualEffect: 'flash',
+      });
+      const mockAttacks = (telegraphDurationMs: number, targetPlayerIds: string[]) => {
+        const ai = (combatManager as any).bossAIs.get('lobby1');
+        return vi.spyOn(ai, 'selectNextAction')
+          .mockReturnValue({ pattern: pattern(telegraphDurationMs), targetPlayerIds });
+      };
+      const landingTimers = (): Set<NodeJS.Timeout> =>
+        (combatManager.getCombatState('lobby1')!.boss as any).landingTimers;
+
+      /** Start the real loop and run it until two warned attacks are waiting to land. */
+      const twoWarningsInTheAir = () => {
+        mockAttacks(WARNING_MS, ['warrior1']);
+        const telegraphs = vi.fn();
+        eventBus.on('combat:boss_telegraph', telegraphs);
+        combatManager.startBossAttackLoop('lobby1');
+        for (let i = 0; i < 200 && telegraphs.mock.calls.length < 2; i++) vi.advanceTimersByTime(100);
+        expect(telegraphs).toHaveBeenCalledTimes(2);
+        expect(landingTimers().size).toBe(2);
+      };
+
+      afterEach(() => combatManager.cleanupLobby('lobby1'));
+
+      it.each([
+        ['warned', 1200],
+        ['instant', 0],
+      ])('lands a %s pattern through landPattern', (_kind, warningMs) => {
+        const land = vi.spyOn(combatManager as any, 'landPattern');
+        const damaged = vi.fn();
+        eventBus.on('combat:player_damaged', damaged);
+        mockAttacks(warningMs, ['warrior1', 'ranger1']).mockReturnValueOnce({
+          pattern: pattern(warningMs),
+          targetPlayerIds: ['warrior1', 'ranger1'],
+        });
+
+        (combatManager as any).performBossAttack('lobby1');
+        vi.advanceTimersByTime(warningMs);
+
+        expect(land).toHaveBeenCalledTimes(1);
+        expect(damaged.mock.calls.map(([p]) => [p.playerId, p.damage])).toEqual([
+          ['warrior1', DAMAGE],
+          ['ranger1', DAMAGE],
+        ]);
+      });
+
+      it('forgets a landing timer once it has fired', () => {
+        twoWarningsInTheAir();
+        const [first] = landingTimers();
+
+        vi.advanceTimersToNextTimer();
+        for (let i = 0; i < 300 && landingTimers().has(first); i++) vi.advanceTimersByTime(100);
+
+        expect(landingTimers().has(first)).toBe(false);
+      });
+
+      it.each([
+        ['stopAttackLoops', () => combatManager.stopAttackLoops('lobby1')],
+        ['cleanupLobby', () => combatManager.cleanupLobby('lobby1')],
+      ])('%s leaves no landing timer pending', (_name, stop) => {
+        const damaged = vi.fn();
+        eventBus.on('combat:player_damaged', damaged);
+        twoWarningsInTheAir();
+        const timers = landingTimers();
+        // Two landings and the next attack.
+        expect(vi.getTimerCount()).toBe(3);
+
+        stop();
+
+        expect(vi.getTimerCount()).toBe(0);
+        expect(timers.size).toBe(0);
+        vi.advanceTimersByTime(WARNING_MS);
+        expect(damaged).not.toHaveBeenCalled();
+      });
+
+      it('lands on a downed target as before', () => {
+        const state = combatManager.getCombatState('lobby1')!;
+        const apply = vi.spyOn(combatManager, 'applyDamageToPlayer');
+        mockAttacks(1200, ['ranger1']);
+
+        (combatManager as any).performBossAttack('lobby1');
+        state.players.get('ranger1')!.combatState = 'downed';
+        state.players.get('ranger1')!.hp = 0;
+        vi.advanceTimersByTime(1200);
+
+        expect(apply).toHaveBeenCalledWith('lobby1', 'ranger1', DAMAGE);
+      });
+    });
+
     describe('Light Attack', () => {
       it('should execute boss attacks using BossAI patterns', () => {
         const telegraphListener = vi.fn();
