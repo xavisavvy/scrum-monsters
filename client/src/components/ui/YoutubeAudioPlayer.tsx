@@ -111,6 +111,7 @@ export function YoutubeAudioPlayer() {
     return () => {
       if (playerRef.current) {
         playerRef.current.destroy();
+        setYoutubePlayer(null);
       }
     };
   }, [setYoutubePlayer, stopYoutubeAudio]);

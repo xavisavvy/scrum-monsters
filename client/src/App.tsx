@@ -7,6 +7,7 @@ import { UserMenu } from '@/components/auth/UserMenu';
 import { SettingsPopover } from '@/components/ui/SettingsPopover';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
+import { pauseAudioWhenHidden } from '@/lib/audio/pauseWhenHidden';
 import { useAuth } from '@/lib/stores/useAuth';
 import { useBacktickKey } from '@/hooks/useBacktickKey';
 import { useKonamiCode } from '@/hooks/useKonamiCode';
@@ -150,6 +151,9 @@ function App() {
     }
   }, [reconnection.status, reconnection.attempt, reconnection.maxAttempts]);
 
+  // Phones: no sound from a page that is out of view
+  useEffect(() => pauseAudioWhenHidden(), []);
+
   // Handle menu music based on current route
   useEffect(() => {
     const marketingRoutes = ['/', '/about', '/features', '/pricing', '/support', '/play'];
@@ -157,7 +161,9 @@ function App() {
 
     if (isMarketingPage && audible && !isMenuMusicPlaying) {
       // Small delay to ensure audio is loaded
-      setTimeout(() => fadeInMenuMusic(), 500);
+      const start = setTimeout(() => fadeInMenuMusic(), 500);
+      // Leaving the menu within the delay must not start its music in a game
+      return () => clearTimeout(start);
     } else if (!isMarketingPage && isMenuMusicPlaying) {
       fadeOutMenuMusic();
     }
