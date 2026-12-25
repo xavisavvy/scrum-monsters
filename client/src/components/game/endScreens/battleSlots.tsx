@@ -1,9 +1,12 @@
 import { useReducedMotion } from 'framer-motion';
 import { useGameState } from '@/lib/stores/useGameState';
 import { usePhaseVictoryImage } from '@/lib/victoryImages';
+import { getDefeatImage } from '@/lib/bossAssets';
 import { SessionStatsCard } from '@/components/game/SessionStatsCard';
 
 /** Battle-mode flavour for the mode-neutral end screens (D-03). */
+
+export { getDefeatImage };
 
 export function BattleTicketArt() {
   const image = usePhaseVictoryImage('next_level');
@@ -49,24 +52,6 @@ export function BattleReport({ title }: { title: string }) {
   );
   if (!currentPlayer || !summary) return null;
   return <SessionStatsCard summary={summary} title={title} />;
-}
-
-export const BOSS_IMAGE_MAP: Record<string, string> = {
-  'bug-hydra.png': '/images/bosses/bug-hydra.png',
-  'sprint-demon.png': '/images/bosses/sprint-demon.png',
-  'deadline-dragon.png': '/images/bosses/deadline-dragon.png',
-  'technical-debt-golem.png': '/images/bosses/technical-debt-golem.png',
-  'scope-creep-beast.png': '/images/bosses/scope-creep-beast.png',
-};
-
-const DEFEAT_FALLBACK = '/images/defeat.png';
-
-/** Only ever returns a mapped path or the fallback; the raw sprite is never a URL (T-55-04). */
-export function getDefeatImage(sprite?: string): string {
-  if (sprite && Object.prototype.hasOwnProperty.call(BOSS_IMAGE_MAP, sprite)) {
-    return BOSS_IMAGE_MAP[sprite];
-  }
-  return DEFEAT_FALLBACK;
 }
 
 export function BattleDefeatArt() {
