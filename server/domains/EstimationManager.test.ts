@@ -845,6 +845,28 @@ describe('EstimationManager.closeTicket', () => {
     expect(order('estimation:discussion_ended')).toBeLessThan(order('session:phase_changed'));
   });
 
+  describe('beaten boss (Phase 59)', () => {
+    it('records the boss that was fought, though the next one is already in place', () => {
+      const lobby = discussionLobby();
+      const { deps, manager } = makeDeps(lobby);
+      deps.battle.onTicketClosed.mockImplementation(() => {
+        lobby.boss = { ...lobby.boss!, sprite: 'next.png' };
+      });
+      expect(manager.closeTicket('LOBBY1')).toBe(true);
+      expect(lobby.boss?.sprite).toBe('next.png');
+      expect(lobby.completedTickets[0].bossSprite).toBe('s');
+    });
+
+    it('leaves the key off a Simple ticket', () => {
+      const lobby = discussionLobby();
+      lobby.gameMode = 'simple';
+      lobby.boss = undefined;
+      const { manager } = makeDeps(lobby);
+      expect(manager.closeTicket('LOBBY1')).toBe(true);
+      expect('bossSprite' in lobby.completedTickets[0]).toBe(false);
+    });
+  });
+
   it('host finalize on a split vote uses the pick and reason host_finalized', () => {
     const lobby = discussionLobby({ dev1: 5, dev2: 8, qa: 5 });
     const { emitSpy, manager } = makeDeps(lobby);
