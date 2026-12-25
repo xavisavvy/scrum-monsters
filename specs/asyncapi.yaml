@@ -2640,6 +2640,9 @@ components:
           $ref: '#/components/schemas/GamePhase'
         newPhase:
           $ref: '#/components/schemas/GamePhase'
+        nextBossSprite:
+          type: string
+          description: Sprite of the next ticket's boss, sent when a ticket closes and another remains
         seq:
           type: number
         timestamp:

@@ -477,6 +477,24 @@ describe('Recovery re-applies events, not just lastSeq (council H1)', () => {
     } as unknown as Lobby;
   }
 
+  it.each([
+    ['heisenbug.png', ['/images/bosses/heisenbug.png', '/images/lairs/test-lab-lair.png']],
+    ['https://example.test/x.png', []],
+    [undefined, []],
+  ])('a phase change fetches the art of the next boss it names (%s)', (nextBossSprite, expected) => {
+    const loaded: string[] = [];
+    vi.stubGlobal('Image', class { set src(value: string) { loaded.push(value); } });
+    try {
+      const { socket, handlers } = makeMockSocket();
+      setupEventHandlers(socket);
+      useGameState.setState({ currentLobby: seedBattleLobby() });
+      handlers.get('session:phase_changed')!({ oldPhase: 'discussion', newPhase: 'next_level', nextBossSprite, seq: 1, timestamp: 0 });
+      expect(loaded).toEqual(expected);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('drains a buffered out-of-order votes_revealed once the gap is filled', () => {
     const { socket, handlers } = makeMockSocket();
     setupEventHandlers(socket);

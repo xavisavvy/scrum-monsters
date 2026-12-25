@@ -4,7 +4,7 @@ import { BOSS_NAMES, pickVictoryLine } from '@shared/bossCopy';
 import { bossTypeFromSprite } from '@shared/bossTypes';
 import { useGameState } from '@/lib/stores/useGameState';
 import { usePhaseVictoryImage } from '@/lib/victoryImages';
-import { getBossImage, getDefeatImage, getLairBackground } from '@/lib/bossAssets';
+import { getDefeatImage, preloadBossArt } from '@/lib/bossAssets';
 import { SessionStatsCard } from '@/components/game/SessionStatsCard';
 import { asTicketList } from './formatResults';
 
@@ -34,18 +34,14 @@ const VICTORY_LINE_CLASS =
   '[@media(max-height:500px)]:text-sm [@media(max-height:500px)]:leading-normal';
 
 /**
- * The art is 1 to 3 MB and the intro card shows for only a few seconds, so fetch
- * it early. The one place an end screen may read the next boss: everything it
- * shows is about the beaten one.
+ * For a player who reloads on this screen: their lobby already holds the next
+ * boss, whose art everyone else began fetching on session:phase_changed (their
+ * lobby.boss is still the beaten one). The one place an end screen may read
+ * lobby.boss: everything it shows is about the beaten one.
  */
 function usePreloadNextBoss() {
   const sprite = useGameState((s) => s.currentLobby?.boss?.sprite);
-  useEffect(() => {
-    if (!sprite) return;
-    for (const src of [getBossImage(sprite), getLairBackground(sprite)]) {
-      new Image().src = src;
-    }
-  }, [sprite]);
+  useEffect(() => preloadBossArt(sprite), [sprite]);
 }
 
 export function BattleTicketArt() {

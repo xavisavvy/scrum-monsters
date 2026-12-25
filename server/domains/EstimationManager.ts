@@ -391,6 +391,8 @@ export class EstimationManager {
         oldPhase: 'discussion',
         newPhase: lobby.gamePhase,
         completedTickets: lobby.completedTickets,
+        // onTicketClosed has already put the next boss in place.
+        ...(hasNext && lobby.boss?.sprite ? { nextBossSprite: lobby.boss.sprite } : {}),
       });
     } catch (err) {
       gameLogger.error({ err, lobbyId }, 'phase_changed listener failed after ticket close');

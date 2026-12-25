@@ -9,6 +9,7 @@ import { confirmGameMode } from '../utils/gameModeRequest';
 import { getGameMode } from '@shared/gameMode';
 import { deliverSpellSnapshot } from '../lobby/spellSnapshotBuffer';
 import { useThrowStore } from '@/components/game/simple/table/throwStore';
+import { preloadBossArt } from '../bossAssets';
 
 // Phase 45-05: typed socket so payload shapes are inferred from the
 // ServerToClientEvents map; removes the per-file no-explicit-any override.
@@ -129,6 +130,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   // MIXED: setLobby + requestBattleRemount
   registerSyncedHandler(socket, 'session:phase_changed', (data) => {
     useGameState.getState().clearSpecialWarning();
+    preloadBossArt(data.nextBossSprite);
     const { currentLobby, setLobby, requestBattleRemount } = useGameState.getState();
     if (currentLobby) {
       const updatedLobby = {

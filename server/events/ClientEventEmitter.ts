@@ -194,6 +194,7 @@ export class ClientEventEmitter {
         oldPhase: payload.oldPhase,
         newPhase: payload.newPhase,
         ...(payload.completedTickets !== undefined && { completedTickets: payload.completedTickets }),
+        ...(payload.nextBossSprite !== undefined && { nextBossSprite: payload.nextBossSprite }),
       });
     });
 
