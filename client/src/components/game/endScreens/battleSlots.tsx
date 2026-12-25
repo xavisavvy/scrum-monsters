@@ -71,8 +71,29 @@ export function BattleVictoryArt() {
   );
 }
 
+/** The last boss's line. A p: the Victory screen already has its h2. */
+export function BattleVictoryHeadline() {
+  const boss = useBeatenBoss();
+  if (!boss) return null;
+  return (
+    <div>
+      <p className={BOSS_NAME_CLASS}>{boss.name}</p>
+      <p className={VICTORY_LINE_CLASS}>{boss.line}</p>
+    </div>
+  );
+}
+
+/**
+ * The headline renders here rather than in VictoryScreen's headline slot: the
+ * two slots are adjacent, so the screen reads the same.
+ */
 export function BattleVictorySubhead() {
-  return <p className="text-sm">The team has defeated all bosses!</p>;
+  return (
+    <div className="space-y-4">
+      <BattleVictoryHeadline />
+      <p className="text-sm">The team has defeated all bosses!</p>
+    </div>
+  );
 }
 
 /** Reads the session summary from the store only (INT-5); renders nothing when absent. */
