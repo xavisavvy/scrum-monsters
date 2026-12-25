@@ -128,6 +128,8 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 - ✓ Live playtest fixes: saved Low/Medium/High/Auto quality with FPS, projectile and particle caps; WebGL loss recovery plus device telemetry; smooth walk+jump and interpolated remote avatars; spell effects re-sent on rejoin; class-aware boss HP and capped minion heals and damage; every `game_error` logged with its reason; one saved master volume (default 75%) and a single mute; host transfer, co-hosts and one `canPerform` permission check — v6.1 Phase 55.1 (5 human items open in 55.1-HUMAN-UAT.md)
 - ✓ Per-team consensus: Developers and QA each agree within their own team (values may differ), each team's value is recorded per ticket and `storyPoints` is their sum; the host finalizes per team, or picks one ticket value when no team is taking part; auto-advance waits for the team attack — v6.1 Phase 63 (all 3 live checks passed 2026-12-16)
 - ✓ Game mode flag: the host picks Battle or Simple in the lobby (header toggle or Lobby Settings; locked once the game starts, remembered as the host's preset); Simple lobbies never create a boss or combat state, a single server guard drops combat events, and voting, consensus, participation and class XP plus lifetime stats still count (SIMPLE-01, 02, 08) — v6.1 Phase 56 (4/4 human checks passed 2026-12-18)
+- ✓ Simple mode round table: seated avatars, face-down cards, reveal flip and spread, usable on phones — v6.1 Phase 57
+- ✓ Throwing: voted players and spectators throw four items at the Simple table, with limits, class-move blocks, a private opt-out, a host switch and a Tomato Magnet title; no effect on XP, damage or votes (THROW-01..08) — v6.1 Phase 58 (speed goal missed in 3 of 4 set-ups and accepted; flights not seen on a real phone)
 
 ### Active
 
@@ -336,4 +338,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-16 after Phase 63 (Per-team Consensus)*
+*Last updated: 2026-12-24 after Phase 58 (Throwing)*

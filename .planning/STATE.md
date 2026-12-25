@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: executing
-stopped_at: Phase 58 built and reviewed; 3 checks need the user (58-HUMAN-UAT.md), then ask before shipping
-last_updated: "2026-12-24T10:07:12.120Z"
+status: ready_to_plan
+stopped_at: Phase 58 complete (16/16) — ready to discuss Phase 59
+last_updated: 2026-12-25T01:08:41.831Z
 last_activity: 2026-12-24 -- Phase 58 plans 01 to 16 complete, verification human_needed
 progress:
   total_phases: 12
-  completed_phases: 7
+  completed_phases: 8
   total_plans: 119
   completed_plans: 119
-  percent: 58
+  percent: 67
 ---
 
 # Project State
@@ -21,21 +21,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 58 — Throwing
+**Current focus:** Phase 59 — New Bosses
 
 ## Current Position
 
-Phase: 58 (Throwing) — VERIFYING (human_needed)
-Plan: 16 of 16 complete
-Status: Walkthrough accepted, and the missed speed bar accepted by the user. No code gaps. Next: the two checks left in 58-HUMAN-UAT.md (sound, rogue in battle), then close the phase. PR #314 is open from feat/58-throwing. Ask the user before pushing main: a push deploys
+Phase: 59 (New Bosses)
+Plan: Not started
+Status: Ready to plan. Phase 58 waits in PR #314 (feat/58-throwing). Ask the user before merging: a merge to main deploys
 Progress: [██████████] 96%
-Last activity: 2026-12-24 -- Phase 58 plans 01 to 16 complete, verification human_needed
+Last activity: 2026-12-25
 
 ## Performance Metrics
 
 **Velocity (all shipped milestones):**
 
-- Total plans completed: 265 (1 deferred)
+- Total plans completed: 281 (1 deferred)
 - Total milestones shipped: 10
 
 **By Milestone:**
@@ -103,9 +103,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 ## Session Continuity
 
 Last session: 2026-12-24T07:34:43.297Z
-Stopped at: Phase 58 built, reviewed and documented (docs/features/THROWING.md)
-Resume file: .planning/phases/58-throwing/58-HUMAN-UAT.md
-Next action: Record the user's three checks, close Phase 58, and ask before pushing
+Stopped at: Phase 58 complete, reviewed and documented (docs/features/THROWING.md)
+Resume file: none
+Next action: Merge PR #314 when the user says so, then discuss Phase 59 (New Bosses)
 
 ---
 *State initialized: 2026-02-11*
