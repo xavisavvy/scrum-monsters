@@ -20,6 +20,7 @@ import {
   AbilityEffectType,
   getAbilityConfig,
 } from '../../shared/abilityTypes';
+import { SILENCED_MESSAGE } from '../errors/CombatErrors';
 
 /**
  * Dependencies required by AbilityManager
@@ -33,6 +34,8 @@ export interface AbilityManagerDeps {
   getPlayerClass: (lobbyId: string, playerId: string) => AvatarClass | null;
   /** D-05: percent (0-100) by which cooldowns started now are shortened (Time Warp). Default 0. */
   getCooldownReductionPercent?: (lobbyId: string, playerId: string) => number;
+  /** Phase 59 D-08: a silenced player can't use abilities. Default false. */
+  isSilenced?: (lobbyId: string, playerId: string) => boolean;
 }
 
 /**
@@ -62,7 +65,7 @@ export class AbilityManager {
 
   /**
    * Player attempts to use an ability
-   * Validates: combat state, mastery unlock, cooldown
+   * Validates: combat state, mastery unlock, silence, cooldown
    * Applies effect and starts cooldown on success
    *
    * @param lobbyId Lobby identifier
@@ -106,6 +109,11 @@ export class AbilityManager {
     );
     if (!canUse) {
       return { success: false, error: 'Ability not unlocked' };
+    }
+
+    // Silence comes before the cooldown check, so it is what the player is told (D-08)
+    if (this.deps.isSilenced?.(lobbyId, playerId)) {
+      return { success: false, error: SILENCED_MESSAGE };
     }
 
     // 5. Validate cooldown not active

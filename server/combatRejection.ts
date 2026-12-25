@@ -7,7 +7,7 @@
  * what, if anything, the player is told, and throttles it so a held or
  * mashed key does not flood them with the same message.
  */
-import { CombatError, PlayerNotInCombatError } from './errors/CombatErrors.js';
+import { CombatError, PlayerNotInCombatError, SILENCED_MESSAGE } from './errors/CombatErrors.js';
 
 export interface CombatRejectionNotice {
   message: string;
@@ -48,6 +48,9 @@ export function describeCombatRejection(
     case 'NOT_HEALER_CLASS':
     case 'REVIVAL_NOT_ALLOWED':
       return { code: err.code, message: 'Only healer classes can do that.' };
+
+    case 'PLAYER_SILENCED':
+      return { code: err.code, message: SILENCED_MESSAGE };
 
     case 'INVALID_ATTACK':
       return { code: err.code, message: "You can't attack right now." };

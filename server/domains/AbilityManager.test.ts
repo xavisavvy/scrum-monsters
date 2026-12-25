@@ -620,3 +620,43 @@ describe('Phase 54: cooldown reduction (D-05)', () => {
     expect(manager.getActiveCooldowns('lobby-1', 'player-1')[0].durationMs).toBe(8000);
   });
 });
+
+describe('Phase 59: silence (D-08)', () => {
+  const setup = (silenced: boolean) => {
+    const eventBus = new ScopedEventBus();
+    const events: string[] = [];
+    eventBus.on('ability:effect_applied', () => { events.push('effect'); });
+    eventBus.on('ability:cooldown_started', () => { events.push('cooldown'); });
+    const manager = new AbilityManager({
+      eventBus,
+      combatManager: {
+        getCombatState: () =>
+          ({
+            lobbyId: 'lobby-1',
+            boss: { bossId: 'boss-1', hp: 1000, maxHp: 1000 },
+            players: new Map([['player-1', { playerId: 'player-1', combatState: 'fighting' }]]),
+          }) as any,
+        canUseClassAbility: () => true,
+      },
+      getPlayerClass: () => 'wizard' as AvatarClass,
+      isSilenced: () => silenced,
+    });
+    return { manager, events };
+  };
+
+  it('refuses a silenced player before any effect or cooldown', () => {
+    const { manager, events } = setup(true);
+    expect(manager.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile')).toEqual({
+      success: false,
+      error: 'You are silenced. Abilities unlock in a few seconds.',
+    });
+    expect(events).toEqual([]);
+    expect(manager.getActiveCooldowns('lobby-1', 'player-1')).toEqual([]);
+  });
+
+  it('lets an unsilenced player cast', () => {
+    const { manager, events } = setup(false);
+    expect(manager.useAbility('lobby-1', 'player-1', 'wizard_arcane_missile')).toEqual({ success: true });
+    expect(events).toEqual(['effect', 'cooldown']);
+  });
+});

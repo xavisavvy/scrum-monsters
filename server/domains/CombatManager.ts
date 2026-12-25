@@ -28,9 +28,10 @@ import {
   PlayerNotInCombatError,
   RevivalNotAllowedError,
   NotHealerClassError,
+  PlayerSilencedError,
 } from '../errors/CombatErrors';
 import { BossAI, getBossTypeFromSprite, getBossBehavior } from './boss-ai';
-import { landsInWindow, phaseOutAt, pickDebuffTargets, type PhaseOutState } from './boss-ai/mechanics';
+import { applyDrain, landsInWindow, phaseOutAt, pickDebuffTargets, type PhaseOutState } from './boss-ai/mechanics';
 import { computeBossMaxHp, expectedRoundMsFor } from './bossHp';
 import { gameLogger } from '../logger';
 import type { AttackPattern, BossType, BossPhaseNumber, ThreatEntry as BossAIThreatEntry } from './boss-ai';
@@ -655,7 +656,7 @@ export class CombatManager {
     const playerClass = this.getPlayerClass?.(lobbyId, playerId) ?? null;
     const masteryMultiplier = this.classMasteryManager?.getMasteryMultiplier(lobbyId, playerId, playerClass) ?? 1.0;
     const baseDamage = this.getClassBaseDamage(playerClass, masteryMultiplier);
-    const rawDamage = Math.floor(baseDamage * combatState.battleModifier);
+    const rawDamage = this.drained(lobbyId, playerId, Math.floor(baseDamage * combatState.battleModifier));
     // Phase 54 D-01/D-02: crit multiplies the base hit before the event is emitted
     const isCrit = this.rollCrit(lobbyId, playerId);
     const damage = isCrit ? rawDamage * CRIT_DAMAGE_MULTIPLIER : rawDamage;
@@ -1065,7 +1066,7 @@ export class CombatManager {
     const playerClass = this.getPlayerClass?.(lobbyId, playerId) ?? null;
     const masteryMultiplier = this.classMasteryManager?.getMasteryMultiplier(lobbyId, playerId, playerClass) ?? 1.0;
     const baseDamage = this.getClassBaseDamage(playerClass, masteryMultiplier);
-    const damage = Math.floor(baseDamage * combatState.battleModifier);
+    const damage = this.drained(lobbyId, playerId, Math.floor(baseDamage * combatState.battleModifier));
 
     // Apply damage
     minion.hp = Math.max(0, minion.hp - damage);
@@ -1613,6 +1614,10 @@ export class CombatManager {
         throw new NotHealerClassError(healerId, healerClass ?? 'unknown');
       }
     }
+    // D-08: checked before anyone is healed or revived.
+    if (this.mechanics?.isSilenced(lobbyId, healerId)) {
+      throw new PlayerSilencedError(healerId);
+    }
 
     for (const [pid, ps] of combatState.players) {
       // Ghosts are permanently down — a party heal doesn't touch them.
@@ -2020,6 +2025,12 @@ export class CombatManager {
     }
   }
 
+  /** A player's own hit after any drain on them (D-09). Applied before the crit roll. */
+  private drained(lobbyId: string, playerId: string, damage: number): number {
+    const percent = this.mechanics?.getDrainPercent(lobbyId, playerId) ?? 0;
+    return percent > 0 ? applyDrain(damage, percent) : damage;
+  }
+
   /** D-01: roll a crit for this player. Does not touch the rng when chance is 0. */
   private rollCrit(lobbyId: string, playerId: string): boolean {
     const pct = this.getCritChance?.(lobbyId, playerId) ?? 0;
@@ -2046,8 +2057,12 @@ export class CombatManager {
     if (!combatState?.boss || combatState.boss.hp <= 0) return;
     if (this.missIfPhasedOut(lobbyId, playerId)) return;
 
-    const isCrit = opts?.canCrit === true && this.rollCrit(lobbyId, playerId);
-    const damage = isCrit ? baseDamage * CRIT_DAMAGE_MULTIPLIER : baseDamage;
+    // canCrit marks the ability's own hit, the only one here that a drain reduces (D-09):
+    // the damage-boost bonus is worked out from a hit that was already reduced.
+    const ownHit = opts?.canCrit === true;
+    const rawDamage = ownHit ? this.drained(lobbyId, playerId, baseDamage) : baseDamage;
+    const isCrit = ownHit && this.rollCrit(lobbyId, playerId);
+    const damage = isCrit ? rawDamage * CRIT_DAMAGE_MULTIPLIER : rawDamage;
 
     combatState.boss.hp = Math.max(0, combatState.boss.hp - damage);
 

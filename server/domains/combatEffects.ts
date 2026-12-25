@@ -121,7 +121,7 @@ export interface CombatEffectDeps {
     Required<Pick<CombatManagerDeps, 'damageInterceptor' | 'getCritChance' | 'getAttackSlowPercent'>> & {
       mechanics: BossMechanicDeps;
     };
-  abilities: Required<Pick<AbilityManagerDeps, 'getCooldownReductionPercent'>>;
+  abilities: Required<Pick<AbilityManagerDeps, 'getCooldownReductionPercent' | 'isSilenced'>>;
 }
 
 /**
@@ -164,7 +164,7 @@ export function createCombatEffectDeps({
         clearDebuffs: (lobbyId) => effectStore.clearPlayerDebuffs(lobbyId),
       },
     },
-    abilities: { getCooldownReductionPercent },
+    abilities: { getCooldownReductionPercent, isSilenced },
   };
 }
 
