@@ -122,6 +122,29 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   const moveSpeed = 5;
   const jumpDuration = 600; // Jump duration in ms
 
+  // Pending landings. A set, because Space in the focused game area reaches two key handlers.
+  const jumpTimersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
+  const scheduleLanding = useCallback(() => {
+    const timer = setTimeout(() => {
+      jumpTimersRef.current.delete(timer);
+      setIsJumping(false);
+      setJumpHeight(0); // Reset jump height when landing
+      // Send jumping state to server
+      emit('player_jump', { isJumping: false });
+    }, jumpDuration);
+    jumpTimersRef.current.add(timer);
+  }, [emit]);
+  // Leaving mid-jump: stop the timers, but still tell the server the jump is over.
+  useEffect(() => {
+    const timers = jumpTimersRef.current;
+    return () => {
+      if (timers.size === 0) return;
+      timers.forEach(clearTimeout);
+      timers.clear();
+      emit('player_jump', { isJumping: false });
+    };
+  }, [emit]);
+
   // Sync player position from server lobby data (only on initial load)
   useEffect(() => {
     if (currentPlayer && currentLobby?.playerPositions?.[currentPlayer.id]) {
@@ -170,12 +193,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
         // Send jumping state to server
         emit('player_jump', { isJumping: true });
         
-        setTimeout(() => {
-          setIsJumping(false);
-          setJumpHeight(0); // Reset jump height when landing
-          // Send jumping state to server
-          emit('player_jump', { isJumping: false });
-        }, jumpDuration);
+        scheduleLanding();
       }
       
       // Handle emote key (E) - from battle screen
@@ -807,18 +825,18 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   // MAINT-14: unified cooldown ticker — replaces two identical inline blocks (Sites 1 & 2).
   // Sets specialAttackCooldown to 5000 and decrements by 100 every 100ms until 0.
   // setSpecialAttackCooldown is guaranteed stable by React (no dep needed).
+  const cooldownIntervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const startCooldown = useCallback(() => {
-    setSpecialAttackCooldown(5000);
-    const cooldownInterval = setInterval(() => {
-      setSpecialAttackCooldown(prev => {
-        if (prev <= 100) {
-          clearInterval(cooldownInterval);
-          return 0;
-        }
-        return prev - 100;
-      });
+    clearInterval(cooldownIntervalRef.current);
+    let remaining = 5000;
+    setSpecialAttackCooldown(remaining);
+    cooldownIntervalRef.current = setInterval(() => {
+      remaining -= 100;
+      setSpecialAttackCooldown(remaining);
+      if (remaining <= 0) clearInterval(cooldownIntervalRef.current);
     }, 100);
   }, []); // setSpecialAttackCooldown is stable (React guarantees setState identity)
+  useEffect(() => () => clearInterval(cooldownIntervalRef.current), []);
 
   // Mobile touch input handlers — update the same keys Set as keyboard input
   const handleMobileKeyDown = useCallback((code: string) => {
@@ -828,11 +846,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     if (code === 'Space' && !isJumping) {
       setIsJumping(true);
       emit('player_jump', { isJumping: true });
-      setTimeout(() => {
-        setIsJumping(false);
-        setJumpHeight(0);
-        emit('player_jump', { isJumping: false });
-      }, jumpDuration);
+      scheduleLanding();
     }
 
     // Handle special attack (same logic as keyboard Q handler)
@@ -871,7 +885,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
       handleShootAtTarget(targetX!, targetY!, targetPlayerId);
     }
-  }, [isJumping, jumpDuration, emit, currentPlayer,
+  }, [isJumping, scheduleLanding, emit, currentPlayer,
       viewport, findNearestTargetPlayer, handleSpecialAttack,
       handleShootAtTarget, startCooldown]);
 
@@ -1014,10 +1028,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
           e.preventDefault();
           setIsJumping(true);
           emit('player_jump', { isJumping: true });
-          setTimeout(() => {
-            setIsJumping(false);
-            emit('player_jump', { isJumping: false });
-          }, jumpDuration);
+          scheduleLanding();
         }
         
         // Handle emote key (E)
