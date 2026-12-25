@@ -496,9 +496,9 @@ Plans:
 
 **Wave 2**
 
-- [ ] 59-03-PLAN.md — Refactor with no change in play: dead attack code out, one landing method, one wiring factory
-- [ ] 59-05-PLAN.md — Client store and events for warnings, misses and debuffs
-- [ ] 59-18-PLAN.md — One typed asset map on the client
+- [x] 59-03-PLAN.md — Refactor with no change in play: dead attack code out, one landing method, one wiring factory
+- [x] 59-05-PLAN.md — Client store and events for warnings, misses and debuffs
+- [x] 59-18-PLAN.md — One typed asset map on the client
 
 **Wave 3**
 
@@ -658,7 +658,7 @@ Plans:
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
-| 59. New Bosses | 2/18 | In Progress|  |
+| 59. New Bosses | 5/18 | In Progress|  |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
