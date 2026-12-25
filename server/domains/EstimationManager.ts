@@ -312,6 +312,8 @@ export class EstimationManager {
       description: lobby.currentTicket.description,
       storyPoints,
       completedAt: new Date().toISOString(),
+      // The boss that was fought: onTicketClosed below puts the next one in its place.
+      ...(lobby.boss?.sprite ? { bossSprite: lobby.boss.sprite } : {}),
       teamBreakdown: {
         developers: teamEntry('developers'),
         qa: teamEntry('qa'),
