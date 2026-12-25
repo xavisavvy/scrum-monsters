@@ -13,10 +13,15 @@
  * calibrated constants (see 55.1-BALANCE.md); the round-end log line
  * 'battle ended: boss hp fraction' is how to re-tune it from a live game.
  *
+ * SIZE_FACTORS was fitted while the fight simulator ran one boss attack loop per
+ * voter. With one loop, as in the live game, the five original bosses end a voting
+ * round with about 32-62% HP left. They keep these values by the user's decision
+ * (59 D-25); any later retune belongs in this file.
+ *
  * Claude's choice: the ticket (+20% per ticket) and average-level (+8% per
  * level) HP multipliers are dropped from boss HP. Player damage scales with
- * neither, so they would push later tickets and higher-level teams out of the
- * 10-30% remaining band. Boss damage to players still scales with level.
+ * neither, so they would leave more HP on later tickets and for higher-level
+ * teams. Boss damage to players still scales with level.
  */
 import type { AvatarClass, TimerSettings } from '../../shared/gameEvents';
 import { getVotingTimeoutMs } from './EstimationManager';
@@ -43,6 +48,7 @@ export const CLASS_DPS: Record<AvatarClass, number> = {
  * Party damage grows faster than the sum of solo damage (shared buffs, heals keeping people up and
  * attacking). Ratio of simulated party damage to the sum of CLASS_DPS: 2p about 1.19, 5p 1.64, 8p 2.24
  * (the 8p mixes measured 2.04-2.45). Index = voter count; linear in between; clamped above 8.
+ * These ratios were measured with one boss attack loop per voter (see the header); kept per 59 D-25.
  */
 export const SIZE_FACTORS: readonly number[] = [1, 1, 1.19, 1.34, 1.49, 1.64, 1.84, 2.04, 2.24];
 

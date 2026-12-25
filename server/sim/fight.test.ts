@@ -3,14 +3,12 @@ import { BOSS_BEHAVIORS } from '../domains/boss-ai';
 import type { BossType } from '../domains/boss-ai/types';
 import { BALANCED_PARTIES, SIM_PARTY_SIZES } from './parties';
 import { runFight } from './runFight';
-import { VOTING_ROUND_BAND, runMatrix } from './report';
+import { PIN_SEEDS, runMatrix, targetMedian } from './report';
 import { computeBossMaxHp } from '../domains/bossHp';
 import { CombatManager } from '../domains/CombatManager';
 
 const BOSSES = Object.keys(BOSS_BEHAVIORS) as BossType[];
 const T = 60_000;
-/** Seeds per cell for the CI band test; the committed 54-BALANCE-AFTER.md uses the same count. */
-const SIM_CI_SEEDS = 30;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -120,23 +118,17 @@ describe('fight simulator determinism (BAL-02, D-20)', () => {
     expect(r.eventLogHash).not.toBe(plain.eventLogHash);
   }, T);
 
-  // (historical note, resolved by the class-aware formula) KNOWN FAILING (55.1 plan 13, Rule 4 stop): per-voter damage rises with party size (about 12/s per
-  // voter at 2 players, 27/s at 5, 33-38/s at 8), so no single linear damagePerVoterPerSecond puts 2, 5
-  // and 8 player cells all in the 10-30% band; 2p balanced vs random alone differ by 1.4x (> the 1.29x the
-  // band allows). `it.fails` keeps CI green and flips to a failure once the formula or band is decided.
-  // See 55.1-BALANCE.md. Remove `.fails` when resolved.
-  // Fails since the simulator runs one attack loop per fight (59-01); replaced by pinned medians next.
-  it.fails('every boss at 2/5/8 players ends a voting round with 10-30% HP left (55.1 D-09)', () => {
-    const matrix = runMatrix({ seedsPerCell: SIM_CI_SEEDS, effects: 'live' });
+  it('every boss is on target at 2, 5 and 8 players (30 seeds)', () => {
+    const matrix = runMatrix({ seedsPerCell: PIN_SEEDS, effects: 'live' });
     expect(matrix.cells).toHaveLength(BOSSES.length * SIM_PARTY_SIZES.length * 2);
     const failing = matrix.cells
-      .filter((c) => !c.inBand)
+      .filter((c) => !c.onTarget)
       .map(
         (c) =>
-          `${c.bossName} ${c.size}p ${c.party}: median HP left ${(c.remainingMedian * 100).toFixed(0)}%, ` +
-          `early kills ${(c.earlyKillRate * 100).toFixed(0)}%, wipe ${(c.wipeRate * 100).toFixed(0)}% ` +
-          `(band ${VOTING_ROUND_BAND.minRemainingFraction * 100}-${VOTING_ROUND_BAND.maxRemainingFraction * 100}% left)`,
+          `${c.bossName} ${c.size}p ${c.party}: median HP left ${(c.remainingMedian * 100).toFixed(1)}% ` +
+          `(five-boss median ${(targetMedian(c.size, c.party) * 100).toFixed(1)}%), ` +
+          `early kills ${(c.earlyKillRate * 100).toFixed(0)}%, wipe ${(c.wipeRate * 100).toFixed(0)}%`,
       );
-    expect(failing, `cells outside the voting-round band:\n${failing.join('\n')}`).toEqual([]);
+    expect(failing, `cells off target:\n${failing.join('\n')}`).toEqual([]);
   }, 120_000);
 });
