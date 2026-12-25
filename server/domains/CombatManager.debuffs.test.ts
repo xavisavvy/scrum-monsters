@@ -2,7 +2,18 @@
  * Silence and Drained (Phase 59, D-07 to D-10), played on a patched Bug Hydra so tuning a
  * real boss can't change the rules.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+// First: it initialises the ClientEventEmitter singleton for the voting test.
+import { createEstimationHarness } from '../test/estimationHarness';
+import { handleStartBattle, handleSubmitScore } from '../websocket.handlers';
+import { combatManager, effectStore } from './index';
+import { ScopedEventBus } from '../events';
+import { describeCombatRejection } from '../combatRejection';
+import { PlayerSilencedError } from '../errors/CombatErrors';
+import { CombatManager } from './CombatManager';
+import { EffectStore } from './EffectStore';
+import { ItemManager } from './ItemManager';
+import { createCombatEffectDeps } from './combatEffects';
 import { createBossHarness, type BossHarness, type BossHarnessOptions } from '../test/bossHarness';
 import { BOSS_BEHAVIORS } from './boss-ai';
 import type { AttackPattern, LandingEffect } from './boss-ai/types';
@@ -270,6 +281,191 @@ describe('how a debuff ends', () => {
 
     expect(h.effects.snapshot(h.lobbyId).map((e) => e.effectType)).toEqual(['crit_boost']);
     expect(debuffEvents(h, 'combat:effect_expired')).toHaveLength(3);
+  });
+});
+
+const SENTENCE = 'You are silenced. Abilities unlock in a few seconds.';
+const silence = (h: BossHarness, id: string) =>
+  h.effects.addPlayerDebuff(h.lobbyId, id, 'silenced', 1, SILENCE_MS);
+const drain = (h: BossHarness, id: string) =>
+  h.effects.addPlayerDebuff(h.lobbyId, id, 'drained', 25, 60_000);
+const bossHits = (h: BossHarness) => h.events('combat:boss_damaged').map((e) => e.damage);
+
+describe('a silenced player', () => {
+  it('cannot cast, starts no cooldown, and casts again after 5 seconds', () => {
+    const h = start({ classes: ['ranger'] });
+    land(h, 'silence');
+
+    expect(h.cast('p0', 'ranger_volley')).toEqual({ success: false, error: SENTENCE });
+    expect(h.events('ability:used')).toEqual([]);
+    expect(h.events('ability:effect_applied')).toEqual([]);
+    expect(h.events('ability:cooldown_started')).toEqual([]);
+
+    h.advance(SILENCE_MS);
+    expect(h.cast('p0', 'ranger_volley')).toEqual({ success: true });
+  });
+
+  it('cannot heal or revive the party as a Cleric, and is told the same thing', () => {
+    const h = start();
+    h.player('p0')!.hp = 10;
+    h.combat.downPlayer(h.lobbyId, 'p1');
+    silence(h, 'p2');
+
+    let thrown: unknown;
+    try {
+      h.combat.healParty(h.lobbyId, 'p2');
+    } catch (err) {
+      thrown = err;
+    }
+
+    expect(thrown).toBeInstanceOf(PlayerSilencedError);
+    expect(describeCombatRejection(thrown as PlayerSilencedError, 'p2')).toEqual({
+      code: 'PLAYER_SILENCED',
+      message: SENTENCE,
+    });
+    expect(h.player('p0')!.hp).toBe(10);
+    expect(h.player('p1')!.combatState).toBe('downed');
+    expect(h.events('combat:player_healed')).toEqual([]);
+    expect(h.events('combat:player_revived')).toEqual([]);
+
+    h.advance(SILENCE_MS);
+    h.combat.healParty(h.lobbyId, 'p2');
+    expect(h.player('p1')!.combatState).toBe('fighting');
+  });
+
+  it('can still attack', () => {
+    const h = start();
+    silence(h, 'p0');
+    expect(h.attack('p0').damage).toBeGreaterThan(0);
+  });
+
+  it('can still use an item', () => {
+    const h = start();
+    const items = new ItemManager({ eventBus: h.bus, combatManager: h.combat, getPlayerClass: () => 'ranger' });
+    items.awardItem(h.lobbyId, 'p0', 'heal_potion');
+    silence(h, 'p0');
+    h.player('p0')!.hp = 10;
+
+    expect(items.useItem(h.lobbyId, 'p0', 'heal_potion')).toEqual({ success: true });
+    expect(h.player('p0')!.hp).toBeGreaterThan(10);
+  });
+
+  it('can still revive a teammate', () => {
+    const h = start();
+    h.combat.downPlayer(h.lobbyId, 'p0');
+    silence(h, 'p2');
+
+    expect(h.combat.startRevival(h.lobbyId, 'p2', 'p0')).toBe(true);
+    h.advance(3000);
+    expect(h.player('p0')!.combatState).toBe('fighting');
+  });
+
+  it('can still vote', () => {
+    vi.useFakeTimers();
+    const game = createEstimationHarness({
+      host: { name: 'Host', team: 'developers' },
+      players: [{ name: 'Dev', team: 'developers' }],
+    });
+    try {
+      handleStartBattle(game.socketFor(game.hostId).socket as never, game.deps);
+      effectStore.addPlayerDebuff(game.lobby.id, game.ids.Dev, 'silenced', 1, SILENCE_MS);
+
+      handleSubmitScore(game.socketFor(game.ids.Dev).socket as never, { score: 5 }, game.deps);
+
+      expect(effectStore.isSilenced(game.lobby.id, game.ids.Dev)).toBe(true);
+      expect(game.lobby.players.find((p) => p.id === game.ids.Dev)).toMatchObject({
+        hasSubmittedScore: true,
+        currentScore: 5,
+      });
+    } finally {
+      combatManager.stopAttackLoops(game.lobby.id);
+      game.dispose();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('a drained player', () => {
+  const LOBBY = 'drain-lobby';
+
+  /** No class and no mastery, so a hit is exactly 20 before the drain. */
+  function plainFight() {
+    const bus = new ScopedEventBus();
+    const effects = new EffectStore({ eventBus: bus });
+    const combat = new CombatManager({
+      eventBus: bus,
+      ...createCombatEffectDeps({ eventBus: bus, effectStore: effects, rng: () => 0 }).combat,
+    });
+    combat.initializeCombat(LOBBY, [
+      { id: 'p0', team: 'developers' },
+      { id: 's0', team: 'spectators' },
+    ]);
+    effects.addPlayerDebuff(LOBBY, 'p0', 'drained', 25, 60_000);
+    return { effects, combat };
+  }
+
+  let fight: ReturnType<typeof plainFight> | undefined;
+  afterEach(() => {
+    fight?.combat.cleanupLobby(LOBBY);
+    fight?.effects.cleanupLobby(LOBBY);
+    fight = undefined;
+  });
+
+  it('deals 15 instead of 20, and 30 on a crit', () => {
+    fight = plainFight();
+    expect(fight.combat.applyBasicDamageToBoss(LOBBY, 'p0').damage).toBe(15);
+    fight.effects.addBuff(LOBBY, 'p0', 'crit_boost', 100, 60_000);
+    expect(fight.combat.applyBasicDamageToBoss(LOBBY, 'p0').damage).toBe(30);
+  });
+
+  it('hits minions for 15', () => {
+    fight = plainFight();
+    expect(fight.combat.playerAttackMinion(LOBBY, 'p0', 's0')).toBe(15);
+  });
+
+  it("has an ability's own hit reduced once", () => {
+    const h = start({ classes: ['ranger'] });
+    h.cast('p0', 'ranger_volley');
+    const [full] = bossHits(h);
+
+    h.advance(10_000);
+    drain(h, 'p0');
+    h.cast('p0', 'ranger_volley');
+    expect(bossHits(h).slice(1)).toEqual([Math.floor(full * 0.75)]);
+  });
+
+  it('gets a damage boost on the reduced hit, which is not reduced again', () => {
+    const h = start({ classes: ['ranger'] });
+    const full = h.attack('p0').damage;
+    drain(h, 'p0');
+    h.effects.addBuff(h.lobbyId, 'p0', 'damage_boost', 1.5, 60_000);
+
+    const reduced = h.attack('p0').damage;
+
+    expect(reduced).toBe(Math.floor(full * 0.75));
+    expect(bossHits(h).slice(1)).toEqual([reduced, Math.floor(reduced * 0.5)]);
+  });
+
+  it('does not weaken a combo or the consensus ultimate', () => {
+    fight = plainFight();
+    const before = fight.combat.getCombatState(LOBBY)!.boss!.hp;
+    expect(fight.combat.applyComboMultiplier(LOBBY, 'ultimate', 100).damage).toBe(100);
+    expect(fight.combat.getCombatState(LOBBY)!.boss!.hp).toBe(before - 100);
+  });
+
+  it('does not weaken the team attack', () => {
+    const h = start({ classes: ['ranger', 'warrior'], autoVote: false });
+    const teamAttack = () => {
+      h.combat.startCountdown(h.lobbyId);
+      h.advance(10_500);
+      return h.events('combat:team_attack').at(-1)!.damage;
+    };
+    const full = teamAttack();
+    h.setBossHp(h.boss().maxHp);
+    drain(h, 'p0');
+    drain(h, 'p1');
+
+    expect(teamAttack()).toBe(full);
   });
 });
 

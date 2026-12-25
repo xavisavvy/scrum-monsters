@@ -9,6 +9,7 @@ import {
   InvalidAttackError,
   NotHealerClassError,
   PlayerNotInCombatError,
+  PlayerSilencedError,
   RevivalNotAllowedError,
 } from './errors/CombatErrors';
 
@@ -45,6 +46,13 @@ describe('describeCombatRejection', () => {
       .toBe('Only healer classes can do that.');
     expect(describeCombatRejection(new RevivalNotAllowedError('not a healer'), 'p1')?.message)
       .toBe('Only healer classes can do that.');
+  });
+
+  it('tells a silenced player why the heal did nothing', () => {
+    expect(describeCombatRejection(new PlayerSilencedError('p1'), 'p1')).toEqual({
+      code: 'PLAYER_SILENCED',
+      message: 'You are silenced. Abilities unlock in a few seconds.',
+    });
   });
 
   it('never leaks internal ids from the raw error message', () => {

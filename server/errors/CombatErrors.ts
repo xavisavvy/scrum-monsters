@@ -95,3 +95,20 @@ export class NotHealerClassError extends CombatError {
     Object.setPrototypeOf(this, NotHealerClassError.prototype);
   }
 }
+
+/** The one sentence a silenced player is shown, by use_ability and heal_party alike. */
+export const SILENCED_MESSAGE = 'You are silenced. Abilities unlock in a few seconds.';
+
+/**
+ * Thrown when a silenced player uses an ability that reaches CombatManager directly
+ */
+export class PlayerSilencedError extends CombatError {
+  public readonly playerId: string;
+
+  constructor(playerId: string) {
+    super('PLAYER_SILENCED', `Player '${playerId}' is silenced`);
+    this.playerId = playerId;
+    this.name = 'PlayerSilencedError';
+    Object.setPrototypeOf(this, PlayerSilencedError.prototype);
+  }
+}
