@@ -24,6 +24,7 @@ Guides for deploying Scrum Monsters:
 
 Guides for contributors:
 
+- [Creating a New Boss](contributing/NEW_BOSSES.md) - From concept to production: definition, mechanics, art, text, balance and testing
 - [Versioning](contributing/VERSIONING.md) - Semantic versioning and release workflow
 - [Versioning Setup](contributing/VERSIONING_SETUP.md) - Automatic versioning system setup
 
@@ -52,6 +53,7 @@ docs/
 │   ├── DEPLOYMENT_FIXES_SUMMARY.md
 │   └── REPLIT_DEPLOYMENT.md
 └── contributing/          # Contributor guides
+    ├── NEW_BOSSES.md
     ├── VERSIONING.md
     └── VERSIONING_SETUP.md
 ```
