@@ -942,6 +942,69 @@ describe('CombatManager', () => {
       });
     });
 
+    describe('player leaves during the telegraph', () => {
+      const DAMAGE = 10;
+      const WARNING_MS = 1200;
+
+      /** Drive one real performBossAttack cycle up to its telegraph, with fixed targets. */
+      const telegraphAttackOn = (targetPlayerIds: string[]) => {
+        const ai = (combatManager as any).bossAIs.get('lobby1');
+        vi.spyOn(ai, 'selectNextAction')
+          .mockReturnValueOnce({
+            pattern: {
+              baseDamage: DAMAGE,
+              telegraphDurationMs: WARNING_MS,
+              attackType: 'heavy',
+              telegraphMessage: 'windup',
+              visualEffect: 'flash',
+            },
+            targetPlayerIds,
+          })
+          .mockReturnValue(null);
+        const telegraphs = vi.fn();
+        eventBus.on('combat:boss_telegraph', telegraphs);
+        eventBus.emit('estimation:vote_cast', {
+          lobbyId: 'lobby1', playerId: 'warrior1', vote: 5, team: 'developers',
+        });
+        for (let i = 0; i < 600 && telegraphs.mock.calls.length === 0; i++) vi.advanceTimersByTime(100);
+        // The attack must really be in flight, or the tests below prove nothing.
+        expect(telegraphs).toHaveBeenCalledTimes(1);
+      };
+      const leave = (playerId: string) =>
+        eventBus.emit('session:player_left', { lobbyId: 'lobby1', playerId });
+
+      afterEach(() => combatManager.cleanupLobby('lobby1'));
+
+      it('does not throw when the only target has left', () => {
+        const damaged = vi.fn();
+        eventBus.on('combat:player_damaged', damaged);
+        telegraphAttackOn(['ranger1']);
+
+        leave('ranger1');
+
+        // An error thrown in a timer callback surfaces from advanceTimersByTime; in
+        // production it is an uncaughtException, which exits the server.
+        expect(() => vi.advanceTimersByTime(WARNING_MS)).not.toThrow();
+        expect(damaged).not.toHaveBeenCalled();
+      });
+
+      it('still hits the remaining targets when one of several has left', () => {
+        const damaged = vi.fn();
+        eventBus.on('combat:player_damaged', damaged);
+        telegraphAttackOn(['warrior1', 'ranger1', 'wizard1']);
+
+        leave('ranger1');
+
+        expect(() => vi.advanceTimersByTime(WARNING_MS - 1)).not.toThrow();
+        expect(damaged).not.toHaveBeenCalled();
+        expect(() => vi.advanceTimersByTime(1)).not.toThrow();
+        expect(damaged.mock.calls.map(([p]) => [p.playerId, p.damage])).toEqual([
+          ['warrior1', DAMAGE],
+          ['wizard1', DAMAGE],
+        ]);
+      });
+    });
+
     describe('Light Attack', () => {
       it('should execute boss attacks using BossAI patterns', () => {
         const telegraphListener = vi.fn();

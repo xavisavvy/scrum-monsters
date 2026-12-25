@@ -1169,6 +1169,9 @@ export class CombatManager {
       setTimeout(() => {
         if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped || !combatState.boss || combatState.boss.hp <= 0) return;
         for (const targetId of targetPlayerIds) {
+          // A target may have left during the telegraph. Throwing here would be an
+          // uncaughtException, which exits the server and ends every lobby.
+          if (!combatState.players.has(targetId)) continue;
           this.applyDamageToPlayer(lobbyId, targetId, scaledDamage);
         }
       }, pattern.telegraphDurationMs);
