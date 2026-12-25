@@ -6,6 +6,8 @@
  * data-driven boss behavior patterns.
  */
 
+import type { BossType } from '../../../shared/bossTypes';
+
 // =============================================================================
 // State Machine Types
 // =============================================================================
@@ -79,14 +81,9 @@ export interface PatternAction {
 // =============================================================================
 
 /**
- * Boss type enum
+ * Boss type enum, shared with the client
  */
-export type BossType =
-  | 'bug-hydra'
-  | 'sprint-demon'
-  | 'deadline-dragon'
-  | 'tech-debt-golem'
-  | 'scope-creep-beast';
+export type { BossType };
 
 /**
  * Boss behavior definition

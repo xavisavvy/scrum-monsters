@@ -2,6 +2,7 @@
 
 import type { ItemType } from './itemTypes';
 import type { ActiveEffectType } from './abilityTypes';
+import type { BossMechanicKind } from './bossTypes';
 import type { LobbySpellSnapshotEntry } from './lobbySpells';
 import type { TeamStatuses } from './teamConsensus';
 import type { GameMode } from './gameMode';
@@ -118,6 +119,10 @@ export interface Lobby {
   /** Battle or Simple (Phase 56). Required so every Lobby builder is compile-checked; read it through getGameMode/isSimpleMode. In Simple, gamePhase 'battle' means 'round in progress' (phase strings are reused, not renamed). */
   gameMode: GameMode;
   boss?: Boss;
+  /** Set while a new boss's intro card shows, before the round timer starts (D-15). */
+  bossIntro?: { bossId: string; sprite: string };
+  /** Sprites whose intro card this session has already shown. */
+  seenBossIntros?: string[];
   completedTickets: CompletedTicket[];
   teamCompetition: TeamCompetition;
   playerCombatStates: Record<string, PlayerCombatState>;
@@ -187,6 +192,8 @@ export interface CompletedTicket {
   description: string;
   storyPoints: number;
   completedAt: string; // ISO 8601 date string for JSON serialization
+  /** Sprite of the boss fought on this ticket. Absent in Simple lobbies and on older tickets. */
+  bossSprite?: string;
   /**
    * Phase 63 meanings:
    * - `present` is false when the team had no members on the reveal roster
@@ -552,7 +559,7 @@ export interface ServerToClientEvents {
   'combat:boss_damaged': (data: Sequenced<{ playerId: string; damage: number; newHp: number; isCrit?: boolean }>) => void;
   'combat:boss_healed': (data: Sequenced<{ healAmount: number; newHp: number }>) => void;
   'combat:boss_enraged': (data: Sequenced<{ message: string }>) => void;
-  'combat:boss_telegraph': (data: Sequenced<{ targetId?: string; attackType?: string; message: string; delayMs: number; visualEffect?: string; bossType?: string }>) => void;
+  'combat:boss_telegraph': (data: Sequenced<{ targetId?: string; attackType?: string; message: string; delayMs: number; visualEffect?: string; bossType?: string; kind?: BossMechanicKind; targetIds?: string[]; effectPercent?: number; effectDurationMs?: number }>) => void;
   'combat:boss_phase_transition': (data: Sequenced<{ newPhase: number; previousPhase: number; message: string; bossType: string }>) => void;
   'combat:boss_defeated': (data: Sequenced<Record<never, never>>) => void;
   'combat:player_damaged': (data: Sequenced<{ playerId: string; damage: number; newHp: number; source: 'boss' | 'player' }>) => void;
@@ -566,6 +573,8 @@ export interface ServerToClientEvents {
   'combat:shield_absorbed': (data: Sequenced<{ playerId: string; absorbed: number; shieldRemaining: number }>) => void;
   // D-12: Shadow Step dodged a hit on playerId; no damage was applied and no shield was drained.
   'combat:player_dodged': (data: Sequenced<{ playerId: string }>) => void;
+  // D-01: playerId's hit missed because the boss was phased out.
+  'combat:attack_missed': (data: Sequenced<{ playerId: string }>) => void;
   // D-14: an effect (player buff, summed shield total, boss debuff) was applied or refreshed.
   'combat:effect_applied': (data: Sequenced<ActiveEffectSnapshot>) => void;
   // D-14: an effect ended (timer expiry or last shield layer drained).
@@ -648,6 +657,7 @@ export interface ServerToClientEvents {
     damage: number;
     damageMultiplier: number;
     visualEffect: string;
+    missed?: boolean;
   }>) => void;
 
   'combo:consensus_ultimate': (data: Sequenced<{

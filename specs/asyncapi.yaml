@@ -238,6 +238,10 @@ channels:
         $ref: '#/components/messages/combatBossEnraged'
       combatBossTelegraph:
         $ref: '#/components/messages/combatBossTelegraph'
+      combatAttackMissed:
+        $ref: '#/components/messages/combatAttackMissed'
+      comboTriggered:
+        $ref: '#/components/messages/comboTriggered'
       combatBossDefeated:
         $ref: '#/components/messages/combatBossDefeated'
       combatPlayerDamaged:
@@ -1086,6 +1090,22 @@ components:
       payload:
         $ref: '#/components/schemas/CombatBossTelegraphPayload'
 
+    combatAttackMissed:
+      name: combat:attack_missed
+      title: Combat Attack Missed
+      summary: A player's hit missed because the boss was phased out
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/CombatAttackMissedPayload'
+
+    comboTriggered:
+      name: combo:triggered
+      title: Combo Triggered
+      summary: A class-pair combo fired
+      contentType: application/json
+      payload:
+        $ref: '#/components/schemas/ComboTriggeredPayload'
+
     combatBossDefeated:
       name: combat:boss_defeated
       title: Combat Boss Defeated
@@ -1434,6 +1454,9 @@ components:
         completedAt:
           type: string
           format: date-time
+        bossSprite:
+          type: string
+          description: Sprite of the boss fought on this ticket; absent in Simple lobbies
         teamBreakdown:
           type: object
           properties:
@@ -1661,6 +1684,21 @@ components:
           $ref: '#/components/schemas/GamePhase'
         boss:
           $ref: '#/components/schemas/Boss'
+        bossIntro:
+          type: object
+          description: Set while a new boss's intro card shows
+          required:
+            - bossId
+            - sprite
+          properties:
+            bossId:
+              type: string
+            sprite:
+              type: string
+        seenBossIntros:
+          type: array
+          items:
+            type: string
         completedTickets:
           type: array
           items:
@@ -2852,6 +2890,69 @@ components:
           type: string
         delayMs:
           type: number
+        kind:
+          type: string
+          enum: [phase_out, silence, drain]
+          description: Set on boss mechanic warnings only
+        targetIds:
+          type: array
+          items:
+            type: string
+        effectPercent:
+          type: number
+        effectDurationMs:
+          type: number
+        seq:
+          type: number
+        timestamp:
+          type: number
+
+    CombatAttackMissedPayload:
+      type: object
+      required:
+        - playerId
+        - seq
+        - timestamp
+      properties:
+        playerId:
+          type: string
+        seq:
+          type: number
+        timestamp:
+          type: number
+
+    ComboTriggeredPayload:
+      type: object
+      required:
+        - comboId
+        - comboName
+        - triggeringPlayerId
+        - participantPlayerIds
+        - damage
+        - damageMultiplier
+        - visualEffect
+        - seq
+        - timestamp
+      properties:
+        comboId:
+          type: string
+        comboName:
+          type: string
+        triggeringPlayerId:
+          type: string
+        participantPlayerIds:
+          type: array
+          items:
+            type: string
+        damage:
+          type: number
+        damageMultiplier:
+          type: number
+        visualEffect:
+          type: string
+        missed:
+          type: boolean
+          description: True when the boss was phased out
         seq:
           type: number
         timestamp:

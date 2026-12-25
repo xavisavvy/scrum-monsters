@@ -283,6 +283,11 @@ export class ClientEventEmitter {
         delayMs: payload.delayMs,
         visualEffect: payload.visualEffect,
         bossType: payload.bossType,
+        // Spread so an ordinary attack's payload gains no keys
+        ...(payload.kind !== undefined && { kind: payload.kind }),
+        ...(payload.targetIds !== undefined && { targetIds: payload.targetIds }),
+        ...(payload.effectPercent !== undefined && { effectPercent: payload.effectPercent }),
+        ...(payload.effectDurationMs !== undefined && { effectDurationMs: payload.effectDurationMs }),
       });
     });
 
@@ -317,6 +322,12 @@ export class ClientEventEmitter {
     // D-12: dodge is visible to the whole lobby
     this.eventBus.on('combat:player_dodged', (payload) => {
       this.emitToLobby(payload.lobbyId, 'combat:player_dodged', {
+        playerId: payload.playerId,
+      });
+    });
+
+    this.eventBus.on('combat:attack_missed', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combat:attack_missed', {
         playerId: payload.playerId,
       });
     });
@@ -570,6 +581,7 @@ export class ClientEventEmitter {
         damage: payload.damage,
         damageMultiplier: payload.damageMultiplier,
         visualEffect: payload.visualEffect,
+        ...(payload.missed !== undefined && { missed: payload.missed }),
       });
     });
 
@@ -797,6 +809,7 @@ const _BRIDGE_COVERAGE = {
   'combat:player_damaged': true,
   'combat:shield_absorbed': true,
   'combat:player_dodged': true,
+  'combat:attack_missed': true,
   'combat:effect_applied': true,
   'combat:effect_expired': true,
   'combat:player_downed': true,

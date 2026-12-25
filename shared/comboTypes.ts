@@ -50,6 +50,7 @@ export interface ComboTriggeredPayload {
   damage: number;                  // Total combo damage dealt
   damageMultiplier: number;
   visualEffect: string;            // Visual effect identifier for client rendering
+  missed?: boolean;                // True when the boss was phased out
 }
 
 /**
