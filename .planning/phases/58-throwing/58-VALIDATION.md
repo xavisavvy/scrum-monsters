@@ -82,7 +82,7 @@ The test files named here are created by the task itself, tests first, so no sep
 | 58-08 T2 | 3 | THROW-01, 07 / D-23, D-25 | unit | `npx vitest run server/events/ClientEventEmitter.test.ts` | extend | ✅ green |
 | 58-08 T3 | 3 | THROW-03, 04, 06, 07, 08 / D-08, D-21 | real-socket contract + integration | `npx vitest run server/throwPrivacy.contract.test.ts server/test/throwFlow.test.ts server/voteSecrecy.contract.test.ts` | new | ✅ green |
 | 58-09 T1 | 3 | D-13 | script + lint | `npx tsx scripts/art/throw-contact-sheet.ts --out <path>` | new | ✅ green |
-| 58-09 T2 | 3 | THROW-01, 08 / D-12, D-13, D-19, D-28 | user approval (blocking) | `npx vitest run client/src/components/game/simple/table/throwArt.test.ts client/src/components/game/simple/table/classMoves.test.ts` after any change | - | ✅ green |
+| 58-09 T2 | 3 | THROW-01, 08 / D-12, D-13, D-19, D-28 | user approval (blocking) | `npx vitest run client/src/components/game/simple/table/throwArt.test.ts client/src/components/game/simple/table/classMoves.test.ts` after any change | - | ✅ art; ⚠️ hearing the sound is unrecorded (58-HUMAN-UAT.md) |
 | 58-10 T1 | 3 | THROW-01, 02, 06 / D-01 to D-03, D-27, stale `currentPlayer` both ways | component | `npx vitest run client/src/components/game/simple/table/ThrowPicker.test.tsx` | new | ✅ green |
 | 58-10 T2 | 3 | THROW-01 / D-01, D-02 | component | `npx vitest run client/src/components/game/simple/table` | extend | ✅ green |
 | 58-11 T1 | 3 | THROW-01 / D-10, D-11, D-15 | component | `npx vitest run client/src/components/game/simple/table/ThrowLayer.test.tsx client/src/components/game/simple/table/SimpleTable.test.tsx` | new / extend | ✅ green |
