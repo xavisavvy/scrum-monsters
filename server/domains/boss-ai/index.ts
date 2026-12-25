@@ -26,7 +26,6 @@ export type {
   BossState,
   BossPhaseNumber,
   AttackPattern,
-  PatternAction,
   BossType,
   BossBehavior,
   BattleContext,
