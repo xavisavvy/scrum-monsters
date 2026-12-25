@@ -40,6 +40,9 @@ import { PlayerActionsMenu } from '@/components/game/PlayerActionsMenu';
 import { RoleBadge } from '@/components/game/RoleBadge';
 import { useFitAboveFloor } from '@/lib/hooks/useFitAboveFloor';
 
+/** A second press of the start button inside this is part of the same click. */
+const START_RETRY_MS = 1000;
+
 // CSS Animation for spectator pulsing effect
 const spectatorStyles = `
   @keyframes spectatorPulse {
@@ -749,10 +752,15 @@ export function Lobby() {
     emit('remove_ticket', { ticketId });
   };
 
+  // One start_battle per click burst: a second one reaches the server after the
+  // phase has moved and comes back as an error toast over the boss intro card.
+  const startSentAtRef = useRef(0);
   const startBattle = () => {
     if (!canRunRound || currentLobby?.gamePhase !== 'lobby') return;
     const lobbyTickets = currentLobby?.tickets || [];
     if (lobbyTickets.length === 0) return;
+    if (Date.now() - startSentAtRef.current < START_RETRY_MS) return;
+    startSentAtRef.current = Date.now();
     emit('start_battle');
   };
 
