@@ -1,7 +1,8 @@
 ---
 phase: 58-throwing
 verified: 2026-12-24T00:00:00Z
-status: human_needed
+status: passed
+human_verification_result: "2 passed, 1 skipped by the user (58-HUMAN-UAT.md, 2026-12-24)"
 score: 6/6 roadmap success criteria verified (83/84 plan must-have truths: 80 verified, 3 overridden, 1 uncertain)
 overrides_applied: 3
 overrides:
@@ -33,7 +34,7 @@ human_verification:
 
 **Phase Goal:** Players at the table can throw items at each other for fun, safely and without gameplay effect
 **Verified:** 2026-12-24 (HEAD fe7da7ed, local `main`, not pushed)
-**Status:** human_needed
+**Status:** passed (human_needed at first; the user approved the sound and the rogue, and skipped the real-phone test, 2026-12-24)
 **Re-verification:** No, initial verification
 
 The goal is achieved in the code. The server is the only judge of a throw, the client path is wired end to end, and nothing in it touches XP, damage or saved state. I found no code gap. What remains needs a person: the splat sound has no record of being heard, and flights and sideways touch have not been tried on a real phone.

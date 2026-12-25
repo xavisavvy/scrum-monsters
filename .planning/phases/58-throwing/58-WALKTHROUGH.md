@@ -65,3 +65,6 @@ the code review found (`58-REVIEW.md`).
 
 - Flights: Android phones start on Low quality, which hides them. The user kept that.
 - The table held sideways: no phone was connected at Stop 8.
+
+The user chose to skip a further phone test, and approved the splat sound and the new rogue in Battle mode
+("Both are good", 2026-12-24).

@@ -94,7 +94,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 55.1: Live Playtest Fixes** (INSERTED) - Fixes from the 2026-12-14 live game: performance on weak machines, WebGL recovery, movement and effects sync, combat balance, volume, host transfer (completed 2026-12-16)
 - [x] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat (completed 2026-12-18)
 - [x] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready (completed 2026-12-20)
-- [ ] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats
+- [x] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats (completed 2026-12-25)
 - [ ] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art
 - [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
@@ -606,7 +606,7 @@ Plans:
 | 55.1. Live Playtest Fixes (INSERTED) | 29/29 | Complete    | 2026-12-17 |
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
-| 58. Throwing | 16/16 | In progress | - |
+| 58. Throwing | 16/16 | Complete    | 2026-12-25 |
 | 59. New Bosses | 0/TBD | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
