@@ -278,6 +278,7 @@ Nothing triggers it. The only mention in client code is its definition in `useTu
 **MISS**
 - New `FloatingDamage` type `miss`: text `MISS`, no number, in the same popup layer and place as your hit numbers.
 - Only your own misses. A basic attack, projectile or damage ability each gives one. Keep the newest 3.
+- Spectator attacks and minion attacks are blocked during a phase-out as well (D-04). A spectator whose own attack is blocked gets the same MISS over the boss. Minions act by themselves, so theirs shows nothing.
 - No boss flash, shake, explosion sound or red flash on your avatar.
 - The ability button starts its cooldown as normal (D-01).
 - A combo that misses shows its name with `MISS` where the damage number goes.
