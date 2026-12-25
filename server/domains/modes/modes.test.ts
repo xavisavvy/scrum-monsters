@@ -1,7 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import type { Lobby } from '../../../shared/gameEvents';
 import { createModeProfiles, selectModeProfile, type ModeProfileDeps } from './index';
 import { BATTLE_ESTIMATION_RULES } from './estimationRules';
+import { BOSS_BEHAVIORS } from '../boss-ai';
+import { mulberry32 } from '../../sim/rng';
 
 function makeDeps() {
   const combatManager = {
@@ -100,6 +102,86 @@ describe('mode profiles', () => {
     expect(lobby.boss).toBeUndefined();
     expect(combatManager.cleanupLobby).not.toHaveBeenCalled();
     expect(combatManager.initializeCombat).not.toHaveBeenCalled();
+  });
+});
+
+describe('battle boss order (Phase 59 D-12 to D-14)', () => {
+  const beast = BOSS_BEHAVIORS['scope-creep-beast'];
+  const saved = { unlockTicket: beast.unlockTicket, available: beast.available };
+  afterEach(() => {
+    Object.assign(beast, saved);
+    vi.restoreAllMocks();
+  });
+
+  const TICKETS = 10;
+  const tickets = Array.from({ length: TICKETS }, (_, i) => ({ id: `t${i + 1}`, title: `T${i + 1}` }));
+  const battle = () => createModeProfiles(makeDeps().deps).battle;
+  const closed = (id: string, bossSprite?: string) => ({ id, bossSprite });
+
+  /**
+   * The boss sprite on each ticket of one game. 'close' takes the next boss from
+   * ticket close; 'begin' loses it, so round start has to make it.
+   */
+  function playGame(profile: ReturnType<typeof battle>, lobby: Lobby, path: 'close' | 'begin'): string[] {
+    lobby.completedTickets = [];
+    const seen: string[] = [];
+    for (let i = 0; i < TICKETS; i++) {
+      profile.onRoundBegin(lobby, i);
+      const sprite = lobby.boss!.sprite;
+      seen.push(sprite);
+      lobby.completedTickets.push(closed(`t${i + 1}`, sprite) as Lobby['completedTickets'][number]);
+      profile.onTicketClosed(lobby, { hasNext: i < TICKETS - 1 });
+      if (path === 'begin') lobby.boss = undefined;
+    }
+    return seen;
+  }
+
+  it.each(['close', 'begin'] as const)(
+    'holds the gate and never repeats over 500 games (next boss made on round %s)',
+    (path) => {
+      vi.spyOn(Math, 'random').mockImplementation(mulberry32(59));
+      beast.unlockTicket = 3;
+      const profile = battle();
+      // One lobby for every game, so each after the first is a play-again.
+      const lobby = makeLobby({ tickets });
+      let earliest = TICKETS + 1;
+      let repeats = 0;
+      for (let game = 0; game < 500; game++) {
+        const seen = playGame(profile, lobby, path);
+        const first = seen.indexOf(beast.sprite);
+        if (first !== -1) earliest = Math.min(earliest, first + 1);
+        repeats += seen.filter((sprite, i) => sprite === seen[i - 1]).length;
+      }
+      expect(earliest).toBe(3);
+      expect(repeats).toBe(0);
+    },
+  );
+
+  it('keeps an unavailable boss out of a whole game', () => {
+    vi.spyOn(Math, 'random').mockImplementation(mulberry32(59));
+    beast.available = false;
+    const profile = battle();
+    const lobby = makeLobby({ tickets });
+    for (let game = 0; game < 50; game++) {
+      expect(playGame(profile, lobby, 'close')).not.toContain(beast.sprite);
+    }
+  });
+
+  it('takes the previous boss from the last completed ticket when the boss is missing', () => {
+    // A roll of 0 picks the first boss allowed.
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const [first, second] = Object.values(BOSS_BEHAVIORS);
+    const lobby = makeLobby({ completedTickets: [closed('t1', first.sprite)] });
+    battle().onRoundBegin(lobby, 1);
+    expect(lobby.boss!.sprite).toBe(second.sprite);
+  });
+
+  it('counts tickets from completed ones, not from the slice left to play', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    beast.unlockTicket = 3;
+    const lobby = makeLobby({ tickets, completedTickets: [closed('t1'), closed('t2')] });
+    battle().onRoundBegin(lobby, 2);
+    expect(lobby.boss!.sprite).toBe(beast.sprite);
   });
 });
 

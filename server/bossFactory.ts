@@ -10,7 +10,7 @@
 import { randomBytes } from 'crypto';
 import type { Boss, JiraTicket, Lobby } from '../shared/gameEvents.js';
 import type { CombatManager } from './domains/CombatManager.js';
-import { BOSS_BEHAVIORS } from './domains/boss-ai/index.js';
+import { pickBoss } from './domains/boss-ai/index.js';
 import { expectedRoundMsFor } from './domains/bossHp.js';
 import { gameLogger } from './logger.js';
 
@@ -18,7 +18,20 @@ function generateSecureId(): string {
   return randomBytes(8).toString('hex').substring(0, 13);
 }
 
-export function createBossFromTickets(tickets: JiraTicket[], activeParticipants: number = 1): Boss {
+export interface CreateBossOptions {
+  /** 1 for the session's first ticket. Bosses unlock by this number (D-12). */
+  ticketNumber?: number;
+  /** Sprite of the boss on the ticket before, so it isn't repeated (D-14). */
+  previousSprite?: string;
+  rng?: () => number;
+}
+
+export function createBossFromTickets(
+  tickets: JiraTicket[],
+  activeParticipants: number = 1,
+  // Math.random is wrapped, not captured, so a stubbed one still applies.
+  { ticketNumber = 1, previousSprite, rng = () => Math.random() }: CreateBossOptions = {},
+): Boss {
   // Base health: 100 points per ticket
   const baseHealthPerTicket = 100;
   const baseHealth = tickets.length * baseHealthPerTicket;
@@ -32,12 +45,8 @@ export function createBossFromTickets(tickets: JiraTicket[], activeParticipants:
 
   gameLogger.debug({ activeParticipants, participantScaling, scaledHealth }, 'Boss health scaling calculated');
 
-  // Available boss types derived from the single behavior registry —
-  // sprite, name, and description are authoritative on each BossBehavior.
-  const availableBosses = Object.values(BOSS_BEHAVIORS);
-
-  // Randomly select a boss type
-  const selectedBoss = availableBosses[Math.floor(Math.random() * availableBosses.length)];
+  // Sprite, name, and description are authoritative on each BossBehavior.
+  const selectedBoss = pickBoss({ ticketNumber, previousSprite, rng });
 
   const bossName = activeParticipants > 1
     ? `${selectedBoss.name} of ${tickets.length} Challenge${tickets.length > 1 ? 's' : ''} (${activeParticipants} Warriors)`

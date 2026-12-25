@@ -3,6 +3,7 @@ import { createBossFromTickets, initializeCombatForTicket } from './bossFactory'
 import { combatManager } from './domains';
 import { BOSS_BEHAVIORS } from './domains/boss-ai';
 import { computeBossMaxHp, expectedRoundMsFor } from './domains/bossHp';
+import { mulberry32 } from './sim/rng';
 import type { JiraTicket, Lobby } from '@shared/gameEvents';
 
 const ticket = (id: string) => ({ id, title: id, description: '' }) as JiraTicket;
@@ -32,6 +33,44 @@ describe('createBossFromTickets', () => {
     expect(boss.name).toContain('1 Challenge');
     expect(boss.name).not.toContain('Challenges');
     expect(boss.name).not.toContain('Warriors');
+  });
+});
+
+describe('createBossFromTickets boss pick (Phase 59 D-12 to D-14)', () => {
+  const tickets = [ticket('a')];
+  const beast = BOSS_BEHAVIORS['scope-creep-beast'];
+  const saved = { unlockTicket: beast.unlockTicket, available: beast.available };
+  afterEach(() => {
+    Object.assign(beast, saved);
+    vi.restoreAllMocks();
+  });
+
+  const spritesFor = (options: Parameters<typeof createBossFromTickets>[2]) => {
+    const rng = mulberry32(59);
+    return new Set(
+      Array.from({ length: 200 }, () => createBossFromTickets(tickets, 1, { rng, ...options }).sprite),
+    );
+  };
+
+  it('keeps a locked boss out until its unlock ticket', () => {
+    beast.unlockTicket = 3;
+    expect(spritesFor({ ticketNumber: 2 }).has(beast.sprite)).toBe(false);
+    expect(spritesFor({ ticketNumber: 3 }).has(beast.sprite)).toBe(true);
+    // No options means the first ticket.
+    vi.spyOn(Math, 'random').mockImplementation(mulberry32(59));
+    const firstTicket = Array.from({ length: 200 }, () => createBossFromTickets(tickets).sprite);
+    expect(firstTicket).not.toContain(beast.sprite);
+  });
+
+  it('never picks the previous boss', () => {
+    expect(spritesFor({ previousSprite: beast.sprite }).has(beast.sprite)).toBe(false);
+  });
+
+  it('keeps an unavailable boss out at every ticket', () => {
+    beast.available = false;
+    for (let ticketNumber = 1; ticketNumber <= 10; ticketNumber++) {
+      expect(spritesFor({ ticketNumber }).has(beast.sprite)).toBe(false);
+    }
   });
 });
 
