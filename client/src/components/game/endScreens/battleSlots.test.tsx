@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { BOSS_VICTORY_LINES, pickVictoryLine } from '@shared/bossCopy';
@@ -6,17 +7,37 @@ import {
   BattleTicketArt,
   BattleTicketHeadline,
   BattleVictoryArt,
+  BattleVictoryHeadline,
   BattleVictorySubhead,
   BattleReport,
   BattleDefeatArt,
   BattleDefeatHeadline,
   getDefeatImage,
 } from './battleSlots';
+import { VictoryScreen } from './VictoryScreen';
+
+vi.mock('@/lib/stores/useWebSocket', () => ({
+  useWebSocket: Object.assign(() => ({ emit: vi.fn() }), {
+    setState: vi.fn(),
+    getState: () => ({ socket: { connected: true } }),
+  }),
+}));
+vi.mock('@/lib/stores/useAudio', () => ({
+  useAudio: Object.assign(() => ({ playSuccess: vi.fn() }), {
+    getState: () => ({ playButtonSelect: vi.fn() }),
+  }),
+}));
+vi.mock('@/components/ui/MusicControls', () => ({ MusicControls: () => null }));
+vi.mock('@/components/ui/CinematicBackground', () => ({ CinematicBackground: () => null }));
 
 let reduced = false;
 vi.mock('framer-motion', async (orig) => ({
   ...(await orig<any>()),
   useReducedMotion: () => reduced,
+  motion: {
+    button: ({ children }: any) => <button>{children}</button>,
+    div: ({ children }: any) => <div>{children}</div>,
+  },
 }));
 
 const phases: string[] = [];
@@ -147,6 +168,48 @@ describe('victory line on Objective Complete (D-21)', () => {
     seedBeaten('sprint-demon.png');
     render(<BattleTicketArt />);
     expect(screen.getByAltText('Sprint Demon defeated')).toBeTruthy();
+  });
+});
+
+describe('victory line on the Victory screen (D-21)', () => {
+  it('shows the last boss and the line its ticket has on Objective Complete', () => {
+    seedBeaten('sprint-demon.png', 'ticket-42');
+    const ticket = render(<BattleTicketHeadline />);
+    const line = screen.getByRole('heading', { level: 2 }).textContent!;
+    ticket.unmount();
+    render(<BattleVictoryHeadline />);
+    expect(screen.getByText('Sprint Demon')).toBeTruthy();
+    expect(screen.getByText(line).tagName).toBe('P');
+    expect(screen.queryByRole('heading')).toBeNull();
+  });
+
+  it('sits under "All Objectives Complete!" with the subhead still there', () => {
+    seedBeaten('sprint-demon.png', 'ticket-42');
+    useGameState.setState({
+      currentLobby: { ...useGameState.getState().currentLobby, tickets: [] } as any,
+    });
+    render(
+      <MemoryRouter>
+        <VictoryScreen subhead={<BattleVictorySubhead />} />
+      </MemoryRouter>,
+    );
+    const ordered = [
+      screen.getByRole('heading', { level: 2, name: 'All Objectives Complete!' }),
+      screen.getByText('Sprint Demon'),
+      screen.getByText(pickVictoryLine('sprint-demon', 'ticket-42')),
+      screen.getByText('The team has defeated all bosses!'),
+    ];
+    for (let i = 1; i < ordered.length; i++) {
+      expect(
+        ordered[i - 1].compareDocumentPosition(ordered[i]) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    }
+  });
+
+  it.each([undefined, 'unknown.png', '__proto__'])('renders nothing when bossSprite is %s', (sprite) => {
+    seedBeaten(sprite);
+    const { container } = render(<BattleVictoryHeadline />);
+    expect(container.innerHTML).toBe('');
   });
 });
 
