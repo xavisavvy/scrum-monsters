@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EFFECT_UI } from '@/lib/bossMechanicsUi';
 
 // Damage red — matches FloatingXP boss_damage palette for visual consistency
 const DAMAGE_COLOR = '#E74C3C';
@@ -11,7 +12,15 @@ const CRIT_COLOR = '#F5B041';
 // Phase 54 D-12: dodge white/silver.
 const DODGE_COLOR = '#E5E8E8';
 
-export type FloatingDamageType = 'damage' | 'heal' | 'blocked' | 'crit' | 'dodge';
+export type FloatingDamageType =
+  | 'damage'
+  | 'heal'
+  | 'blocked'
+  | 'crit'
+  | 'dodge'
+  | 'miss'
+  | 'silenced'
+  | 'drained';
 
 const VARIANTS: Record<FloatingDamageType, { color: string; fontSize: string; label: (amount: number) => string }> = {
   damage: { color: DAMAGE_COLOR, fontSize: '1.4rem', label: (n) => `-${n}` },
@@ -19,6 +28,9 @@ const VARIANTS: Record<FloatingDamageType, { color: string; fontSize: string; la
   blocked: { color: BLOCKED_COLOR, fontSize: '1rem', label: (n) => `BLOCKED ${n}` },
   crit: { color: CRIT_COLOR, fontSize: '1.8rem', label: (n) => `CRIT! ${n}` },
   dodge: { color: DODGE_COLOR, fontSize: '1rem', label: () => 'DODGE' },
+  miss: { color: DODGE_COLOR, fontSize: '1rem', label: () => 'MISS' },
+  silenced: { color: EFFECT_UI.silenced.color, fontSize: '1rem', label: () => `${EFFECT_UI.silenced.popup}` },
+  drained: { color: EFFECT_UI.drained.color, fontSize: '1rem', label: () => `${EFFECT_UI.drained.popup}` },
 };
 
 export interface FloatingDamageProps {
@@ -31,6 +43,7 @@ export interface FloatingDamageProps {
    * 'blocked' renders a blue `BLOCKED N` for shield-absorbed damage.
    * Phase 54: 'crit' (D-11) renders a larger gold `CRIT! N`; 'dodge' (D-12)
    * renders a silver `DODGE` with no number.
+   * Phase 59: 'miss', 'silenced' and 'drained' are words with no number.
    */
   type?: FloatingDamageType;
   /** Center the text horizontally on startPosition.x instead of starting there. */

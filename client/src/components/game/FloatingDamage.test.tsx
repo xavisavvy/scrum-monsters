@@ -41,6 +41,23 @@ describe('FloatingDamage variants', () => {
     }
   });
 
+  it('miss renders MISS in the dodge color with no digits', () => {
+    const el = renderVariant('miss', 30);
+    expect(el.textContent).toBe('MISS');
+    expect(el.style.fontSize).toBe('1rem');
+    expect(el.style.color).toMatch(/#E5E8E8|rgb\(229, 232, 232\)/i);
+  });
+
+  it.each([
+    ['silenced', 'SILENCED', /#ff6b6b|rgb\(255, 107, 107\)/i],
+    ['drained', 'DRAINED', /#eab308|rgb\(234, 179, 8\)/i],
+  ] as const)('%s renders %s with no digits', (type, text, color) => {
+    const el = renderVariant(type, 30);
+    expect(el.textContent).toBe(text);
+    expect(el.style.fontSize).toBe('1rem');
+    expect(el.style.color).toMatch(color);
+  });
+
   describe('onComplete', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
