@@ -483,9 +483,60 @@ Plans:
   2. Players face Meeting Lich, which debuffs players and silences abilities
   3. Neither new boss appears from the first ticket; both appear only after the gate (ticket number or team level)
   4. Each new boss shows its own user-approved sprite, boss display and victory lines
-  5. Simulator reports at 2, 5 and 8 players show both bosses within the target balance band
+  5. Simulator reports at 2, 5 and 8 players show both bosses within 5 points of the existing five bosses' corrected medians (D-25; the old 10-30% band came from a simulator bug)
 
-**Plans**: TBD
+**Plans**: 18 plans in 10 waves
+
+Plans:
+
+**Wave 1**
+
+- [ ] 59-01-PLAN.md — Crash fix, simulator clock, golden table and corrected medians for the existing five
+- [ ] 59-02-PLAN.md — Shared boss types and copy, new event fields and event spec
+
+**Wave 2**
+
+- [ ] 59-03-PLAN.md — Refactor with no change in play: dead attack code out, one landing method, one wiring factory
+- [ ] 59-05-PLAN.md — Client store and events for warnings, misses and debuffs
+- [ ] 59-18-PLAN.md — One typed asset map on the client
+
+**Wave 3**
+
+- [ ] 59-04-PLAN.md — Victory lines on Objective Complete and Victory
+- [ ] 59-06-PLAN.md — Pure mechanic rules, boss harness and registry contract test
+- [ ] 59-07-PLAN.md — Warnings, phase-out look and MISS on screen
+- [ ] 59-08-PLAN.md — Silence and Drained on the avatar and controls
+
+**Wave 4**
+
+- [ ] 59-09-PLAN.md — Phase-out engine on the server
+- [ ] 59-10-PLAN.md — Boss selection: unlock ticket, equal odds, no repeats, local override
+
+**Wave 5**
+
+- [ ] 59-11-PLAN.md — Heisenbug, registered and tuned, still hidden
+
+**Wave 6**
+
+- [ ] 59-12-PLAN.md — Silence and Drained engine on the server
+
+**Wave 7**
+
+- [ ] 59-13-PLAN.md — Meeting Lich, registered and tuned, still hidden
+- [ ] 59-14-PLAN.md — Server holds the round for a new boss's intro
+
+**Wave 8**
+
+- [ ] 59-15-PLAN.md — Intro card, timer clamp and preloading
+
+**Wave 9**
+
+- [ ] 59-16-PLAN.md — Browser checks at five sizes, art cleanup script and approval sheet
+
+**Wave 10**
+
+- [ ] 59-17-PLAN.md — Art and wording approval (blocking), release, guide and balance report, walkthrough (blocking), then ask before shipping
+
 **UI hint**: yes
 **Research flag**: Deeper research during planning (whether bosses need mechanics beyond pattern tables, since `performBossAttack` ignores `specialType`). Human-approval checkpoint: boss sprite art.
 
@@ -607,7 +658,7 @@ Plans:
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
-| 59. New Bosses | 0/TBD | Not started | - |
+| 59. New Bosses | 0/18 | Not started | - |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |

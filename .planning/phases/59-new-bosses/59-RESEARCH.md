@@ -223,7 +223,7 @@ Current scheduling:
 
 **Random targeting (D-06):** data only. Use `random`, `multi`, `all` target modes; `BossAI.selectTargets` then never reads threat. Add a test asserting no Heisenbug pattern is `highest_threat` or `lowest_hp`. Ring attacks already hit everyone.
 
-**Minions and spectators `[REC]`:** minion attacks and spectator `attack_player` are player-sourced and continue. Spectator and minion healing stays allowed during a window (healing is not damage, and the 10% cap already bounds it).
+**Minions and spectators `[REC]`:** **corrected 2026-12-25:** minion attacks and spectator `attack_player` pause during a window too, because D-04 says both sides pause. Nothing may damage a player while the boss is out. Spectator and minion healing stays allowed during a window (healing is not damage, and the 10% cap already bounds it).
 
 ## Q3. Player debuffs
 
@@ -510,7 +510,7 @@ Items the code or CONTEXT.md did not settle fall under Claude's discretion. The 
 1. **Attacks warned before a window, and projectiles in flight?** (RESOLVED: discretion; CONTEXT requires consistency and no hits in the window.) Recommendation: nothing from the boss lands during a window; skip attacks that would.
 2. **Does the team attack land during a phase-out?** (RESOLVED: D-05; the order at `EstimationManager.ts:720/738` supports it.) Recommendation: end the phase-out in `stopAttackLoops`.
 3. **Spectator healing during a window?** (RESOLVED as discretion.) Recommendation: allow.
-4. **Do minion attacks pause too?** D-04 says Heisenbug does not attack. (RESOLVED: recommendation adopted.) Recommendation: minions are spectators' attacks, so they continue.
+4. **Do minion attacks pause too?** (RESOLVED by D-04, corrected 2026-12-25: "Both sides pause".) Yes. Minion attacks and spectator `attack_player` do no damage during a window. Healing stays allowed. An earlier version of this answer let them continue.
 5. **Silence in a solo or two-player game.** D-07 says 1 (2 in the last phase) and never the whole team. (RESOLVED: recommendation adopted.) Recommendation: cap at `max(1, fighting - 1)`; a solo player can be silenced, since otherwise the mechanic never happens solo.
 6. **Does "session" span play-again?** (RESOLVED: recommendation adopted.) Recommendation: no, one game.
 7. **One tap dismisses the card for whom?** (RESOLVED by D-15, "players can tap it away", with no shared control.) Recommendation: that player only.

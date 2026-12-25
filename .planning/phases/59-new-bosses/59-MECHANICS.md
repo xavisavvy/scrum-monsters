@@ -38,6 +38,7 @@ No plugin framework, hooks or generic `mechanics[]` list.
 - One `landPattern()` in `CombatManager` used by both landing branches: skips players no longer in combat, does nothing while phased out, applies damage above 0, then applies `onLand`.
 - One `missIfPhasedOut()` called by the basic, ability and combo methods before the crit roll. The team attack is not gated and ends the window (D-05).
 - No new boss attack starts during the warning or the window.
+- Nothing damages a player during the window (D-04, both sides pause): boss landings, ring attacks, `bossDamagePlayer`, minion attacks and spectator `attack_player` are all blocked. Healing stays allowed. A blocked spectator attack shows that spectator MISS; a blocked minion attack is silent.
 - Every new timer keeps a handle, cleared in `stopAttackLoops` and `cleanupLobby`. The telegraph landing timer gets a handle too.
 - Player debuffs use `EffectStore`'s existing `buffs` map, so expiry, snapshot and cleanup work unchanged.
 
