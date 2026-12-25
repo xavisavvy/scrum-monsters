@@ -36,6 +36,14 @@ export type BossPhaseNumber = 1 | 2 | 3;
 // =============================================================================
 
 /**
+ * What an attack does to each target it lands on, beyond damage (D-23):
+ * `silence` blocks abilities (D-08), `drain` lowers damage dealt by `percent` (D-09).
+ */
+export type LandingEffect =
+  | { kind: 'silence'; durationMs: number }
+  | { kind: 'drain'; percent: number; durationMs: number };
+
+/**
  * Attack pattern definition
  * Data-driven approach to boss attacks
  */
@@ -51,11 +59,28 @@ export interface AttackPattern {
   targetMode: 'highest_threat' | 'lowest_hp' | 'random' | 'all' | 'multi';
   targetCount?: number;          // For 'multi' mode
   baseDamage: number;            // Base damage before scaling
+  /**
+   * Effects applied to each target when the attack lands. Such a pattern has a
+   * baseDamage of 0, so one hit never rolls dodge twice, and is warned.
+   */
+  onLand?: LandingEffect[];
 }
 
 // =============================================================================
 // Boss Behavior Types
 // =============================================================================
+
+/**
+ * A repeating window in which the boss can't be hit and doesn't attack (D-01, D-02).
+ * Each period ends with `warnMs` of warning followed by `durationMs` out.
+ */
+export interface PhaseOutConfig {
+  periodMs: number;
+  warnMs: number;
+  durationMs: number;
+  /** Warning shown before each window. */
+  message: string;
+}
 
 /**
  * Boss type enum, shared with the client
@@ -78,6 +103,15 @@ export interface BossBehavior {
    * Tuned by the Phase 54 simulator (D-21).
    */
   hpMultiplier?: number;
+  /** Set on a boss that phases out. */
+  phaseOut?: PhaseOutConfig;
+  /**
+   * First ticket of a session on which the boss can appear (default 1, D-12).
+   * Above 1 also means the boss gets an intro card (D-15).
+   */
+  unlockTicket?: number;
+  /** False keeps an unfinished boss out of the pick (default true). */
+  available?: boolean;
 }
 
 // =============================================================================
