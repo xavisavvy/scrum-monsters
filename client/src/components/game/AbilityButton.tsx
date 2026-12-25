@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { AbilityDefinition } from '@shared/abilityTypes';
 import { MasteryTier } from '@shared/classMasteryTypes';
 import { useAbilities, formatCooldown } from '@/lib/stores/useAbilities';
+import { EFFECT_UI } from '@/lib/bossMechanicsUi';
 
 interface AbilityButtonProps {
   ability: AbilityDefinition;
@@ -10,6 +11,8 @@ interface AbilityButtonProps {
   requiredTier: MasteryTier;
   onActivate: (abilityId: string) => void;
   disabled?: boolean;
+  /** Whole seconds of silence left on the player (Phase 59 D-08). */
+  silencedSeconds?: number;
 }
 
 export function AbilityButton({
@@ -18,6 +21,7 @@ export function AbilityButton({
   requiredTier,
   onActivate,
   disabled = false,
+  silencedSeconds = 0,
 }: AbilityButtonProps) {
   const { isOnCooldown, getCooldownProgress, getRemainingMs } = useAbilities();
   const prefersReducedMotion = useReducedMotion();
@@ -79,26 +83,37 @@ export function AbilityButton({
     }
   };
 
+  // State order: tier lock, then silence, then cooldown.
+  const isSilenced = isUnlocked && silencedSeconds > 0;
+  const silencedName = isSilenced ? `${ability.name}. Silenced, ${silencedSeconds}s left` : undefined;
+
   const handleClick = () => {
-    if (!isUnlocked || isCooling || disabled) return;
+    if (!isUnlocked || isSilenced || isCooling || disabled) return;
     onActivate(ability.id);
     setJustActivated(true);
     setTimeout(() => setJustActivated(false), 300);
   };
 
-  const isDisabled = !isUnlocked || isCooling || disabled;
+  const isDisabled = !isUnlocked || isSilenced || isCooling || disabled;
   const borderColor = getBorderColor();
+  // A silenced button stays at full opacity so its countdown reads; the overlay dims it.
+  const stateClass = isSilenced
+    ? 'cursor-not-allowed'
+    : isDisabled
+      ? 'opacity-50 cursor-not-allowed'
+      : 'hover:scale-105 active:scale-95 cursor-pointer';
 
   return (
     <button
       className={`
         relative w-16 h-16 rounded-lg bg-black/80 border-2 transition-transform duration-100
         ${borderColor}
-        ${!isDisabled ? 'hover:scale-105 active:scale-95 cursor-pointer' : 'opacity-50 cursor-not-allowed'}
+        ${stateClass}
       `}
       onClick={handleClick}
       disabled={isDisabled}
-      title={`${ability.name}: ${ability.description}`}
+      title={silencedName ?? `${ability.name}: ${ability.description}`}
+      aria-label={silencedName}
     >
       {/* Ability name and icon area */}
       <div className="ability-content p-1 flex items-center justify-center h-full">
@@ -106,7 +121,7 @@ export function AbilityButton({
       </div>
 
       {/* Cooldown overlay - CSS conic-gradient */}
-      {isCooling && (
+      {isCooling && !isSilenced && (
         <div
           className="absolute inset-0 rounded-lg pointer-events-none"
           style={{
@@ -116,7 +131,7 @@ export function AbilityButton({
       )}
 
       {/* Cooldown timer text */}
-      {isCooling && remainingMs > 0 && (
+      {isCooling && !isSilenced && remainingMs > 0 && (
         <div className="absolute inset-0 flex items-center justify-center">
           {/* text-sm for "9.6s": at text-lg the 4-glyph pixel-font label overflows the button. */}
           <span
@@ -124,6 +139,13 @@ export function AbilityButton({
           >
             {formatCooldown(remainingMs)}
           </span>
+        </div>
+      )}
+
+      {isSilenced && (
+        <div className="absolute inset-0 rounded-lg bg-black/60 flex flex-col items-center justify-center">
+          <span className="text-lg leading-none">{EFFECT_UI.silenced.glyph}</span>
+          <span className="text-xs font-bold text-white">{silencedSeconds}</span>
         </div>
       )}
 
