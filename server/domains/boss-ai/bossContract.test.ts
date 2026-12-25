@@ -9,6 +9,7 @@ import { BOSS_SPRITES } from '../../../shared/bossTypes';
 import type { AvatarClass } from '../../../shared/gameEvents';
 import { CombatManager } from '../CombatManager';
 import { BOSS_BEHAVIORS } from './boss-definitions';
+import { phaseOutAt } from './mechanics';
 import type { AttackPattern, BossBehavior, BossPhaseNumber } from './types';
 
 const BOSSES = Object.entries(BOSS_BEHAVIORS) as [BossBehavior['bossType'], BossBehavior][];
@@ -170,5 +171,86 @@ describe.each(BOSSES)('boss contract: %s in a fight', (type, boss) => {
       h.advance(60_000);
       expect(counts()).toEqual(atEnd);
     });
+  });
+});
+
+type PhasingCase = [string, BossBehavior['bossType'], Partial<BossBehavior>?];
+
+/** Every registered boss that phases out, plus a patched one until the first is registered. */
+const PHASING: PhasingCase[] = [
+  ...BOSSES.filter(([, boss]) => boss.phaseOut).map(([type]): PhasingCase => [type, type]),
+  [
+    'a patched bug-hydra',
+    'bug-hydra',
+    { phaseOut: { periodMs: 15_000, warnMs: 2_000, durationMs: 3_000, message: 'Flicker' } },
+  ],
+];
+
+describe.each(PHASING)('boss contract: %s phasing out', (_label, type, patch) => {
+  let harness: BossHarness | undefined;
+
+  afterEach(() => {
+    harness?.stop();
+    harness = undefined;
+  });
+
+  it.each(PARTY_SIZES)('hurts neither side while out, and warns every window, with %i players', (size) => {
+    const h = (harness = createBossHarness({
+      bossType: type,
+      classes: PARTY_CLASSES.slice(0, size),
+      spectators: 3,
+      patch,
+    }));
+    const cfg = BOSS_BEHAVIORS[type].phaseOut!;
+    const startedAt = Date.now();
+    const elapsed = () => Date.now() - startedAt;
+    // Worked out here from the config, so the check doesn't trust CombatManager's own answer.
+    const isOut = () => phaseOutAt(cfg, elapsed()).state === 'out';
+
+    const tally = () => ({ damaged: 0, minion: 0, spectator: 0, bossHpLost: 0 });
+    const out = tally();
+    const solid = tally();
+    const now = () => (isOut() ? out : solid);
+    h.bus.on('combat:player_damaged', () => {
+      now().damaged++;
+    });
+    h.bus.on('combat:minion_attack', (e) => {
+      if (e.damage > 0) now().minion++;
+    });
+    const warnedAt: number[] = [];
+    const outAt: number[] = [];
+    h.bus.on('combat:boss_telegraph', (t) => {
+      if (t.kind === 'phase_out') warnedAt.push(elapsed());
+    });
+    h.bus.on('combat:effect_applied', (e) => {
+      if (e.effectType === 'phased_out') outAt.push(elapsed());
+    });
+
+    while (elapsed() < 2 * cfg.periodMs) {
+      h.advance(100);
+      // Keep the party up and the boss alive for both periods.
+      for (let i = 0; i < size; i++) h.player(`p${i}`)!.hp = 100;
+      if (elapsed() % 500 === 0) {
+        h.setBossHp(h.boss().maxHp);
+        h.attack('p0');
+        h.combat.applyAbilityDamageToBoss(h.lobbyId, 'p0', 10);
+        h.combat.applyComboMultiplier(h.lobbyId, 'contract', 10);
+        now().bossHpLost += h.boss().maxHp - h.boss().hp;
+      }
+      if (elapsed() % 1000 === 0 && h.combat.applySpectatorAttack(h.lobbyId, 's0', 'p0', 2)) {
+        now().spectator++;
+      }
+    }
+
+    expect(out).toEqual(tally());
+    // Both sides do get hurt while the boss is solid, so the check above means something.
+    expect(solid.bossHpLost).toBeGreaterThan(0);
+    expect(solid.minion).toBeGreaterThan(0);
+    expect(solid.spectator).toBeGreaterThan(0);
+    expect(solid.damaged - solid.minion - solid.spectator).toBeGreaterThan(0); // boss landings
+
+    const firstWarning = cfg.periodMs - cfg.warnMs - cfg.durationMs;
+    expect(warnedAt).toEqual([firstWarning, firstWarning + cfg.periodMs]);
+    expect(outAt).toEqual(warnedAt.map((at) => at + cfg.warnMs));
   });
 });

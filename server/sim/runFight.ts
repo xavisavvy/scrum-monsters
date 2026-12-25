@@ -62,6 +62,8 @@ export interface FightResult {
   abilityCasts: number;
   /** Telegraphed hits a targeted player avoided (D-18 amendment). */
   avoidedHits: number;
+  /** Player attacks that missed a phased-out boss. */
+  misses: number;
   /** FNV-1a hex over the ordered combat event log. */
   eventLogHash: string;
 }
@@ -84,6 +86,7 @@ const LOGGED_EVENTS = [
   'combat:boss_telegraph',
   'ability:used',
   'combat:boss_defeated',
+  'combat:attack_missed',
 ] as const;
 
 function fnvStep(h: number, text: string): number {
@@ -130,8 +133,9 @@ export function runFight(opts: RunFightOptions): FightResult {
     const landings = new Map<number, Set<string> | 'all'>();
     let avoidedHits = 0;
     eventBus.on('combat:boss_telegraph', (payload: unknown) => {
-      const p = payload as { targetId?: string; delayMs?: number };
-      if (typeof p.delayMs !== 'number') return;
+      const p = payload as { targetId?: string; delayMs?: number; kind?: string };
+      // A mechanic's warning announces no hit, so there is nothing to avoid.
+      if (p.kind !== undefined || typeof p.delayMs !== 'number') return;
       const at = Date.now() + p.delayMs;
       const existing = landings.get(at);
       if (!p.targetId || existing === 'all') {
@@ -196,6 +200,7 @@ export function runFight(opts: RunFightOptions): FightResult {
     let damageTaken = 0;
     let playersDowned = 0;
     let abilityCasts = 0;
+    let misses = 0;
     for (const name of LOGGED_EVENTS) {
       eventBus.on(name, (payload: unknown) => {
         hash = fnvStep(hash, `${Date.now()}|${name}|${JSON.stringify(payload)}`);
@@ -206,6 +211,7 @@ export function runFight(opts: RunFightOptions): FightResult {
         else if (name === 'combat:shield_absorbed') shieldAbsorbed += Number(p.absorbed ?? 0);
         else if (name === 'combat:player_downed') playersDowned++;
         else if (name === 'ability:used') abilityCasts++;
+        else if (name === 'combat:attack_missed') misses++;
       });
     }
 
@@ -288,6 +294,7 @@ export function runFight(opts: RunFightOptions): FightResult {
       shieldAbsorbed,
       abilityCasts,
       avoidedHits,
+      misses,
       eventLogHash: hash.toString(16).padStart(8, '0'),
     };
   } finally {

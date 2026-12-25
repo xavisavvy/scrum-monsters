@@ -325,6 +325,13 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
     ctx.estimationManager.handlePhaseChanged(payload);
   };
   bus.on('session:phase_changed', onPhaseChangedEstimation);
+  // Abandon and party wipe end the fight without a reveal, so the boss loops stop here.
+  const onPhaseChangedCombat = (payload: { lobbyId: string; newPhase: GamePhase }) => {
+    if (payload.newPhase === 'lobby' || payload.newPhase === 'game_over') {
+      ctx.combatManager.stopAttackLoops(payload.lobbyId);
+    }
+  };
+  bus.on('session:phase_changed', onPhaseChangedCombat);
   // D-18/D-19: leaving, disconnecting or moving to Spectators mid-round rechecks completion.
   const onPlayerLeftEstimation = (payload: { lobbyId: string; playerId: string }) => {
     ctx.estimationManager.handlePlayerLeft(payload);
@@ -397,6 +404,7 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
       bus.off('session:lobby_destroyed', onLobbyDestroyedItems);
       bus.off('session:lobby_destroyed', onLobbyDestroyedEstimation);
       bus.off('session:phase_changed', onPhaseChangedEstimation);
+      bus.off('session:phase_changed', onPhaseChangedCombat);
       bus.off('session:player_left', onPlayerLeftEstimation);
       bus.off('session:team_changed', onTeamChangedEstimation);
       bus.off('session:player_disconnected', onPlayerDisconnectedEstimation);
