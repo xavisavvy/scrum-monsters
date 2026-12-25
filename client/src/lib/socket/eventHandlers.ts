@@ -128,6 +128,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
 
   // MIXED: setLobby + requestBattleRemount
   registerSyncedHandler(socket, 'session:phase_changed', (data) => {
+    useGameState.getState().clearSpecialWarning();
     const { currentLobby, setLobby, requestBattleRemount } = useGameState.getState();
     if (currentLobby) {
       const updatedLobby = {
@@ -333,6 +334,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
 
   // MIXED: setLobby (multiple fields) + setPlayer
   registerSyncedHandler(socket, 'estimation:votes_revealed', (data) => {
+    useGameState.getState().clearSpecialWarning();
     const { currentLobby, setLobby } = useGameState.getState();
     if (currentLobby) {
       // Canonical payload (schema): { votes: Record<playerId, score | '?'>, team: TeamType }
@@ -474,6 +476,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
 
   // MIXED: setBoss + setLobby
   registerSyncedHandler(socket, 'combat:boss_defeated', (_data) => {
+    useGameState.getState().clearSpecialWarning();
     const { currentBoss, setBoss, currentLobby, setLobby } = useGameState.getState();
     if (currentBoss) {
       setBoss({ ...currentBoss, defeated: true });
@@ -600,6 +603,8 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   });
 
   // Phase 54 D-13: effect applied (a repeat of the same type refreshes it, D-07).
+  // Phase 59: a player debuff also floats a popup. The reconnect snapshot below
+  // doesn't pass through here, so it restores icons without one.
   registerSyncedHandler(socket, 'combat:effect_applied', (data) => {
     const key = data.targetKind === 'boss' ? BOSS_EFFECT_KEY : data.playerId;
     if (!key) return;
@@ -609,6 +614,12 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
       durationMs: data.durationMs,
       remainingMs: data.remainingMs,
     });
+    if (data.targetKind === 'player' && (data.effectType === 'silenced' || data.effectType === 'drained')) {
+      useGameState.getState().showDebuffPopup(key, {
+        id: `${data.effectType}-${key}-${data.seq ?? Date.now()}`,
+        type: data.effectType,
+      });
+    }
   });
 
   // Phase 54 D-13: effect expired.
@@ -717,11 +728,26 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     }
   });
 
-  // NON-STANDARD: setTelegraph + setTimeout
+  // NON-STANDARD: setSpecialWarning, or setTelegraph + setTimeout
   socket.on('combat:boss_telegraph', (data) => {
     const { handleEvent } = useEventSync.getState();
     const processed = handleEvent('combat:boss_telegraph', data, socket);
     if (processed) {
+      // Phase 59: a mechanic's warning has its own field and lasts exactly delayMs.
+      if (data.kind) {
+        useGameState.getState().setSpecialWarning(
+          {
+            id: `warning-${data.seq}`,
+            kind: data.kind,
+            targetIds: data.targetIds ?? (data.targetId ? [data.targetId] : []),
+            percent: data.effectPercent ?? 0,
+            effectDurationMs: data.effectDurationMs ?? 0,
+            bossType: data.bossType ?? '',
+          },
+          data.delayMs,
+        );
+        return;
+      }
       const { setTelegraph } = useGameState.getState();
       setTelegraph({
         message: data.message,
@@ -948,6 +974,7 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('combat:countdown_tick');
   socket.off('combat:countdown_complete');
   socket.off('combat:boss_telegraph');
+  useGameState.getState().clearSpecialWarning();
   socket.off('combat:boss_enraged');
   socket.off('combat:boss_phase_transition');
   socket.off('combat:minion_spawned');

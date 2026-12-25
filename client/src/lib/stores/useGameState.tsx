@@ -3,7 +3,8 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { Lobby, Player, Boss, AttackAnimation } from '../gameTypes';
 import { withTeamsDerived } from '../withTeamsDerived';
 import type { ServerToClientEvents, ActiveEffectSnapshot } from '@shared/gameEvents';
-import type { ActiveEffectType } from '@shared/abilityTypes';
+import type { ActiveEffectType, PlayerDebuffType } from '@shared/abilityTypes';
+import type { BossMechanicKind } from '@shared/bossTypes';
 import type { GameMode } from '@shared/gameMode';
 import type { ThrowTitle } from '@shared/throwableTypes';
 
@@ -33,6 +34,25 @@ interface TelegraphState {
   bossType?: string;
 }
 
+/**
+ * Phase 59 D-02/D-10: the warning for a boss mechanic. Its own field, so an
+ * ordinary attack's telegraph can never replace or clear it.
+ */
+export interface SpecialWarning {
+  id: string;
+  kind: BossMechanicKind;
+  targetIds: string[];
+  percent: number;
+  effectDurationMs: number;
+  bossType: string;
+}
+
+/** Phase 59: latest SILENCED / DRAINED popup on one player; `id` changes per hit. */
+export interface DebuffPopupEvent {
+  id: string;
+  type: PlayerDebuffType;
+}
+
 export interface PendingDamageEvent {
   id: string;
   playerId: string;
@@ -52,6 +72,9 @@ export interface ShieldBlockEvent {
 export const BOSS_EFFECT_KEY = 'boss';
 /** Backstop expiry for damage/heal numbers whose avatar never shows them. */
 const PENDING_DAMAGE_TTL_MS = 3000;
+
+/** Removes the shown special warning when its length is up. */
+let specialWarningTimer: ReturnType<typeof setTimeout> | undefined;
 
 /** Phase 54 D-12: latest dodge popup on one player; `id` changes per dodge. */
 export interface DodgeEvent {
@@ -114,6 +137,9 @@ interface GameState {
   countdown: CountdownState | null;
   minions: Map<string, MinionClientState>;
   telegraph: TelegraphState | null;
+  specialWarning: SpecialWarning | null;
+  /** Phase 59: latest debuff popup per playerId. */
+  debuffPopups: Record<string, DebuffPopupEvent>;
   bossPhase: number;
   bossPhaseMessage: string | null;
   bossEnraged: boolean;
@@ -165,6 +191,11 @@ interface GameState {
   removeMinion: (playerId: string) => void;
   setTelegraph: (telegraph: TelegraphState) => void;
   clearTelegraph: () => void;
+  /** Shows a warning for `durationMs`, replacing any other special warning. */
+  setSpecialWarning: (warning: SpecialWarning, durationMs: number) => void;
+  /** Without an id, clears whichever warning is up; with one, only that warning. */
+  clearSpecialWarning: (id?: string) => void;
+  showDebuffPopup: (playerId: string, evt: DebuffPopupEvent) => void;
   setBossPhase: (phase: number, message: string, bossType: string) => void;
   setBossEnraged: (message: string) => void;
   addPendingDamage: (evt: PendingDamageEvent) => void;
@@ -211,6 +242,8 @@ export const useGameState = create<GameState>()(
     countdown: null,
     minions: new Map(),
     telegraph: null,
+    specialWarning: null,
+    debuffPopups: {},
     bossPhase: 1,
     bossPhaseMessage: null,
     bossEnraged: false,
@@ -272,6 +305,22 @@ export const useGameState = create<GameState>()(
     setTelegraph: (telegraph) => set({ telegraph }),
 
     clearTelegraph: () => set({ telegraph: null }),
+
+    setSpecialWarning: (warning, durationMs) => {
+      clearTimeout(specialWarningTimer);
+      set({ specialWarning: warning });
+      specialWarningTimer = setTimeout(() => get().clearSpecialWarning(warning.id), durationMs);
+    },
+
+    clearSpecialWarning: (id) => {
+      const current = get().specialWarning;
+      if (!current || (id !== undefined && current.id !== id)) return;
+      clearTimeout(specialWarningTimer);
+      set({ specialWarning: null });
+    },
+
+    showDebuffPopup: (playerId, evt) =>
+      set((s) => ({ debuffPopups: { ...s.debuffPopups, [playerId]: evt } })),
 
     setBossPhase: (phase, message, _bossType) => {
       set({
@@ -377,32 +426,37 @@ export const useGameState = create<GameState>()(
 
     setLeavingLobby: (leaving) => set({ isLeavingLobby: leaving }),
 
-    clearAll: () => set({
-      currentLobby: null,
-      currentPlayer: null,
-      currentBoss: null,
-      attackAnimations: [],
-      inviteLink: null,
-      error: null,
-      countdown: null,
-      minions: new Map(),
-      telegraph: null,
-      bossPhase: 1,
-      bossPhaseMessage: null,
-      bossEnraged: false,
-      bossEnrageMessage: null,
-      pendingDamageEvents: [],
-      shieldBlocks: {},
-      dodges: {},
-      bossCrit: null,
-      activeEffects: {},
-      revivalSessions: {},
-      battleRemountKey: 0,
-      isBattleUnmounting: false,
-      sessionSummaries: null,
-      throwTitle: null,
-      pendingGameMode: null,
-      isLeavingLobby: false,
-    })
+    clearAll: () => {
+      clearTimeout(specialWarningTimer);
+      set({
+        currentLobby: null,
+        currentPlayer: null,
+        currentBoss: null,
+        attackAnimations: [],
+        inviteLink: null,
+        error: null,
+        countdown: null,
+        minions: new Map(),
+        telegraph: null,
+        specialWarning: null,
+        debuffPopups: {},
+        bossPhase: 1,
+        bossPhaseMessage: null,
+        bossEnraged: false,
+        bossEnrageMessage: null,
+        pendingDamageEvents: [],
+        shieldBlocks: {},
+        dodges: {},
+        bossCrit: null,
+        activeEffects: {},
+        revivalSessions: {},
+        battleRemountKey: 0,
+        isBattleUnmounting: false,
+        sessionSummaries: null,
+        throwTitle: null,
+        pendingGameMode: null,
+        isLeavingLobby: false,
+      });
+    },
   }))
 );
