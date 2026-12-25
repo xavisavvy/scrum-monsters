@@ -41,22 +41,29 @@ export function BossStatusStrip({ panelOpen, panelWidth }: BossStatusStripProps)
   const chipSeconds = defeated ? null : phasedSeconds;
   if (!warning && chipSeconds === null) return null;
 
+  // Above the bottom HUD (z-index 100, retro.css): on a short landscape phone the boss
+  // card reaches down into it, so that is where the strip lands.
   return (
     <div
       data-testid="boss-status-strip"
       aria-hidden="true"
-      className={`fixed z-40 pointer-events-none overflow-hidden rounded border-2 bg-black bg-opacity-70 p-1 ${
+      className={`fixed z-[101] pointer-events-none overflow-hidden rounded border-2 bg-black bg-opacity-70 p-1 ${
         warning ? '' : 'border-indigo-300 text-indigo-100'
       }`}
       style={{
-        left: 'calc(168px + env(safe-area-inset-left))',
-        top: 'max(208px, calc(var(--boss-card-bottom, 0px) + 8px))',
+        // Right of the ability buttons. A boss name that wraps makes the card tall enough
+        // to push the strip down beside the item bar (288px down, 208px across), so it
+        // then starts past that too. 220px = 288 - the 60px strip - the 8px gap.
+        left: 'calc(168px + env(safe-area-inset-left) + clamp(0px, (var(--boss-card-bottom, 0px) - 220px) * 48, 48px))',
+        // Never past the bottom edge: at 667x375 three lines would end 1px below it.
+        top: 'min(max(208px, calc(var(--boss-card-bottom, 0px) + 8px)), calc(100dvh - 60px))',
         right: !portrait && panelOpen ? `calc(${panelWidth} + 8px)` : '8px',
         maxHeight: 60,
         ...(warning && { borderColor: '#f5f5f5', color: '#f5f5f5' }),
       }}
     >
-      <p className="line-clamp-3 text-xs leading-4">
+      {/* anywhere: past the item bar a long name may not fit one line. */}
+      <p className="line-clamp-3 text-xs leading-4 [overflow-wrap:anywhere]">
         {warning
           ? warning.strip
           : `${EFFECT_UI.phased_out.glyph} ${EFFECT_UI.phased_out.caption(chipSeconds!)}`}
