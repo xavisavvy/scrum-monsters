@@ -179,7 +179,7 @@ export const MEETING_LICH_BEHAVIOR: BossBehavior = {
   name: 'Meeting Lich',
   sprite: 'meeting-lich.png',
   description: "The 10 o'clock that is still going",
-  hpMultiplier: 5.3,
+  hpMultiplier: 5.55,
   unlockTicket: 3,
   // Hidden from players until its art and wording are approved.
   available: false,
