@@ -48,8 +48,12 @@ export function createBossHarness({
   patch,
   autoVote = true,
 }: BossHarnessOptions) {
-  vi.useFakeTimers();
-  vi.setSystemTime(START_MS);
+  // Only what the game schedules with. Faking setImmediate too would count the logger's
+  // own callbacks as leftover timers.
+  vi.useFakeTimers({
+    now: START_MS,
+    toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+  });
 
   const original = BOSS_BEHAVIORS[bossType];
   if (patch) BOSS_BEHAVIORS[bossType] = { ...original, ...patch };
