@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { useReducedMotion } from 'framer-motion';
 import { useGameState, BOSS_EFFECT_KEY } from '@/lib/stores/useGameState';
 import { FloatingDamage } from './FloatingDamage';
 import { useAudio } from '@/lib/stores/useAudio';
@@ -7,10 +8,18 @@ import { Boss } from '@/lib/gameTypes';
 import { ExplosionAnimation } from './ExplosionAnimation';
 import { HealthBar } from '@/components/ui/HealthBar';
 import { getBossImage, getLairBackground } from '@/lib/bossAssets';
-import { BossStatusRow } from './BossStatusRow';
+import { BossStatusRow, usePhasedOutSeconds } from './BossStatusRow';
+import { useQuality } from '@/lib/settings/qualitySettings';
 
 const CRIT_POPUP_MS = 1200;
 const SLOW_TICK_MS = 250;
+const PHASED_OPACITY = 0.35;
+const PHASE_FADE_MS = 200;
+/** Return speed when the team attack breaks the phase-out early. */
+const PHASE_BREAK_MS = 120;
+const PHASE_GLITCH_MS = 500;
+const MAX_MISS_POPUPS = 3;
+const noop = () => {};
 
 /** Phase 54 D-13: "Slowed Ns" chip while Aura of Dread's attack_slow is live. */
 function SlowedChip() {
@@ -47,6 +56,60 @@ function SlowedChip() {
       )}
     </>
   );
+}
+
+/**
+ * Phase 59 D-03: how the sprite looks around a phase-out. Reduced animations
+ * keeps the fade and drops the jitter and glitch.
+ */
+function usePhaseLook(isBossDead: boolean) {
+  const effect = useGameState(s =>
+    s.activeEffects[BOSS_EFFECT_KEY]?.find(e => e.effectType === 'phased_out'),
+  );
+  const warned = useGameState(s => s.specialWarning?.kind === 'phase_out');
+  const live = usePhasedOutSeconds() !== null;
+  const prefersReduced = useReducedMotion();
+  const animations = useQuality(s => s.animations);
+  const reduced = !!prefersReduced || animations === 'reduced';
+
+  const state: 'solid' | 'warning' | 'out' = isBossDead
+    ? 'solid'
+    : live ? 'out' : warned ? 'warning' : 'solid';
+
+  // An effect removed well before its expiry was broken by the team attack.
+  const [previous, setPrevious] = useState(effect);
+  const [fadeMs, setFadeMs] = useState(PHASE_FADE_MS);
+  if (previous !== effect) {
+    setPrevious(effect);
+    const brokenEarly = !effect && !!previous && previous.expiresAt - Date.now() > 300;
+    setFadeMs(brokenEarly ? PHASE_BREAK_MS : PHASE_FADE_MS);
+  }
+
+  // Glitch only at the start: a reconnect halfway through shows the fade alone.
+  const startedAt = state === 'out' && !reduced ? effect?.startedAt : undefined;
+  const [glitching, setGlitching] = useState(false);
+  useEffect(() => {
+    if (startedAt === undefined) return;
+    const remaining = PHASE_GLITCH_MS - (Date.now() - startedAt);
+    if (remaining <= 0) return;
+    setGlitching(true);
+    const id = setTimeout(() => setGlitching(false), remaining);
+    return () => {
+      clearTimeout(id);
+      setGlitching(false);
+    };
+  }, [startedAt]);
+
+  const jitter = state === 'warning' && !reduced;
+  return {
+    state,
+    glitching,
+    className: glitching ? 'relative boss-phase-glitch' : jitter ? 'boss-phase-jitter' : '',
+    style: {
+      opacity: state === 'out' ? PHASED_OPACITY : 1,
+      transition: `opacity ${fadeMs}ms linear`,
+    },
+  };
 }
 
 /** CSS custom property on <html>: bottom edge (px) of the fullscreen boss card. */
@@ -105,6 +168,8 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   // Your own hits on the boss, with the damage the server applied (crits use the popup above).
   const bossHits = attackAnimations.filter(a => a.kind === 'boss_hit');
   const hitNumbers = bossHits.filter(a => !a.isCrit);
+  // Your own attacks that missed a phased-out boss.
+  const misses = attackAnimations.filter(a => a.kind === 'boss_miss').slice(-MAX_MISS_POPUPS);
   const popupContent = (
     <>
       {activeCrit && (
@@ -135,16 +200,27 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
           -{hit.damage}
         </div>
       ))}
+      {misses.map(miss => (
+        <FloatingDamage
+          key={miss.id}
+          amount={0}
+          type="miss"
+          centered
+          startPosition={{ x: miss.x, y: miss.y }}
+          onComplete={noop}
+        />
+      ))}
     </>
   );
-  const hasPopups = !!activeCrit || hitNumbers.length > 0;
+  const hasPopups = !!activeCrit || hitNumbers.length > 0 || misses.length > 0;
 
   // Fullscreen: the boss layer is pinned at z-index 0, so the battle sidebar (z-50) covered
   // popups near its edge. They render in a body portal instead, anchored to the top centre
   // of the boss sprite and stacked just above the sidebar.
   const spriteAnchorRef = useRef<HTMLDivElement | null>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
-  const latestPopupId = activeCrit?.id ?? hitNumbers[hitNumbers.length - 1]?.id;
+  const latestPopupId =
+    activeCrit?.id ?? misses[misses.length - 1]?.id ?? hitNumbers[hitNumbers.length - 1]?.id;
   useLayoutEffect(() => {
     if (!fullscreen || !latestPopupId) return;
     const rect = spriteAnchorRef.current?.getBoundingClientRect();
@@ -247,10 +323,13 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   }, [attackAnimations, playExplosion]);
 
   const isBossDead = boss.defeated || boss.currentHealth <= 0;
+  const phaseLook = usePhaseLook(isBossDead);
 
   const handleBossClick = () => {
     if (onAttack && !isBossDead) {
       onAttack();
+      // A phased-out boss can't be hit, so it doesn't flash.
+      if (phaseLook.state === 'out') return;
       setIsDamaged(true);
 
       // Clear any existing timeout
@@ -269,6 +348,22 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   const renderBossSprite = () => {
     const bossImage = getBossImage(boss.sprite);
     const lairBackground = getLairBackground(boss.sprite);
+    // The phase-out look goes on a wrapper: the img's inline animation and
+    // opacity would override classes.
+    const wrapSprite = (img: React.ReactNode) => (
+      <div
+        data-testid="boss-phase-wrapper"
+        data-phase-state={phaseLook.state}
+        className={phaseLook.className}
+        style={phaseLook.style}
+      >
+        {img}
+        {phaseLook.glitching &&
+          ['boss-glitch-slice-a', 'boss-glitch-slice-b'].map(slice => (
+            <img key={slice} src={bossImage} alt="" aria-hidden="true" className={`boss-glitch-slice ${slice}`} />
+          ))}
+      </div>
+    );
     
     if (fullscreen) {
       return (
@@ -298,37 +393,39 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
                 />
               )}
               
-              <img
-                src={bossImage}
-                alt={boss.name}
-                className={`boss-sprite ${isDamaged ? 'boss-damaged' : ''} ${!boss.defeated ? 'boss-hovering' : ''} ${isDeathAnimationActive ? 'boss-death-animation' : ''}`}
-                style={{
-                  maxWidth: '400px',
-                  maxHeight: '400px',
-                  objectFit: 'contain',
-                  imageRendering: 'pixelated',
-                  transition: isDamaged || isDeathAnimationActive ? 'none' : 'all 0.3s ease',
-                  transform: isDeathAnimationActive 
-                    ? 'scale(1.2) rotate(360deg)' 
-                    : isDamaged ? 'scale(1.15)' : 'scale(1)',
-                  filter: isDeathAnimationActive
-                    ? 'brightness(1.8) contrast(1.5) saturate(2) hue-rotate(0deg) drop-shadow(0 0 20px #ff0000)'
-                    : isBossDead
-                    ? 'grayscale(0.8) brightness(0.6)'
-                    : isDamaged ? 'brightness(2.5) contrast(2) saturate(1.5) hue-rotate(15deg)' : 'none',
-                  opacity: isDeathAnimationActive ? 0 : isBossDead ? 0.6 : 1,
-                  animation: isDeathAnimationActive 
-                    ? 'boss-death-sequence 3s ease-out forwards, boss-death-flicker 0.2s linear infinite' 
-                    : 'none',
-                  cursor: onAttack && !isBossDead ? 'pointer' : 'default',
-                  pointerEvents: isBossDead ? 'none' : 'auto'
-                }}
-                onClick={handleBossClick}
-                onError={() => {
-                  console.error(`Failed to load boss image: ${boss.sprite}`);
-                  setImageError(true);
-                }}
-              />
+              {wrapSprite(
+                <img
+                  src={bossImage}
+                  alt={boss.name}
+                  className={`boss-sprite ${isDamaged ? 'boss-damaged' : ''} ${!boss.defeated ? 'boss-hovering' : ''} ${isDeathAnimationActive ? 'boss-death-animation' : ''}`}
+                  style={{
+                    maxWidth: '400px',
+                    maxHeight: '400px',
+                    objectFit: 'contain',
+                    imageRendering: 'pixelated',
+                    transition: isDamaged || isDeathAnimationActive ? 'none' : 'all 0.3s ease',
+                    transform: isDeathAnimationActive 
+                      ? 'scale(1.2) rotate(360deg)' 
+                      : isDamaged ? 'scale(1.15)' : 'scale(1)',
+                    filter: isDeathAnimationActive
+                      ? 'brightness(1.8) contrast(1.5) saturate(2) hue-rotate(0deg) drop-shadow(0 0 20px #ff0000)'
+                      : isBossDead
+                      ? 'grayscale(0.8) brightness(0.6)'
+                      : isDamaged ? 'brightness(2.5) contrast(2) saturate(1.5) hue-rotate(15deg)' : 'none',
+                    opacity: isDeathAnimationActive ? 0 : isBossDead ? 0.6 : 1,
+                    animation: isDeathAnimationActive 
+                      ? 'boss-death-sequence 3s ease-out forwards, boss-death-flicker 0.2s linear infinite' 
+                      : 'none',
+                    cursor: onAttack && !isBossDead ? 'pointer' : 'default',
+                    pointerEvents: isBossDead ? 'none' : 'auto'
+                  }}
+                  onClick={handleBossClick}
+                  onError={() => {
+                    console.error(`Failed to load boss image: ${boss.sprite}`);
+                    setImageError(true);
+                  }}
+                />
+              )}
               
               {/* Defeated skull overlay — keyed on HP so it clears if boss is revived */}
               {boss.currentHealth <= 0 && !isDeathAnimationActive && (
@@ -384,34 +481,36 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
           />
         )}
         
-        <img
-          src={bossImage}
-          alt={boss.name}
-          className={`boss-sprite ${isDamaged ? 'boss-damaged' : ''} ${isDeathAnimationActive ? 'boss-death-animation' : ''}`}
-          style={{
-            maxWidth: '300px',
-            maxHeight: '300px',
-            objectFit: 'contain',
-            imageRendering: 'pixelated',
-            cursor: onAttack ? 'pointer' : 'default',
-            transition: isDamaged || isDeathAnimationActive ? 'none' : 'all 0.3s ease',
-            transform: isDeathAnimationActive 
-              ? 'scale(1.2) rotate(360deg)' 
-              : 'scale(1)',
-            filter: isDeathAnimationActive
-              ? 'brightness(1.8) contrast(1.5) saturate(2) hue-rotate(0deg) drop-shadow(0 0 15px #ff0000)'
-              : isDamaged ? 'brightness(1.5) contrast(1.2)' : 'none',
-            opacity: isDeathAnimationActive ? 0 : 1,
-            animation: isDeathAnimationActive 
-              ? 'boss-death-sequence 3s ease-out forwards, boss-death-flicker 0.2s linear infinite' 
-              : 'none'
-          }}
-          onClick={handleBossClick}
-          onError={() => {
-            console.error(`Failed to load boss image: ${boss.sprite}`);
-            setImageError(true);
-          }}
-        />
+        {wrapSprite(
+          <img
+            src={bossImage}
+            alt={boss.name}
+            className={`boss-sprite ${isDamaged ? 'boss-damaged' : ''} ${isDeathAnimationActive ? 'boss-death-animation' : ''}`}
+            style={{
+              maxWidth: '300px',
+              maxHeight: '300px',
+              objectFit: 'contain',
+              imageRendering: 'pixelated',
+              cursor: onAttack ? 'pointer' : 'default',
+              transition: isDamaged || isDeathAnimationActive ? 'none' : 'all 0.3s ease',
+              transform: isDeathAnimationActive 
+                ? 'scale(1.2) rotate(360deg)' 
+                : 'scale(1)',
+              filter: isDeathAnimationActive
+                ? 'brightness(1.8) contrast(1.5) saturate(2) hue-rotate(0deg) drop-shadow(0 0 15px #ff0000)'
+                : isDamaged ? 'brightness(1.5) contrast(1.2)' : 'none',
+              opacity: isDeathAnimationActive ? 0 : 1,
+              animation: isDeathAnimationActive 
+                ? 'boss-death-sequence 3s ease-out forwards, boss-death-flicker 0.2s linear infinite' 
+                : 'none'
+            }}
+            onClick={handleBossClick}
+            onError={() => {
+              console.error(`Failed to load boss image: ${boss.sprite}`);
+              setImageError(true);
+            }}
+          />
+        )}
         
         {/* Fallback if image fails to load */}
         {imageError && (
