@@ -509,8 +509,8 @@ Plans:
 
 **Wave 4**
 
-- [ ] 59-09-PLAN.md — Phase-out engine on the server
-- [ ] 59-10-PLAN.md — Boss selection: unlock ticket, equal odds, no repeats, local override
+- [x] 59-09-PLAN.md — Phase-out engine on the server
+- [x] 59-10-PLAN.md — Boss selection: unlock ticket, equal odds, no repeats, local override
 
 **Wave 5**
 
@@ -658,7 +658,7 @@ Plans:
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
-| 59. New Bosses | 9/18 | In Progress|  |
+| 59. New Bosses | 11/18 | In Progress|  |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
