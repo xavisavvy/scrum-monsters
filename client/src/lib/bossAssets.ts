@@ -34,6 +34,10 @@ export const BOSS_ASSETS: Record<BossType, BossArt> = {
     image: '/images/bosses/scope-creep-beast.png',
     lair: '/images/lairs/void-lair.png',
   },
+  'heisenbug': {
+    image: '/images/bosses/heisenbug.png',
+    lair: '/images/lairs/test-lab-lair.png',
+  },
 };
 
 const DEFEAT_FALLBACK = '/images/defeat.png';

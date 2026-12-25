@@ -11,6 +11,7 @@ import { SPRINT_DEMON_BEHAVIOR } from './sprintDemon';
 import { DEADLINE_DRAGON_BEHAVIOR } from './deadlineDragon';
 import { TECH_DEBT_GOLEM_BEHAVIOR } from './techDebtGolem';
 import { SCOPE_CREEP_BEAST_BEHAVIOR } from './scopeCreepBeast';
+import { HEISENBUG_BEHAVIOR } from './heisenbug';
 
 /**
  * Central behavior registry
@@ -22,6 +23,7 @@ export const BOSS_BEHAVIORS: Record<BossType, BossBehavior> = {
   'deadline-dragon': DEADLINE_DRAGON_BEHAVIOR,
   'tech-debt-golem': TECH_DEBT_GOLEM_BEHAVIOR,
   'scope-creep-beast': SCOPE_CREEP_BEAST_BEHAVIOR,
+  'heisenbug': HEISENBUG_BEHAVIOR,
 };
 
 /**

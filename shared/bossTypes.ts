@@ -8,7 +8,8 @@ export type BossType =
   | 'sprint-demon'
   | 'deadline-dragon'
   | 'tech-debt-golem'
-  | 'scope-creep-beast';
+  | 'scope-creep-beast'
+  | 'heisenbug';
 
 /** Sprite filename per boss, as sent over the wire in `Boss.sprite`. */
 export const BOSS_SPRITES: Record<BossType, string> = {
@@ -17,6 +18,7 @@ export const BOSS_SPRITES: Record<BossType, string> = {
   'deadline-dragon': 'deadline-dragon.png',
   'tech-debt-golem': 'technical-debt-golem.png',
   'scope-creep-beast': 'scope-creep-beast.png',
+  'heisenbug': 'heisenbug.png',
 };
 
 const TYPE_BY_SPRITE: Record<string, BossType> = Object.fromEntries(
