@@ -11,7 +11,7 @@
  */
 import { chromium, type CDPSession, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
-import { appendFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { closeSync, fstatSync, mkdirSync, openSync, writeFileSync, writeSync } from "node:fs";
 import { dirname } from "node:path";
 import { startRound, startSimpleTable } from "../../e2e/helpers/simple-table";
 import { THROWABLE_IDS } from "../../shared/throwableTypes";
@@ -409,8 +409,14 @@ async function main() {
     const row =
       `| ${a.label} | ${a.players} | ${a.quality} | ${a.cpu}x | ${a.windowSeconds} | ${median(idle)} | ${slowest5(idle)} | ${median(busy)} | ${slowest5(busy)} | ${pct(noise)} | ${pct(ratio)} | ${verdict} | ${maxOf("throw-item")} | ${maxOf("throw-splat")} | ${maxOf("throw-mark")} | ${maxOf("throw-move")} | ${t1.splats + t2.splats} | ${i1.slowFrames + i2.slowFrames}/${t1.slowFrames + t2.slowFrames} | ${i1.longTasks + i2.longTasks}/${t1.longTasks + t2.longTasks} |`;
     mkdirSync(dirname(a.out) || ".", { recursive: true });
-    if (!existsSync(a.out)) writeFileSync(a.out, `# Throwing measurements\n\n${HEADER}`);
-    appendFileSync(a.out, row + "\n");
+    // One open file for the check and the write, so nothing can change in between.
+    const out = openSync(a.out, "a");
+    try {
+      if (fstatSync(out).size === 0) writeSync(out, `# Throwing measurements\n\n${HEADER}`);
+      writeSync(out, row + "\n");
+    } finally {
+      closeSync(out);
+    }
     console.log(HEADER + row);
   } finally {
     stopThrowing();
