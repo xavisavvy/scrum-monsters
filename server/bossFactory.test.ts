@@ -40,9 +40,12 @@ describe('createBossFromTickets boss pick (Phase 59 D-12 to D-14)', () => {
   const tickets = [ticket('a')];
   const beast = BOSS_BEHAVIORS['scope-creep-beast'];
   const saved = { unlockTicket: beast.unlockTicket, available: beast.available };
+  // A developer's own override mustn't change what these tests pick from.
+  beforeEach(() => vi.stubEnv('DEV_FORCE_BOSS', ''));
   afterEach(() => {
     Object.assign(beast, saved);
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   const spritesFor = (options: Parameters<typeof createBossFromTickets>[2]) => {
@@ -71,6 +74,42 @@ describe('createBossFromTickets boss pick (Phase 59 D-12 to D-14)', () => {
     for (let ticketNumber = 1; ticketNumber <= 10; ticketNumber++) {
       expect(spritesFor({ ticketNumber }).has(beast.sprite)).toBe(false);
     }
+  });
+});
+
+describe('createBossFromTickets with DEV_FORCE_BOSS', () => {
+  const tickets = [ticket('a')];
+  const beast = BOSS_BEHAVIORS['scope-creep-beast'];
+  const saved = { unlockTicket: beast.unlockTicket, available: beast.available };
+  beforeEach(() => {
+    vi.stubEnv('DEV_FORCE_BOSS', beast.bossType);
+    Object.assign(beast, { unlockTicket: 3, available: false });
+  });
+  afterEach(() => {
+    Object.assign(beast, saved);
+    vi.unstubAllEnvs();
+  });
+
+  it.each(['development', 'test'])(
+    'makes every boss that one in %s, past availability, the gate and no-repeat',
+    (nodeEnv) => {
+      vi.stubEnv('NODE_ENV', nodeEnv);
+      for (let ticketNumber = 1; ticketNumber <= 10; ticketNumber++) {
+        const boss = createBossFromTickets(tickets, 1, { ticketNumber, previousSprite: beast.sprite });
+        expect(boss.sprite).toBe(beast.sprite);
+      }
+    },
+  );
+
+  it.each([
+    ['production', 'production'],
+    ['unset', undefined],
+    ['staging', 'staging'],
+    ['Development', 'Development'],
+  ])('ignores it when NODE_ENV is %s', (_label, nodeEnv) => {
+    vi.stubEnv('NODE_ENV', nodeEnv);
+    const sprites = Array.from({ length: 50 }, () => createBossFromTickets(tickets).sprite);
+    expect(sprites).not.toContain(beast.sprite);
   });
 });
 
