@@ -491,8 +491,8 @@ Plans:
 
 **Wave 1**
 
-- [ ] 59-01-PLAN.md — Crash fix, simulator clock, golden table and corrected medians for the existing five
-- [ ] 59-02-PLAN.md — Shared boss types and copy, new event fields and event spec
+- [x] 59-01-PLAN.md — Crash fix, simulator clock, golden table and corrected medians for the existing five
+- [x] 59-02-PLAN.md — Shared boss types and copy, new event fields and event spec
 
 **Wave 2**
 
@@ -658,7 +658,7 @@ Plans:
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
-| 59. New Bosses | 0/18 | Not started | - |
+| 59. New Bosses | 2/18 | In Progress|  |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
