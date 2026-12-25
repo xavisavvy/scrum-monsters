@@ -21,6 +21,8 @@ const PHASE_FADE_MS = 200;
 const PHASE_BREAK_MS = 120;
 const PHASE_GLITCH_MS = 500;
 const MAX_MISS_POPUPS = 3;
+/** Popups float up 80px, and on a short screen the sprite starts above the top edge. */
+const POPUP_MIN_TOP = 80;
 const noop = () => {};
 
 /** Phase 54 D-13: "Slowed Ns" chip while Aura of Dread's attack_slow is live. */
@@ -226,7 +228,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   useLayoutEffect(() => {
     if (!fullscreen || !latestPopupId) return;
     const rect = spriteAnchorRef.current?.getBoundingClientRect();
-    if (rect) setAnchor({ x: rect.left + rect.width / 2, y: rect.top });
+    if (rect) setAnchor({ x: rect.left + rect.width / 2, y: Math.max(POPUP_MIN_TOP, rect.top) });
   }, [fullscreen, latestPopupId]);
   const fullscreenPopups =
     fullscreen && hasPopups && anchor

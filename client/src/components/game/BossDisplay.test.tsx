@@ -405,3 +405,22 @@ describe('BossDisplay intro text for screen readers', () => {
     expect(container.querySelector('p.sr-only')).toBeNull();
   });
 });
+
+describe('BossDisplay popups on a short screen', () => {
+  it.each([
+    ['a sprite that starts above the screen', -12, '80px'],
+    ['a sprite lower down', 160, '160px'],
+  ])('keeps them on screen for %s', (_label, spriteTop, expected) => {
+    const rect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ left: 100, top: spriteTop, width: 400, height: 400, bottom: spriteTop + 400 } as DOMRect);
+    render(<BossDisplay boss={boss} fullscreen />);
+
+    act(() => useGameState.setState({ attackAnimations: [miss('m1')] }));
+
+    const layer = document.querySelector<HTMLElement>('[data-testid="boss-popup-layer"]');
+    expect(layer?.style.top).toBe(expected);
+    rect.mockRestore();
+    act(() => useGameState.setState({ attackAnimations: [] }));
+  });
+});
