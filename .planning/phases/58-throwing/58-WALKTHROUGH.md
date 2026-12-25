@@ -57,6 +57,9 @@ the code review found (`58-REVIEW.md`).
   1280x800, Firefox) was the test's own: it wanted all twelve moves on screen at the same instant. Timed over 10 runs, all
   twelve appeared every time, and the first sometimes ended before the last began. It failed on the earlier code too. The
   test now counts every move it sees, and passed 12 of 12.
+- A later run of the throwing file failed once in the Tomato Magnet test, also in Firefox and also the test's own: it
+  expected two splats on one avatar but ran on Auto quality, which can step down to Low, and Low keeps one. It failed 3
+  of 16 before; with High set it passed 16 of 16. The reduced-motion test had the same gap and is pinned too.
 
 ## Not checked on a real phone
 

@@ -11,6 +11,7 @@ Detailed implementation guides for specific features:
 - [Audio Persistence](features/AUDIO_PERSISTENCE.md) - Persistent audio mute settings
 - [Recurring Rooms](features/RECURRING_ROOMS.md) - Bookmarkable room URLs for recurring meetings
 - [QoL Improvements](features/QOL_IMPROVEMENTS.md) - Player name persistence, copy lobby code, quick rejoin
+- [Throwing](features/THROWING.md) - Throwing items at teammates in Simple mode: rules, settings, events, code map and testing
 
 ### Deployment
 
@@ -45,7 +46,8 @@ docs/
 ├── features/              # Feature-specific documentation
 │   ├── AUDIO_PERSISTENCE.md
 │   ├── QOL_IMPROVEMENTS.md
-│   └── RECURRING_ROOMS.md
+│   ├── RECURRING_ROOMS.md
+│   └── THROWING.md
 ├── deployment/            # Deployment guides
 │   ├── DEPLOYMENT_FIXES_SUMMARY.md
 │   └── REPLIT_DEPLOYMENT.md

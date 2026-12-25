@@ -20,6 +20,7 @@ A multiplayer scrum poker estimation game with a nostalgic JRPG aesthetic that g
 - **Boss Battles**: Fight pixel art bosses that scale with ticket complexity
 - **Real-time Combat**: Live projectile attacks with visual effects and sound
 - **Team-based Mechanics**: Developers, QA, and Spectators with different roles
+- **Simple Mode**: Estimate at a round table with no boss, and [throw things](docs/features/THROWING.md) at teammates while you wait
 
 ### ⚔️ Combat System
 - **Spectator vs Team Combat**: Spectators attack developers/QA instead of bosses
@@ -205,6 +206,7 @@ The application will be available at `http://localhost:5000`
 - `attack_player` - Spectator attacks on players
 - `player_jump` - Jumping state synchronization
 - `submit_score` - Submit story point estimate
+- `throw_item`, `set_throw_preference` - Throwing in Simple mode ([details](docs/features/THROWING.md#events))
 
 #### Server → Client
 - `session:*` - Fine-grained lobby/phase events (e.g. `session:phase_changed`, `session:tickets_updated`)
@@ -214,6 +216,7 @@ The application will be available at `http://localhost:5000`
 - `boss_ring_attack` - Boss area-of-effect attacks
 - `player_attacked` - Player damage events
 - `scores_revealed` - Estimation results
+- `simple:item_thrown`, `simple:throw_missed` - Throwing in Simple mode
 
 ### REST Endpoints
 - `GET /api/health` - Server health check
@@ -227,6 +230,7 @@ The application will be available at `http://localhost:5000`
 2. Create avatar assets in `client/public/images/` or `client/src/assets/`
 3. Update avatar selection UI in `AvatarSelection.tsx`
 4. Add projectile emoji mapping in `PlayerController.tsx`
+5. Give it a move for blocking throws in `client/src/components/game/simple/table/classMoves.ts` (see [Throwing](docs/features/THROWING.md))
 
 ### Creating New Boss Types
 1. Add boss sprite to `client/public/textures/`

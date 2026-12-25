@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: 58-15 complete with 3 of 4 speed set-ups missed; user decides, then 58-16 (walkthrough)
+stopped_at: Phase 58 built and reviewed; 3 checks need the user (58-HUMAN-UAT.md), then ask before shipping
 last_updated: "2026-12-24T10:07:12.120Z"
-last_activity: 2026-12-24 -- Phase 58 plans 01 to 15 complete
+last_activity: 2026-12-24 -- Phase 58 plans 01 to 16 complete, verification human_needed
 progress:
   total_phases: 12
   completed_phases: 7
   total_plans: 119
-  completed_plans: 118
+  completed_plans: 119
   percent: 58
 ---
 
@@ -25,11 +25,11 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 ## Current Position
 
-Phase: 58 (Throwing) — EXECUTING
-Plan: 15 of 16 complete (waves 1 to 6)
-Status: Art, class swap and sound approved 2026-12-24. Next: user decides on the missed speed bar (58-15-SUMMARY.md), then 58-16. Ask the user before pushing main: a push deploys
+Phase: 58 (Throwing) — VERIFYING (human_needed)
+Plan: 16 of 16 complete
+Status: Walkthrough accepted, and the missed speed bar accepted by the user. No code gaps. Next: the three checks in 58-HUMAN-UAT.md, then close the phase. Nothing is pushed. Ask the user before pushing main: a push deploys
 Progress: [██████████] 96%
-Last activity: 2026-12-24 -- Phase 58 plans 01 to 15 complete
+Last activity: 2026-12-24 -- Phase 58 plans 01 to 16 complete, verification human_needed
 
 ## Performance Metrics
 
@@ -103,9 +103,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 ## Session Continuity
 
 Last session: 2026-12-24T07:34:43.297Z
-Stopped at: Phase 58 planned (16 plans in 7 waves)
-Resume file: .planning/phases/58-throwing/58-01-PLAN.md
-Next action: Execute Phase 58 (Throwing), without --auto
+Stopped at: Phase 58 built, reviewed and documented (docs/features/THROWING.md)
+Resume file: .planning/phases/58-throwing/58-HUMAN-UAT.md
+Next action: Record the user's three checks, close Phase 58, and ask before pushing
 
 ---
 *State initialized: 2026-02-11*
