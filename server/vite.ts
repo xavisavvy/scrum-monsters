@@ -35,6 +35,9 @@ export async function setupVite(app: Express, server: Server) {
     middlewareMode: true,
     hmr: { server },
     allowedHosts: true,
+    // Vite turns this on by itself when an AI coding agent runs the server. A browser
+    // console.error would then reach the logger below, which ends the process.
+    forwardConsole: false,
   };
 
   const vite = await createViteServer({
