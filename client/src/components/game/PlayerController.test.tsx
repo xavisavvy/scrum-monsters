@@ -467,6 +467,71 @@ describe('MAINT-14: startCooldown — countdown behavior', () => {
   });
 });
 
+// A timer that outlives the component fires after the test environment is gone and throws
+// "window is not defined", which failed CI with every test passing.
+describe('timers stop on unmount', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mockEmit.mockClear();
+    setupBattleState();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const landings = () =>
+    mockEmit.mock.calls.filter((c: any) => c[0] === 'player_jump' && c[1].isJumping === false).length;
+
+  it('special attack cooldown', () => {
+    const { container, unmount } = render(<PlayerController />);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ', bubbles: true }));
+    });
+    act(() => { vi.advanceTimersByTime(1000); });
+    // The cooldown must really be running, or the check below proves nothing.
+    expect(container.querySelector('.border-purple-500')).toBeTruthy();
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('special attack cooldown still lasts 5 seconds', () => {
+    const { container, unmount } = render(<PlayerController />);
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyQ', bubbles: true }));
+    });
+    act(() => { vi.advanceTimersByTime(4900); });
+    expect(container.querySelector('.border-purple-500')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(100); });
+    expect(container.querySelector('.border-purple-500')).toBeNull();
+    unmount();
+  });
+
+  it.each(['window', 'game area'])('jump started from the %s, and the landing is still sent once', (from) => {
+    const { container, unmount } = render(<PlayerController />);
+    const target = from === 'window' ? window : container.querySelector('[tabindex="0"]')!;
+    act(() => { fireEvent.keyDown(target, { code: 'Space' }); });
+    expect(mockEmit).toHaveBeenCalledWith('player_jump', { isJumping: true });
+    expect(landings()).toBe(0);
+
+    unmount();
+
+    expect(vi.getTimerCount()).toBe(0);
+    expect(landings()).toBe(1);
+  });
+
+  it('a jump that has already landed sends nothing more on unmount', () => {
+    const { unmount } = render(<PlayerController />);
+    act(() => { fireEvent.keyDown(window, { code: 'Space' }); });
+    act(() => { vi.advanceTimersByTime(600); });
+    expect(landings()).toBe(1);
+    unmount();
+    expect(landings()).toBe(1);
+  });
+});
+
 describe('MAINT-11 perf guardrail: render-count not increased by unsubscribed (boss) field', () => {
   beforeEach(() => {
     mockEmit.mockClear();
