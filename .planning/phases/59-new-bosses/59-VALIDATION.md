@@ -21,8 +21,12 @@ created: 2026-12-25
 | **Config file** | `vitest.config.ts` |
 | **Quick run command** | the targeted file for the task (table below) |
 | **Full suite command** | `npm test && npm run check && npm run lint && npm run lint:names` |
-| **Balance command** | `npm run sim -- --seeds 30 --strict` |
+| **Balance command** | `npm run sim -- --seeds 30 --strict` (see the note below) |
 | **Estimated runtime** | ~35 seconds for the full Vitest suite, measured 2026-12-25 |
+
+---
+
+**Balance note (2026-12-25):** the simulator currently runs one boss attack loop per voter, so its 10-30% band is not valid. Use the balance rule, golden table and contract test in 59-MECHANICS.md. The planner adds those tests to the map below.
 
 ---
 
@@ -53,7 +57,7 @@ The planner fills in task, plan, wave and threat references.
 | TBD | TBD | TBD | BOSS-10 | TBD | Victory line belongs to the beaten boss, not the next one | unit | `npx vitest run client/src/components/game/endScreens` | ✅ | ⬜ pending |
 | TBD | TBD | TBD | BOSS-10 | TBD | Every available boss has both images on disk | unit | `npx vitest run client/src/lib/bossAssets.test.ts` | ❌ W0 | ⬜ pending |
 | TBD | TBD | TBD | BOSS-10 | TBD | D-22 copy bans | unit | `npx vitest run shared/bossCopy.test.ts` | ❌ W0 | ⬜ pending |
-| TBD | TBD | TBD | BOSS-07, BOSS-08 | TBD | Balance band at 2, 5 and 8 players | simulation | `npx vitest run server/sim` | ✅ | ⬜ pending |
+| TBD | TBD | TBD | BOSS-07, BOSS-08 | TBD | Balance within 5 points of the corrected medians of the existing five at 2, 5 and 8 players | simulation | `npx vitest run server/sim` | ✅ | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 

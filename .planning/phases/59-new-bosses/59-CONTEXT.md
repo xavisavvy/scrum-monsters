@@ -51,6 +51,12 @@ Boss selection changes for every boss (D-14), and victory lines are added for al
   - Drafts: Heisenbug, "It stops happening whenever someone looks. Attacks miss while it's gone." Meeting Lich, "This meeting ended years ago and nobody left. Its silence locks your abilities for 5 seconds."
   - The user approves the final wording along with the art. The same bans apply to the victory lines (D-21), which may still be jokes.
 
+- **D-23:** **Standardize boss mechanics where it pays off** (user, 2026-12-25). Phase-out, silence and Drained should go through one shared, working and easily tested way of defining a boss mechanic, so that a later boss is mostly data. Only improvements that make the next boss meaningfully easier to add count; no framework for its own sake. The existing five bosses must keep playing the same. Design: `59-MECHANICS.md`, which overrides 59-RESEARCH.md where they differ.
+
+- **D-24:** **Document how we create new bosses in `docs/`** (user, 2026-12-25). `docs/contributing/NEW_BOSSES.md` describes the code before this phase. The phase must update it to match what gets built (mechanics from D-23, client maps, gate, intro card, victory lines, dev override), and the last plan checks it by following its steps against the finished code.
+
+- **D-25:** **Keep the existing five bosses' balance as it is** (user, 2026-12-25), even though the corrected simulator shows them ending rounds with 32-62% HP left. Tune Heisenbug and Meeting Lich to match them, as described in 59-MECHANICS.md. Rebalancing all seven is deferred until the live `battle ended: boss hp fraction` logs have been checked.
+
 ### Claude's Discretion
 - Drained's duration, how often the Lich uses each debuff, and warning lengths. Keep warnings around 2 seconds.
 - The rest of each boss's attack list. The existing shape is 9 patterns, 3 per HP phase.
