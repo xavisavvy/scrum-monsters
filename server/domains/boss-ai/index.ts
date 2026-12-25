@@ -13,6 +13,16 @@ export { BossStateMachine } from './BossStateMachine';
 export { PatternSequencer } from './PatternSequencer';
 export { ThreatEvaluator } from './ThreatEvaluator';
 
+// Mechanic decisions
+export {
+  phaseOutAt,
+  landsInWindow,
+  pickDebuffTargets,
+  applyDrain,
+  pickBoss,
+} from './mechanics';
+export type { PhaseOutState, PhaseOutMoment, PickBossOptions } from './mechanics';
+
 // Boss definitions
 export {
   BOSS_BEHAVIORS,
@@ -26,6 +36,8 @@ export type {
   BossState,
   BossPhaseNumber,
   AttackPattern,
+  LandingEffect,
+  PhaseOutConfig,
   BossType,
   BossBehavior,
   BattleContext,
