@@ -83,17 +83,8 @@ export function BattleVictoryHeadline() {
   );
 }
 
-/**
- * The headline renders here rather than in VictoryScreen's headline slot: the
- * two slots are adjacent, so the screen reads the same.
- */
 export function BattleVictorySubhead() {
-  return (
-    <div className="space-y-4">
-      <BattleVictoryHeadline />
-      <p className="text-sm">The team has defeated all bosses!</p>
-    </div>
-  );
+  return <p className="text-sm">The team has defeated all bosses!</p>;
 }
 
 /** Reads the session summary from the store only (INT-5); renders nothing when absent. */

@@ -190,7 +190,7 @@ describe('victory line on the Victory screen (D-21)', () => {
     });
     render(
       <MemoryRouter>
-        <VictoryScreen subhead={<BattleVictorySubhead />} />
+        <VictoryScreen headline={<BattleVictoryHeadline />} subhead={<BattleVictorySubhead />} />
       </MemoryRouter>,
     );
     const ordered = [

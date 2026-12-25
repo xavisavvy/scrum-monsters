@@ -24,6 +24,7 @@ import {
   BattleTicketArt,
   BattleTicketHeadline,
   BattleVictoryArt,
+  BattleVictoryHeadline,
   BattleVictorySubhead,
   BattleReport,
   BattleDefeatArt,
@@ -479,6 +480,7 @@ export default function GamePage() {
       return renderEndScreen(
         <VictoryScreen
           art={<BattleVictoryArt />}
+          headline={<BattleVictoryHeadline />}
           subhead={<BattleVictorySubhead />}
           report={<BattleReport title="Battle Report" />}
         />,
