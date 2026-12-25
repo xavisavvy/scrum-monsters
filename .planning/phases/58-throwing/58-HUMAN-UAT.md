@@ -18,7 +18,8 @@ result: [pending]
 
 ### 2. Throwing on a real phone with Full animations
 expected: At a table of 8 or more, upright and sideways: the menu opens on screen, the items are easy to tap, the item flies and splats, nothing covers a card or name, no bad stutter. The user's phone was on Low quality, which hides flights, and no phone was connected for the sideways stop.
-result: [pending]
+result: skipped
+reason: The user chose "Skip the phone test" (2026-12-24). Flying items and sideways touch remain unseen on a real phone.
 
 ### 3. The new rogue in Battle mode
 expected: The hooded rogue looks right in battle, which uses the same art.
@@ -29,8 +30,8 @@ result: [pending]
 total: 3
 passed: 0
 issues: 0
-pending: 3
-skipped: 0
+pending: 2
+skipped: 1
 blocked: 0
 
 ## Gaps

@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 Phase: 58 (Throwing) — VERIFYING (human_needed)
 Plan: 16 of 16 complete
-Status: Walkthrough accepted, and the missed speed bar accepted by the user. No code gaps. Next: the three checks in 58-HUMAN-UAT.md, then close the phase. Nothing is pushed. Ask the user before pushing main: a push deploys
+Status: Walkthrough accepted, and the missed speed bar accepted by the user. No code gaps. Next: the two checks left in 58-HUMAN-UAT.md (sound, rogue in battle), then close the phase. PR #314 is open from feat/58-throwing. Ask the user before pushing main: a push deploys
 Progress: [██████████] 96%
 Last activity: 2026-12-24 -- Phase 58 plans 01 to 16 complete, verification human_needed
 
