@@ -26,11 +26,18 @@ import { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import { useViewport, worldToPercent, percentToWorld } from '@/lib/hooks/useViewport';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { avatarScreenCenter } from './avatarPlacement';
+import { isOwnEffectLive, useOwnEffect } from '@/lib/hooks/useOwnEffect';
+import { EFFECT_UI } from '@/lib/bossMechanicsUi';
 
 // Stable no-op callbacks for remote avatars, so memo(PlayerCharacter) holds (perf trace F6).
 const NOOP = () => {};
 
 const MOVEMENT_KEYS = ['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD', 'ArrowUp', 'KeyW', 'ArrowDown', 'KeyS'];
+
+/** Q is the Cleric's heal, the one special that silence blocks (Phase 59 D-08). */
+function isSpecialSilenced(avatar: AvatarClass): boolean {
+  return avatar === 'cleric' && isOwnEffectLive('silenced');
+}
 
 /**
  * Returns `next` with every entry whose x/y match `prev` replaced by the previous
@@ -117,6 +124,9 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   const [isMoving, setIsMoving] = useState(false);
 
   const isMobile = useIsMobile();
+  // For what is drawn. The key handlers read the live value through isSpecialSilenced.
+  const silenced = useOwnEffect('silenced');
+  const healSilenced = silenced.active && currentPlayer?.avatar === 'cleric';
 
   const characterSize = 64;
   const moveSpeed = 5;
@@ -243,7 +253,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       }
 
       // Handle special attack with Q key (single attack per keydown, with cooldown)
-      if (event.code === 'KeyQ' && currentPlayer && !qHeldRef.current && cooldownRef.current <= 0) {
+      if (event.code === 'KeyQ' && currentPlayer && !qHeldRef.current && cooldownRef.current <= 0
+          && !isSpecialSilenced(currentPlayer.avatar)) {
         qHeldRef.current = true; // Prevent multiple attacks while held
         event.preventDefault();
 
@@ -853,7 +864,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     // MAINT-14: startCooldown replaces inline 5000ms ticker (Site 2 of 2)
     if (code === 'KeyQ' && !qHeldRef.current && cooldownRef.current <= 0) {
       qHeldRef.current = true;
-      if (currentPlayer) {
+      if (currentPlayer && !isSpecialSilenced(currentPlayer.avatar)) {
         handleSpecialAttack(currentPlayer.avatar);
         startCooldown();
       }
@@ -1175,7 +1186,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
             <div className="bg-purple-900 bg-opacity-70 rounded-lg px-3 py-2 border border-purple-400">
               <div className="text-purple-200 font-bold text-sm flex items-center gap-2">
                 <span className="bg-purple-600 px-2 py-1 rounded text-xs font-mono">Q</span>
-                Special Attack Ready
+                {healSilenced ? EFFECT_UI.silenced.caption(silenced.secondsLeft) : 'Special Attack Ready'}
               </div>
             </div>
           )}
@@ -1190,6 +1201,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
           onKeyDown={handleMobileKeyDown}
           onKeyUp={handleMobileKeyUp}
           isActive={!!isActive}
+          disabledCodes={healSilenced ? ['KeyQ'] : undefined}
         />
       )}
     </div>
