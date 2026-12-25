@@ -19,7 +19,7 @@
  */
 
 import type { ScopedEventBus } from '../events';
-import type { ActiveEffectType, BuffType, DebuffType } from '../../shared/abilityTypes';
+import type { ActiveEffectType, BossEffectType, BuffType, DebuffType } from '../../shared/abilityTypes';
 import type { ActiveEffectSnapshot } from '../../shared/gameEvents';
 
 export interface EffectStoreDeps {
@@ -44,7 +44,7 @@ export class EffectStore {
   private readonly deps: EffectStoreDeps;
   private readonly buffs = new Map<string, Map<BuffType, Map<string, Entry>>>(); // `${lobbyId}:${playerId}` -> type -> source
   private readonly shields = new Map<string, Map<string, Entry>>(); // `${lobbyId}:${playerId}` -> source
-  private readonly debuffs = new Map<string, Map<DebuffType, Entry>>(); // lobbyId
+  private readonly debuffs = new Map<string, Map<BossEffectType, Entry>>(); // lobbyId
 
   constructor(deps: EffectStoreDeps = {}) {
     this.deps = deps;
@@ -283,28 +283,54 @@ export class EffectStore {
   // ---------------------------------------------------------------------------
 
   addDebuff(lobbyId: string, _casterId: string, debuffType: DebuffType, value: number, durationMs: number): void {
+    this.setBossEffect(lobbyId, debuffType, value, durationMs, durationMs);
+  }
+
+  /** The boss is phased out for `remainingMs` more of a `durationMs` window (Phase 59 D-03). */
+  setPhasedOut(lobbyId: string, remainingMs: number, durationMs: number): void {
+    this.setBossEffect(lobbyId, 'phased_out', 1, remainingMs, durationMs);
+  }
+
+  /** End the phase-out now, emitting effect_expired only if it was still live. */
+  clearPhasedOut(lobbyId: string): void {
+    const map = this.debuffs.get(lobbyId);
+    const entry = map?.get('phased_out');
+    if (!map || !entry) return;
+    clearTimeout(entry.timer);
+    map.delete('phased_out');
+    if (map.size === 0) this.debuffs.delete(lobbyId);
+    if (this.live(entry)) this.emitExpired(lobbyId, 'boss', undefined, 'phased_out');
+  }
+
+  private setBossEffect(
+    lobbyId: string,
+    effectType: BossEffectType,
+    value: number,
+    remainingMs: number,
+    durationMs: number,
+  ): void {
     let map = this.debuffs.get(lobbyId);
     if (!map) {
       map = new Map();
       this.debuffs.set(lobbyId, map);
     }
-    const old = map.get(debuffType);
+    const old = map.get(effectType);
     if (old) clearTimeout(old.timer);
     const entry: Entry = {
       value,
       durationMs,
-      expiresAt: this.now() + durationMs,
+      expiresAt: this.now() + remainingMs,
       timer: setTimeout(() => {
         const m = this.debuffs.get(lobbyId);
-        if (m?.get(debuffType) === entry) {
-          m.delete(debuffType);
+        if (m?.get(effectType) === entry) {
+          m.delete(effectType);
           if (m.size === 0) this.debuffs.delete(lobbyId);
-          this.emitExpired(lobbyId, 'boss', undefined, debuffType);
+          this.emitExpired(lobbyId, 'boss', undefined, effectType);
         }
-      }, durationMs),
+      }, remainingMs),
     };
-    map.set(debuffType, entry);
-    this.emitApplied(lobbyId, 'boss', undefined, debuffType, value, entry);
+    map.set(effectType, entry);
+    this.emitApplied(lobbyId, 'boss', undefined, effectType, value, entry);
   }
 
   getAttackSlowPercent(lobbyId: string): number {

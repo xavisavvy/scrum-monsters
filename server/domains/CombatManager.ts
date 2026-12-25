@@ -30,9 +30,18 @@ import {
   NotHealerClassError,
 } from '../errors/CombatErrors';
 import { BossAI, getBossTypeFromSprite, getBossBehavior } from './boss-ai';
+import { landsInWindow, phaseOutAt, type PhaseOutState } from './boss-ai/mechanics';
 import { computeBossMaxHp, expectedRoundMsFor } from './bossHp';
 import { gameLogger } from '../logger';
 import type { AttackPattern, BossType, BossPhaseNumber, ThreatEntry as BossAIThreatEntry } from './boss-ai';
+import type { PhaseOutConfig } from './boss-ai/types';
+
+/** What boss mechanics need from outside CombatManager (Phase 59 D-23). */
+export interface BossMechanicDeps {
+  /** The boss is phased out for `remainingMs` more of a `durationMs` window. */
+  setPhasedOut: (lobbyId: string, remainingMs: number, durationMs: number) => void;
+  clearPhasedOut: (lobbyId: string) => void;
+}
 
 /**
  * Dependencies required by CombatManager
@@ -60,6 +69,8 @@ export interface CombatManagerDeps {
   getCritChance?: (lobbyId: string, playerId: string) => number;
   /** D-06: percent added to the boss attack interval right now (Aura of Dread). Default 0. */
   getAttackSlowPercent?: (lobbyId: string) => number;
+  /** Required by any boss with a phaseOut or onLand entry. */
+  mechanics?: BossMechanicDeps;
 }
 
 // =============================================================================
@@ -138,6 +149,14 @@ export interface LobbyCombatState {
   battleModifier: number;
   /** When the first vote put a player into battle (boss attack and modifier loops start then). */
   battleStartTime?: number;
+  /** When the clock that boss mechanics are timed from started. */
+  mechanicsStartTime?: number;
+  /** The one timer that announces a phasing boss's warning, window and return. */
+  phaseOutTimerHandle?: NodeJS.Timeout;
+  /** The last phase-out state announced. */
+  phaseOutAnnounced?: PhaseOutState;
+  /** Set when the team attack cuts a window short: the boss stays solid until then. */
+  phaseOutEndedUntil?: number;
   /** When combat was initialized for this ticket, i.e. when the voting round began. */
   roundStartTime: number;
   modifierIntervalHandle?: NodeJS.Timeout;
@@ -223,12 +242,14 @@ export class CombatManager {
   private readonly rng: () => number;
   private readonly getCritChance?: (lobbyId: string, playerId: string) => number;
   private readonly getAttackSlowPercent?: (lobbyId: string) => number;
+  private readonly mechanics?: BossMechanicDeps;
 
   constructor(deps: CombatManagerDeps) {
     this.eventBus = deps.eventBus;
     this.rng = deps.rng ?? (() => Math.random());
     this.getCritChance = deps.getCritChance;
     this.getAttackSlowPercent = deps.getAttackSlowPercent;
+    this.mechanics = deps.mechanics;
     this.getPlayerTeam = deps.getPlayerTeam;
     this.getPlayerClass = deps.getPlayerClass;
     this.classMasteryManager = deps.classMasteryManager;
@@ -372,6 +393,8 @@ export class CombatManager {
     // If this is the first player entry, start combat loops
     if (combatState.battleStartTime === undefined) {
       combatState.battleStartTime = Date.now();
+      combatState.mechanicsStartTime = combatState.battleStartTime;
+      this.runPhaseOutCycle(lobbyId, combatState);
 
       // Start boss attack loop
       this.startBossAttackLoop(lobbyId);
@@ -455,6 +478,11 @@ export class CombatManager {
       if (typeFromSprite) {
         bossType = typeFromSprite;
       }
+    }
+
+    const behavior = getBossBehavior(bossType);
+    if (!this.mechanics && (behavior.phaseOut || behavior.patterns.some(p => p.onLand))) {
+      throw new Error(`Boss ${bossType} has a mechanic, but CombatManager has no mechanics dependency`);
     }
 
     // Create BossAI instance
@@ -593,7 +621,7 @@ export class CombatManager {
    * Also calls checkPhaseTransition so phase-2/enrage triggers correctly on basic attacks.
    * Previously named playerAttackBoss (MAINT-05).
    */
-  applyBasicDamageToBoss(lobbyId: string, playerId: string): { damage: number; newHp: number } {
+  applyBasicDamageToBoss(lobbyId: string, playerId: string): { damage: number; newHp: number; missed?: boolean } {
     // Get combat state
     const combatState = this.combatStates.get(lobbyId);
     if (!combatState || !combatState.boss) {
@@ -610,6 +638,10 @@ export class CombatManager {
     const playerState = combatState.players.get(playerId);
     if (!playerState || playerState.combatState !== 'fighting') {
       throw new PlayerNotInCombatError(playerId, playerState?.combatState);
+    }
+
+    if (this.missIfPhasedOut(lobbyId, playerId)) {
+      return { damage: 0, newHp: combatState.boss.hp, missed: true };
     }
 
     // Get player class and mastery multiplier
@@ -704,6 +736,9 @@ export class CombatManager {
       }
     }
 
+    // D-05: the team attack always lands, and brings a phased-out boss back.
+    this.endPhaseOutWindow(lobbyId, combatState);
+
     // Apply multiplier and battle modifier
     const totalDamage = Math.floor(baseDamage * multiplier * combatState.battleModifier);
 
@@ -749,9 +784,9 @@ export class CombatManager {
   }
 
   /**
-   * Stop boss attack, modifier and minion loops for the lobby's current combat
-   * state (D-21). Emits nothing and leaves the countdown, boss HP, players,
-   * down timers and revival sessions untouched. Idempotent.
+   * Stop boss attack, modifier, minion and phase-out loops for the lobby's current combat
+   * state (D-21). Leaves the countdown, boss HP, players, down timers and revival sessions
+   * untouched. The only event it can emit is the end of a live phase-out. Idempotent.
    */
   stopAttackLoops(lobbyId: string): void {
     const combatState = this.combatStates.get(lobbyId);
@@ -772,6 +807,7 @@ export class CombatManager {
       clearTimeout(combatState.minionAttackIntervalHandle);
       combatState.minionAttackIntervalHandle = undefined;
     }
+    this.stopPhaseOutCycle(lobbyId, combatState);
     if (!combatState.loopsStopped && combatState.boss) {
       const boss = combatState.boss;
       const spectators = combatState.minions.size;
@@ -1137,6 +1173,12 @@ export class CombatManager {
       return; // No targets available
     }
 
+    // D-04: a phasing boss starts nothing during its warning or window.
+    if (!this.canBossAttack(lobbyId)) {
+      this.scheduleNextAttack(lobbyId);
+      return;
+    }
+
     // Select action from BossAI
     const action = bossAI.selectNextAction(context, boss.threatTable, alivePlayers);
     if (!action) {
@@ -1144,6 +1186,13 @@ export class CombatManager {
     }
 
     const { pattern, targetPlayerIds } = action;
+
+    // Nor an attack that would arrive inside the window.
+    const phasing = this.livePhaseOut(combatState);
+    if (phasing && landsInWindow(phasing.cfg, phasing.elapsedMs, pattern.telegraphDurationMs)) {
+      this.scheduleNextAttack(lobbyId);
+      return;
+    }
 
     // Calculate damage with level scaling
     let averageLevel = 1;
@@ -1197,6 +1246,7 @@ export class CombatManager {
     scaledDamage: number,
   ): void {
     if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped || !combatState.boss || combatState.boss.hp <= 0) return;
+    if (this.isPhasedOut(lobbyId)) return;
 
     for (const targetId of targetPlayerIds) {
       // A target may have left during the telegraph. Throwing here would be an
@@ -1790,6 +1840,103 @@ export class CombatManager {
     return this.bossAIs.get(lobbyId);
   }
 
+  // =============================================================================
+  // Phase-out (Phase 59)
+  // =============================================================================
+
+  /** Whether the boss is out right now: nothing hurts it, and it hurts nobody (D-01, D-04). */
+  isPhasedOut(lobbyId: string): boolean {
+    const phasing = this.livePhaseOut(this.combatStates.get(lobbyId));
+    return !!phasing && phaseOutAt(phasing.cfg, phasing.elapsedMs).state === 'out';
+  }
+
+  /** False during a phasing boss's warning and window. */
+  canBossAttack(lobbyId: string): boolean {
+    const phasing = this.livePhaseOut(this.combatStates.get(lobbyId));
+    return !phasing || phaseOutAt(phasing.cfg, phasing.elapsedMs).state === 'solid';
+  }
+
+  /**
+   * The cycle that applies right now, or undefined when the boss is simply solid: it
+   * doesn't phase, the fight hasn't started or has stopped, or the team attack ended
+   * this window.
+   */
+  private livePhaseOut(combatState?: LobbyCombatState): { cfg: PhaseOutConfig; elapsedMs: number } | undefined {
+    if (!combatState?.boss || combatState.loopsStopped || combatState.mechanicsStartTime === undefined) return undefined;
+    const cfg = getBossBehavior(combatState.boss.bossType).phaseOut;
+    const now = Date.now();
+    if (!cfg || now < (combatState.phaseOutEndedUntil ?? 0)) return undefined;
+    return { cfg, elapsedMs: now - combatState.mechanicsStartTime };
+  }
+
+  /**
+   * True when a hit on the boss misses. The clock alone decides, so a late timer can't
+   * change it. Pass the player to show them the miss; combos have none.
+   */
+  private missIfPhasedOut(lobbyId: string, playerId?: string): boolean {
+    if (!this.isPhasedOut(lobbyId)) return false;
+    if (playerId !== undefined) {
+      this.eventBus.emit('combat:attack_missed', { lobbyId, playerId });
+    }
+    return true;
+  }
+
+  /** Announces each change of state, then sleeps until the next one. */
+  private runPhaseOutCycle(lobbyId: string, combatState: LobbyCombatState): void {
+    const boss = combatState.boss;
+    if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped || !boss || boss.hp <= 0) return;
+    const cfg = getBossBehavior(boss.bossType).phaseOut;
+    if (!cfg || combatState.mechanicsStartTime === undefined) return;
+
+    const { state, remainingMs } = phaseOutAt(cfg, Date.now() - combatState.mechanicsStartTime);
+    if (state !== (combatState.phaseOutAnnounced ?? 'solid')) {
+      combatState.phaseOutAnnounced = state;
+      if (state === 'warning') {
+        this.eventBus.emit('combat:boss_telegraph', {
+          lobbyId,
+          kind: 'phase_out',
+          message: cfg.message,
+          delayMs: remainingMs,
+          effectDurationMs: cfg.durationMs,
+          bossType: boss.bossType,
+        });
+      } else if (state === 'out') {
+        this.mechanics?.setPhasedOut(lobbyId, remainingMs, cfg.durationMs);
+      } else {
+        this.mechanics?.clearPhasedOut(lobbyId);
+      }
+    }
+
+    combatState.phaseOutTimerHandle = setTimeout(() => {
+      this.runPhaseOutCycle(lobbyId, combatState);
+    }, remainingMs);
+  }
+
+  /** Stops the cycle and ends a window that is still showing. */
+  private stopPhaseOutCycle(lobbyId: string, combatState: LobbyCombatState): void {
+    if (combatState.phaseOutTimerHandle) {
+      clearTimeout(combatState.phaseOutTimerHandle);
+      combatState.phaseOutTimerHandle = undefined;
+    }
+    this.endPhaseOutEffect(lobbyId, combatState);
+  }
+
+  /** D-05: cuts the current window short. The boss stays solid for what was left of it. */
+  private endPhaseOutWindow(lobbyId: string, combatState: LobbyCombatState): void {
+    const phasing = this.livePhaseOut(combatState);
+    if (phasing) {
+      const { state, remainingMs } = phaseOutAt(phasing.cfg, phasing.elapsedMs);
+      if (state === 'out') combatState.phaseOutEndedUntil = Date.now() + remainingMs;
+    }
+    this.endPhaseOutEffect(lobbyId, combatState);
+  }
+
+  private endPhaseOutEffect(lobbyId: string, combatState: LobbyCombatState): void {
+    if (combatState.boss && getBossBehavior(combatState.boss.bossType).phaseOut) {
+      this.mechanics?.clearPhasedOut(lobbyId);
+    }
+  }
+
   /** D-01: roll a crit for this player. Does not touch the rng when chance is 0. */
   private rollCrit(lobbyId: string, playerId: string): boolean {
     const pct = this.getCritChance?.(lobbyId, playerId) ?? 0;
@@ -1814,6 +1961,7 @@ export class CombatManager {
     const combatState = this.combatStates.get(lobbyId);
     // A dead boss takes no ability damage: no crit roll, no damage event, no threat (WR-02).
     if (!combatState?.boss || combatState.boss.hp <= 0) return;
+    if (this.missIfPhasedOut(lobbyId, playerId)) return;
 
     const isCrit = opts?.canCrit === true && this.rollCrit(lobbyId, playerId);
     const damage = isCrit ? baseDamage * CRIT_DAMAGE_MULTIPLIER : baseDamage;
@@ -1859,6 +2007,7 @@ export class CombatManager {
   public applyComboMultiplier(lobbyId: string, comboId: string, damage: number): void {
     const combatState = this.combatStates.get(lobbyId);
     if (!combatState?.boss || combatState.boss.hp <= 0) return;
+    if (this.missIfPhasedOut(lobbyId)) return;
 
     // Apply combo damage to boss
     combatState.boss.hp = Math.max(0, combatState.boss.hp - damage);
@@ -1941,6 +2090,8 @@ export class CombatManager {
         clearTimeout(combatState.modifierIntervalHandle);
         combatState.modifierIntervalHandle = undefined;
       }
+
+      this.stopPhaseOutCycle(lobbyId, combatState);
 
       // Clear countdown interval
       if (combatState.countdownIntervalHandle) {
