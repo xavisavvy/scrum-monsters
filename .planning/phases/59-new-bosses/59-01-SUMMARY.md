@@ -55,9 +55,9 @@ completed: 2026-12-25
 
 1. **Task 1: Branch check and the leave-during-a-warning crash** - no commit (nothing to change, see below)
 2. **Task 2: Fix the simulator clock and record the golden table**
-   - `b921cf72` fix(game): run one boss attack loop per simulated fight
-   - `4a728a9b` test(game): record golden fights of the five original bosses
-3. **Task 3: Replace the 10-30% band with pinned medians** - `1ac9366b` test(game)
+   - `dab5ae64` fix(game): run one boss attack loop per simulated fight
+   - `9f53abad` test(game): record golden fights of the five original bosses
+3. **Task 3: Replace the 10-30% band with pinned medians** - `138a77ac` test(game)
 
 ## Task 1: which path was taken
 
@@ -91,7 +91,7 @@ All 30 golden fights (no round limit) end in a win, taking 51.8 s to 87.5 s.
 **1. [Rule 3 - Blocking] The old band test was marked `it.fails` for two commits**
 - **Found during:** Task 2
 - **Issue:** The clock fix puts all cells outside the 10-30% band, and the pre-commit hook runs the full suite, so Task 2 could not be committed with hooks on.
-- **Fix:** `b921cf72` marks that test `it.fails` with a comment. `1ac9366b` replaces it with the pinned-median test, so nothing is left marked.
+- **Fix:** `dab5ae64` marks that test `it.fails` with a comment. `138a77ac` replaces it with the pinned-median test, so nothing is left marked.
 - **Files modified:** server/sim/fight.test.ts
 
 **2. Task 1 has no commit of its own**, because the merged hotfix already covers it.
@@ -107,4 +107,4 @@ None.
 
 ## Self-Check: PASSED
 
-`server/sim/golden.test.ts` exists; `b921cf72`, `4a728a9b` and `1ac9366b` are in the log.
+`server/sim/golden.test.ts` exists; `dab5ae64`, `9f53abad` and `138a77ac` are in the log.
