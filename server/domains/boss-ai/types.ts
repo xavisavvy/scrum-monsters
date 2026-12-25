@@ -53,29 +53,6 @@ export interface AttackPattern {
   baseDamage: number;            // Base damage before scaling
 }
 
-/**
- * Pattern action in a sequence
- */
-export interface PatternAction {
-  type: 'telegraph' | 'wait' | 'attack' | 'special';
-
-  // For 'attack' type
-  attackType?: 'light' | 'heavy' | 'special' | 'aoe';
-  targetMode?: 'highest_threat' | 'lowest_hp' | 'random' | 'all' | 'multi';
-  targetCount?: number;
-
-  // For 'telegraph' type
-  telegraphMessage?: string;
-  telegraphDurationMs?: number;
-  visualEffect?: 'charge' | 'glow' | 'shake' | 'particles' | 'none';
-
-  // For 'wait' type
-  delayMs?: number;
-
-  // For 'special' type
-  specialType?: 'spawn_minion' | 'heal' | 'buff' | 'debuff';
-}
-
 // =============================================================================
 // Boss Behavior Types
 // =============================================================================
