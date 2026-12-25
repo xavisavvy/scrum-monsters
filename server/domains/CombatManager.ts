@@ -977,6 +977,9 @@ export class CombatManager {
         const target = fightingPlayers[
           Math.floor(this.rng() * fightingPlayers.length)
         ];
+        // D-04: silent, since nobody pressed anything. Checked after both rolls, so
+        // the random stream is the same whether or not the hit goes through.
+        if (this.isPhasedOut(lobbyId)) return;
         const dmg = this.minionHitDamage(combatState);
         if (combatState.minionDamageThisInterval + dmg <= this.minionDamageCapPerInterval(combatState)) {
           combatState.minionDamageThisInterval += dmg;
@@ -1311,6 +1314,16 @@ export class CombatManager {
     }, interval);
 
     boss.attackTimerHandle = attackHandle;
+  }
+
+  /**
+   * A spectator's attack on a player (attack_player). It misses while the boss is phased
+   * out (D-04): false, and the spectator is shown the miss.
+   */
+  applySpectatorAttack(lobbyId: string, attackerId: string, targetId: string, damage: number): boolean {
+    if (this.missIfPhasedOut(lobbyId, attackerId)) return false;
+    this.applyDamageToPlayer(lobbyId, targetId, damage);
+    return true;
   }
 
   /**
@@ -2004,10 +2017,10 @@ export class CombatManager {
    * @param comboId Combo identifier (for XP tracking with 'combo:' prefix)
    * @param damage Combo damage amount
    */
-  public applyComboMultiplier(lobbyId: string, comboId: string, damage: number): void {
+  public applyComboMultiplier(lobbyId: string, comboId: string, damage: number): { damage: number; missed: boolean } {
     const combatState = this.combatStates.get(lobbyId);
-    if (!combatState?.boss || combatState.boss.hp <= 0) return;
-    if (this.missIfPhasedOut(lobbyId)) return;
+    if (!combatState?.boss || combatState.boss.hp <= 0) return { damage: 0, missed: false };
+    if (this.missIfPhasedOut(lobbyId)) return { damage: 0, missed: true };
 
     // Apply combo damage to boss
     combatState.boss.hp = Math.max(0, combatState.boss.hp - damage);
@@ -2039,6 +2052,7 @@ export class CombatManager {
 
     // Check if boss defeated
     this.markBossDefeated(lobbyId, combatState);
+    return { damage, missed: false };
   }
 
   /**

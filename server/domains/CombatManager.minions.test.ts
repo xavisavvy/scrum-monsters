@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { CombatManager } from './CombatManager';
 import { ScopedEventBus } from '../events';
 import { TeamType } from '../../shared/gameEvents';
+import { BOSS_BEHAVIORS } from './boss-ai';
+import { mulberry32 } from '../sim/rng';
 
 /** Plan 55.1-16: minion/spectator heal cap (D-10) and damage scaling + cap (D-11). */
 describe('CombatManager minion balance', () => {
@@ -77,6 +79,108 @@ describe('CombatManager minion balance', () => {
       build(4, 2);
       expect(cm.getCombatState(LOBBY)!.healedThisRound).toBe(0);
     });
+  });
+
+  describe('while the boss is phased out (Phase 59 D-04)', () => {
+    const original = BOSS_BEHAVIORS['bug-hydra'];
+    let draws: number;
+    let attacks: number;
+    let startedAt: number;
+
+    beforeEach(() => {
+      BOSS_BEHAVIORS['bug-hydra'] = {
+        ...original,
+        phaseOut: { periodMs: 15_000, warnMs: 2_000, durationMs: 3_000, message: 'Flicker' },
+      };
+      draws = 0;
+      attacks = 0;
+      cm = new CombatManager({
+        eventBus,
+        getPlayerClass: () => 'ranger',
+        rng: () => {
+          draws++;
+          return rollValue;
+        },
+        mechanics: { setPhasedOut: () => {}, clearPhasedOut: () => {} },
+      });
+      build(4, 2);
+      eventBus.on('combat:minion_attack', () => {
+        attacks++;
+      });
+      startedAt = Date.now();
+      eventBus.emit('estimation:vote_cast', { lobbyId: LOBBY, playerId: 'dev0', vote: 5, team: 'developers' });
+    });
+
+    afterEach(() => {
+      BOSS_BEHAVIORS['bug-hydra'] = original;
+    });
+
+    const partyHp = () => [...cm.getCombatState(LOBBY)!.players.values()].reduce((sum, p) => sum + p.hp, 0);
+
+    it('an attacking minion damages nobody, silently and outside the damage cap', () => {
+      vi.setSystemTime(startedAt + 13_000);
+      const hp = partyHp();
+
+      act('spectator0');
+
+      expect(partyHp()).toBe(hp);
+      expect(attacks).toBe(0);
+      expect(cm.getCombatState(LOBBY)!.minionDamageThisInterval).toBe(0);
+      expect(draws).toBe(2); // the action and target rolls still happen
+    });
+
+    it('the same minion can still heal the boss', () => {
+      vi.setSystemTime(startedAt + 13_000);
+      const boss = cm.getCombatState(LOBBY)!.boss!;
+      boss.hp -= 100;
+      rollValue = 0.6;
+
+      act('spectator0');
+
+      expect(boss.hp).toBe(boss.maxHp - 75);
+    });
+
+    it('minions can still attack during the warning', () => {
+      vi.setSystemTime(startedAt + 11_000);
+      const hp = partyHp();
+
+      act('spectator0');
+
+      expect(partyHp()).toBeLessThan(hp);
+      expect(attacks).toBe(1);
+    });
+  });
+
+  it('a seeded fight against a boss without phaseOut draws and emits what it did before', () => {
+    const seeded = mulberry32(7);
+    let draws = 0;
+    cm = new CombatManager({
+      eventBus,
+      rng: () => {
+        draws++;
+        return seeded();
+      },
+    });
+    const log: string[] = [];
+    eventBus.on('combat:minion_attack', (e) => {
+      log.push(`${e.minionPlayerId}>${e.targetId}:${e.damage}:${e.attackType}`);
+    });
+    eventBus.on('combat:minion_heal_boss', (e) => {
+      log.push(`${e.minionPlayerId}+${e.healAmount}`);
+    });
+    build(2, 2);
+    cm.getCombatState(LOBBY)!.boss!.hp -= 100;
+
+    vi.advanceTimersByTime(16_000);
+
+    // Recorded from the code before the phase-out gate.
+    expect(draws).toBe(13);
+    expect(log).toEqual([
+      'spectator0>dev0:8:attack', 'spectator1>dev1:0:debuff',
+      'spectator0+25', 'spectator1>dev0:8:attack',
+      'spectator0>dev1:8:attack', 'spectator1+25',
+      'spectator0>dev0:8:attack', 'spectator1+25',
+    ]);
   });
 
   describe('damage scaling and cap', () => {

@@ -395,7 +395,7 @@ export class GameStateManager {
     const modifier = this.getCurrentModifier(lobby);
     const actualDamage = 1 + modifier; // Spectator damage is 1 + modifier
 
-    combatManager.applyDamageToPlayer(lobby.id, targetId, actualDamage);
+    if (!combatManager.applySpectatorAttack(lobby.id, attackerId, targetId, actualDamage)) return null;
     this.syncPlayerCombatProjection(lobby.id, targetId);
     const projected = lobby.playerCombatStates[targetId];
     if (projected) projected.lastDamagedBy = attackerId;
@@ -500,6 +500,8 @@ export class GameStateManager {
 
     const combatPlayer = combatManager.getCombatState(lobby.id)?.players.get(playerId);
     if (!combatPlayer || combatPlayer.isDowned) return null;
+    // D-04: covers projectiles that were already in flight when the window opened.
+    if (combatManager.isPhasedOut(lobby.id)) return null;
 
     combatManager.applyDamageToPlayer(lobby.id, playerId, damage);
     this.syncPlayerCombatProjection(lobby.id, playerId);
@@ -628,7 +630,7 @@ export class GameStateManager {
     const shouldRingAttack = Math.random() < 0.15 || lobby.boss.currentHealth < lobby.boss.maxHealth * 0.3;
     let ringAttack = null;
 
-    if (shouldRingAttack && lobby.boss.currentHealth > 0) {
+    if (shouldRingAttack && lobby.boss.currentHealth > 0 && combatManager.canBossAttack(lobby.id)) {
       const now = Date.now();
       // Rate limit ring attacks to every 2 seconds
       if (!lobby.boss.lastRingAttack || now - lobby.boss.lastRingAttack > 2000) {

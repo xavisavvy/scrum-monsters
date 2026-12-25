@@ -71,6 +71,27 @@ describe('ComboManager', () => {
     vi.useRealTimers();
   });
 
+  describe('a combo against a phased-out boss (Phase 59 D-01)', () => {
+    const useShieldWall = () => {
+      for (const playerId of ['player1', 'player2']) {
+        eventBus.emit('ability:used', { lobbyId: 'test-lobby', playerId } as AbilityUsedPayload);
+      }
+      return emittedEvents.get('combo:triggered')![0];
+    };
+
+    it('announces a miss with 0 damage', () => {
+      mockCombatManager.applyComboMultiplier.mockReturnValue({ damage: 0, missed: true });
+      expect(useShieldWall()).toMatchObject({ comboId: 'shield_wall', missed: true, damage: 0 });
+    });
+
+    it('has no missed key on a hit', () => {
+      mockCombatManager.applyComboMultiplier.mockReturnValue({ damage: 100, missed: false });
+      const combo = useShieldWall();
+      expect(combo).not.toHaveProperty('missed');
+      expect(combo.damage).toBeGreaterThan(0);
+    });
+  });
+
   // =============================================================================
   // Class-Pair Combo Detection Tests (6 tests)
   // =============================================================================
