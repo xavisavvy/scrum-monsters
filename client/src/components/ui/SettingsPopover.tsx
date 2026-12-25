@@ -1,11 +1,13 @@
 import { useId, useState } from 'react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { X } from 'lucide-react';
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { RetroButton } from '@/components/ui/retro-button';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
+import { SettingsSection } from '@/components/ui/SettingsSection';
+import { overlayBodyClass, overlayCloseClass } from '@/components/ui/overlay-shell';
 import { BossMusicSection } from '@/components/ui/BossMusicSection';
-import { useCanPerform } from '@/lib/permissions';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
@@ -39,8 +41,8 @@ function ThrowOptOutSection() {
   const labelId = useId();
 
   return (
-    <section className="space-y-1">
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs">
+    <SettingsSection title="Throwing">
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-xs leading-relaxed">
         <span id={labelId} className="min-w-0 flex-1">
           Let others throw things at me
         </span>
@@ -58,8 +60,8 @@ function ThrowOptOutSection() {
           {allowThrows ? 'On' : 'Off'}
         </span>
       </label>
-      <p className="text-xs text-gray-400">{"You can still throw. Others aren't told."}</p>
-    </section>
+      <p className="text-xs leading-relaxed text-gray-400">{"You can still throw. Others aren't told."}</p>
+    </SettingsSection>
   );
 }
 
@@ -75,11 +77,31 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
   const setMasterVolume = useAudio((s) => s.setMasterVolume);
   const silent = useAudio((s) => s.effectiveVolume() === 0);
   const [soundOpen, setSoundOpen] = useState(false);
-  const canPlayMusic = useCanPerform('youtube');
   const inSimpleLobby = useGameState((s) => !!s.currentLobby && isSimpleMode(s.currentLobby));
 
   const volumeOnly = variant === 'volumeOnly';
   const volumePercent = Math.round(masterVolume * 100);
+
+  const volume = (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between text-xs">
+        <span>
+          Volume <span aria-hidden="true">{silent ? '🔇' : '🔊'}</span>
+        </span>
+        <span>{volumePercent}%</span>
+      </div>
+      <Slider
+        thumbLabel="Master volume"
+        thumbValueText={`${volumePercent} percent`}
+        min={0}
+        max={100}
+        step={5}
+        value={[volumePercent]}
+        onValueChange={([v]) => setMasterVolume(v / 100)}
+        className="py-3"
+      />
+    </div>
+  );
 
   return (
     <Popover
@@ -110,66 +132,60 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
           (e.currentTarget as HTMLElement | null)?.focus();
         }}
         tabIndex={-1}
-        className={`${!volumeOnly && canPlayMusic ? 'w-72' : 'w-60'} max-w-[calc(100vw-32px)] max-h-[calc(100dvh-128px)] overflow-y-auto bg-[--jrpg-panel-bg] border-2 border-[--jrpg-panel-border] text-white rounded-md p-4 space-y-3 z-[110] outline-none${
-          animations === 'reduced' ? ' data-[state=open]:animate-none' : ''
+        className={`flex flex-col overflow-hidden bg-[--jrpg-panel-bg] border-2 border-[--jrpg-panel-border] text-white rounded-md p-0 z-[110] outline-none ${
+          volumeOnly ? 'w-64' : 'game-popover-sheet w-[640px] max-w-[calc(100vw-2rem)]'
         }`}
       >
-        <div className="text-sm font-bold">{volumeOnly ? 'Sound' : 'Settings'}</div>
+        <div className="game-overlay-bar flex shrink-0 items-center justify-between gap-2 border-b-2 border-[--jrpg-panel-border] py-1 pl-4 pr-1">
+          <h2 className="retro-text-glow-light text-sm">{volumeOnly ? 'Sound' : 'Settings'}</h2>
+          <PopoverClose className={overlayCloseClass}>
+            <X className="h-5 w-5" aria-hidden="true" />
+            <span className="sr-only">Close</span>
+          </PopoverClose>
+        </div>
 
-        <section className="space-y-2">
-          <div className="flex items-center justify-between text-xs">
-            <span>
-              Volume <span aria-hidden="true">{silent ? '🔇' : '🔊'}</span>
-            </span>
-            <span>{volumePercent}%</span>
-          </div>
-          <Slider
-            thumbLabel="Master volume"
-            thumbValueText={`${volumePercent} percent`}
-            min={0}
-            max={100}
-            step={5}
-            value={[volumePercent]}
-            onValueChange={([v]) => setMasterVolume(v / 100)}
-            className="py-3"
-          />
-        </section>
+        {volumeOnly ? (
+          <div className="p-4">{volume}</div>
+        ) : (
+          <div className={`${overlayBodyClass} grid content-start items-start gap-3 !p-3 sm:grid-cols-2 sm:!p-4`}>
+            <div className="grid min-w-0 gap-3">
+              <SettingsSection title="Sound">{volume}</SettingsSection>
+              {inSimpleLobby && <ThrowOptOutSection />}
+            </div>
 
-        {variant === 'full' && inSimpleLobby && <ThrowOptOutSection />}
+            <SettingsSection title="Display">
+              <div className="space-y-2">
+                <div className="text-xs">Quality</div>
+                <SegmentedControl
+                  ariaLabel="Graphics quality"
+                  columns={2}
+                  value={choice}
+                  onValueChange={setChoice}
+                  options={QUALITY_OPTIONS}
+                />
+                {choice === 'auto' && (
+                  <p className="text-xs leading-relaxed text-gray-400">
+                    Auto is using {LEVEL_LABEL[effectiveLevel]} right now.
+                  </p>
+                )}
+              </div>
 
-        {variant === 'full' && (
-          <>
-            <section className="space-y-2">
-              <div className="text-xs">Quality</div>
-              <SegmentedControl
-                ariaLabel="Graphics quality"
-                columns={2}
-                value={choice}
-                onValueChange={setChoice}
-                options={QUALITY_OPTIONS}
-              />
-              {choice === 'auto' && (
-                <p className="text-xs text-gray-400">
-                  Auto is using {LEVEL_LABEL[effectiveLevel]} right now.
+              <div className="space-y-2">
+                <div className="text-xs">Animations</div>
+                <SegmentedControl
+                  ariaLabel="Animations"
+                  value={animations}
+                  onValueChange={setAnimations}
+                  options={ANIMATION_OPTIONS}
+                />
+                <p className="text-xs leading-relaxed text-gray-400">
+                  Reduced turns off afterimages, screen shake and extra effects.
                 </p>
-              )}
-            </section>
+              </div>
+            </SettingsSection>
 
-            <section className="space-y-2">
-              <div className="text-xs">Animations</div>
-              <SegmentedControl
-                ariaLabel="Animations"
-                value={animations}
-                onValueChange={setAnimations}
-                options={ANIMATION_OPTIONS}
-              />
-              <p className="text-xs text-gray-400">
-                Reduced turns off afterimages, screen shake and extra effects.
-              </p>
-            </section>
-
-            <BossMusicSection onPlayed={() => setSettingsOpen(false)} />
-          </>
+            <BossMusicSection className="sm:col-span-2" onPlayed={() => setSettingsOpen(false)} />
+          </div>
         )}
       </PopoverContent>
     </Popover>

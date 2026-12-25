@@ -7,11 +7,11 @@ vi.mock('./TeamScoreboard', () => ({ TeamScoreboard: () => <div>scoreboard</div>
 
 const press = (key: string) =>
   act(() => {
-    window.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true }));
   });
 
 describe('TeamCompetitionModal', () => {
-  it('closes on Escape even though focus stays on the game area', () => {
+  it('closes on Escape wherever focus is', () => {
     const onClose = vi.fn();
     render(<TeamCompetitionModal isOpen onClose={onClose} />);
 

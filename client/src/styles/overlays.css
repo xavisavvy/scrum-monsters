@@ -1,0 +1,107 @@
+/* ============================================================
+ * overlays.css: the one responsive shell for dialogs, alerts,
+ * popovers and menus (components/ui/dialog, alert-dialog,
+ * popover, dropdown-menu).
+ *
+ * Phones (< 640px): a bottom sheet the full width of the screen.
+ * Wider: a centred panel. Header and footer stay put and only the
+ * body scrolls, so the close button is always reachable.
+ * ============================================================ */
+
+/* Thin scrollbar in the panel's own colours. */
+.game-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #6f6fc4 transparent;
+  overscroll-behavior: contain;
+}
+
+/* Native select lists and checkboxes follow the dark panel. */
+.game-overlay,
+.game-popover {
+  color-scheme: dark;
+}
+
+.game-overlay {
+  background: var(--jrpg-panel-bg);
+  border: var(--jrpg-border-width) solid var(--jrpg-panel-border);
+  box-shadow: var(--jrpg-shadow-panel);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+}
+
+@media (max-width: 639px) {
+  .game-overlay {
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    border-width: var(--jrpg-border-width) 0 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* A large popover becomes a bottom sheet too. Radix places the wrapper with
+     inline styles, hence the !important. */
+  [data-radix-popper-content-wrapper]:has(> .game-popover-sheet) {
+    inset: auto 0 0 0 !important;
+    transform: none !important;
+    width: 100% !important;
+    min-width: 0 !important; /* Popper sets max-content inline */
+  }
+
+  .game-popover-sheet {
+    width: 100% !important;
+    max-width: none !important;
+    max-height: calc(100vh - 24px) !important;
+    max-height: calc(100dvh - 24px) !important;
+    border-width: var(--jrpg-border-width) 0 0 !important;
+    border-radius: 12px 12px 0 0 !important;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+/* Landscape phones: every pixel of height counts. */
+@media (max-height: 500px) {
+  .game-overlay {
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+
+  .game-overlay-bar {
+    padding-top: 6px !important;
+    padding-bottom: 6px !important;
+  }
+}
+
+@media (max-height: 500px) and (min-width: 640px) {
+  /* Use the full height rather than what is left under the trigger. */
+  [data-radix-popper-content-wrapper]:has(> .game-popover-sheet) {
+    inset: 8px max(8px, env(safe-area-inset-right)) auto auto !important;
+    transform: none !important;
+  }
+
+  .game-popover-sheet {
+    max-height: calc(100vh - 16px) !important;
+    max-height: calc(100dvh - 16px) !important;
+  }
+}
+
+html[data-animations="reduced"] :is(.game-overlay, .game-popover, .game-backdrop) {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .game-overlay,
+  .game-popover,
+  .game-backdrop {
+    animation: none !important;
+  }
+}
+
+/* Number fields too narrow for the browser's up/down arrows. */
+.no-spinner {
+  appearance: textfield;
+}
+
+.no-spinner::-webkit-inner-spin-button,
+.no-spinner::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}

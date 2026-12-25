@@ -1,6 +1,13 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { RetroButton } from '../ui/retro-button';
-import { RetroCard } from '../ui/retro-card';
+import React, { useState } from 'react';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { RetroButton } from '@/components/ui/retro-button';
 
 interface EmoteModalProps {
   isOpen: boolean;
@@ -8,119 +15,172 @@ interface EmoteModalProps {
   onSubmit: (message: string) => void;
 }
 
-export function EmoteModal({ isOpen, onClose, onSubmit }: EmoteModalProps) {
-  const [message, setMessage] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+/** Magic words by kind: [word, colour class]. */
+const SPELLS: ReadonlyArray<{ label: string; words: ReadonlyArray<[string, string]>; note?: string }> = [
+  {
+    label: '✨ Magic words',
+    words: [
+      ['fire', 'text-cyan-400'],
+      ['ice', 'text-blue-400'],
+      ['heal', 'text-green-400'],
+      ['lightning', 'text-yellow-400'],
+      ['magic', 'text-purple-400'],
+      ['love', 'text-pink-400'],
+      ['confetti', 'text-orange-400'],
+    ],
+  },
+  {
+    label: '🎭 State',
+    words: [
+      ['die', 'text-gray-300'],
+      ['revive', 'text-amber-400'],
+      ['haste', 'text-lime-400'],
+      ['slow', 'text-indigo-400'],
+      ['fly', 'text-sky-400'],
+    ],
+    note: 'Haste stacks 3x.',
+  },
+  {
+    label: '🎯 Target',
+    words: [
+      ['hold person [name]', 'text-cyan-400'],
+      ['freeze [name]', 'text-cyan-400'],
+    ],
+  },
+  {
+    label: '💀 AoE',
+    words: [
+      ['earthbind', 'text-amber-500'],
+      ['avada kedavra', 'text-green-500'],
+    ],
+    note: 'Earthbind kills flyers. Avada kedavra kills all others.',
+  },
+  {
+    label: '👼 Revive all',
+    words: [
+      ['for the alliance', 'text-yellow-400'],
+      ['legends never die', 'text-yellow-400'],
+    ],
+  },
+  {
+    label: '🐉 Dragon',
+    words: [
+      ['clever girl', 'text-orange-400'],
+      ['dracarys', 'text-orange-400'],
+    ],
+    note: 'Eats a random player.',
+  },
+  {
+    label: '✨ Self',
+    words: [
+      ['dispel magic', 'text-purple-400'],
+      ['chaos mode', 'text-pink-400'],
+    ],
+    note: 'Dispel magic removes all effects. Chaos mode is disco!',
+  },
+  {
+    label: '👻 Stealth',
+    words: [['invisibility', 'text-gray-200']],
+    note: 'Half opacity for you, invisible to others. Breaks on spell cast or death.',
+  },
+  {
+    label: '📏 Size',
+    words: [
+      ['enlarge', 'text-orange-400'],
+      ['reduce', 'text-blue-400'],
+    ],
+    note: 'Stacks 3x: grow huge or shrink tiny!',
+  },
+  {
+    label: '🗿 Petrify',
+    words: [['petrify [names]', 'text-gray-200']],
+    note: 'Turns them to stone. Use dispel to free them.',
+  },
+];
 
-  useEffect(() => {
-    if (isOpen) {
-      // Focus input when modal opens
-      setTimeout(() => inputRef.current?.focus(), 100);
-      setMessage(''); // Clear previous message
-    }
-  }, [isOpen]);
+/** Mounted only while the dialog is open, so each open starts with an empty message. */
+function EmoteForm({ onClose, onSubmit }: Pick<EmoteModalProps, 'onClose' | 'onSubmit'>) {
+  const [message, setMessage] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (message.trim()) {
       onSubmit(message.trim());
-      setMessage('');
       onClose();
     }
   };
-
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      onClose();
-    }
-  };
-
-  if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]">
-      <div className="animate-in fade-in-0 duration-200">
-        <RetroCard className="w-96 mx-4">
-          <h2 className="text-xl font-bold mb-4 retro-text-glow-light text-center">
-            💬 Say Something
-          </h2>
-          
-          <form onSubmit={handleSubmit}>
-            <div className="mb-4">
-              <label className="block text-sm font-medium mb-2">
-                Your Message:
-              </label>
-              <input
-                ref={inputRef}
-                type="text"
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Type your emote message..."
-                maxLength={100}
-                className="w-full p-3 bg-gray-800 border border-gray-600 rounded text-white placeholder-gray-400 focus:outline-none focus:border-cyan-400"
-              />
-              <p className="text-xs text-gray-400 mt-1">
-                {message.length}/100 characters
-              </p>
-            </div>
-
-            <div className="flex gap-3">
-              <RetroButton
-                type="button"
-                onClick={onClose}
-                variant="secondary"
-                className="flex-1"
-              >
-                Cancel
-              </RetroButton>
-              <RetroButton
-                type="submit"
-                disabled={!message.trim()}
-                className="flex-1"
-              >
-                Say It!
-              </RetroButton>
-            </div>
-          </form>
-
-          <div className="mt-4 text-center space-y-2">
-            <p className="text-xs text-gray-400">
-              ✨ Magic words: <span className="text-cyan-400">fire</span>, <span className="text-blue-400">ice</span>, <span className="text-green-400">heal</span>, <span className="text-yellow-400">lightning</span>, <span className="text-purple-400">magic</span>, <span className="text-pink-400">love</span>, <span className="text-orange-400">confetti</span>
-            </p>
-            <p className="text-xs text-gray-400">
-              🎭 State: <span className="text-gray-400">die</span>, <span className="text-amber-400">revive</span>, <span className="text-lime-400">haste</span> (stacks 3x), <span className="text-indigo-400">slow</span>, <span className="text-sky-400">fly</span>
-            </p>
-            <p className="text-xs text-gray-400">
-              🎯 Target: <span className="text-cyan-400">hold person [name]</span>, <span className="text-cyan-400">freeze [name]</span>
-            </p>
-            <p className="text-xs text-gray-400">
-              💀 AoE: <span className="text-amber-600">earthbind</span> (kills flyers), <span className="text-green-600">avada kedavra</span> (kills all others)
-            </p>
-            <p className="text-xs text-gray-400">
-              👼 Revive all: <span className="text-yellow-400">for the alliance</span>, <span className="text-yellow-400">legends never die</span>
-            </p>
-            <p className="text-xs text-gray-400">
-              🐉 Dragon: <span className="text-orange-400">clever girl</span>, <span className="text-orange-400">dracarys</span> (eats random player)
-            </p>
-            <p className="text-xs text-gray-400">
-              ✨ Self: <span className="text-purple-400">dispel magic</span> (remove all effects), <span className="text-pink-400">chaos mode</span> (disco!)
-            </p>
-            <p className="text-xs text-gray-400">
-              👻 Stealth: <span className="text-gray-300">invisibility</span> (half opacity for you, invisible to others - breaks on spell cast or death)
-            </p>
-            <p className="text-xs text-gray-400">
-              📏 Size: <span className="text-orange-400">enlarge</span>/<span className="text-blue-400">reduce</span> (stacks 3x - grow huge or shrink tiny!)
-            </p>
-            <p className="text-xs text-gray-400">
-              🗿 Petrify: <span className="text-gray-400">petrify [names]</span> (turn to stone - use dispel to free)
-            </p>
-            <p className="text-xs text-gray-500">
-              Press <kbd className="px-1 py-0.5 bg-gray-700 rounded text-xs">Esc</kbd> to cancel
-            </p>
-          </div>
-        </RetroCard>
+    <form
+      onSubmit={handleSubmit}
+      className="game-overlay-bar shrink-0 space-y-3 border-b-2 border-[--jrpg-panel-border] px-4 py-3 sm:px-6"
+    >
+      <div className="flex items-baseline justify-between gap-2 text-xs">
+        <label htmlFor="emote-message">Your Message:</label>
+        <span id="emote-count" className="text-gray-400">
+          {message.length}/100
+          <span className="sr-only"> characters</span>
+        </span>
       </div>
-    </div>
+      <div className="flex flex-wrap gap-2">
+        <input
+          id="emote-message"
+          type="text"
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+          placeholder="Type a message..."
+          maxLength={100}
+          autoComplete="off"
+          aria-describedby="emote-count"
+          className="min-h-[44px] min-w-0 flex-[1_1_100%] rounded border border-gray-600 bg-gray-800 px-3 text-white placeholder-gray-400 focus:border-cyan-400 focus:outline-none sm:flex-1"
+        />
+        <RetroButton type="button" size="sm" onClick={onClose} variant="secondary" className="flex-1 sm:flex-none">
+          Cancel
+        </RetroButton>
+        <RetroButton type="submit" size="sm" disabled={!message.trim()} className="flex-1 sm:flex-none">
+          Say It!
+        </RetroButton>
+      </div>
+    </form>
+  );
+}
+
+export function EmoteModal({ isOpen, onClose, onSubmit }: EmoteModalProps) {
+  return (
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      {/* A click outside keeps the dialog, so it never throws away a half-typed message. */}
+      <DialogContent size="lg" onInteractOutside={(e) => e.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle>💬 Say Something</DialogTitle>
+          <DialogDescription className="sr-only">
+            Send a message over your character. Some words cast spells.
+          </DialogDescription>
+        </DialogHeader>
+        <EmoteForm onClose={onClose} onSubmit={onSubmit} />
+        <DialogBody
+          tabIndex={0}
+          role="region"
+          aria-label="Magic words"
+          className="focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#ffd700]"
+        >
+          <dl className="grid gap-x-6 gap-y-4 text-xs leading-relaxed sm:grid-cols-2">
+            {SPELLS.map(({ label, words, note }) => (
+              <div key={label} className="min-w-0">
+                <dt className="mb-1 text-gray-300">{label}</dt>
+                <dd>
+                  {words.map(([word, colour], i) => (
+                    <React.Fragment key={word}>
+                      {i > 0 && ', '}
+                      <span className={colour}>{word}</span>
+                    </React.Fragment>
+                  ))}
+                  {note && <div className="text-gray-400">{note}</div>}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }

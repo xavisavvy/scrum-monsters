@@ -4,6 +4,16 @@ import { ProjectileSystem } from './ProjectileSystem';
 import { canAdmitOther } from '@/lib/projectiles/projectileBudget';
 import { getQualityBudget } from '@/lib/settings/qualitySettings';
 import { MobileControls } from './MobileControls';
+import { isOverlayKeyEvent } from '@/lib/utils/overlayKeys';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { SettingsSection } from '@/components/ui/SettingsSection';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
@@ -138,6 +148,15 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     const handleKeyDown = (event: KeyboardEvent) => {
       // Prevent game controls when typing in input fields
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+        return;
+      }
+
+      // An open dialog, popover or menu owns its keys. Tab still closes the controls window.
+      if (isOverlayKeyEvent(event)) {
+        if (event.code === 'Tab' && (event.target as Element).closest('[data-controls-window]')) {
+          event.preventDefault();
+          setShowDebugModal(false);
+        }
         return;
       }
       
@@ -981,6 +1000,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   const isActive = currentPlayer && currentLobby && currentLobby.gamePhase === 'battle';
 
   return (
+    <>
     <div 
       className={`absolute inset-0 focus:outline-none ${isActive ? 'pointer-events-auto cursor-crosshair' : 'pointer-events-none'}`}
       onPointerDown={isActive ? handleScreenPointerDown : undefined}
@@ -1153,20 +1173,58 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       </div>
 
       {/* Movement Instructions */}
-      {/* Debug Modal - Toggle with Tab */}
-      {showDebugModal && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black bg-opacity-75 pointer-events-auto">
-          <div className="bg-gray-900 border-2 border-green-400 rounded-lg p-6 max-w-md w-full mx-4 text-white">
-            {/* Header */}
-            <div className="text-center mb-4">
-              <h2 className="text-xl font-bold text-green-400">🎮 Debug Info & Controls</h2>
-              <p className="text-sm text-gray-400">Press Tab to close</p>
-            </div>
-            
-            {/* Debug Information */}
-            <div className="bg-red-600 bg-opacity-20 border border-red-400 rounded p-3 mb-4">
-              <h3 className="text-red-400 font-semibold mb-2">🔧 Debug Info</h3>
-              <div className="text-xs space-y-1">
+      {/* Mobile virtual controls */}
+      {isMobile && (
+        <MobileControls
+          onKeyDown={handleMobileKeyDown}
+          onKeyUp={handleMobileKeyUp}
+          isActive={!!isActive}
+        />
+      )}
+    </div>
+
+      {/* Controls and debug window, toggled with Tab. Outside the game area above: React
+          events bubble through portals, and a tap in this window must never shoot. */}
+      <Dialog open={showDebugModal} onOpenChange={setShowDebugModal}>
+        <DialogContent size="lg" data-controls-window>
+          <DialogHeader>
+            <DialogTitle>🎮 Debug Info & Controls</DialogTitle>
+            <DialogDescription>Press Tab to close</DialogDescription>
+          </DialogHeader>
+          <DialogBody
+            tabIndex={0}
+            role="region"
+            aria-label="Controls and debug info"
+            className="grid content-start items-start gap-4 focus-visible:outline-none sm:grid-cols-2"
+          >
+            <SettingsSection title="🎮 Controls">
+              <dl className="space-y-2 text-xs leading-relaxed">
+                <div>
+                  <dt className="inline text-yellow-400">🏃 Arrow Keys / WASD:</dt> <dd className="inline">Move</dd>
+                </div>
+                <div>
+                  <dt className="inline text-yellow-400">🤸 Spacebar:</dt> <dd className="inline">Jump</dd>
+                </div>
+                <div>
+                  <dt className="inline text-yellow-400">🎯 Click anywhere:</dt> <dd className="inline">Shoot</dd>
+                </div>
+                <div>
+                  <dt className="inline text-yellow-400">⌨️ Ctrl (L/R):</dt> <dd className="inline">Shoot at boss</dd>
+                </div>
+                <div>
+                  <dt className="inline text-yellow-400">🌟 Q:</dt> <dd className="inline">Special attack (5s cooldown)</dd>
+                </div>
+                <div>
+                  <dt className="inline text-yellow-400">💬 E:</dt> <dd className="inline">Emote</dd>
+                </div>
+                <div>
+                  <dt className="inline text-yellow-400">🔧 Tab:</dt> <dd className="inline">Toggle this modal</dd>
+                </div>
+              </dl>
+            </SettingsSection>
+
+            <SettingsSection title="🔧 Debug Info">
+              <div className="space-y-2 break-words text-xs leading-relaxed text-gray-300">
                 <div>🎮 Player: {currentPlayer?.name || 'None'}</div>
                 <div>📍 Position: ({playerPosition.x}, {playerPosition.y})</div>
                 <div>🚀 Projectiles: {projectiles.length}</div>
@@ -1178,33 +1236,10 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
                 <div>📏 Scale: {viewport.scale.toFixed(3)}</div>
                 <div>📹 Camera: ({viewport.cameraX.toFixed(1)}, {viewport.cameraY.toFixed(1)})</div>
               </div>
-            </div>
-            
-            {/* Movement Controls */}
-            <div className="bg-blue-600 bg-opacity-20 border border-blue-400 rounded p-3">
-              <h3 className="text-blue-400 font-semibold mb-2">🎮 Controls</h3>
-              <div className="text-sm space-y-1">
-                <div>🏃 <span className="text-yellow-400">Arrow Keys / WASD:</span> Move</div>
-                <div>🤸 <span className="text-yellow-400">Spacebar:</span> Jump</div>
-                <div>🎯 <span className="text-yellow-400">Click anywhere:</span> Shoot</div>
-                <div>⌨️ <span className="text-yellow-400">Ctrl (L/R):</span> Shoot at boss</div>
-                <div>🌟 <span className="text-yellow-400">Q:</span> Special attack (5s cooldown)</div>
-                <div>💬 <span className="text-yellow-400">E:</span> Emote</div>
-                <div>🔧 <span className="text-yellow-400">Tab:</span> Toggle this modal</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Mobile virtual controls */}
-      {isMobile && (
-        <MobileControls
-          onKeyDown={handleMobileKeyDown}
-          onKeyUp={handleMobileKeyUp}
-          isActive={!!isActive}
-        />
-      )}
-    </div>
+            </SettingsSection>
+          </DialogBody>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 });

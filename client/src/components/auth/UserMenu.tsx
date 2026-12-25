@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogHeader,
@@ -22,6 +23,7 @@ import { User, LogOut, BarChart3 } from "lucide-react";
 export function UserMenu() {
   const { user, stats, login, logout, isLoading, providersConfigured } = useAuth();
   const [showStatsDialog, setShowStatsDialog] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
 
   // Get initials for avatar fallback
   const getInitials = () => {
@@ -64,21 +66,21 @@ export function UserMenu() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="relative h-9 w-9 rounded-full">
+          <Button ref={triggerRef} variant="ghost" aria-label="Account menu" className="relative h-11 w-11 rounded-full p-0">
             <Avatar className="h-9 w-9">
               <AvatarImage src={user.avatarUrl || undefined} alt={user.displayName || user.username} />
               <AvatarFallback>{getInitials()}</AvatarFallback>
             </Avatar>
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-56" align="end" forceMount>
+        <DropdownMenuContent className="z-[110] w-72 border-2 border-[--jrpg-panel-border] bg-[--jrpg-panel-bg] text-white" align="end" forceMount>
           <DropdownMenuLabel className="font-normal">
-            <div className="flex flex-col space-y-1">
-              <p className="text-sm font-medium leading-none">
+            <div className="flex min-w-0 flex-col space-y-2">
+              <p className="break-words text-sm font-medium leading-snug">
                 {user.displayName || user.username}
               </p>
               {user.email && (
-                <p className="text-xs leading-none text-muted-foreground">
+                <p className="break-all text-xs leading-snug text-muted-foreground">
                   {user.email}
                 </p>
               )}
@@ -99,16 +101,23 @@ export function UserMenu() {
 
       {/* Stats Dialog */}
       <Dialog open={showStatsDialog} onOpenChange={setShowStatsDialog}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent
+          size="lg"
+          onCloseAutoFocus={(e) => {
+            // The menu item that opened this is gone by now.
+            e.preventDefault();
+            triggerRef.current?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>Your Stats</DialogTitle>
             <DialogDescription>
               Your Scrum Monsters gameplay statistics
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
+          <DialogBody>
             {stats ? (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                 <StatItem label="Games Played" value={stats.gamesPlayed} />
                 <StatItem label="Tickets Estimated" value={stats.ticketsEstimated} />
                 <StatItem label="Bosses Defeated" value={stats.bossesDefeated} />
@@ -125,7 +134,7 @@ export function UserMenu() {
                 No stats available yet. Play some games!
               </p>
             )}
-          </div>
+          </DialogBody>
         </DialogContent>
       </Dialog>
     </>
@@ -134,9 +143,9 @@ export function UserMenu() {
 
 function StatItem({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="flex flex-col space-y-1 rounded-lg border p-3">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-2xl font-bold">{value}</span>
+    <div className="flex min-w-0 flex-col justify-between gap-2 rounded border border-[--jrpg-panel-border] bg-black/20 p-3">
+      <span className="text-xs leading-snug text-gray-300">{label}</span>
+      <span className="break-all text-base font-bold">{value}</span>
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
+  AlertDialogBody,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -66,7 +67,7 @@ export function PlayerActionsMenu({ player, className }: PlayerActionsMenuProps)
             ⋯
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="z-[60] bg-[#16213e] border-2 border-gray-600 text-white">
+        <DropdownMenuContent align="end" className="z-[110] bg-[#16213e] border-2 border-gray-600 text-white">
           {targetOffline && (
             <div className="px-2 py-1 text-xs text-gray-400">Offline</div>
           )}
@@ -99,22 +100,23 @@ export function PlayerActionsMenu({ player, className }: PlayerActionsMenuProps)
 
       <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <AlertDialogContent
-          className="bg-[#16213e] border-2 border-gray-600 text-white"
           onCloseAutoFocus={(e) => {
             e.preventDefault();
             triggerRef.current?.focus();
           }}
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>
+            <AlertDialogTitle className="break-words">
               {isHostConfirm ? `Make ${player.name} the host?` : `Remove ${player.name} as co-host?`}
             </AlertDialogTitle>
-            <AlertDialogDescription className="text-gray-300">
+          </AlertDialogHeader>
+          <AlertDialogBody>
+            <AlertDialogDescription>
               {isHostConfirm
                 ? `${player.name} becomes the host and you become a regular player. Only the host can hand off the role or manage co-hosts.`
                 : 'They will lose the host controls they were given. They stay in the game.'}
             </AlertDialogDescription>
-          </AlertDialogHeader>
+          </AlertDialogBody>
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
               <RetroButton variant="secondary" className="min-h-[44px]">Cancel</RetroButton>

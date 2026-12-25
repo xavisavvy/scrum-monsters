@@ -138,7 +138,7 @@ describe('MusicControls', () => {
       mockIsHost = false;
       render(<MusicControls />);
       expect(
-        screen.queryByPlaceholderText('https://www.youtube.com/watch?v=...'),
+        screen.queryByPlaceholderText('Paste a YouTube link'),
       ).toBeNull();
       expect(screen.queryByRole('textbox')).toBeNull();
     });
@@ -175,7 +175,7 @@ describe('MusicControls', () => {
       mockIsHost = true;
       render(<MusicControls />);
       expect(screen.queryByText(/Music Settings/)).toBeNull();
-      expect(screen.queryByPlaceholderText('https://www.youtube.com/watch?v=...')).toBeNull();
+      expect(screen.queryByPlaceholderText('Paste a YouTube link')).toBeNull();
       expect(screen.getAllByRole('button', { name: 'Mute all sound' })).toHaveLength(1);
     });
 

@@ -39,6 +39,11 @@
   padding-left: env(safe-area-inset-left);
 }
 
+/* The battle HUD: the inset, but never flush with the screen edge */
+.player-hud {
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+
 /* HUD/bottom-bar variant: adds extra padding on top of safe-area */
 .pb-safe-plus {
   padding-bottom: calc(16px + env(safe-area-inset-bottom));
@@ -127,6 +132,12 @@ body {
     z-index: 60;
   }
 
+  /* Keep the first and last cards clear of the top buttons and the player HUD */
+  .battle-sidebar.sidebar-fullscreen > div {
+    padding-top: calc(68px + env(safe-area-inset-top));
+    padding-bottom: calc(136px + env(safe-area-inset-bottom));
+  }
+
   /* Hide the toggle button when fullscreen — no escape until voted */
   .battle-sidebar.sidebar-fullscreen ~ .battle-sidebar-toggle {
     display: none;
@@ -154,8 +165,8 @@ body {
 /* ===== Orientation: Landscape Mobile ===== */
 @media (orientation: landscape) and (max-height: 500px) {
   /* Compact HUD to save vertical space */
-  .player-hud-mobile {
-    padding: 4px 12px;
+  .player-hud {
+    padding: 6px 12px max(6px, env(safe-area-inset-bottom));
   }
 
   /* Too short to fit the panel below the boss card: keep the old 10vh..90vh frame
@@ -166,9 +177,13 @@ body {
     bottom: 10vh !important;
   }
 
-  /* Narrower sidebar to give more game world space */
+  /* Narrower sidebar to give more game world space, but never too narrow for its cards.
+     Not while collapsed (w-0): the !important would keep a hidden panel on screen. */
+  .battle-sidebar:not(.w-0) {
+    width: max(35vw, 320px) !important;
+  }
+
   .battle-sidebar {
-    width: 35vw !important;
     max-height: 90vh;
     /* The frame owns vertical placement now; the old 5vh margin pushed the h-full
        panel past the frame's bottom. */

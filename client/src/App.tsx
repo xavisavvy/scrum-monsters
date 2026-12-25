@@ -22,6 +22,7 @@ import { fetchCsrfToken } from '@/lib/csrfToken';
 import '@/styles/retro.css';
 import '@/styles/tokens.css';
 import '@/styles/mobile.css';
+import '@/styles/overlays.css';
 
 /**
  * App Layout Component

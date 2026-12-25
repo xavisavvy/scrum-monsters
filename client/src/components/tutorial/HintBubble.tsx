@@ -20,12 +20,49 @@ interface HintBubbleProps {
   narrator?: NarratorId;
 }
 
+const GAP = 12;
+const EDGE = 8;
+const BUBBLE_WIDTH = 320;
+/** Room a bubble needs above or below its target: about five lines plus buttons. */
+const BUBBLE_HEIGHT = 220;
+
+const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+
+type Position = NonNullable<HintBubbleProps['position']>;
+
+/** The requested side, or the nearest one with room for the bubble. */
+export function resolvePosition(
+  rect: NonNullable<HintBubbleProps['targetRect']>,
+  position: Position,
+  viewportWidth: number,
+  viewportHeight: number,
+): Position {
+  const above = rect.top - GAP;
+  const below = viewportHeight - rect.bottom - GAP;
+  const needsWidth = BUBBLE_WIDTH + EDGE;
+  if (position === 'right' && viewportWidth - rect.right - GAP >= needsWidth) return 'right';
+  if (position === 'left' && rect.left - GAP >= needsWidth) return 'left';
+  if (position === 'top') return above >= BUBBLE_HEIGHT || above >= below ? 'top' : 'bottom';
+  return below >= BUBBLE_HEIGHT || below >= above ? 'bottom' : 'top';
+}
+
 function getPositionStyles(
   targetRect: NonNullable<HintBubbleProps['targetRect']>,
-  position: NonNullable<HintBubbleProps['position']>,
+  position: Position,
 ): React.CSSProperties {
-  const centerX = targetRect.left + targetRect.width / 2;
-  const centerY = targetRect.top + targetRect.height / 2;
+  const viewportWidth = window.innerWidth;
+  const viewportHeight = window.innerHeight;
+  const half = Math.min(BUBBLE_WIDTH, viewportWidth - EDGE * 2) / 2;
+  const centerX = clamp(
+    targetRect.left + targetRect.width / 2,
+    EDGE + half,
+    viewportWidth - EDGE - half,
+  );
+  const centerY = clamp(
+    targetRect.top + targetRect.height / 2,
+    BUBBLE_HEIGHT / 2,
+    viewportHeight - BUBBLE_HEIGHT / 2,
+  );
 
   // Use the standalone CSS `translate` property, not `transform:
   // translate(...)`. This element is a framer-motion `motion.div` that
@@ -36,29 +73,29 @@ function getPositionStyles(
   // overlapping — and blocking clicks on — the element it's meant to
   // point at). `translate` composes independently of `transform`, so it
   // survives framer-motion's own transform management.
-  switch (position) {
+  switch (resolvePosition(targetRect, position, viewportWidth, viewportHeight)) {
     case 'bottom':
       return {
-        top: targetRect.bottom + 12,
+        top: clamp(targetRect.bottom + GAP, EDGE, viewportHeight - BUBBLE_HEIGHT),
         left: centerX,
         translate: '-50% 0',
       };
     case 'top':
       return {
-        top: targetRect.top - 12,
+        top: clamp(targetRect.top - GAP, BUBBLE_HEIGHT, viewportHeight - EDGE),
         left: centerX,
         translate: '-50% -100%',
       };
     case 'right':
       return {
         top: centerY,
-        left: targetRect.right + 12,
+        left: targetRect.right + GAP,
         translate: '0 -50%',
       };
     case 'left':
       return {
         top: centerY,
-        left: targetRect.left - 12,
+        left: targetRect.left - GAP,
         translate: '-100% -50%',
       };
   }
@@ -101,7 +138,7 @@ export function HintBubble({
     <AnimatePresence>
       {targetRect && (
         <motion.div
-          className="fixed z-[101] max-w-xs"
+          className="fixed z-[101] w-80 max-w-[calc(100vw-16px)]"
           style={getPositionStyles(targetRect, position)}
           initial={{ opacity: 0, scale: 0.9 }}
           animate={{ opacity: 1, scale: 1 }}
@@ -132,13 +169,13 @@ export function HintBubble({
             </div>
             {(onDismiss || onNext) && (
               <div
-                className="flex gap-2 mt-3 justify-end"
+                className="-mb-2 mt-1 flex justify-end gap-2"
                 onClick={(e) => e.stopPropagation()}
               >
                 {onDismiss && (
                   <button
                     onClick={onDismiss}
-                    className="text-xs text-gray-400 hover:text-gray-200"
+                    className="min-h-[44px] min-w-[44px] px-2 text-xs text-gray-400 hover:text-gray-200"
                   >
                     Skip
                   </button>
@@ -146,7 +183,7 @@ export function HintBubble({
                 {onNext && (
                   <button
                     onClick={onNext}
-                    className="text-xs text-amber-400 hover:text-amber-300 font-bold"
+                    className="min-h-[44px] min-w-[44px] px-2 text-xs font-bold text-amber-400 hover:text-amber-300"
                   >
                     {onDismiss ? 'Next' : 'Got it'}
                   </button>

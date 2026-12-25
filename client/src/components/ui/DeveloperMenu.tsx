@@ -1,6 +1,12 @@
-import React from 'react';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { RetroButton } from './retro-button';
-import { RetroCard } from './retro-card';
 
 interface DeveloperMenuProps {
   isOpen: boolean;
@@ -10,17 +16,16 @@ interface DeveloperMenuProps {
 }
 
 export function DeveloperMenu({ isOpen, onClose, onOpenCharacterTools, onOpenBossTools }: DeveloperMenuProps) {
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="animate-in fade-in-0 duration-200">
-        <RetroCard className="w-96 mx-4">
-          <h2 className="text-xl font-bold mb-4 retro-text-glow-light text-center">
-            🔧 Developer Tools
-          </h2>
-          
-          <div className="space-y-3">
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent size="sm" onInteractOutside={(e) => e.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle>🔧 Developer Tools</DialogTitle>
+          <DialogDescription>
+            Press <kbd className="rounded bg-gray-700 px-1 py-0.5 text-xs">`</kbd> to toggle
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody className="space-y-3">
             <RetroButton
               onClick={() => {
                 onOpenCharacterTools();
@@ -48,15 +53,8 @@ export function DeveloperMenu({ isOpen, onClose, onOpenCharacterTools, onOpenBos
             >
               Cancel
             </RetroButton>
-          </div>
-
-          <div className="mt-4 text-center">
-            <p className="text-xs text-gray-500">
-              Press <kbd className="px-1 py-0.5 bg-gray-700 rounded text-xs">`</kbd> to toggle
-            </p>
-          </div>
-        </RetroCard>
-      </div>
-    </div>
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
   );
 }

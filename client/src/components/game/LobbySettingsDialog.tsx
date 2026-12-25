@@ -1,5 +1,6 @@
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogHeader,
   DialogTitle,
@@ -7,14 +8,14 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { RetroButton } from '@/components/ui/retro-button';
+import { SettingsSection } from '@/components/ui/SettingsSection';
 import type { Lobby, Player, TimerSettings, JiraSettings, EstimationSettings, EstimationScaleType } from '@/lib/gameTypes';
 import { ESTIMATION_SCALES } from '@/lib/gameTypes';
-import { useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 import { useCanPerform } from '@/lib/permissions';
 import { getGameMode } from '@shared/gameMode';
 import { GameModeToggle } from './GameModeToggle';
-import { GameModeBadge } from './GameModeBadge';
 import { GAME_MODE_HINTS } from './gameModeCopy';
 
 /**
@@ -38,14 +39,14 @@ export function JiraBaseUrlField({
 
   return (
     <div>
-      <label className="block text-sm font-medium text-gray-300 mb-2" htmlFor='jiraBaseUrl'>
+      <label className="mb-2 block text-xs text-gray-300" htmlFor='jiraBaseUrl'>
         JIRA Base URL
       </label>
       <input
         id='jiraBaseUrl'
         name='jiraBaseUrl'
         type="url"
-        placeholder="https://yourcompany.atlassian.net/browse/"
+        placeholder="Paste your URL"
         className="retro-input w-full"
         value={draft}
         aria-invalid={invalid}
@@ -62,12 +63,59 @@ export function JiraBaseUrlField({
         }}
       />
       {invalid ? (
-        <p id='jiraBaseUrlHelp' className="text-xs text-red-400 mt-1">
+        <p id='jiraBaseUrlHelp' className="mt-2 text-xs leading-relaxed text-red-400">
           Enter a full URL starting with http:// or https://
         </p>
       ) : (
-        <p id='jiraBaseUrlHelp' className="text-xs text-gray-400 mt-1">
-          🔗 When set, ticket names become clickable links to your JIRA instance
+        <p id='jiraBaseUrlHelp' className="mt-2 text-xs leading-relaxed text-gray-400">
+          🔗 When set, ticket names become clickable links to your JIRA instance.
+          For example: <span className="break-all">https://yourcompany.atlassian.net/browse/</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** The values behind each scale. Shown under the select, which is too narrow for them. */
+const SCALE_VALUES: Record<EstimationScaleType, string> = {
+  fibonacci: '1, 2, 3, 5, 8, 13...',
+  doubling: '1, 2, 4, 8, 16, 32...',
+  tshirt: 'XS, S, M, L, XL',
+};
+
+/** A checkbox whose whole row is the touch target, with an optional helper line. */
+function CheckRow({
+  checked,
+  onChange,
+  disabled,
+  children,
+  help,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  children: ReactNode;
+  help?: string;
+}) {
+  const helpId = useId();
+  return (
+    <div>
+      <label
+        className={`flex min-h-[44px] items-center gap-3 py-1 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+      >
+        <input
+          type="checkbox"
+          className="h-5 w-5 shrink-0 accent-[#ffd700] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd700]"
+          checked={checked}
+          onChange={(e) => onChange(e.target.checked)}
+          disabled={disabled}
+          aria-describedby={help ? helpId : undefined}
+        />
+        <span className="min-w-0 text-xs leading-relaxed">{children}</span>
+      </label>
+      {help && (
+        <p id={helpId} className="pl-8 text-xs leading-relaxed text-gray-400">
+          {help}
         </p>
       )}
     </div>
@@ -101,6 +149,8 @@ export function LobbySettingsDialog({
   // branch is reached only in tests. It stays as the cheap, defensive D-17 state;
   // the server's game_mode_locked check is the authority.
   const locked = currentLobby.gamePhase !== 'lobby';
+  const mode = getGameMode(currentLobby);
+  const scaleType = currentLobby.estimationSettings?.scaleType || 'fibonacci';
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -109,58 +159,45 @@ export function LobbySettingsDialog({
           ⚙️ Lobby Settings
         </RetroButton>
       </DialogTrigger>
-      <DialogContent className="bg-gray-900 border-gray-600 text-white max-w-md w-[95vw] sm:w-full max-h-[80vh] overflow-y-auto p-4 sm:p-6">
+      <DialogContent size="xl">
         <DialogHeader>
-          <DialogTitle className="text-xl font-bold retro-text-glow">⚙️ Lobby Settings</DialogTitle>
-          <DialogDescription className="text-gray-400">
-            Configure settings for this lobby session
-          </DialogDescription>
+          <DialogTitle>⚙️ Lobby Settings</DialogTitle>
+          <DialogDescription>Configure settings for this lobby session</DialogDescription>
         </DialogHeader>
 
-        {/* Estimation Timer Section */}
-        <div className="space-y-6">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-200 mb-4">Game Mode</h3>
-            {canEdit ? (
+        <DialogBody className="grid content-start items-start gap-4 md:grid-cols-2">
+          <div className="grid min-w-0 gap-4">
+            <SettingsSection title="Game Mode">
               <GameModeToggle
                 disabled={locked}
                 describedById={locked ? 'gameModeLockedReason' : undefined}
               />
-            ) : (
-              <GameModeBadge showHint={false} />
-            )}
-            <p className="text-xs text-gray-400 mt-2">{GAME_MODE_HINTS[getGameMode(currentLobby)]}</p>
-            {locked && (
-              <p id="gameModeLockedReason" className="text-xs text-gray-400 mt-1">
-                🔒 Locked until the game ends
-              </p>
-            )}
-          </div>
+              <p className="text-xs leading-relaxed text-gray-400">{GAME_MODE_HINTS[mode]}</p>
+              {locked && (
+                <p id="gameModeLockedReason" className="text-xs leading-relaxed text-gray-400">
+                  🔒 Locked until the game ends
+                </p>
+              )}
+            </SettingsSection>
 
-          <div>
-            <h3 className="text-lg font-semibold text-gray-200 mb-4">Estimation Timer</h3>
-            <div className="space-y-4">
-              <div className="flex items-center gap-3">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500 focus:ring-2"
-                    checked={currentLobby.timerSettings?.enabled || false}
-                    onChange={(e) => onTimerUpdate({
-                      enabled: e.target.checked,
-                      durationMinutes: currentLobby.timerSettings?.durationMinutes || 5
-                    })}
-                  />
-                  <span className="text-sm font-medium">Enable estimation timer</span>
-                </label>
-              </div>
+            <SettingsSection title="Estimation Timer">
+              <CheckRow
+                checked={currentLobby.timerSettings?.enabled || false}
+                onChange={(enabled) => onTimerUpdate({
+                  enabled,
+                  durationMinutes: currentLobby.timerSettings?.durationMinutes || 5
+                })}
+              >
+                Enable estimation timer
+              </CheckRow>
 
               {currentLobby.timerSettings?.enabled && (
                 <div className="space-y-2">
-                  <label className="block text-sm font-medium text-gray-300" htmlFor="timerDuration">
+                  <label className="block text-xs text-gray-300" htmlFor="timerDuration">
                     Timer Duration
                   </label>
                   <select
+                    id="timerDuration"
                     name='timerDuration'
                     className="retro-input w-full"
                     value={currentLobby.timerSettings?.durationMinutes || 5}
@@ -176,37 +213,33 @@ export function LobbySettingsDialog({
                     <option value={10}>10 minutes</option>
                     <option value={15}>15 minutes</option>
                   </select>
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs leading-relaxed text-gray-400">
                     ⏰ Scores will auto-reveal when timer expires
                   </p>
                 </div>
               )}
-            </div>
-          </div>
+            </SettingsSection>
 
-          {/* JIRA Integration Section */}
-          <div className="border-t border-gray-700 pt-6">
-            <h3 className="text-lg font-semibold text-gray-200 mb-4">JIRA Integration</h3>
-            <div className="space-y-3">
+            <SettingsSection title="JIRA Integration">
               <JiraBaseUrlField
                 value={currentLobby.jiraSettings?.baseUrl}
                 onJiraUpdate={onJiraUpdate}
               />
-            </div>
+            </SettingsSection>
           </div>
 
-          {/* Estimation Scale Section */}
-          <div className="border-t border-gray-700 pt-6">
-            <h3 className="text-lg font-semibold text-gray-200 mb-4">Estimation Scale</h3>
-            <div className="space-y-4">
+          <div className="grid min-w-0 gap-4">
+            <SettingsSection title="Estimation Scale">
               <div className="space-y-2">
-                <label className="block text-sm font-medium text-gray-300" htmlFor='estimationScaleType'>
+                <label className="block text-xs text-gray-300" htmlFor='estimationScaleType'>
                   Scale Type
                 </label>
                 <select
+                  id='estimationScaleType'
                   name='estimationScaleType'
                   className="retro-input w-full"
-                  value={currentLobby.estimationSettings?.scaleType || 'fibonacci'}
+                  aria-describedby="estimationScaleValues"
+                  value={scaleType}
                   // SIMPLE-10: spread current settings so no edit drops autoReveal/autoAdvance
                   onChange={(e) => onEstimationUpdate({
                     ...currentLobby.estimationSettings,
@@ -214,82 +247,31 @@ export function LobbySettingsDialog({
                     customTshirtMapping: currentLobby.estimationSettings?.customTshirtMapping
                   })}
                 >
-                  <option value="fibonacci">Fibonacci (1, 2, 3, 5, 8, 13...)</option>
-                  <option value="doubling">Doubling (1, 2, 4, 8, 16, 32...)</option>
-                  <option value="tshirt">T-Shirt Sizes (XS, S, M, L, XL)</option>
+                  <option value="fibonacci">Fibonacci</option>
+                  <option value="doubling">Doubling</option>
+                  <option value="tshirt">T-Shirt Sizes</option>
                 </select>
+                <p id="estimationScaleValues" className="text-xs leading-relaxed text-gray-400">
+                  {SCALE_VALUES[scaleType]}
+                </p>
               </div>
 
-              {/* Phase 42-02a / FIX-05: host-only auto-advance toggle (default OFF) */}
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500 focus:ring-2"
-                  checked={currentLobby.estimationSettings?.autoAdvance ?? false}
-                  onChange={(e) => onEstimationUpdate({
-                    ...currentLobby.estimationSettings,
-                    scaleType: currentLobby.estimationSettings?.scaleType ?? 'fibonacci',
-                    customTshirtMapping: currentLobby.estimationSettings?.customTshirtMapping,
-                    autoAdvance: e.target.checked,
-                  })}
-                  disabled={!canEdit || currentLobby?.gamePhase !== 'lobby'}
-                />
-                <span className="text-sm font-medium">Auto-advance to next ticket on consensus ({currentLobby.consensusSettings?.countdownSeconds || 5}s countdown{getGameMode(currentLobby) === 'simple' ? '' : ', after the team attack'})</span>
-              </label>
-
-              {/* SIMPLE-10 / D-25: Simple-only auto-reveal toggle (default OFF) */}
-              {getGameMode(currentLobby) === 'simple' && (
-                <div className="space-y-2">
-                  <h4 className="text-sm font-semibold text-gray-300">Simple mode</h4>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500 focus:ring-2"
-                      checked={currentLobby.estimationSettings?.autoReveal ?? false}
-                      onChange={(e) => onEstimationUpdate({
-                        ...currentLobby.estimationSettings,
-                        scaleType: currentLobby.estimationSettings?.scaleType ?? 'fibonacci',
-                        autoReveal: e.target.checked,
-                      })}
-                      disabled={!canEdit || currentLobby?.gamePhase !== 'lobby'}
-                    />
-                    <span className="text-sm font-medium">Auto-reveal when everyone has voted</span>
-                  </label>
-                  <p className="text-xs text-gray-400">Off: the host reveals the cards.</p>
-
-                  {/* Phase 58 D-22: may change mid-game, so it is not tied to the phase */}
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="w-4 h-4 text-blue-600 bg-gray-700 border-gray-600 rounded focus:ring-blue-500 focus:ring-2"
-                      checked={currentLobby.estimationSettings?.throwingEnabled !== false}
-                      onChange={(e) => onEstimationUpdate({
-                        ...currentLobby.estimationSettings,
-                        scaleType: currentLobby.estimationSettings?.scaleType ?? 'fibonacci',
-                        throwingEnabled: e.target.checked,
-                      })}
-                      disabled={!canEdit}
-                    />
-                    <span className="text-sm font-medium">Let players throw things</span>
-                  </label>
-                  <p className="text-xs text-gray-400">A bit of fun while waiting. It never changes a vote.</p>
-                </div>
-              )}
-
               {/* T-shirt size point mapping */}
-              {(currentLobby.estimationSettings?.scaleType || 'fibonacci') === 'tshirt' && (
-                <div className="space-y-2">
-                  <label className="block text-sm font-medium text-gray-300" htmlFor='customTshirtMapping'>
+              {scaleType === 'tshirt' && (
+                <div className="space-y-2" role="group" aria-labelledby="tshirtMappingLabel">
+                  <div id="tshirtMappingLabel" className="text-xs text-gray-300">
                     T-Shirt Size Point Values
-                  </label>
-                  <div className="grid grid-cols-5 gap-2" id='customTshirtMapping'>
+                  </div>
+                  <div className="grid grid-cols-5 gap-2">
                     {['XS', 'S', 'M', 'L', 'XL'].map(size => (
-                      <div key={size} className="space-y-1">
-                        <label className="block text-xs text-gray-400 text-center">{size}</label>
+                      <div key={size} className="min-w-0 space-y-1">
+                        <label className="block text-center text-xs text-gray-400" htmlFor={`tshirt-${size}`}>{size}</label>
                         <input
+                          id={`tshirt-${size}`}
                           type="number"
                           min="0"
-                          className="retro-input w-full text-center text-xs"
+                          className="retro-input no-spinner min-h-[44px] w-full text-center text-xs"
+                          style={{ paddingInline: 4 }}
                           value={currentLobby.estimationSettings?.customTshirtMapping?.[size] || ESTIMATION_SCALES.tshirt.pointMapping![size]}
                           onChange={(e) => {
                             const newMapping = {
@@ -309,9 +291,55 @@ export function LobbySettingsDialog({
                   </div>
                 </div>
               )}
-            </div>
+
+              {/* Phase 42-02a / FIX-05: host-only auto-advance toggle (default OFF) */}
+              <CheckRow
+                checked={currentLobby.estimationSettings?.autoAdvance ?? false}
+                onChange={(autoAdvance) => onEstimationUpdate({
+                  ...currentLobby.estimationSettings,
+                  scaleType: currentLobby.estimationSettings?.scaleType ?? 'fibonacci',
+                  customTshirtMapping: currentLobby.estimationSettings?.customTshirtMapping,
+                  autoAdvance,
+                })}
+                disabled={!canEdit || currentLobby?.gamePhase !== 'lobby'}
+              >
+                {`Auto-advance to next ticket on consensus (${currentLobby.consensusSettings?.countdownSeconds || 5}s countdown${mode === 'simple' ? '' : ', after the team attack'})`}
+              </CheckRow>
+            </SettingsSection>
+
+            {/* SIMPLE-10 / D-25: Simple-only auto-reveal toggle (default OFF) */}
+            {mode === 'simple' && (
+              <SettingsSection title="Simple mode">
+                <CheckRow
+                  checked={currentLobby.estimationSettings?.autoReveal ?? false}
+                  onChange={(autoReveal) => onEstimationUpdate({
+                    ...currentLobby.estimationSettings,
+                    scaleType: currentLobby.estimationSettings?.scaleType ?? 'fibonacci',
+                    autoReveal,
+                  })}
+                  disabled={!canEdit || currentLobby?.gamePhase !== 'lobby'}
+                  help="Off: the host reveals the cards."
+                >
+                  Auto-reveal when everyone has voted
+                </CheckRow>
+
+                {/* Phase 58 D-22: may change mid-game, so it is not tied to the phase */}
+                <CheckRow
+                  checked={currentLobby.estimationSettings?.throwingEnabled !== false}
+                  onChange={(throwingEnabled) => onEstimationUpdate({
+                    ...currentLobby.estimationSettings,
+                    scaleType: currentLobby.estimationSettings?.scaleType ?? 'fibonacci',
+                    throwingEnabled,
+                  })}
+                  disabled={!canEdit}
+                  help="A bit of fun while waiting. It never changes a vote."
+                >
+                  Let players throw things
+                </CheckRow>
+              </SettingsSection>
+            )}
           </div>
-        </div>
+        </DialogBody>
       </DialogContent>
     </Dialog>
   );

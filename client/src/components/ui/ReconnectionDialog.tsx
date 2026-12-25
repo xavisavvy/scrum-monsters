@@ -1,5 +1,14 @@
-import React, { useState } from 'react';
-import { AlertTriangle, RefreshCw, HelpCircle, X } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, RefreshCw, HelpCircle } from 'lucide-react';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { RetroButton } from './retro-button';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 
@@ -12,8 +21,6 @@ interface ReconnectionDialogProps {
 export function ReconnectionDialog({ isOpen, onClose, onRefreshPage }: ReconnectionDialogProps) {
   const { reconnection, manualRetry, clearReconnectionState } = useWebSocket();
   const [showTroubleshooting, setShowTroubleshooting] = useState(false);
-
-  if (!isOpen) return null;
 
   const handleRetry = () => {
     manualRetry();
@@ -29,37 +36,31 @@ export function ReconnectionDialog({ isOpen, onClose, onRefreshPage }: Reconnect
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-      <div className="retro-card bg-gray-900 border-red-400 border-2 max-w-md w-full p-6">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-4">
-          <AlertTriangle className="w-6 h-6 text-red-400" />
-          <h2 className="text-xl font-bold text-red-400">Connection Lost</h2>
-          <button 
-            onClick={onClose}
-            className="ml-auto text-gray-400 hover:text-gray-200 transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent size="md" onInteractOutside={(e) => e.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-3 !text-red-400">
+            <AlertTriangle className="h-5 w-5 shrink-0" aria-hidden="true" />
+            Connection Lost
+          </DialogTitle>
+        </DialogHeader>
 
-        {/* Content */}
-        <div className="text-gray-200 mb-6">
-          <p className="mb-3">
+        <DialogBody className="space-y-3">
+          <DialogDescription>
             We&apos;ve lost connection to the game server after {reconnection.maxAttempts} attempts.
             Your game progress is saved and you can continue once reconnected.
-          </p>
-          
+          </DialogDescription>
+
           {!showTroubleshooting ? (
             <button
               onClick={() => setShowTroubleshooting(true)}
-              className="text-blue-400 hover:text-blue-300 text-sm flex items-center gap-1"
+              className="flex min-h-[44px] items-center gap-2 text-left text-xs text-blue-400 hover:text-blue-300"
             >
               <HelpCircle className="w-4 h-4" />
               Show troubleshooting tips
             </button>
           ) : (
-            <div className="bg-gray-800 p-3 rounded border border-gray-600 text-sm">
+            <div className="bg-gray-800 p-3 rounded border border-gray-600 text-xs leading-relaxed">
               <h4 className="font-semibold text-gray-300 mb-2">Troubleshooting:</h4>
               <ul className="list-disc list-inside space-y-1 text-gray-400">
                 <li>Check your internet connection</li>
@@ -69,47 +70,35 @@ export function ReconnectionDialog({ isOpen, onClose, onRefreshPage }: Reconnect
               </ul>
               <button
                 onClick={() => setShowTroubleshooting(false)}
-                className="text-blue-400 hover:text-blue-300 text-xs mt-2"
+                className="min-h-[44px] text-xs text-blue-400 hover:text-blue-300"
               >
                 Hide tips
               </button>
             </div>
           )}
-        </div>
+        </DialogBody>
 
-        {/* Actions */}
-        <div className="flex flex-col sm:flex-row gap-3">
+        <DialogFooter className="flex-col sm:flex-row-reverse sm:justify-start">
           <RetroButton
             onClick={handleRetry}
             variant="primary"
-            className="flex-1 flex items-center justify-center gap-2"
+            size="sm"
+            className="gap-2 sm:flex-1"
             disabled={reconnection.status === 'reconnecting'}
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="h-4 w-4 shrink-0" aria-hidden="true" />
             Try Again
           </RetroButton>
-          
-          <RetroButton
-            onClick={handleRefresh}
-            variant="secondary"
-            className="flex-1 flex items-center justify-center gap-2"
-          >
-            <RefreshCw className="w-4 h-4" />
-            Refresh Page
-          </RetroButton>
-        </div>
-
-        <div className="flex justify-center mt-4">
-          <RetroButton
-            onClick={handleDismiss}
-            variant="secondary"
-            size="sm"
-            className="text-gray-400 hover:text-gray-200"
-          >
-            Dismiss
-          </RetroButton>
-        </div>
-      </div>
-    </div>
+          <div className="flex gap-3 sm:contents">
+            <RetroButton onClick={handleRefresh} variant="secondary" size="sm" className="flex-1">
+              Refresh Page
+            </RetroButton>
+            <RetroButton onClick={handleDismiss} variant="secondary" size="sm" className="flex-1 sm:flex-none">
+              Dismiss
+            </RetroButton>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

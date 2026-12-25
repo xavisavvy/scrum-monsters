@@ -3,6 +3,7 @@ import { useAudio } from '@/lib/stores/useAudio';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { RetroButton } from '@/components/ui/retro-button';
+import { SettingsSection } from '@/components/ui/SettingsSection';
 import { useCanPerform } from '@/lib/permissions';
 import { loadHistory, saveHistory } from '@/lib/utils/musicHistory';
 import { fetchYoutubeTitle, isPlaylistUrl, extractVideoId } from '@/lib/utils/youtubeTitle';
@@ -14,7 +15,7 @@ import type { MusicHistoryItem } from '@/lib/utils/musicHistory';
  * Settings button (walkthrough feedback 2026-12-15: one menu, not two).
  * Renders nothing for players who may not start YouTube audio.
  */
-export function BossMusicSection({ onPlayed }: { onPlayed?: () => void }) {
+export function BossMusicSection({ onPlayed, className }: { onPlayed?: () => void; className?: string }) {
   const isYoutubeAudioActive = useAudio((s) => s.isYoutubeAudioActive);
   const socket = useWebSocket((s) => s.socket);
   const isHost = useCanPerform('youtube');
@@ -50,11 +51,7 @@ export function BossMusicSection({ onPlayed }: { onPlayed?: () => void }) {
   };
 
   return (
-    <section className="space-y-2 border-t border-[--jrpg-panel-border] pt-3" aria-labelledby="boss-music-heading">
-      <div id="boss-music-heading" className="text-xs">
-        Custom Boss Music
-      </div>
-
+    <SettingsSection title="Custom Boss Music" className={className}>
       {isYoutubeAudioActive && (
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs text-green-400">🎵 YouTube audio playing</span>
@@ -72,14 +69,25 @@ export function BossMusicSection({ onPlayed }: { onPlayed?: () => void }) {
       <label className="block text-xs text-gray-300" htmlFor="boss-music-url">
         YouTube video URL
       </label>
-      <input
-        id="boss-music-url"
-        type="text"
-        value={tempUrl}
-        onChange={(e) => setTempUrl(e.target.value)}
-        placeholder="https://www.youtube.com/watch?v=..."
-        className="w-full px-2 py-2 bg-gray-800 border border-gray-600 rounded text-white text-xs"
-      />
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          id="boss-music-url"
+          type="text"
+          value={tempUrl}
+          onChange={(e) => setTempUrl(e.target.value)}
+          placeholder="Paste a YouTube link"
+          className="min-h-[44px] w-full min-w-0 flex-1 rounded border border-gray-600 bg-gray-800 px-3 py-2 text-xs text-white"
+        />
+        <RetroButton
+          onClick={handleSubmit}
+          variant="accent"
+          size="sm"
+          className="shrink-0"
+          disabled={!tempUrl.trim() || isSubmitting}
+        >
+          {isSubmitting ? 'Loading…' : 'Play YouTube Audio'}
+        </RetroButton>
+      </div>
 
       {showPlaylistNote && (
         <div className="text-xs text-yellow-400 bg-yellow-900/30 border border-yellow-700/50 rounded px-2 py-1">
@@ -90,13 +98,13 @@ export function BossMusicSection({ onPlayed }: { onPlayed?: () => void }) {
       {history.length > 0 && (
         <div>
           <div className="text-xs text-gray-400 mb-1">Recent history:</div>
-          <div className="max-h-32 overflow-y-auto border border-gray-600 rounded bg-gray-900">
+          <div className="game-scroll max-h-32 overflow-y-auto border border-gray-600 rounded bg-gray-900">
             {history.map((item, idx) => (
               <button
                 key={`${item.url}-${idx}`}
                 type="button"
                 onClick={() => setTempUrl(item.url)}
-                className="w-full text-left px-2 py-2 text-xs text-gray-200 hover:bg-gray-700 truncate border-b border-gray-700 last:border-b-0"
+                className="min-h-[44px] w-full text-left px-3 py-2 text-xs text-gray-200 hover:bg-gray-700 truncate border-b border-gray-700 last:border-b-0"
                 title={item.url}
               >
                 {item.title}
@@ -106,16 +114,7 @@ export function BossMusicSection({ onPlayed }: { onPlayed?: () => void }) {
         </div>
       )}
 
-      <RetroButton
-        onClick={handleSubmit}
-        variant="accent"
-        size="sm"
-        className="w-full"
-        disabled={!tempUrl.trim() || isSubmitting}
-      >
-        {isSubmitting ? 'Loading…' : 'Play YouTube Audio'}
-      </RetroButton>
-      <p className="text-xs text-gray-400">Audio will play to completion, then stop automatically.</p>
-    </section>
+      <p className="text-xs leading-relaxed text-gray-400">Audio will play to completion, then stop automatically.</p>
+    </SettingsSection>
   );
 }
