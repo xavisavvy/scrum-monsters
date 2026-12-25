@@ -17,16 +17,20 @@ export function ComboNotification() {
       setVisible(true);
 
       // Auto-dismiss after 2.5 seconds
+      let fadeTimer: ReturnType<typeof setTimeout> | undefined;
       const timer = setTimeout(() => {
         setVisible(false);
         // Wait for fade-out animation then clear
-        setTimeout(() => {
+        fadeTimer = setTimeout(() => {
           dismissCombo();
           setDisplayCombo(null);
         }, 500);
       }, 2500);
 
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(timer);
+        clearTimeout(fadeTimer);
+      };
     }
   }, [activeCombo, dismissCombo]);
 
@@ -52,7 +56,7 @@ export function ComboNotification() {
         {/* Damage and multiplier */}
         <div className="mt-1 flex items-center justify-center gap-3 text-lg">
           <span className="text-yellow-200 font-semibold">
-            {displayCombo.damage} DMG
+            {displayCombo.missed ? 'MISS' : `${displayCombo.damage} DMG`}
           </span>
           <span className="text-white/80">|</span>
           <span className="text-yellow-100 font-bold">

@@ -463,6 +463,22 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     }
   });
 
+  // Phase 59 D-03: your own miss floats over the boss. It changes no HP, and only
+  // your own misses show.
+  registerSyncedHandler(socket, 'combat:attack_missed', (data) => {
+    const { currentPlayer, addAttackAnimation } = useGameState.getState();
+    if (!currentPlayer || data.playerId !== currentPlayer.id) return;
+    addAttackAnimation({
+      id: `miss-${data.playerId}-${data.seq ?? Date.now()}`,
+      playerId: data.playerId,
+      damage: 0,
+      timestamp: Date.now(),
+      x: Math.round(Math.random() * 120 - 60),
+      y: Math.round(Math.random() * 40),
+      kind: 'boss_miss',
+    });
+  });
+
   // MIXED: setBoss + setLobby
   registerSyncedHandler(socket, 'combat:boss_healed', (data) => {
     const { currentBoss, setBoss, currentLobby, setLobby } = useGameState.getState();
