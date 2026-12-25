@@ -506,9 +506,11 @@ export function BattleScreen() {
         </div>
       )}
 
-      {/* Class abilities (and the DEV class-XP grant in development) */}
+      {/* Class abilities (and the DEV class-XP grant in development). Higher on short
+          screens: the bottom HUD starts just under the buttons and would hide the
+          "Silenced Ns" caption. */}
       {gamePhase === 'battle' && hasPlayer && playerTeam !== 'spectators' && (
-        <div className="absolute top-52 left-6 z-40 pointer-events-auto" data-no-shoot>
+        <div className="absolute top-52 [@media(max-height:500px)]:top-[188px] left-6 z-40 pointer-events-auto" data-no-shoot>
           <AbilityBar />
         </div>
       )}
