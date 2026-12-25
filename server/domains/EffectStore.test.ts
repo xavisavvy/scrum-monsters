@@ -148,6 +148,41 @@ describe('EffectStore', () => {
     });
   });
 
+  describe('phase-out (Phase 59)', () => {
+    const phasedOut = (name: string) =>
+      emit.mock.calls.filter(([n, p]) => n === name && (p as { effectType: string }).effectType === 'phased_out');
+
+    it('applies a boss effect for the time left and expires it once', () => {
+      store.setPhasedOut(L, 2500, 3000);
+      expect(phasedOut('combat:effect_applied').map(([, p]) => p)).toEqual([
+        expect.objectContaining({ targetKind: 'boss', remainingMs: 2500, durationMs: 3000 }),
+      ]);
+      expect(store.snapshot(L)).toEqual([
+        expect.objectContaining({ targetKind: 'boss', effectType: 'phased_out', remainingMs: 2500, durationMs: 3000 }),
+      ]);
+      vi.advanceTimersByTime(2500);
+      expect(phasedOut('combat:effect_expired')).toHaveLength(1);
+      store.clearPhasedOut(L);
+      expect(phasedOut('combat:effect_expired')).toHaveLength(1);
+    });
+
+    it('clearPhasedOut ends a live effect and its timer', () => {
+      store.setPhasedOut(L, 3000, 3000);
+      store.clearPhasedOut(L);
+      expect(phasedOut('combat:effect_expired')).toHaveLength(1);
+      expect(store.snapshot(L)).toEqual([]);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it('clearPhasedOut says nothing when there is no effect, and keeps other debuffs', () => {
+      store.addDebuff(L, 'c', 'attack_slow', 40, 8000);
+      emit.mockClear();
+      store.clearPhasedOut(L);
+      expect(emit).not.toHaveBeenCalled();
+      expect(store.getAttackSlowPercent(L)).toBe(40);
+    });
+  });
+
   describe('events (D-14)', () => {
     it('emits effect_applied then effect_expired for a buff', () => {
       store.addBuff(L, P, 'crit_boost', 40, 10000);

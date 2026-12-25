@@ -4,7 +4,7 @@
  */
 
 import type { ScopedEventBus, DomainEventMap } from '../events';
-import type { CombatManager, CombatManagerDeps } from './CombatManager';
+import type { BossMechanicDeps, CombatManager, CombatManagerDeps } from './CombatManager';
 import type { AbilityManagerDeps } from './AbilityManager';
 import type { EffectStore } from './EffectStore';
 import {
@@ -68,7 +68,9 @@ export interface CombatEffectDepsOptions {
 
 export interface CombatEffectDeps {
   combat: Pick<CombatManagerDeps, 'rng'> &
-    Required<Pick<CombatManagerDeps, 'damageInterceptor' | 'getCritChance' | 'getAttackSlowPercent'>>;
+    Required<Pick<CombatManagerDeps, 'damageInterceptor' | 'getCritChance' | 'getAttackSlowPercent'>> & {
+      mechanics: BossMechanicDeps;
+    };
   abilities: Required<Pick<AbilityManagerDeps, 'getCooldownReductionPercent'>>;
 }
 
@@ -99,6 +101,12 @@ export function createCombatEffectDeps({
       damageInterceptor: createDamageInterceptor({ eventBus, rng, getDodgeChance, shields: effectStore }),
       getCritChance,
       getAttackSlowPercent,
+      // Boss mechanics are part of the fight, so they stay on when effects are 'inert'.
+      mechanics: {
+        setPhasedOut: (lobbyId, remainingMs, durationMs) =>
+          effectStore.setPhasedOut(lobbyId, remainingMs, durationMs),
+        clearPhasedOut: (lobbyId) => effectStore.clearPhasedOut(lobbyId),
+      },
     },
     abilities: { getCooldownReductionPercent },
   };
