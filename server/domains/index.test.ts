@@ -14,7 +14,9 @@
 import { EffectStore } from './EffectStore';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { wireDomains } from './index';
-import { ScopedEventBus } from '../events';
+import { ScopedEventBus, type DomainEventName } from '../events';
+import { createBossHarness, type BossHarness } from '../test/bossHarness';
+import type { GamePhase } from '../../shared/gameEvents';
 
 // Minimal mocks for WireDomainsContext dependencies — only the methods called
 // by the 9 listener bodies are needed.
@@ -37,6 +39,7 @@ function makeMockDeps(testBus: ScopedEventBus) {
       applyAbilityDamageToBoss: vi.fn(),
       getBossAI: vi.fn(() => null),
       getCombatState: vi.fn(() => null),
+      stopAttackLoops: vi.fn(),
     } as unknown as import('./CombatManager').CombatManager,
     statsTracker: {
       cleanupLobby: vi.fn(),
@@ -236,5 +239,77 @@ describe('D-19: item drops by mode', () => {
     expect(run('battle')).toBe(1);
     dispose?.();
     expect(run(undefined)).toBe(1);
+  });
+});
+
+describe('Phase 59: the boss stops with the fight', () => {
+  let harness: BossHarness | undefined;
+  let dispose: (() => void) | undefined;
+
+  afterEach(() => {
+    dispose?.();
+    dispose = undefined;
+    harness?.stop();
+    harness = undefined;
+  });
+
+  /** Everything the boss and its minions do to a fight. */
+  const BOSS_EVENTS: DomainEventName[] = [
+    'combat:boss_telegraph',
+    'combat:player_damaged',
+    'combat:effect_applied',
+    'combat:minion_attack',
+    'combat:minion_heal_boss',
+    'combat:modifier_updated',
+  ];
+
+  it.each<[string, GamePhase]>([
+    ['abandoning the quest', 'lobby'],
+    ['a party wipe', 'game_over'],
+  ])('after %s nothing more happens and the phase-out ends', (_name, newPhase) => {
+    const h = (harness = createBossHarness({
+      bossType: 'bug-hydra',
+      classes: ['ranger', 'warrior'],
+      spectators: 3,
+      patch: { phaseOut: { periodMs: 15_000, warnMs: 2_000, durationMs: 3_000, message: 'Flicker' } },
+    }));
+    // The production wiring, around the harness's own fight.
+    dispose = wireDomains({
+      ...makeMockDeps(h.bus),
+      combatManager: h.combat,
+      effectStore: h.effects,
+    }).dispose;
+    h.advance(13_000);
+    expect(h.combat.isPhasedOut(h.lobbyId)).toBe(true);
+    const counts = () => BOSS_EVENTS.map((name) => h.events(name).length);
+
+    h.bus.emit('session:phase_changed', { lobbyId: h.lobbyId, oldPhase: 'battle', newPhase });
+    const atEnd = counts();
+    h.advance(60_000);
+
+    expect(counts()).toEqual(atEnd);
+    expect(h.events('combat:effect_expired').filter((e) => e.effectType === 'phased_out')).toHaveLength(1);
+    expect(h.effects.snapshot(h.lobbyId).filter((e) => e.effectType === 'phased_out')).toEqual([]);
+  });
+
+  it('leaves the loops alone on other phase changes, and dispose removes the listener', () => {
+    const testBus = new ScopedEventBus();
+    const deps = makeMockDeps(testBus);
+    dispose = wireDomains(deps).dispose;
+    const stop = deps.combatManager.stopAttackLoops as ReturnType<typeof vi.fn>;
+    const change = (newPhase: GamePhase) =>
+      testBus.emit('session:phase_changed', { lobbyId: 'L', oldPhase: 'battle', newPhase });
+
+    for (const phase of ['battle', 'reveal', 'discussion', 'victory', 'next_level'] as GamePhase[]) change(phase);
+    expect(stop).not.toHaveBeenCalled();
+
+    change('lobby');
+    change('game_over');
+    expect(stop.mock.calls).toEqual([['L'], ['L']]);
+
+    dispose();
+    dispose = undefined;
+    change('lobby');
+    expect(stop).toHaveBeenCalledTimes(2);
   });
 });
