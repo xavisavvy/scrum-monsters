@@ -5,6 +5,7 @@
 
 import type { ScopedEventBus, DomainEventMap } from '../events';
 import type { CombatManager, CombatManagerDeps } from './CombatManager';
+import type { AbilityManagerDeps } from './AbilityManager';
 import type { EffectStore } from './EffectStore';
 import {
   DEFAULT_BUFF_DURATION_MS,
@@ -49,6 +50,57 @@ export function createDamageInterceptor(
     }
     if (remaining <= 0) return;
     applyFn(lobbyId, playerId, remaining);
+  };
+}
+
+// =============================================================================
+// Effect wiring (D-23)
+// =============================================================================
+
+export interface CombatEffectDepsOptions {
+  eventBus: ScopedEventBus;
+  effectStore: EffectStore;
+  /** Gameplay rolls; left undefined in production, so each consumer defaults to Math.random. */
+  rng?: () => number;
+  /** 'inert' reads every stat buff and debuff as 0 (the simulator's baseline). */
+  effects?: 'live' | 'inert';
+}
+
+export interface CombatEffectDeps {
+  combat: Pick<CombatManagerDeps, 'rng'> &
+    Required<Pick<CombatManagerDeps, 'damageInterceptor' | 'getCritChance' | 'getAttackSlowPercent'>>;
+  abilities: Required<Pick<AbilityManagerDeps, 'getCooldownReductionPercent'>>;
+}
+
+/**
+ * The one place effects are wired into CombatManager and AbilityManager. The live game and
+ * the simulator both build their dependencies here, so a mechanic can't be missing from one.
+ */
+export function createCombatEffectDeps({
+  eventBus,
+  effectStore,
+  rng,
+  effects = 'live',
+}: CombatEffectDepsOptions): CombatEffectDeps {
+  const live = effects === 'live';
+  const getCritChance = (lobbyId: string, playerId: string) =>
+    live ? effectStore.getCritChance(lobbyId, playerId) : 0;
+  const getDodgeChance = (lobbyId: string, playerId: string) =>
+    live ? effectStore.getDodgeChance(lobbyId, playerId) : 0;
+  const getAttackSlowPercent = (lobbyId: string) =>
+    live ? effectStore.getAttackSlowPercent(lobbyId) : 0;
+  const getCooldownReductionPercent = (lobbyId: string, playerId: string) =>
+    live ? effectStore.getCooldownReductionPercent(lobbyId, playerId) : 0;
+
+  return {
+    combat: {
+      rng,
+      // Dodge -> layered shields -> HP (D-04, D-08). Shields absorb in both modes.
+      damageInterceptor: createDamageInterceptor({ eventBus, rng, getDodgeChance, shields: effectStore }),
+      getCritChance,
+      getAttackSlowPercent,
+    },
+    abilities: { getCooldownReductionPercent },
   };
 }
 

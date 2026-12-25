@@ -12,7 +12,7 @@ import { CombatManager } from './CombatManager';
 import { EffectStore } from './EffectStore';
 import { LobbySpellLog } from './LobbySpellLog';
 import { ThrowManager } from './ThrowManager';
-import { createDamageInterceptor, wireCombatEffects } from './combatEffects';
+import { createCombatEffectDeps, wireCombatEffects } from './combatEffects';
 import { ProgressionManager } from './ProgressionManager';
 import { ClassMasteryManager } from './ClassMasteryManager';
 import { AbilityManager } from './AbilityManager';
@@ -106,6 +106,8 @@ const throwManager = new ThrowManager({
   getMasteryTier: (lobbyId, playerId, avatarClass) =>
     classMasteryManager.getMasteryTier(lobbyId, playerId, avatarClass),
 });
+// Effect wiring shared with the simulator (D-23). No rng: gameplay rolls use Math.random.
+const combatEffectDeps = createCombatEffectDeps({ eventBus, effectStore });
 const combatManager = new CombatManager({
   eventBus,
   // Provide team lookup callback
@@ -139,15 +141,7 @@ const combatManager = new CombatManager({
       return progressionManager.getPlayerLevel(lobbyId, playerId);
     },
   },
-  // Production keeps Math.random for gameplay rolls (no rng injected).
-  getCritChance: (lobbyId, playerId) => effectStore.getCritChance(lobbyId, playerId),
-  getAttackSlowPercent: (lobbyId) => effectStore.getAttackSlowPercent(lobbyId),
-  // Dodge -> layered shields -> HP (D-04, D-08); see combatEffects.ts.
-  damageInterceptor: createDamageInterceptor({
-    eventBus,
-    getDodgeChance: (lobbyId, playerId) => effectStore.getDodgeChance(lobbyId, playerId),
-    shields: effectStore,
-  }),
+  ...combatEffectDeps.combat,
 });
 const progressionManager = new ProgressionManager({
   eventBus,
@@ -199,7 +193,7 @@ const estimationManager = new EstimationManager({
 
 const abilityManager = new AbilityManager({
   eventBus,
-  getCooldownReductionPercent: (lobbyId, playerId) => effectStore.getCooldownReductionPercent(lobbyId, playerId),
+  ...combatEffectDeps.abilities,
   combatManager: {
     getCombatState: (lobbyId: string) => combatManager.getCombatState(lobbyId),
     canUseClassAbility: (lobbyId: string, playerId: string, abilityId: string) =>

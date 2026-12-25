@@ -6,7 +6,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { ScopedEventBus } from '../events';
 import { EffectStore } from './EffectStore';
-import { createDamageInterceptor, wireCombatEffects } from './combatEffects';
+import { createCombatEffectDeps, createDamageInterceptor, wireCombatEffects } from './combatEffects';
 
 const L = 'lobby-1';
 const P = 'player-1';
@@ -213,5 +213,62 @@ describe('wireCombatEffects', () => {
     expect(bus.listenerCount('item:effect_applied')).toBe(0);
     expect(bus.listenerCount('combat:boss_damaged')).toBe(0);
     expect(bus.listenerCount('ability:effect_applied')).toBe(0);
+  });
+});
+
+describe('createCombatEffectDeps', () => {
+  let bus: ScopedEventBus;
+  let store: EffectStore;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    bus = new ScopedEventBus();
+    store = new EffectStore({ eventBus: bus });
+    store.addBuff(L, P, 'crit_boost', 25, 10000);
+    store.addBuff(L, P, 'dodge', 100, 10000);
+    store.addBuff(L, P, 'cooldown_reduction', 30, 10000);
+    store.addDebuff(L, P, 'attack_slow', 40, 10000);
+  });
+
+  afterEach(() => {
+    store.cleanupLobby(L);
+    vi.useRealTimers();
+  });
+
+  /** One hit through the returned interceptor; rng 0 always passes a non-zero dodge roll. */
+  const read = (effects?: 'live' | 'inert') => {
+    const { combat, abilities } = createCombatEffectDeps({ eventBus: bus, effectStore: store, rng: () => 0, effects });
+    const applyFn = vi.fn();
+    combat.damageInterceptor(L, P, 10, applyFn);
+    return {
+      crit: combat.getCritChance(L, P),
+      dodged: applyFn.mock.calls.length === 0,
+      slow: combat.getAttackSlowPercent(L),
+      cooldownReduction: abilities.getCooldownReductionPercent(L, P),
+    };
+  };
+
+  it('reads the live store by default', () => {
+    expect(read()).toEqual({ crit: 25, dodged: true, slow: 40, cooldownReduction: 30 });
+  });
+
+  it("'inert' returns 0 for all four reads while the store holds live buffs", () => {
+    expect(read('inert')).toEqual({ crit: 0, dodged: false, slow: 0, cooldownReduction: 0 });
+  });
+
+  it('passes the given rng through, and none when none is given', () => {
+    const rng = () => 0.5;
+    expect(createCombatEffectDeps({ eventBus: bus, effectStore: store, rng }).combat.rng).toBe(rng);
+    expect(createCombatEffectDeps({ eventBus: bus, effectStore: store }).combat.rng).toBeUndefined();
+  });
+
+  it('rolls Math.random at hit time when no rng is given', () => {
+    const { combat } = createCombatEffectDeps({ eventBus: bus, effectStore: store });
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0);
+    const applyFn = vi.fn();
+    combat.damageInterceptor(L, P, 10, applyFn);
+    expect(random).toHaveBeenCalledTimes(1);
+    expect(applyFn).not.toHaveBeenCalled();
+    random.mockRestore();
   });
 });
