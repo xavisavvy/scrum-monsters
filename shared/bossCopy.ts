@@ -15,6 +15,7 @@ export const BOSS_NAMES: Record<BossType, string> = {
   'tech-debt-golem': 'Technical Debt Golem',
   'scope-creep-beast': 'Scope Creep Beast',
   'heisenbug': 'Heisenbug',
+  'meeting-lich': 'Meeting Lich',
 };
 
 /** Intro card text; null means the boss has no card. */
@@ -25,6 +26,7 @@ export const BOSS_INTRO_TEXT: Record<BossType, string | null> = {
   'tech-debt-golem': null,
   'scope-creep-beast': null,
   'heisenbug': "It stops happening whenever someone looks. Attacks miss while it's gone.",
+  'meeting-lich': 'This meeting ended years ago and nobody left. Its silence locks your abilities for 5 seconds.',
 };
 
 export const BOSS_VICTORY_LINES: Record<BossType, readonly string[]> = {
@@ -51,6 +53,10 @@ export const BOSS_VICTORY_LINES: Record<BossType, readonly string[]> = {
   'heisenbug': [
     'Closed: could not reproduce.',
     'It went away when we added logging.',
+  ],
+  'meeting-lich': [
+    'The recurring invite has been deleted.',
+    'A thousand years of Thursdays, returned to the people.',
   ],
 };
 

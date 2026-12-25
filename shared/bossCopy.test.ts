@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { BOSS_NAMES, BOSS_INTRO_TEXT, BOSS_VICTORY_LINES, pickVictoryLine } from './bossCopy';
 import { BOSS_SPRITES, bossTypeFromSprite, type BossType } from './bossTypes';
+import { MEETING_LICH_BEHAVIOR } from '../server/domains/boss-ai/boss-definitions/meetingLich';
 
 const BOSS_TYPES = Object.keys(BOSS_SPRITES) as BossType[];
 
@@ -81,6 +82,21 @@ describe('boss copy text (D-21)', () => {
       'tech-debt-golem': null,
       'scope-creep-beast': null,
     });
+  });
+});
+
+describe('the Meeting Lich intro card (D-22)', () => {
+  // If this fails after a tuning change, the new text needs the user's approval.
+  it('states the real silence length in seconds', () => {
+    const lengths = new Set(
+      MEETING_LICH_BEHAVIOR.patterns
+        .flatMap((p) => p.onLand ?? [])
+        .filter((e) => e.kind === 'silence')
+        .map((e) => e.durationMs / 1000),
+    );
+    const stated = BOSS_INTRO_TEXT['meeting-lich']!.match(/(\d+) seconds/)?.[1];
+
+    expect([...lengths]).toEqual([Number(stated)]);
   });
 });
 
