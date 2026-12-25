@@ -109,3 +109,11 @@
   from { transform: scale(1); }
   to { transform: scale(1.15); }
 }
+
+/* Phones: the HUD shares one row with its buttons, so let the bar shrink */
+@media (max-width: 639px) {
+  .xp-bar-container,
+  .xp-bar-container:hover {
+    min-width: 0;
+  }
+}

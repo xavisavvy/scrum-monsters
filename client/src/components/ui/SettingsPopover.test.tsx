@@ -120,7 +120,7 @@ describe('SettingsPopover', () => {
     render(<SettingsPopover />);
     open();
     expect(screen.queryByText(/Boss Music/)).toBeNull();
-    expect(screen.queryByPlaceholderText('https://www.youtube.com/watch?v=...')).toBeNull();
+    expect(screen.queryByPlaceholderText('Paste a YouTube link')).toBeNull();
   });
 
   it('shows the Custom Boss Music section to the host, below Animations', () => {

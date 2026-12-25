@@ -100,7 +100,7 @@ export function BattleScreen() {
         } ${showFullscreen ? 'sidebar-fullscreen' : ''}`}
         data-no-shoot
       >
-        <div className="h-full overflow-y-auto p-4 text-white">
+        <div className="game-scroll h-full overflow-y-auto p-4 text-white">
           {content}
         </div>
       </div>

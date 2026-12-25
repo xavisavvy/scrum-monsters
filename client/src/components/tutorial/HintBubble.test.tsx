@@ -8,7 +8,7 @@ vi.mock('framer-motion', async () => {
   return { ...actual, useReducedMotion: () => true };
 });
 
-import { HintBubble } from './HintBubble';
+import { HintBubble, resolvePosition } from './HintBubble';
 
 const TARGET_RECT = {
   top: 100,
@@ -153,5 +153,25 @@ describe('HintBubble', () => {
 
     fireEvent.click(screen.getByTestId('hint-bubble-body'));
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('resolvePosition', () => {
+  const rect = (left: number, top: number, width = 100, height = 40) => ({
+    left, top, width, height, right: left + width, bottom: top + height,
+  });
+
+  it('keeps the requested side when there is room', () => {
+    expect(resolvePosition(rect(600, 400), 'top', 1280, 800)).toBe('top');
+    expect(resolvePosition(rect(600, 400), 'bottom', 1280, 800)).toBe('bottom');
+    expect(resolvePosition(rect(600, 400), 'left', 1280, 800)).toBe('left');
+    expect(resolvePosition(rect(600, 400), 'right', 1280, 800)).toBe('right');
+  });
+
+  it('flips when the requested side would run off the screen', () => {
+    expect(resolvePosition(rect(100, 740), 'bottom', 375, 812)).toBe('top');
+    expect(resolvePosition(rect(100, 20), 'top', 375, 812)).toBe('bottom');
+    expect(resolvePosition(rect(20, 100), 'right', 375, 812)).toBe('bottom');
+    expect(resolvePosition(rect(250, 700), 'left', 375, 812)).toBe('top');
   });
 });

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { SimpleTicketCard } from './SimpleTicketCard';
@@ -228,11 +228,9 @@ describe('SimpleHostBar', () => {
     expect(screen.getByText(/End this session\?/)).toBeTruthy();
     expect(screen.getByText('Progress on the remaining tickets is discarded.')).toBeTruthy();
     expect(screen.queryByText(/abandon this quest/)).toBeNull();
-    const nav = screen.getByRole('navigation', { name: 'Host controls' });
-    const confirm = screen
-      .getAllByRole('button', { name: 'End Session' })
-      .find((b) => !nav.contains(b));
-    fireEvent.click(confirm!);
+    // The dialog is modal, so the host bar behind it is hidden from assistive tech.
+    const dialog = screen.getByRole('alertdialog', { name: /End this session\?/ });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'End Session' }));
     expect(mockEmit.mock.calls.filter((c) => c[0] === 'abandon_quest')).toHaveLength(1);
   });
 

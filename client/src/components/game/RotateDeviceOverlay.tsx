@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
+import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useOrientation } from '@/hooks/useOrientation';
 import { useGameState } from '@/lib/stores/useGameState';
@@ -33,12 +34,12 @@ export function RotateDeviceOverlay() {
   if (!shouldShow) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[999] flex flex-col items-center justify-center bg-black/85"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Rotate device prompt"
-    >
+    <DialogPrimitive.Root open onOpenChange={(open) => !open && setDismissed(true)}>
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Content
+          aria-label="Rotate device prompt"
+          className="fixed inset-0 z-[999] flex flex-col items-center justify-center overflow-y-auto bg-black/85 p-6 text-white outline-none"
+        >
       {/* Rotate icon */}
       <div
         className="text-7xl mb-6 select-none"
@@ -48,13 +49,13 @@ export function RotateDeviceOverlay() {
         &#10227;
       </div>
 
-      <h2 className="font-jrpg text-2xl text-yellow-400 mb-3 text-center px-6">
+      <DialogPrimitive.Title className="mb-3 text-center font-jrpg text-lg leading-snug text-yellow-400">
         Rotate Your Device
-      </h2>
+      </DialogPrimitive.Title>
 
-      <p className="text-gray-300 text-sm text-center px-8 mb-8 leading-relaxed">
+      <DialogPrimitive.Description className="mb-8 max-w-sm text-center text-xs leading-relaxed text-gray-300">
         Turn your phone to landscape for the best battle experience
-      </p>
+      </DialogPrimitive.Description>
 
       <button
         onClick={() => setDismissed(true)}
@@ -64,6 +65,8 @@ export function RotateDeviceOverlay() {
       >
         Continue Anyway
       </button>
-    </div>
+        </DialogPrimitive.Content>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
   );
 }

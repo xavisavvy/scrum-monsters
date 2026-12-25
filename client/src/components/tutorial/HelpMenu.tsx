@@ -45,7 +45,7 @@ export function HelpMenu() {
       <PopoverTrigger asChild>
         <button
           data-hint-target="help-menu"
-          className="p-2 rounded-lg bg-gray-900/80 border border-gray-600 hover:border-amber-500/50 transition-colors"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-gray-900/80 border border-gray-600 hover:border-amber-500/50 transition-colors"
           aria-label="Help menu"
         >
           <HelpCircle className="w-5 h-5 text-gray-400" />
@@ -57,11 +57,11 @@ export function HelpMenu() {
         sideOffset={8}
         collisionPadding={16}
       >
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1">
           <h3 className="font-bold text-amber-400 text-sm">Help</h3>
           <button
             onClick={handleReplay}
-            className="block w-full text-left px-2 py-1.5 rounded hover:bg-gray-800 text-gray-200 text-sm whitespace-nowrap"
+            className="block min-h-[44px] w-full rounded px-2 text-left text-xs text-gray-200 hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ffd700]"
           >
             Replay Tutorial
           </button>
@@ -70,7 +70,7 @@ export function HelpMenu() {
               resetAllTutorials();
               toast('All tutorials reset', { id: 'tutorial-reset' });
             }}
-            className="block w-full text-left px-2 py-1.5 rounded hover:bg-gray-800 text-gray-400 text-xs whitespace-nowrap"
+            className="block min-h-[44px] w-full rounded px-2 text-left text-xs text-gray-400 hover:bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#ffd700]"
           >
             Reset All Hints
           </button>

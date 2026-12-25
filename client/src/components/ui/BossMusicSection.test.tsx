@@ -122,7 +122,7 @@ describe('BossMusicSection', () => {
     mockIsHost = true;
     const onPlayed = vi.fn();
     render(<BossMusicSection onPlayed={onPlayed} />);
-    fireEvent.change(screen.getByPlaceholderText('https://www.youtube.com/watch?v=...'), {
+    fireEvent.change(screen.getByPlaceholderText('Paste a YouTube link'), {
       target: { value: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
     });
     fireEvent.click(screen.getByText('Play YouTube Audio'));
@@ -144,7 +144,7 @@ describe('BossMusicSection', () => {
       mockIsHost = true;
       render(<BossMusicSection />);
       expect(
-        screen.getByPlaceholderText('https://www.youtube.com/watch?v=...'),
+        screen.getByPlaceholderText('Paste a YouTube link'),
       ).toBeTruthy();
     });
 
@@ -187,7 +187,7 @@ describe('BossMusicSection', () => {
 
       // Input should be pre-filled
       const input = screen.getByPlaceholderText(
-        'https://www.youtube.com/watch?v=...',
+        'Paste a YouTube link',
       ) as HTMLInputElement;
       expect(input.value).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
 
@@ -206,7 +206,7 @@ describe('BossMusicSection', () => {
       render(<BossMusicSection />);
 
       const input = screen.getByPlaceholderText(
-        'https://www.youtube.com/watch?v=...',
+        'Paste a YouTube link',
       ) as HTMLInputElement;
       const validUrl = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
       fireEvent.change(input, { target: { value: validUrl } });
@@ -241,7 +241,7 @@ describe('BossMusicSection', () => {
       render(<BossMusicSection />);
 
       const input = screen.getByPlaceholderText(
-        'https://www.youtube.com/watch?v=...',
+        'Paste a YouTube link',
       ) as HTMLInputElement;
       const playlistUrl =
         'https://www.youtube.com/playlist?list=PLrEnWoR732-BHrPp_Pm8_VleD68f9s14-';

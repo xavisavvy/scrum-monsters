@@ -47,15 +47,15 @@ export function PlayerHUD() {
   const showAbandonButton = canEndGame && ABANDON_PHASES.has(gamePhase);
 
   return (
-    <div className="player-hud pb-safe" data-hint-target="player-hud">
-      <div className="flex justify-between items-center">
+    <div className="player-hud" data-hint-target="player-hud">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:flex-nowrap">
         {/* Player Info */}
-        <div className="flex items-center gap-4" data-hint-target="player-info">
+        <div className="flex min-w-0 flex-1 items-center gap-3 sm:flex-initial sm:gap-4" data-hint-target="player-info">
           {(() => {
             const avatarImage = getAvatarImage(currentPlayer.avatar);
             if (avatarImage) {
               return (
-                <div className="w-12 h-12 rounded border-2 border-gray-400 overflow-hidden">
+                <div className="h-10 w-10 shrink-0 rounded border-2 sm:h-12 sm:w-12 border-gray-400 overflow-hidden">
                   <img
                     src={avatarImage}
                     alt={currentPlayer.avatar}
@@ -69,7 +69,7 @@ export function PlayerHUD() {
             // Fallback for classes without images
             return (
               <div
-                className="w-12 h-12 rounded border-2 border-gray-400 flex items-center justify-center"
+                className="h-10 w-10 shrink-0 rounded border-2 sm:h-12 sm:w-12 border-gray-400 flex items-center justify-center"
                 style={{ backgroundColor: AVATAR_CLASSES[currentPlayer.avatar]?.color || '#666' }}
               >
                 <span className="text-xl font-bold text-white">
@@ -79,9 +79,9 @@ export function PlayerHUD() {
             );
           })()}
           
-          <div>
-            <div className="font-bold">{currentPlayer.name}</div>
-            <div className="text-sm text-gray-400">
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs font-bold sm:text-base">{currentPlayer.name}</div>
+            <div className="truncate text-xs text-gray-400 sm:text-sm">
               {AVATAR_CLASSES[currentPlayer.avatar]?.name} • {currentPlayer.team}
             </div>
             {gamePhase !== 'lobby' && gamePhase !== 'avatar_selection' && (
@@ -90,7 +90,7 @@ export function PlayerHUD() {
               </div>
             )}
             {gamePhase === 'battle' && combatState && (
-              <div className="mt-1 w-48">
+              <div className="mt-1 w-full max-w-48 sm:w-48">
                 <HealthBar value={hp} max={maxHp} size="sm" showValue label="Player HP" />
               </div>
             )}
@@ -98,29 +98,29 @@ export function PlayerHUD() {
         </div>
 
         {/* Game Info */}
-        <div className="text-center">
-          <div className="text-sm text-gray-400">Battle Progress</div>
-          <div className="font-bold">
+        <div className="order-last w-full text-center sm:order-none sm:w-auto">
+          <div className="sr-only text-sm text-gray-400 sm:not-sr-only">Battle Progress</div>
+          <div className="text-xs font-bold sm:text-base">
             {completedCount} / {ticketCount} Objectives
           </div>
         </div>
 
         {/* Host Controls */}
-        <div className="flex gap-2 items-center">
+        <div className="flex shrink-0 items-center gap-2">
           <HelpMenu />
           {showAbandonButton && (
             <RetroButton
               onClick={handleAbandonQuest}
               variant="primary"
               size="sm"
-              className="bg-red-600 hover:bg-red-700 border-red-500"
+              className="max-w-[7.5rem] border-red-500 bg-red-600 hover:bg-red-700 sm:max-w-none"
             >
               Abandon Quest
             </RetroButton>
           )}
           
           {canEndGame && (
-            <div className="text-xs text-yellow-400">
+            <div className="hidden text-xs text-yellow-400 sm:block">
               HOST
             </div>
           )}

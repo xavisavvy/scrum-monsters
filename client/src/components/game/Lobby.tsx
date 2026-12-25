@@ -15,6 +15,7 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useLobbyTheme } from '@/lib/hooks/useLobbyTheme';
 import { LobbyGameModeBar } from './GameModeBadge';
+import { isOverlayKeyEvent } from '@/lib/utils/overlayKeys';
 import { LOBBY_COPY, getStartButtonLabel } from './gameModeCopy';
 import { getGameMode } from '@shared/gameMode';
 import { SpriteDirection } from '@/hooks/useSpriteAnimation';
@@ -332,6 +333,9 @@ export function Lobby() {
       if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.contentEditable === 'true') {
         return;
       }
+
+      // An open dialog, popover or menu owns its keys.
+      if (isOverlayKeyEvent(event)) return;
 
       // Handle emote key (E)
       if (event.code === 'KeyE') {

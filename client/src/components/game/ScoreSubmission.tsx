@@ -212,7 +212,7 @@ export function ScoreSubmission(
       {!simple && (
       <RetroCard title="Team Battle Status">
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13.5rem),1fr))] gap-3">
             {/* Developers Status */}
             <div className="text-center p-3 bg-blue-900/30 rounded-lg border border-blue-500/30">
               <div className="text-blue-400 font-bold text-sm mb-1">

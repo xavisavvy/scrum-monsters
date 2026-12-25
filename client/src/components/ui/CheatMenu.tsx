@@ -1,5 +1,13 @@
 import React from 'react';
-import { RetroCard } from './retro-card';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { RetroButton } from './retro-button';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useGameState } from '@/lib/stores/useGameState';
@@ -83,33 +91,35 @@ function CheatMenuBody({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4">
-      <RetroCard 
-        title="🕹️ CHEATER'S PARADISE 🕹️" 
-        className="w-full max-w-lg relative animate-bounce-in"
-      >
-        <div className="space-y-4">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent size="lg" onInteractOutside={(e) => e.preventDefault()}>
+        <DialogHeader>
+          <DialogTitle>🕹️ CHEATER&apos;S PARADISE 🕹️</DialogTitle>
+          <DialogDescription className="sr-only">The forbidden cheat menu</DialogDescription>
+        </DialogHeader>
+        <DialogBody className="space-y-4">
           <div className="text-center">
-            <div className="text-red-400 font-bold text-lg mb-2">
+            <div className="mb-2 text-sm font-bold text-red-400 sm:text-base">
               🚨 CHEAT DETECTED! 🚨
             </div>
-            <p className="text-yellow-300 text-sm">
+            <p className="text-xs leading-relaxed text-yellow-300">
               Well, well, well... someone knows the ancient ways! 
             </p>
-            <p className="text-gray-400 text-xs mt-2">
+            <p className="mt-2 text-xs leading-relaxed text-gray-400">
               You&apos;ve unlocked the forbidden cheat menu, but don&apos;t expect much...
             </p>
           </div>
 
           <div className="border-t border-gray-600 pt-4">
-            <h3 className="text-center text-white font-bold mb-3">
+            <h3 className="mb-3 text-center text-sm font-bold text-white">
               &quot;CHEAT&quot; OPTIONS
             </h3>
             
-            <div className="space-y-2 text-center">
+            <div className="grid gap-3 text-center sm:grid-cols-2">
               <RetroButton
                 onClick={() => handleCheatAction('Add Fake Player', addFakePlayer)}
-                className="w-full text-sm text-center"
+                size="sm"
+                className="w-full text-center"
                 variant="secondary"
               >
                 👥 ADD FAKE PLAYER
@@ -117,7 +127,8 @@ function CheatMenuBody({ onClose }: { onClose: () => void }) {
               
               <RetroButton
                 onClick={() => handleCheatAction('Unlimited Votes', giveUnlimitedVotes)}
-                className="w-full text-sm text-center"
+                size="sm"
+                className="w-full text-center"
                 variant="secondary"
               >
                 🗳️ UNLIMITED VOTES
@@ -125,7 +136,8 @@ function CheatMenuBody({ onClose }: { onClose: () => void }) {
               
               <RetroButton
                 onClick={() => handleCheatAction('Skip to Victory', skipToVictory)}
-                className="w-full text-sm text-center"
+                size="sm"
+                className="w-full text-center"
                 variant="secondary"
               >
                 🏆 SKIP TO VICTORY
@@ -133,7 +145,8 @@ function CheatMenuBody({ onClose }: { onClose: () => void }) {
               
               <RetroButton
                 onClick={() => handleCheatAction('Reveal All Cards', revealAllCards)}
-                className="w-full text-sm text-center"
+                size="sm"
+                className="w-full text-center"
                 variant="secondary"
               >
                 🃏 REVEAL ALL CARDS
@@ -141,7 +154,8 @@ function CheatMenuBody({ onClose }: { onClose: () => void }) {
               
               <RetroButton
                 onClick={() => handleCheatAction('Auto-Win Tickets', autoWinTickets)}
-                className="w-full text-sm text-center"
+                size="sm"
+                className="w-full text-center"
                 variant="secondary"
               >
                 🎫 AUTO-WIN TICKETS
@@ -149,23 +163,23 @@ function CheatMenuBody({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
-          <div className="border-t border-gray-600 pt-4 space-y-3">
-            <div className="text-center text-xs text-gray-500">
-              🎭 &quot;Cheating is just another form of creativity!&quot; 🎭
-            </div>
-            
-            <RetroButton
-              onClick={() => {
-                playButtonSelect();
-                onClose();
-              }}
-              className="w-full text-center"
-            >
-              CLOSE (AND PRETEND THIS NEVER HAPPENED)
-            </RetroButton>
-          </div>
-        </div>
-      </RetroCard>
-    </div>
+          <p className="text-center text-xs leading-relaxed text-gray-400">
+            🎭 &quot;Cheating is just another form of creativity!&quot; 🎭
+          </p>
+        </DialogBody>
+        <DialogFooter>
+          <RetroButton
+            size="sm"
+            onClick={() => {
+              playButtonSelect();
+              onClose();
+            }}
+            className="w-full text-center"
+          >
+            CLOSE (AND PRETEND THIS NEVER HAPPENED)
+          </RetroButton>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

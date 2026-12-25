@@ -1,6 +1,5 @@
 import React from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
-import { RetroCard } from '@/components/ui/retro-card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { TeamType, TeamStats } from '@/lib/gameTypes';
 
@@ -79,9 +78,7 @@ export function TeamScoreboard() {
   const leadingTeam = getLeadingTeam();
 
   return (
-    <div className="team-scoreboard">
-      <RetroCard title="🏆 Team Competition">
-      <div className="space-y-4">
+    <div className="team-scoreboard space-y-4">
         {/* Team Competition Header */}
         <div className="text-center space-y-2">
           <div className="text-lg font-bold text-yellow-400">⚔️ TEAM BATTLE ⚔️</div>
@@ -121,7 +118,7 @@ export function TeamScoreboard() {
         </div>
 
         {/* Team Stats Grid */}
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid gap-4 sm:grid-cols-2">
           {/* Developers Stats */}
           <div className={`p-3 rounded-lg border ${getTeamBgColor('developers')}`}>
             <div className="text-center mb-3">
@@ -135,24 +132,24 @@ export function TeamScoreboard() {
               )}
             </div>
             
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between">
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between gap-2">
                 <span>🤝 Consensus:</span>
                 <span className="font-bold text-green-400">{formatPercentage(developers.consensusRate)}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>🎯 Accuracy:</span>
                 <span className="font-bold text-orange-400">{formatPercentage(developers.accuracyScore)}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>⚡ Speed:</span>
                 <span className="font-bold text-cyan-400">{formatTime(developers.averageEstimationTime)}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>🎫 Tickets:</span>
                 <span className="font-bold">{developers.ticketsCompleted}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-gray-400">💎 Sprint Points:</span>
                 <span className="text-gray-300">{developers.totalStoryPoints}</span>
               </div>
@@ -176,24 +173,24 @@ export function TeamScoreboard() {
               )}
             </div>
             
-            <div className="space-y-1 text-xs">
-              <div className="flex justify-between">
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between gap-2">
                 <span>🤝 Consensus:</span>
                 <span className="font-bold text-green-400">{formatPercentage(qa.consensusRate)}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>🎯 Accuracy:</span>
                 <span className="font-bold text-orange-400">{formatPercentage(qa.accuracyScore)}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>⚡ Speed:</span>
                 <span className="font-bold text-cyan-400">{formatTime(qa.averageEstimationTime)}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span>🎫 Tickets:</span>
                 <span className="font-bold">{qa.ticketsCompleted}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-gray-400">💎 Sprint Points:</span>
                 <span className="text-gray-300">{qa.totalStoryPoints}</span>
               </div>
@@ -208,7 +205,7 @@ export function TeamScoreboard() {
         {/* Recent Achievements */}
         <div className="space-y-2">
           <div className="text-sm font-bold text-center">Recent Achievements</div>
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="grid gap-3 text-xs sm:grid-cols-2">
             <div>
               <div className={`font-bold ${getTeamColor('developers')} mb-1`}>Developers:</div>
               {developers.achievements.length > 0 ? (
@@ -274,8 +271,6 @@ export function TeamScoreboard() {
             )}
           </div>
         </div>
-      </div>
-    </RetroCard>
     </div>
   );
 }
