@@ -24,6 +24,7 @@ import { LevelUpCelebration } from '@/components/game/LevelUpCelebration';
 import { useProgression } from '@/lib/stores/useProgression';
 import { RotateDeviceOverlay } from './RotateDeviceOverlay';
 import { AbilityBar } from './AbilityBar';
+import { BossStatusStrip } from './BossStatusStrip';
 import { useAbilitySync } from '@/lib/stores/useAbilities';
 import { CountdownOverlay } from './CountdownOverlay';
 import { ComboNotification } from './ComboNotification';
@@ -510,6 +511,19 @@ export function BattleScreen() {
         <div className="absolute top-52 left-6 z-40 pointer-events-auto" data-no-shoot>
           <AbilityBar />
         </div>
+      )}
+
+      {/* Phone copy of the boss warnings, right of the ability buttons. The panel
+          width mirrors .battle-sidebar (w-[50vw], and mobile.css in short landscape). */}
+      {gamePhase === 'battle' && hasPlayer && (
+        <BossStatusStrip
+          panelOpen={sidebarExpanded}
+          panelWidth={
+            viewport.viewportWidth > viewport.viewportHeight && viewport.viewportHeight <= 500
+              ? 'max(35vw, 320px)'
+              : '50vw'
+          }
+        />
       )}
 
       {/* Combat items (earned when a ticket closes); the server only accepts
