@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
+import { BOSS_VICTORY_LINES, pickVictoryLine } from '@shared/bossCopy';
 import {
   BattleTicketArt,
   BattleTicketHeadline,
@@ -47,16 +48,10 @@ afterEach(() => {
 describe('battle ticket / victory slots', () => {
   it('BattleTicketArt uses next_level image', () => {
     render(<BattleTicketArt />);
-    const img = screen.getByAltText('Boss Defeated!');
+    const img = screen.getByAltText('Boss defeated');
     expect(img.className).toContain('w-24 h-24');
     expect(img.getAttribute('src')).toBe('/images/victory-next_level.png');
     expect(phases).toContain('next_level');
-  });
-
-  it('BattleTicketHeadline', () => {
-    render(<BattleTicketHeadline />);
-    const h = screen.getByRole('heading', { level: 2, name: 'Boss Defeated!' });
-    expect(h.className).toContain('text-xl font-bold text-green-400');
   });
 
   it('BattleVictoryArt uses victory image', () => {
@@ -71,6 +66,87 @@ describe('battle ticket / victory slots', () => {
     const p = screen.getByText('The team has defeated all bosses!');
     expect(p.tagName).toBe('P');
     expect(p.className).toContain('text-sm');
+  });
+});
+
+/** The beaten boss comes from the completed ticket; lobby.boss is already the next one. */
+function seedBeaten(bossSprite?: string, id = 't1') {
+  useGameState.setState({
+    currentLobby: {
+      boss: { name: 'Bug Hydra', sprite: 'bug-hydra.png' },
+      completedTickets: [
+        { id: 't0', bossSprite: 'deadline-dragon.png' },
+        { id, bossSprite },
+      ],
+    },
+  } as any);
+}
+
+const linePattern = (line: string) => screen.getByRole('heading', { level: 2, name: line });
+
+describe('victory line on Objective Complete (D-21)', () => {
+  it('names the boss on the last completed ticket, not lobby.boss', () => {
+    seedBeaten('sprint-demon.png');
+    render(<BattleTicketHeadline />);
+    expect(screen.getByText('Sprint Demon').className).toContain('text-xs leading-normal text-gray-400');
+    expect(screen.queryByText('Bug Hydra')).toBeNull();
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(BOSS_VICTORY_LINES['sprint-demon']).toContain(heading.textContent);
+    linePattern(pickVictoryLine('sprint-demon', 't1'));
+  });
+
+  it('styles the line per the UI spec', () => {
+    seedBeaten('sprint-demon.png');
+    render(<BattleTicketHeadline />);
+    const classes = screen.getByRole('heading', { level: 2 }).className.split(' ');
+    expect(classes).toEqual(
+      expect.arrayContaining([
+        'text-sm',
+        'leading-normal',
+        'sm:text-xl',
+        'sm:leading-[1.4]',
+        '[@media(max-height:500px)]:text-sm',
+        '[@media(max-height:500px)]:leading-normal',
+        'font-bold',
+        'text-green-400',
+        'text-center',
+        'text-balance',
+        '[overflow-wrap:anywhere]',
+      ]),
+    );
+  });
+
+  it('gives the same ticket ID the same line after a re-render and a fresh mount', () => {
+    const line = pickVictoryLine('sprint-demon', 'ticket-42');
+    seedBeaten('sprint-demon.png', 'ticket-42');
+    const { rerender, unmount } = render(<BattleTicketHeadline />);
+    linePattern(line);
+    rerender(<BattleTicketHeadline />);
+    linePattern(line);
+    unmount();
+    render(<BattleTicketHeadline />);
+    linePattern(line);
+  });
+
+  it.each([undefined, 'unknown.png', '__proto__'])(
+    'reads "Boss defeated" with no name when bossSprite is %s',
+    (sprite) => {
+      seedBeaten(sprite);
+      const { container } = render(<BattleTicketHeadline />);
+      expect(screen.getByRole('heading', { level: 2, name: 'Boss defeated' })).toBeTruthy();
+      expect(container.textContent).toBe('Boss defeated');
+    },
+  );
+
+  it('falls back without any completed ticket', () => {
+    render(<BattleTicketHeadline />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Boss defeated' })).toBeTruthy();
+  });
+
+  it('names the beaten boss in the picture alt text', () => {
+    seedBeaten('sprint-demon.png');
+    render(<BattleTicketArt />);
+    expect(screen.getByAltText('Sprint Demon defeated')).toBeTruthy();
   });
 });
 

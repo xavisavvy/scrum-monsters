@@ -84,7 +84,7 @@ describe('TicketCompleteScreen content', () => {
   it('is neutral without slots', () => {
     seed();
     const { container } = render(<TicketCompleteScreen />);
-    expect(screen.queryByText(/Boss Defeated/)).toBeNull();
+    expect(screen.queryByText(/defeated/i)).toBeNull();
     expect(container.querySelector('img')).toBeNull();
   });
 

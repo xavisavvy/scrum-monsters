@@ -1,20 +1,45 @@
 import { useReducedMotion } from 'framer-motion';
+import { BOSS_NAMES, pickVictoryLine } from '@shared/bossCopy';
+import { bossTypeFromSprite } from '@shared/bossTypes';
 import { useGameState } from '@/lib/stores/useGameState';
 import { usePhaseVictoryImage } from '@/lib/victoryImages';
 import { getDefeatImage } from '@/lib/bossAssets';
 import { SessionStatsCard } from '@/components/game/SessionStatsCard';
+import { asTicketList } from './formatResults';
 
 /** Battle-mode flavour for the mode-neutral end screens (D-03). */
 
 export { getDefeatImage };
 
+/**
+ * The boss just beaten and its line (D-21), or null when it isn't known. Read
+ * from the last completed ticket: lobby.boss is already the next boss here.
+ */
+function useBeatenBoss(): { name: string; line: string } | null {
+  const completed = useGameState((s) => s.currentLobby?.completedTickets);
+  const tickets = asTicketList(completed);
+  const last = tickets[tickets.length - 1];
+  const bossType = bossTypeFromSprite(last?.bossSprite);
+  if (!last || !bossType) return null;
+  return { name: BOSS_NAMES[bossType], line: pickVictoryLine(bossType, last.id) };
+}
+
+const BOSS_NAME_CLASS = 'text-xs leading-normal text-gray-400';
+
+/** 14px on narrow or short screens, 20px otherwise (59-UI-SPEC Surface 6). */
+const VICTORY_LINE_CLASS =
+  'text-center font-bold text-green-400 text-balance [overflow-wrap:anywhere] ' +
+  'text-sm leading-normal sm:text-xl sm:leading-[1.4] ' +
+  '[@media(max-height:500px)]:text-sm [@media(max-height:500px)]:leading-normal';
+
 export function BattleTicketArt() {
   const image = usePhaseVictoryImage('next_level');
+  const boss = useBeatenBoss();
   return (
     <div className="flex justify-center">
       <img
         src={image}
-        alt="Boss Defeated!"
+        alt={boss ? `${boss.name} defeated` : 'Boss defeated'}
         className="w-24 h-24 pixelated"
         style={{ imageRendering: 'pixelated' }}
       />
@@ -23,7 +48,13 @@ export function BattleTicketArt() {
 }
 
 export function BattleTicketHeadline() {
-  return <h2 className="text-xl font-bold text-green-400">Boss Defeated!</h2>;
+  const boss = useBeatenBoss();
+  return (
+    <div>
+      {boss && <p className={BOSS_NAME_CLASS}>{boss.name}</p>}
+      <h2 className={VICTORY_LINE_CLASS}>{boss ? boss.line : 'Boss defeated'}</h2>
+    </div>
+  );
 }
 
 export function BattleVictoryArt() {
