@@ -514,7 +514,7 @@ Plans:
 
 **Wave 5**
 
-- [ ] 59-11-PLAN.md — Heisenbug, registered and tuned, still hidden
+- [x] 59-11-PLAN.md — Heisenbug, registered and tuned, still hidden
 
 **Wave 6**
 
@@ -658,7 +658,7 @@ Plans:
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
-| 59. New Bosses | 11/18 | In Progress|  |
+| 59. New Bosses | 12/18 | In Progress|  |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
