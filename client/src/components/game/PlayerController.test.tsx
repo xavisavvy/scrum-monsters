@@ -29,8 +29,14 @@ vi.mock('./ProjectileSystem', () => ({
   },
 }));
 
+// Latest MobileControls props, and whether the phone layout is on (off by default).
+let mobileProps: any = null;
+let mockIsMobile = false;
 vi.mock('./MobileControls', () => ({
-  MobileControls: () => <div data-testid="mobile-controls" />,
+  MobileControls: (props: any) => {
+    mobileProps = props;
+    return <div data-testid="mobile-controls" />;
+  },
 }));
 
 const mockEmit = vi.fn();
@@ -45,8 +51,9 @@ vi.mock('@/lib/stores/useWebSocket', () => ({
   }),
 }));
 
+const mockPlayHit = vi.fn();
 vi.mock('@/lib/stores/useAudio', () => ({
-  useAudio: () => ({ playHit: vi.fn() }),
+  useAudio: () => ({ playHit: mockPlayHit }),
 }));
 
 // Stable viewport mock — worldToScreen / screenToWorld are pure math
@@ -76,7 +83,7 @@ vi.mock('@/lib/hooks/useViewport', () => ({
 }));
 
 vi.mock('@/hooks/use-is-mobile', () => ({
-  useIsMobile: () => false,
+  useIsMobile: () => mockIsMobile,
 }));
 
 // ── Import after mocks ────────────────────────────────────────────────────────
@@ -822,5 +829,151 @@ describe('downed state is shown (UAT gap 2026-12-10)', () => {
     expect(local?.getAttribute('data-downed')).toBe('true');
     expect(remote?.getAttribute('data-downed')).toBe('true');
     unmount();
+  });
+});
+
+describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mockEmit.mockClear();
+    mockPlayHit.mockClear();
+    mobileProps = null;
+    setupBattleState();
+    useGameState.setState({ activeEffects: {} });
+  });
+
+  afterEach(() => {
+    mockIsMobile = false;
+    useGameState.setState({ activeEffects: {} });
+    vi.useRealTimers();
+  });
+
+  function setAvatar(avatar: string) {
+    useGameState.setState((s: any) => ({ currentPlayer: { ...s.currentPlayer, avatar } }));
+  }
+
+  function silence(ms = 5000) {
+    act(() => {
+      useGameState.getState().applyEffect('p1', { effectType: 'silenced', value: 0, durationMs: ms, remainingMs: ms });
+    });
+  }
+
+  function pressQ() {
+    act(() => {
+      fireEvent.keyDown(window, { code: 'KeyQ' });
+    });
+    act(() => {
+      fireEvent.keyUp(window, { code: 'KeyQ' });
+    });
+  }
+
+  function tapSpecial() {
+    act(() => {
+      mobileProps.onKeyDown('KeyQ');
+    });
+    act(() => {
+      mobileProps.onKeyUp('KeyQ');
+    });
+  }
+
+  function downedTeammateBeside() {
+    useGameState.setState((s: any) => ({
+      currentLobby: {
+        ...s.currentLobby,
+        players: [...s.currentLobby.players, { id: 'p2', team: 'developers', avatar: 'rogue', name: 'Down' }],
+        // Where the local avatar is placed on entering battle.
+        playerPositions: { ...s.currentLobby.playerPositions, p2: { x: (608 / 1920) * 100, y: (150 / 1080) * 100 } },
+        playerCombatStates: { p2: { hp: 0, maxHp: 100, isDowned: true } },
+      },
+    }));
+  }
+
+  it.each([
+    ['Q', false, pressQ],
+    ['SPECIAL', true, tapSpecial],
+  ])('a silenced Cleric\'s %s does nothing and starts no cooldown', (_name, mobile, press) => {
+    mockIsMobile = mobile;
+    setAvatar('cleric');
+    const { queryByText } = render(<PlayerController />);
+    expect(queryByText('Special Attack Ready')).not.toBeNull();
+    silence();
+
+    press();
+
+    expect(mockEmit).not.toHaveBeenCalledWith('heal_party');
+    expect(mockPlayHit).not.toHaveBeenCalled();
+    expect(queryByText('SPECIAL ATTACK')).toBeNull();
+    expect(queryByText('Special Attack Ready')).toBeNull();
+    expect(queryByText('Silenced 5s')).not.toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(2000);
+    });
+    expect(queryByText('Silenced 3s')).not.toBeNull();
+
+    act(() => {
+      vi.advanceTimersByTime(3000);
+    });
+    expect(queryByText('Special Attack Ready')).not.toBeNull();
+    press();
+    expect(mockEmit).toHaveBeenCalledWith('heal_party');
+    expect(mockPlayHit).toHaveBeenCalledTimes(1);
+    expect(queryByText('SPECIAL ATTACK')).not.toBeNull();
+  });
+
+  it('gives the phone\'s SPECIAL button the disabled look for a silenced Cleric only', () => {
+    mockIsMobile = true;
+    setAvatar('cleric');
+    render(<PlayerController />);
+    expect(mobileProps.disabledCodes).toBeUndefined();
+    silence();
+    expect(mobileProps.disabledCodes).toEqual(['KeyQ']);
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(mobileProps.disabledCodes).toBeUndefined();
+
+    act(() => setAvatar('warrior'));
+    silence();
+    expect(mobileProps.disabledCodes).toBeUndefined();
+  });
+
+  it('a silenced warrior\'s Q still attacks, and the hint is unchanged', () => {
+    const { queryByText } = render(<PlayerController />);
+    silence();
+    expect(queryByText('Special Attack Ready')).not.toBeNull();
+    pressQ();
+    expect(mockEmit).toHaveBeenCalledWith('attack_boss', { damage: 32 });
+  });
+
+  it.each(['bard', 'paladin'])('a silenced %s can still revive with Q', (avatar) => {
+    setAvatar(avatar);
+    downedTeammateBeside();
+    render(<PlayerController />);
+    silence();
+    pressQ();
+    expect(mockEmit).toHaveBeenCalledWith('revive_start', { targetId: 'p2' });
+  });
+
+  it('a disabled mobile button is marked and does nothing', async () => {
+    const { MobileControls } = await vi.importActual<typeof import('./MobileControls')>('./MobileControls');
+    const onKeyDown = vi.fn();
+    const onKeyUp = vi.fn();
+    const { getByText } = render(
+      <MobileControls onKeyDown={onKeyDown} onKeyUp={onKeyUp} isActive disabledCodes={['KeyQ']} />,
+    );
+    const special = getByText('SPECIAL');
+    expect(special.getAttribute('aria-disabled')).toBe('true');
+    expect(special.className).toContain('opacity-50');
+    fireEvent.pointerDown(special);
+    expect(onKeyDown).not.toHaveBeenCalled();
+    // A release still gets through, so a button held when the silence landed isn't stuck.
+    fireEvent.pointerUp(special);
+    expect(onKeyUp).toHaveBeenCalledWith('KeyQ');
+
+    const shoot = getByText('SHOOT');
+    expect(shoot.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.pointerDown(shoot);
+    expect(onKeyDown).toHaveBeenCalledWith('ControlLeft');
   });
 });
