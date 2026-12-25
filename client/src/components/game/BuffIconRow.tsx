@@ -1,12 +1,19 @@
 import { useEffect, useState } from 'react';
 import { useGameState, type ActiveEffectState } from '@/lib/stores/useGameState';
+import { EFFECT_UI } from '@/lib/bossMechanicsUi';
+import type { BuffType, PlayerDebuffType } from '@shared/abilityTypes';
 
-type PlayerBuffType = 'crit_boost' | 'dodge' | 'cooldown_reduction' | 'damage_boost' | 'shield';
+type IconType = BuffType | 'shield' | PlayerDebuffType;
 
-// Fixed display order (D-14).
-const BUFF_ORDER: PlayerBuffType[] = ['crit_boost', 'dodge', 'cooldown_reduction', 'damage_boost', 'shield'];
+// Fixed display order (D-14). Debuffs come first (Phase 59).
+const ICON_ORDER: IconType[] = ['silenced', 'drained', 'crit_boost', 'dodge', 'cooldown_reduction', 'damage_boost', 'shield'];
 
-const GLYPHS: Record<PlayerBuffType, string> = {
+// Debuffs are square and buffs round, so they differ by shape and not only by color.
+const DEBUFFS: Record<PlayerDebuffType, true> = { silenced: true, drained: true };
+
+const GLYPHS: Record<IconType, string> = {
+  silenced: EFFECT_UI.silenced.glyph,
+  drained: EFFECT_UI.drained.glyph,
   crit_boost: '\u{1F3AF}',
   dodge: '\u{1F4A8}',
   cooldown_reduction: '⏳',
@@ -14,15 +21,22 @@ const GLYPHS: Record<PlayerBuffType, string> = {
   shield: '\u{1F6E1}',
 };
 
-const LABELS: Record<PlayerBuffType, string> = {
-  crit_boost: 'Eagle Eye crit boost',
-  dodge: 'Shadow Step dodge',
-  cooldown_reduction: 'Time Warp cooldown reduction',
-  damage_boost: 'Damage boost',
-  shield: 'Shield',
+const timed = (name: string) => (secondsLeft: number) => `${name}, ${secondsLeft}s left`;
+
+/** `percent` is the effect's value; only Drained reads it. */
+const LABELS: Record<IconType, (secondsLeft: number, percent: number) => string> = {
+  silenced: EFFECT_UI.silenced.label,
+  drained: EFFECT_UI.drained.label,
+  crit_boost: timed('Eagle Eye crit boost'),
+  dodge: timed('Shadow Step dodge'),
+  cooldown_reduction: timed('Time Warp cooldown reduction'),
+  damage_boost: timed('Damage boost'),
+  shield: timed('Shield'),
 };
 
-const RING_COLORS: Record<PlayerBuffType, string> = {
+const RING_COLORS: Record<IconType, string> = {
+  silenced: EFFECT_UI.silenced.color,
+  drained: EFFECT_UI.drained.color,
   crit_boost: '#F5B041',
   dodge: '#E5E8E8',
   cooldown_reduction: '#AF7AC5',
@@ -36,7 +50,7 @@ const ICON_PX = 24;
 const GLYPH_PX = 12;
 const EMPTY: ActiveEffectState[] = [];
 
-/** Small row of per-buff icons with a draining ring, shown under an avatar. */
+/** Small row of per-effect icons with a draining ring, shown under an avatar. */
 export function BuffIconRow({ targetKey }: { targetKey: string }) {
   const effects = useGameState(s => s.activeEffects[targetKey]) ?? EMPTY;
   const [now, setNow] = useState(() => Date.now());
@@ -53,10 +67,10 @@ export function BuffIconRow({ targetKey }: { targetKey: string }) {
 
   if (!hasLive) return null;
 
-  const icons = BUFF_ORDER.map(type => {
+  const icons = ICON_ORDER.map(type => {
     const entry = effects.find(e => e.effectType === type && e.expiresAt > now);
     return entry ? { type, entry } : null;
-  }).filter((x): x is { type: PlayerBuffType; entry: ActiveEffectState } => x !== null);
+  }).filter((x): x is { type: IconType; entry: ActiveEffectState } => x !== null);
 
   if (icons.length === 0) return null;
 
@@ -67,15 +81,18 @@ export function BuffIconRow({ targetKey }: { targetKey: string }) {
         const remainingPct = Math.min(100, Math.round((remainingMs / Math.max(1, entry.durationMs)) * 100));
         const secs = Math.ceil(remainingMs / 1000);
         const color = RING_COLORS[type];
+        const label = LABELS[type](secs, entry.value);
+        const isDebuff = type in DEBUFFS;
         return (
           <div
             key={type}
             data-testid={`buff-icon-${type}`}
             role="img"
-            aria-label={`${LABELS[type]}, ${secs}s left`}
-            title={`${LABELS[type]}, ${secs}s left`}
-            className="rounded-full bg-black/70 flex items-center justify-center"
+            aria-label={label}
+            title={label}
+            className={`${isDebuff ? '' : 'rounded-full '}bg-black/70 flex items-center justify-center`}
             style={{
+              borderRadius: isDebuff ? 4 : undefined,
               width: ICON_PX,
               height: ICON_PX,
               background: `conic-gradient(${color} ${remainingPct}%, transparent ${remainingPct}%), rgba(0,0,0,0.7)`,
@@ -83,8 +100,8 @@ export function BuffIconRow({ targetKey }: { targetKey: string }) {
             }}
           >
             <span
-              className="rounded-full bg-black flex items-center justify-center"
-              style={{ width: '100%', height: '100%', fontSize: GLYPH_PX, lineHeight: 1 }}
+              className={`${isDebuff ? '' : 'rounded-full '}bg-black flex items-center justify-center`}
+              style={{ width: '100%', height: '100%', fontSize: GLYPH_PX, lineHeight: 1, borderRadius: isDebuff ? 2 : undefined }}
             >
               {GLYPHS[type]}
             </span>
