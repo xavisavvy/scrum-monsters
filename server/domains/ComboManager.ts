@@ -32,7 +32,11 @@ import { AbilityUsedPayload, EstimationFullConsensusReachedPayload } from '../ev
 export interface ComboManagerDeps {
   eventBus: ScopedEventBus;
   combatManager: {
-    applyComboMultiplier: (lobbyId: string, comboId: string, damage: number) => void;
+    applyComboMultiplier: (
+      lobbyId: string,
+      comboId: string,
+      damage: number,
+    ) => { damage: number; missed: boolean } | void;
   };
   getPlayerClass: (lobbyId: string, playerId: string) => AvatarClass | null;
   getVotingStartTime: (lobbyId: string) => number | null;
@@ -215,7 +219,8 @@ export class ComboManager {
     );
 
     // Apply damage via CombatManager
-    this.deps.combatManager.applyComboMultiplier(lobbyId, combo.id, damage);
+    const result = this.deps.combatManager.applyComboMultiplier(lobbyId, combo.id, damage);
+    const missed = !!result && result.missed;
 
     // Emit combo event
     this.eventBus.emit('combo:triggered', {
@@ -224,9 +229,10 @@ export class ComboManager {
       comboName: combo.name,
       triggeringPlayerId,
       participantPlayerIds,
-      damage,
+      damage: missed ? 0 : damage,
       damageMultiplier: combo.damageMultiplier,
       visualEffect: combo.visualEffect,
+      ...(missed ? { missed: true } : {}),
     });
   }
 

@@ -6,6 +6,7 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createBossHarness, type BossHarness, type BossHarnessOptions } from '../test/bossHarness';
 import { ScopedEventBus } from '../events';
 import { CombatManager } from './CombatManager';
+import { ComboManager } from './ComboManager';
 import { BOSS_BEHAVIORS } from './boss-ai';
 import type { PhaseOutConfig } from './boss-ai/types';
 
@@ -102,7 +103,7 @@ describe('a basic attack or ability in the window', () => {
     advanceTo(h, 12_000);
     const hp = h.boss().hp;
 
-    h.combat.applyComboMultiplier(h.lobbyId, 'test', 100);
+    expect(h.combat.applyComboMultiplier(h.lobbyId, 'test', 100)).toEqual({ damage: 0, missed: true });
 
     expect(h.boss().hp).toBe(hp);
     expect(h.events('combat:attack_missed')).toEqual([]);
@@ -275,6 +276,35 @@ describe('the consensus team attack (D-05)', () => {
     expect(dealt).toBeGreaterThan(0);
     expect(lost).toBe(dealt);
     expect(h.combat.isPhasedOut(h.lobbyId)).toBe(false);
+  });
+});
+
+describe('a reveal inside a window', () => {
+  it('lands the consensus ultimate and then the team attack', () => {
+    const h = start();
+    new ComboManager({
+      eventBus: h.bus,
+      combatManager: h.combat,
+      getPlayerClass: () => 'ranger',
+      getVotingStartTime: () => null,
+      hasCombat: () => true,
+    });
+    advanceTo(h, 13_000);
+    expect(h.combat.isPhasedOut(h.lobbyId)).toBe(true);
+    const hp = h.boss().hp;
+
+    // The order EstimationManager.revealRound uses: the loops stop, then full consensus.
+    h.combat.stopAttackLoops(h.lobbyId);
+    h.bus.emit('estimation:full_consensus_reached', { lobbyId: h.lobbyId, ticketId: 't1', voterIds: ['p0', 'p1'] });
+
+    const [ultimate] = h.events('combo:consensus_ultimate');
+    expect(ultimate.damage).toBeGreaterThan(0);
+    expect(h.boss().hp).toBe(hp - ultimate.damage);
+
+    h.advance(10_500);
+    const [teamAttack] = h.events('combat:team_attack');
+    expect(teamAttack.damage).toBeGreaterThan(0);
+    expect(teamAttack.newBossHp).toBe(hp - ultimate.damage - teamAttack.damage);
   });
 });
 

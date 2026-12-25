@@ -3,7 +3,7 @@ import { gameState, GameStateManager } from './gameState';
 import { SessionManager } from './domains/SessionManager';
 import { ScopedEventBus } from './events';
 import type { Lobby } from '@shared/gameEvents';
-import { combatManager, estimationManager, sessionManager } from './domains';
+import { combatManager, effectStore, estimationManager, eventBus, sessionManager } from './domains';
 import { createBossFromTickets, initializeCombatForTicket } from './bossFactory';
 import { BOSS_BEHAVIORS } from './domains/boss-ai';
 import { computeBossMaxHp, expectedRoundMsFor } from './domains/bossHp';
@@ -305,5 +305,100 @@ describe('Phase 56: Simple lobbies never game over', () => {
     gameState.handleCombatPlayerDowned(id, 'd1', 10);
     expect(gs.lobbies.get(id).gamePhase).toBe('battle');
     clearLobby(id);
+  });
+});
+
+describe('Phase 59: nothing damages a player while the boss is phased out (D-04)', () => {
+  const original = BOSS_BEHAVIORS['bug-hydra'];
+  let lobbyId: string;
+  let startedAt: number;
+  let misses: string[];
+  const onMiss = (e: { lobbyId: string; playerId: string }) => {
+    if (e.lobbyId === lobbyId) misses.push(e.playerId);
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    BOSS_BEHAVIORS['bug-hydra'] = {
+      ...original,
+      phaseOut: { periodMs: 15_000, warnMs: 2_000, durationMs: 3_000, message: 'Flicker' },
+    };
+    const lobby = buildDiscussionLobby(undefined);
+    lobby.gamePhase = 'battle';
+    lobby.players.push({ id: 's1', name: 'Spec', team: 'spectators', isHost: false, avatar: 'warrior', avatarClass: 'warrior', level: 1 } as any);
+    lobby.boss = { ...createBossFromTickets([], 3), sprite: original.sprite };
+    lobbyId = injectLobby(lobby);
+    for (const p of lobby.players) gs.playerToLobby.set(p.id, lobbyId);
+    initializeCombatForTicket(lobby, 0, combatManager);
+    startedAt = Date.now();
+    eventBus.emit('estimation:vote_cast', { lobbyId, playerId: 'd1', vote: 5, team: 'developers' });
+    misses = [];
+    eventBus.on('combat:attack_missed', onMiss);
+  });
+
+  afterEach(() => {
+    eventBus.off('combat:attack_missed', onMiss);
+    combatManager.cleanupLobby(lobbyId);
+    effectStore.cleanupLobby(lobbyId);
+    for (const p of gs.lobbies.get(lobbyId).players) gs.playerToLobby.delete(p.id);
+    clearLobby(lobbyId);
+    BOSS_BEHAVIORS['bug-hydra'] = original;
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  /** Moves the clock without running the boss's own attacks. */
+  const jumpTo = (ms: number) => vi.setSystemTime(startedAt + ms);
+  const hp = (id: string) => combatManager.getCombatState(lobbyId)!.players.get(id)!.hp;
+
+  it('attack_boss in the window starts no ring attack and leaves the boss alone', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0); // a ring attack would always roll
+    jumpTo(13_000);
+    const lobby = gs.lobbies.get(lobbyId);
+    const bossHp = lobby.boss.currentHealth;
+    const lastRingAttack = lobby.boss.lastRingAttack;
+
+    const result = gameState.attackBoss('d1', 1)!;
+
+    expect(result.ringAttack).toBeNull();
+    expect(result.bossHealth).toBe(bossHp);
+    expect(lobby.boss.lastRingAttack).toBe(lastRingAttack);
+    expect(misses).toEqual(['d1']);
+
+    jumpTo(15_000);
+    expect(gameState.attackBoss('d1', 1)!.ringAttack).not.toBeNull();
+  });
+
+  it('attack_boss during the warning still hits but starts no ring attack', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    jumpTo(11_000);
+    const bossHp = gs.lobbies.get(lobbyId).boss.currentHealth;
+
+    const result = gameState.attackBoss('d1', 1)!;
+
+    expect(result.ringAttack).toBeNull();
+    expect(result.bossHealth).toBeLessThan(bossHp);
+  });
+
+  it('a client-reported boss hit does nothing in the window', () => {
+    jumpTo(13_000);
+    expect(gameState.bossDamagePlayer('d1', 10)).toBeNull();
+    expect(hp('d1')).toBe(100);
+
+    jumpTo(15_000);
+    expect(gameState.bossDamagePlayer('d1', 10)).not.toBeNull();
+    expect(hp('d1')).toBe(90);
+  });
+
+  it('a spectator attack misses in the window and works outside it', () => {
+    jumpTo(13_000);
+    expect(gameState.attackPlayer('s1', 'd1', 0)).toBeNull();
+    expect(hp('d1')).toBe(100);
+    expect(misses).toEqual(['s1']);
+
+    jumpTo(11_000); // the warning
+    expect(gameState.attackPlayer('s1', 'd1', 0)).not.toBeNull();
+    expect(hp('d1')).toBeLessThan(100);
+    expect(misses).toEqual(['s1']);
   });
 });
