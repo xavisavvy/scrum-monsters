@@ -32,7 +32,7 @@ import {
 import { BossAI, getBossTypeFromSprite, getBossBehavior } from './boss-ai';
 import { computeBossMaxHp, expectedRoundMsFor } from './bossHp';
 import { gameLogger } from '../logger';
-import type { BossType, BossPhaseNumber, ThreatEntry as BossAIThreatEntry } from './boss-ai';
+import type { AttackPattern, BossType, BossPhaseNumber, ThreatEntry as BossAIThreatEntry } from './boss-ai';
 
 /**
  * Dependencies required by CombatManager
@@ -104,6 +104,8 @@ interface BossCombat {
   isEnraged: boolean;        // KEEP for backward compat, but phase tracked by BossAI
   currentPhase: BossPhaseNumber;  // NEW: current HP phase (1, 2, 3)
   attackTimerHandle?: NodeJS.Timeout;
+  /** Warned attacks still in the air; phase 3 can have more than one. */
+  landingTimers: Set<NodeJS.Timeout>;
   lastAttackAt: number;
   threatTable: Map<string, ThreatEntry>;
   /** Set once by markBossDefeated so combat:boss_defeated is emitted exactly once per boss. */
@@ -476,6 +478,7 @@ export class CombatManager {
       maxHp: bossMaxHp,
       isEnraged: false,
       currentPhase: 1,
+      landingTimers: new Set(),
       lastAttackAt: 0,
       threatTable: new Map(),
     };
@@ -757,6 +760,9 @@ export class CombatManager {
     if (combatState.boss?.attackTimerHandle) {
       clearTimeout(combatState.boss.attackTimerHandle);
       combatState.boss.attackTimerHandle = undefined;
+    }
+    if (combatState.boss) {
+      this.clearLandingTimers(combatState.boss);
     }
     if (combatState.modifierIntervalHandle) {
       clearTimeout(combatState.modifierIntervalHandle);
@@ -1162,21 +1168,15 @@ export class CombatManager {
         bossType: boss.bossType,
       });
 
-      // Apply damage after telegraph delay
-      setTimeout(() => {
-        if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped || !combatState.boss || combatState.boss.hp <= 0) return;
-        for (const targetId of targetPlayerIds) {
-          // A target may have left during the telegraph. Throwing here would be an
-          // uncaughtException, which exits the server and ends every lobby.
-          if (!combatState.players.has(targetId)) continue;
-          this.applyDamageToPlayer(lobbyId, targetId, scaledDamage);
-        }
+      // Land the attack after the telegraph delay
+      const landing = setTimeout(() => {
+        boss.landingTimers.delete(landing);
+        this.landPattern(lobbyId, combatState, pattern, targetPlayerIds, scaledDamage);
       }, pattern.telegraphDurationMs);
+      boss.landingTimers.add(landing);
     } else {
       // Instant attack (no telegraph)
-      for (const targetId of targetPlayerIds) {
-        this.applyDamageToPlayer(lobbyId, targetId, scaledDamage);
-      }
+      this.landPattern(lobbyId, combatState, pattern, targetPlayerIds, scaledDamage);
     }
 
     // Update last attack time
@@ -1184,6 +1184,36 @@ export class CombatManager {
 
     // Schedule next attack
     this.scheduleNextAttack(lobbyId);
+  }
+
+  /**
+   * The single place a boss attack lands, warned or instant (D-23).
+   */
+  private landPattern(
+    lobbyId: string,
+    combatState: LobbyCombatState,
+    pattern: AttackPattern,
+    targetPlayerIds: string[],
+    scaledDamage: number,
+  ): void {
+    if (this.combatStates.get(lobbyId) !== combatState || combatState.loopsStopped || !combatState.boss || combatState.boss.hp <= 0) return;
+
+    for (const targetId of targetPlayerIds) {
+      // A target may have left during the telegraph. Throwing here would be an
+      // uncaughtException, which exits the server and ends every lobby.
+      if (!combatState.players.has(targetId)) continue;
+      if (scaledDamage > 0) {
+        this.applyDamageToPlayer(lobbyId, targetId, scaledDamage);
+      }
+    }
+  }
+
+  /** Cancel every warned attack that has not landed yet. */
+  private clearLandingTimers(boss: BossCombat): void {
+    for (const landing of boss.landingTimers) {
+      clearTimeout(landing);
+    }
+    boss.landingTimers.clear();
   }
 
   /**
@@ -1899,6 +1929,11 @@ export class CombatManager {
       if (combatState.boss?.attackTimerHandle) {
         clearTimeout(combatState.boss.attackTimerHandle);
         combatState.boss.attackTimerHandle = undefined;
+      }
+
+      // Clear warned attacks still in the air
+      if (combatState.boss) {
+        this.clearLandingTimers(combatState.boss);
       }
 
       // Clear modifier interval
