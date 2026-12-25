@@ -14,6 +14,7 @@ export const BOSS_NAMES: Record<BossType, string> = {
   'deadline-dragon': 'Deadline Dragon',
   'tech-debt-golem': 'Technical Debt Golem',
   'scope-creep-beast': 'Scope Creep Beast',
+  'heisenbug': 'Heisenbug',
 };
 
 /** Intro card text; null means the boss has no card. */
@@ -23,6 +24,7 @@ export const BOSS_INTRO_TEXT: Record<BossType, string | null> = {
   'deadline-dragon': null,
   'tech-debt-golem': null,
   'scope-creep-beast': null,
+  'heisenbug': "It stops happening whenever someone looks. Attacks miss while it's gone.",
 };
 
 export const BOSS_VICTORY_LINES: Record<BossType, readonly string[]> = {
@@ -45,6 +47,10 @@ export const BOSS_VICTORY_LINES: Record<BossType, readonly string[]> = {
   'scope-creep-beast': [
     'One of you said no in a meeting. Songs will be written.',
     'The one small extra request got its own ticket.',
+  ],
+  'heisenbug': [
+    'Closed: could not reproduce.',
+    'It went away when we added logging.',
   ],
 };
 

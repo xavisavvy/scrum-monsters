@@ -7,18 +7,20 @@ import { BossAI } from './BossAI';
 import { BOSS_BEHAVIORS, getBossTypeFromSprite, SPRITE_TO_BOSS_TYPE } from './boss-definitions';
 import type { BossType, BattleContext, ThreatEntry } from './types';
 
+const BOSS_TYPES = Object.keys(BOSS_BEHAVIORS) as BossType[];
+
 // =========================================================================
 // Task 1 (TDD RED): BossBehavior sprite + description fields
 // =========================================================================
 describe('BossBehavior sprite and description fields', () => {
-  it('all 5 boss behaviors have a non-empty sprite field', () => {
+  it('every boss behavior has a non-empty sprite field', () => {
     for (const behavior of Object.values(BOSS_BEHAVIORS)) {
       expect(behavior.sprite, `${behavior.bossType} should have sprite`).toBeTruthy();
       expect(typeof behavior.sprite).toBe('string');
     }
   });
 
-  it('all 5 boss behaviors have a non-empty description field', () => {
+  it('every boss behavior has a non-empty description field', () => {
     for (const behavior of Object.values(BOSS_BEHAVIORS)) {
       expect(behavior.description, `${behavior.bossType} should have description`).toBeTruthy();
       expect(typeof behavior.description).toBe('string');
@@ -50,11 +52,11 @@ describe('BossBehavior sprite and description fields', () => {
 // Task 2 (TDD RED): Derived SPRITE_TO_BOSS_TYPE + round-trip/regression
 // =========================================================================
 describe('SPRITE_TO_BOSS_TYPE derived from BOSS_BEHAVIORS', () => {
-  it('has exactly 5 entries (one per boss)', () => {
-    expect(Object.keys(SPRITE_TO_BOSS_TYPE).length).toBe(5);
+  it('has one entry per boss', () => {
+    expect(Object.keys(SPRITE_TO_BOSS_TYPE).length).toBe(BOSS_TYPES.length);
   });
 
-  it('all 5 sprite→bossType pairs round-trip via getBossTypeFromSprite', () => {
+  it('every sprite→bossType pair round-trip via getBossTypeFromSprite', () => {
     for (const behavior of Object.values(BOSS_BEHAVIORS)) {
       expect(getBossTypeFromSprite(behavior.sprite)).toBe(behavior.bossType);
     }
@@ -71,15 +73,7 @@ describe('SPRITE_TO_BOSS_TYPE derived from BOSS_BEHAVIORS', () => {
 
 describe('BossAI', () => {
   describe('creates BossAI for each boss type', () => {
-    const bossTypes: BossType[] = [
-      'bug-hydra',
-      'sprint-demon',
-      'deadline-dragon',
-      'tech-debt-golem',
-      'scope-creep-beast',
-    ];
-
-    bossTypes.forEach((bossType) => {
+    BOSS_TYPES.forEach((bossType) => {
       it(`creates BossAI for ${bossType}`, () => {
         const ai = new BossAI(bossType);
         expect(ai.getBossType()).toBe(bossType);

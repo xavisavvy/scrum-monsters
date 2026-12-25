@@ -1,6 +1,6 @@
 /**
- * The boss phase-out (Phase 59, D-01 to D-05), played on a patched Bug Hydra because no
- * registered boss phases out yet.
+ * The boss phase-out (Phase 59, D-01 to D-05). The rules are played on a patched Bug Hydra,
+ * so tuning a real boss can't change them; Heisenbug gets its own checks at the end.
  */
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createBossHarness, type BossHarness, type BossHarnessOptions } from '../test/bossHarness';
@@ -365,5 +365,38 @@ describe('a boss with a mechanic but no mechanics dependency', () => {
 
   it('does not throw for a boss with neither', () => {
     expect(initialize).not.toThrow();
+  });
+});
+
+describe('Heisenbug (D-02, D-06)', () => {
+  it('runs a full cycle with its own definition: warns, leaves, returns', () => {
+    const h = start({ bossType: 'heisenbug', patch: undefined });
+    const { message } = BOSS_BEHAVIORS.heisenbug.phaseOut!;
+
+    advanceTo(h, 9_999);
+    expect(phaseWarnings(h)).toHaveLength(0);
+
+    advanceTo(h, 10_000);
+    expect(phaseWarnings(h)).toEqual([
+      expect.objectContaining({ message, delayMs: 2_000, effectDurationMs: 3_000, bossType: 'heisenbug' }),
+    ]);
+
+    advanceTo(h, 12_000);
+    refill(h);
+    const hp = h.boss().hp;
+    expect(h.attack('p0')).toEqual({ damage: 0, newHp: hp, missed: true });
+
+    advanceTo(h, 15_000);
+    expect(phasedOutEvents(h).expired).toHaveLength(1);
+    expect(h.attack('p0').damage).toBeGreaterThan(0);
+
+    advanceTo(h, 25_000);
+    expect(phaseWarnings(h)).toHaveLength(2);
+  });
+
+  it('never picks a target by threat or HP', () => {
+    const modes = BOSS_BEHAVIORS.heisenbug.patterns.map((p) => p.targetMode);
+    expect(modes).not.toContain('highest_threat');
+    expect(modes).not.toContain('lowest_hp');
   });
 });
