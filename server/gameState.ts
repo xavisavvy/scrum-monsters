@@ -289,6 +289,9 @@ export class GameStateManager {
     // inherit them, or closeTicket's index arithmetic skips tickets and the end
     // screens count the old game. battle_started sends the reset lobby to clients.
     lobby.completedTickets = [];
+    // A new game introduces each new boss again (D-15).
+    lobby.seenBossIntros = [];
+    delete lobby.bossIntro;
 
     // Initialize game state. The first boss is created by EstimationManager.beginRound
     // through the battle seam (bossFactory).
@@ -320,6 +323,7 @@ export class GameStateManager {
     lobby.gamePhase = 'lobby';
     lobby.currentTicket = undefined;
     lobby.boss = undefined;
+    delete lobby.bossIntro;
     lobby.completedTickets = [];
 
     // Reset all player states
@@ -358,6 +362,7 @@ export class GameStateManager {
     lobby.gamePhase = 'lobby';
     lobby.currentTicket = undefined;
     lobby.boss = undefined;
+    delete lobby.bossIntro;
     // completedTickets stays until the next start_battle, which clears it.
 
     // Reset player states for next session
@@ -501,7 +506,8 @@ export class GameStateManager {
     const combatPlayer = combatManager.getCombatState(lobby.id)?.players.get(playerId);
     if (!combatPlayer || combatPlayer.isDowned) return null;
     // D-04: covers projectiles that were already in flight when the window opened.
-    if (combatManager.isPhasedOut(lobby.id)) return null;
+    // D-15: nobody is hurt while the boss is being introduced.
+    if (combatManager.isPhasedOut(lobby.id) || combatManager.isHeld(lobby.id)) return null;
 
     combatManager.applyDamageToPlayer(lobby.id, playerId, damage);
     this.syncPlayerCombatProjection(lobby.id, playerId);

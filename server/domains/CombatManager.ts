@@ -159,6 +159,8 @@ export interface LobbyCombatState {
   battleStartTime?: number;
   /** When the clock that boss mechanics are timed from started. */
   mechanicsStartTime?: number;
+  /** While the boss is being introduced it does nothing and nobody is hurt until this time (D-15). */
+  holdUntil?: number;
   /** The one timer that announces a phasing boss's warning, window and return. */
   phaseOutTimerHandle?: NodeJS.Timeout;
   /** The last phase-out state announced. */
@@ -401,7 +403,8 @@ export class CombatManager {
     // If this is the first player entry, start combat loops
     if (combatState.battleStartTime === undefined) {
       combatState.battleStartTime = Date.now();
-      combatState.mechanicsStartTime = combatState.battleStartTime;
+      // A vote during the boss introduction: the boss's own clocks wait for it to end.
+      combatState.mechanicsStartTime = combatState.battleStartTime + this.remainingHoldMs(combatState);
       this.runPhaseOutCycle(lobbyId, combatState);
 
       // Start boss attack loop
@@ -474,7 +477,7 @@ export class CombatManager {
   /**
    * Initialize combat state for a lobby
    */
-  initializeCombat(lobbyId: string, players: Array<{id: string; team: TeamType}>, ticketIndex: number = 0, bossSprite?: string, opts?: { expectedRoundMs?: number }): void {
+  initializeCombat(lobbyId: string, players: Array<{id: string; team: TeamType}>, ticketIndex: number = 0, bossSprite?: string, opts?: { expectedRoundMs?: number; holdMs?: number }): void {
     // Filter out spectators for HP calculation
     const activePlayers = players.filter(p => p.team !== 'spectators');
     const activePlayerCount = activePlayers.length;
@@ -565,6 +568,7 @@ export class CombatManager {
       minions: minionStates,
       battleModifier: 1.0,
       roundStartTime: Date.now(),
+      ...(opts?.holdMs ? { holdUntil: Date.now() + opts.holdMs } : {}),
       ticketIndex,
       countdownActive: false,
       healedThisRound: 0,
@@ -861,10 +865,10 @@ export class CombatManager {
       return; // Combat not active or loops stopped
     }
 
-    // Schedule first attack after grace period
+    // Schedule first attack after grace period, counted from the end of any boss introduction
     const attackHandle = setTimeout(() => {
       this.performBossAttack(lobbyId);
-    }, this.BOSS_INITIAL_ATTACK_DELAY_MS);
+    }, this.remainingHoldMs(combatState) + this.BOSS_INITIAL_ATTACK_DELAY_MS);
 
     combatState.boss.attackTimerHandle = attackHandle;
   }
@@ -939,10 +943,10 @@ export class CombatManager {
       );
     };
 
-    // Start after initial delay
+    // Start after initial delay, counted from the end of any boss introduction
     combatState.minionAttackIntervalHandle = setTimeout(
       performMinionActions,
-      this.MINION_ATTACK_INTERVAL_MS
+      this.remainingHoldMs(combatState) + this.MINION_ATTACK_INTERVAL_MS
     );
   }
 
@@ -1389,9 +1393,13 @@ export class CombatManager {
 
   /**
    * A spectator's attack on a player (attack_player). It misses while the boss is phased
-   * out (D-04): false, and the spectator is shown the miss.
+   * out (D-04) or being introduced (D-15): false, and the spectator is shown the miss.
    */
   applySpectatorAttack(lobbyId: string, attackerId: string, targetId: string, damage: number): boolean {
+    if (this.isHeld(lobbyId)) {
+      this.eventBus.emit('combat:attack_missed', { lobbyId, playerId: attackerId });
+      return false;
+    }
     if (this.missIfPhasedOut(lobbyId, attackerId)) return false;
     this.applyDamageToPlayer(lobbyId, targetId, damage);
     return true;
@@ -1938,8 +1946,19 @@ export class CombatManager {
     return !!phasing && phaseOutAt(phasing.cfg, phasing.elapsedMs).state === 'out';
   }
 
-  /** False during a phasing boss's warning and window. */
+  /** Whether the boss is still being introduced, so nothing may hurt a player (D-15). */
+  isHeld(lobbyId: string): boolean {
+    const combatState = this.combatStates.get(lobbyId);
+    return !!combatState && !combatState.loopsStopped && this.remainingHoldMs(combatState) > 0;
+  }
+
+  private remainingHoldMs(combatState: LobbyCombatState): number {
+    return Math.max(0, (combatState.holdUntil ?? 0) - Date.now());
+  }
+
+  /** False while the boss is being introduced, and during a phasing boss's warning and window. */
   canBossAttack(lobbyId: string): boolean {
+    if (this.isHeld(lobbyId)) return false;
     const phasing = this.livePhaseOut(this.combatStates.get(lobbyId));
     return !phasing || phaseOutAt(phasing.cfg, phasing.elapsedMs).state === 'solid';
   }

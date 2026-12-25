@@ -4,6 +4,7 @@ import { gameLogger } from '../logger';
 import { ScopedEventBus } from '../events';
 import { BOSS_BEHAVIORS } from './boss-ai/boss-definitions';
 import { computeBossMaxHp } from './bossHp';
+import { BOSS_INTRO_MS } from '../../shared/bossTypes';
 
 const defaultHp = (voters: number, mult?: number) =>
   computeBossMaxHp({ classes: Array(voters).fill('ranger'), expectedRoundMs: 90_000, bossHpMultiplier: mult ?? BOSS_BEHAVIORS['bug-hydra'].hpMultiplier });
@@ -2912,5 +2913,136 @@ describe('CombatManager.stopAttackLoops', () => {
         vi.useRealTimers();
       }
     });
+  });
+});
+
+describe('CombatManager intro hold (Phase 59 D-15)', () => {
+  const original = BOSS_BEHAVIORS['bug-hydra'];
+  const LOBBY = 'hold-lobby';
+  const PHASE_OUT = { periodMs: 15_000, warnMs: 2_000, durationMs: 3_000, message: 'Flicker' };
+  /** How long after the fight's clock starts the boss first warns that it is leaving. */
+  const FIRST_WARNING_MS = PHASE_OUT.periodMs - PHASE_OUT.warnMs - PHASE_OUT.durationMs;
+  const FIRST_ATTACK_MS = 3000;
+  const MINION_MS = 4000;
+  const VOTE_AT = 1000;
+
+  let eventBus: ScopedEventBus;
+  let combat: CombatManager;
+  let startedAt: number;
+  let attacks: number[];
+  let warnings: number[];
+  let misses: string[];
+  let minionActions: number[];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    BOSS_BEHAVIORS['bug-hydra'] = { ...original, phaseOut: PHASE_OUT };
+    eventBus = new ScopedEventBus();
+    combat = new CombatManager({
+      eventBus,
+      // Never attacks or heals the boss, so a minion's turn is only the debuff event.
+      rng: () => 0.9,
+      mechanics: {
+        setPhasedOut: vi.fn(),
+        clearPhasedOut: vi.fn(),
+        applyLanding: vi.fn(),
+        isSilenced: () => false,
+        getDrainPercent: () => 0,
+        clearDebuffs: vi.fn(),
+      },
+    });
+    startedAt = Date.now();
+    attacks = [];
+    warnings = [];
+    misses = [];
+    minionActions = [];
+    eventBus.on('combat:boss_telegraph', (e) => {
+      if (e.kind === 'phase_out') warnings.push(Date.now() - startedAt);
+    });
+    eventBus.on('combat:attack_missed', (e) => {
+      misses.push(e.playerId);
+    });
+    eventBus.on('combat:minion_attack', () => {
+      minionActions.push(Date.now() - startedAt);
+    });
+    const real = (combat as any).performBossAttack.bind(combat);
+    vi.spyOn(combat as any, 'performBossAttack').mockImplementation((id: unknown) => {
+      attacks.push(Date.now() - startedAt);
+      real(id);
+    });
+  });
+
+  afterEach(() => {
+    combat.cleanupLobby(LOBBY);
+    BOSS_BEHAVIORS['bug-hydra'] = original;
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+
+  const init = (holdMs?: number) =>
+    combat.initializeCombat(
+      LOBBY,
+      [{ id: 'd1', team: 'developers' }, { id: 's1', team: 'spectators' }],
+      0,
+      original.sprite,
+      holdMs === undefined ? undefined : { holdMs },
+    );
+  const advanceTo = (ms: number) => vi.advanceTimersByTime(ms - (Date.now() - startedAt));
+  const vote = () =>
+    eventBus.emit('estimation:vote_cast', { lobbyId: LOBBY, playerId: 'd1', vote: 5, team: 'developers' });
+
+  it('times the first attack and the first phase-out warning from the end of the hold', () => {
+    init(BOSS_INTRO_MS);
+    advanceTo(VOTE_AT);
+    vote();
+    expect(combat.getCombatState(LOBBY)!.battleStartTime).toBe(startedAt + VOTE_AT);
+    expect(combat.isPhasedOut(LOBBY)).toBe(false);
+
+    advanceTo(BOSS_INTRO_MS + FIRST_ATTACK_MS - 1);
+    expect(attacks).toEqual([]);
+    advanceTo(BOSS_INTRO_MS + FIRST_ATTACK_MS);
+    expect(attacks).toEqual([BOSS_INTRO_MS + FIRST_ATTACK_MS]);
+
+    advanceTo(BOSS_INTRO_MS + FIRST_WARNING_MS);
+    expect(warnings).toEqual([BOSS_INTRO_MS + FIRST_WARNING_MS]);
+  });
+
+  it('keeps both as before without a hold', () => {
+    init();
+    advanceTo(VOTE_AT);
+    vote();
+    advanceTo(VOTE_AT + FIRST_WARNING_MS);
+    expect(attacks[0]).toBe(VOTE_AT + FIRST_ATTACK_MS);
+    expect(warnings).toEqual([VOTE_AT + FIRST_WARNING_MS]);
+  });
+
+  it('a first vote after the hold is timed from the vote', () => {
+    init(BOSS_INTRO_MS);
+    advanceTo(BOSS_INTRO_MS + VOTE_AT);
+    vote();
+    advanceTo(BOSS_INTRO_MS + VOTE_AT + FIRST_ATTACK_MS);
+    expect(attacks).toEqual([BOSS_INTRO_MS + VOTE_AT + FIRST_ATTACK_MS]);
+  });
+
+  it('starts no boss attack and hurts nobody until the hold is over', () => {
+    init(BOSS_INTRO_MS);
+    expect(combat.isHeld(LOBBY)).toBe(true);
+    expect(combat.canBossAttack(LOBBY)).toBe(false);
+    expect(combat.applySpectatorAttack(LOBBY, 's1', 'd1', 5)).toBe(false);
+    expect(misses).toEqual(['s1']);
+    expect(combat.getCombatState(LOBBY)!.players.get('d1')!.hp).toBe(100);
+
+    advanceTo(BOSS_INTRO_MS);
+    expect(combat.isHeld(LOBBY)).toBe(false);
+    expect(combat.canBossAttack(LOBBY)).toBe(true);
+    expect(combat.applySpectatorAttack(LOBBY, 's1', 'd1', 5)).toBe(true);
+  });
+
+  it('gives minions their first turn a full interval after the hold', () => {
+    init(BOSS_INTRO_MS);
+    advanceTo(BOSS_INTRO_MS + MINION_MS - 1);
+    expect(minionActions).toEqual([]);
+    advanceTo(BOSS_INTRO_MS + MINION_MS);
+    expect(minionActions).toEqual([BOSS_INTRO_MS + MINION_MS]);
   });
 });

@@ -1,4 +1,6 @@
 import type { Lobby } from '../../../shared/gameEvents';
+import { BOSS_INTRO_MS } from '../../../shared/bossTypes';
+import { getBossBehavior, getBossTypeFromSprite } from '../boss-ai';
 import { createBossFromTickets, initializeCombatForTicket } from '../../bossFactory';
 import { BATTLE_ESTIMATION_RULES } from './estimationRules';
 import type { GameModeProfile, ModeProfileDeps } from './index';
@@ -9,6 +11,17 @@ import type { GameModeProfile, ModeProfileDeps } from './index';
  */
 function upcomingTicketNumber(lobby: Lobby): number {
   return (lobby.completedTickets?.length ?? 0) + 1;
+}
+
+/**
+ * The sprite to introduce this round: a boss that unlocks after ticket 1 and that
+ * this game hasn't met yet (D-15).
+ */
+function unmetBossSprite(lobby: Lobby): string | undefined {
+  const sprite = lobby.boss?.sprite;
+  const bossType = sprite ? getBossTypeFromSprite(sprite) : undefined;
+  if (!sprite || !bossType || (getBossBehavior(bossType).unlockTicket ?? 1) <= 1) return undefined;
+  return lobby.seenBossIntros?.includes(sprite) ? undefined : sprite;
 }
 
 export function createBattleProfile(deps: ModeProfileDeps): GameModeProfile {
@@ -33,7 +46,12 @@ export function createBattleProfile(deps: ModeProfileDeps): GameModeProfile {
           },
         );
       }
-      initializeCombatForTicket(lobby, ticketIndex, deps.combatManager);
+      const newBoss = unmetBossSprite(lobby);
+      const introMs = newBoss ? BOSS_INTRO_MS : 0;
+      initializeCombatForTicket(lobby, ticketIndex, deps.combatManager, { holdMs: introMs });
+      if (!newBoss) return;
+      lobby.seenBossIntros = [...(lobby.seenBossIntros ?? []), newBoss];
+      return { introMs };
     },
     // Ticket close: defeat the boss; pre-create the next one when a ticket remains.
     onTicketClosed: (lobby, { hasNext }) => {

@@ -4,6 +4,7 @@ import { combatManager } from './domains';
 import { BOSS_BEHAVIORS } from './domains/boss-ai';
 import { computeBossMaxHp, expectedRoundMsFor } from './domains/bossHp';
 import { mulberry32 } from './sim/rng';
+import { BOSS_INTRO_MS } from '@shared/bossTypes';
 import type { JiraTicket, Lobby } from '@shared/gameEvents';
 
 const ticket = (id: string) => ({ id, title: id, description: '' }) as JiraTicket;
@@ -163,6 +164,17 @@ describe('initializeCombatForTicket: one boss-HP model', () => {
     const first = lobby.boss!.maxHealth;
     initializeCombatForTicket(lobby, 2, combatManager);
     expect(lobby.boss!.maxHealth).toBe(first);
+  });
+
+  it('passes an intro hold on to combat', () => {
+    lobby = build();
+    const combat = {
+      cleanupLobby: vi.fn(),
+      initializeCombat: vi.fn(),
+      getCombatState: vi.fn(() => undefined),
+    };
+    initializeCombatForTicket(lobby, 1, combat, { holdMs: BOSS_INTRO_MS });
+    expect(combat.initializeCombat.mock.calls[0][4]).toEqual({ expectedRoundMs: 90_000, holdMs: BOSS_INTRO_MS });
   });
 
   it('cleans up before initialising, with players mapped to id and team', () => {
