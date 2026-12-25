@@ -30,17 +30,24 @@ import {
   NotHealerClassError,
 } from '../errors/CombatErrors';
 import { BossAI, getBossTypeFromSprite, getBossBehavior } from './boss-ai';
-import { landsInWindow, phaseOutAt, type PhaseOutState } from './boss-ai/mechanics';
+import { landsInWindow, phaseOutAt, pickDebuffTargets, type PhaseOutState } from './boss-ai/mechanics';
 import { computeBossMaxHp, expectedRoundMsFor } from './bossHp';
 import { gameLogger } from '../logger';
 import type { AttackPattern, BossType, BossPhaseNumber, ThreatEntry as BossAIThreatEntry } from './boss-ai';
-import type { PhaseOutConfig } from './boss-ai/types';
+import type { LandingEffect, PhaseOutConfig } from './boss-ai/types';
 
 /** What boss mechanics need from outside CombatManager (Phase 59 D-23). */
 export interface BossMechanicDeps {
   /** The boss is phased out for `remainingMs` more of a `durationMs` window. */
   setPhasedOut: (lobbyId: string, remainingMs: number, durationMs: number) => void;
   clearPhasedOut: (lobbyId: string) => void;
+  /** Puts a pattern's landing effects on one player, unless they dodge. */
+  applyLanding: (lobbyId: string, playerId: string, effects: readonly LandingEffect[]) => void;
+  isSilenced: (lobbyId: string, playerId: string) => boolean;
+  /** Percent taken off the player's own hits; 0 when not drained. */
+  getDrainPercent: (lobbyId: string, playerId: string) => number;
+  /** Ends every debuff a boss put on the lobby's players. */
+  clearDebuffs: (lobbyId: string) => void;
 }
 
 /**
@@ -786,7 +793,8 @@ export class CombatManager {
   /**
    * Stop boss attack, modifier, minion and phase-out loops for the lobby's current combat
    * state (D-21). Leaves the countdown, boss HP, players, down timers and revival sessions
-   * untouched. The only event it can emit is the end of a live phase-out. Idempotent.
+   * untouched. The only events it can emit end a live phase-out or a player's boss debuff.
+   * Idempotent.
    */
   stopAttackLoops(lobbyId: string): void {
     const combatState = this.combatStates.get(lobbyId);
@@ -808,6 +816,8 @@ export class CombatManager {
       combatState.minionAttackIntervalHandle = undefined;
     }
     this.stopPhaseOutCycle(lobbyId, combatState);
+    // A boss's debuffs end with its fight. Player buffs and shields are not touched.
+    this.mechanics?.clearDebuffs(lobbyId);
     if (!combatState.loopsStopped && combatState.boss) {
       const boss = combatState.boss;
       const spectators = combatState.minions.size;
@@ -1197,6 +1207,21 @@ export class CombatManager {
       return;
     }
 
+    // D-07: a silence picks its own targets, so someone can always still act.
+    let targets = targetPlayerIds;
+    if (pattern.onLand?.some(effect => effect.kind === 'silence')) {
+      targets = pickDebuffTargets(
+        alivePlayers,
+        new Set(alivePlayers.filter(id => this.mechanics?.isSilenced(lobbyId, id))),
+        pattern.targetCount ?? 1,
+        this.rng,
+      );
+      if (targets.length === 0) {
+        this.scheduleNextAttack(lobbyId);
+        return;
+      }
+    }
+
     // Calculate damage with level scaling
     let averageLevel = 1;
     if (this.progressionManager) {
@@ -1212,23 +1237,24 @@ export class CombatManager {
       // Emit telegraph event
       this.eventBus.emit('combat:boss_telegraph', {
         lobbyId,
-        targetId: targetPlayerIds.length === 1 ? targetPlayerIds[0] : undefined,
+        targetId: targets.length === 1 ? targets[0] : undefined,
         attackType: pattern.attackType,
         message: pattern.telegraphMessage,
         delayMs: pattern.telegraphDurationMs,
         visualEffect: pattern.visualEffect,
         bossType: boss.bossType,
+        ...this.debuffWarning(pattern, targets),
       });
 
       // Land the attack after the telegraph delay
       const landing = setTimeout(() => {
         boss.landingTimers.delete(landing);
-        this.landPattern(lobbyId, combatState, pattern, targetPlayerIds, scaledDamage);
+        this.landPattern(lobbyId, combatState, pattern, targets, scaledDamage);
       }, pattern.telegraphDurationMs);
       boss.landingTimers.add(landing);
     } else {
       // Instant attack (no telegraph)
-      this.landPattern(lobbyId, combatState, pattern, targetPlayerIds, scaledDamage);
+      this.landPattern(lobbyId, combatState, pattern, targets, scaledDamage);
     }
 
     // Update last attack time
@@ -1258,7 +1284,51 @@ export class CombatManager {
       if (scaledDamage > 0) {
         this.applyDamageToPlayer(lobbyId, targetId, scaledDamage);
       }
+      if (pattern.onLand) {
+        this.applyLandingEffects(lobbyId, combatState, targetId, pattern.onLand);
+      }
     }
+  }
+
+  /** The extra warning fields of a pattern with landing effects; none for any other. */
+  private debuffWarning(pattern: AttackPattern, targetIds: string[]) {
+    const effects = pattern.onLand;
+    if (!effects?.length) return {};
+    // A pattern with both is announced as a silence, the one that changes what you can do.
+    const main = effects.find(effect => effect.kind === 'silence') ?? effects[0];
+    return {
+      kind: main.kind,
+      targetIds,
+      effectDurationMs: main.durationMs,
+      ...(main.kind === 'drain' ? { effectPercent: main.percent } : {}),
+    };
+  }
+
+  /**
+   * Debuffs one target of a landing attack, if they are still fighting. The silence limit
+   * (D-07) is checked again here, one target at a time: players may have left, gone down
+   * or been silenced since the warning.
+   */
+  private applyLandingEffects(
+    lobbyId: string,
+    combatState: LobbyCombatState,
+    targetId: string,
+    effects: LandingEffect[],
+  ): void {
+    if (combatState.loopsStopped || combatState.players.get(targetId)?.combatState !== 'fighting') return;
+
+    const fighting = [...combatState.players.values()]
+      .filter(p => p.combatState === 'fighting')
+      .map(p => p.playerId);
+    const isSilenced = (id: string) => this.mechanics?.isSilenced(lobbyId, id) === true;
+    const canSilence = !isSilenced(targetId) &&
+      (fighting.length < 2 || fighting.some(id => id !== targetId && !isSilenced(id)));
+
+    this.mechanics?.applyLanding(
+      lobbyId,
+      targetId,
+      effects.filter(effect => effect.kind !== 'silence' || canSilence),
+    );
   }
 
   /** Cancel every warned attack that has not landed yet. */
@@ -2106,6 +2176,7 @@ export class CombatManager {
       }
 
       this.stopPhaseOutCycle(lobbyId, combatState);
+      this.mechanics?.clearDebuffs(lobbyId);
 
       // Clear countdown interval
       if (combatState.countdownIntervalHandle) {

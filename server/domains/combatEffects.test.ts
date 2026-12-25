@@ -6,7 +6,13 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
 import { ScopedEventBus } from '../events';
 import { EffectStore } from './EffectStore';
-import { createCombatEffectDeps, createDamageInterceptor, wireCombatEffects } from './combatEffects';
+import {
+  createCombatEffectDeps,
+  createDamageInterceptor,
+  createDebuffApplier,
+  wireCombatEffects,
+} from './combatEffects';
+import type { LandingEffect } from './boss-ai/types';
 
 const L = 'lobby-1';
 const P = 'player-1';
@@ -213,6 +219,52 @@ describe('wireCombatEffects', () => {
     expect(bus.listenerCount('item:effect_applied')).toBe(0);
     expect(bus.listenerCount('combat:boss_damaged')).toBe(0);
     expect(bus.listenerCount('ability:effect_applied')).toBe(0);
+  });
+});
+
+describe('createDebuffApplier', () => {
+  const effects: LandingEffect[] = [
+    { kind: 'silence', durationMs: 5000 },
+    { kind: 'drain', percent: 25, durationMs: 6000 },
+  ];
+  const setup = (dodge: number, roll: number) => {
+    const bus = new ScopedEventBus();
+    const dodged = vi.fn();
+    bus.on('combat:player_dodged', dodged);
+    const rng = vi.fn(() => roll);
+    const addPlayerDebuff = vi.fn();
+    const apply = createDebuffApplier({
+      eventBus: bus,
+      rng,
+      getDodgeChance: () => dodge,
+      effectStore: { addPlayerDebuff },
+    });
+    return { apply, addPlayerDebuff, dodged, rng };
+  };
+
+  it('stores each effect, without rolling when there is no dodge', () => {
+    const { apply, addPlayerDebuff, rng } = setup(0, 0);
+    apply(L, P, effects);
+    expect(addPlayerDebuff.mock.calls).toEqual([
+      [L, P, 'silenced', 1, 5000],
+      [L, P, 'drained', 25, 6000],
+    ]);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('rolls dodge once for the whole hit', () => {
+    const { apply, addPlayerDebuff, dodged, rng } = setup(50, 0.1);
+    apply(L, P, effects);
+    expect(rng).toHaveBeenCalledTimes(1);
+    expect(dodged).toHaveBeenCalledTimes(1);
+    expect(addPlayerDebuff).not.toHaveBeenCalled();
+  });
+
+  it('does nothing, and rolls nothing, with no effects', () => {
+    const { apply, dodged, rng } = setup(100, 0);
+    apply(L, P, []);
+    expect(rng).not.toHaveBeenCalled();
+    expect(dodged).not.toHaveBeenCalled();
   });
 });
 

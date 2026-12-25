@@ -101,7 +101,14 @@ describe('CombatManager minion balance', () => {
           draws++;
           return rollValue;
         },
-        mechanics: { setPhasedOut: () => {}, clearPhasedOut: () => {} },
+        mechanics: {
+          setPhasedOut: () => {},
+          clearPhasedOut: () => {},
+          applyLanding: () => {},
+          isSilenced: () => false,
+          getDrainPercent: () => 0,
+          clearDebuffs: () => {},
+        },
       });
       build(4, 2);
       eventBus.on('combat:minion_attack', () => {
