@@ -21,7 +21,12 @@ function makeAudio(extra: Record<string, unknown> = {}) {
   return a as unknown as HTMLAudioElement & { cloneNode: ReturnType<typeof vi.fn> };
 }
 function makeClone() {
-  return { volume: 1, play: vi.fn(() => Promise.resolve()) };
+  return {
+    volume: 1,
+    play: vi.fn(() => Promise.resolve()),
+    pause: vi.fn(),
+    addEventListener: vi.fn(),
+  };
 }
 
 beforeEach(() => {
@@ -38,8 +43,8 @@ beforeEach(() => {
     hitSound: null,
     splatSound: null,
     youtubePlayer: null,
-    fadeTimer: null,
     isMenuMusicPlaying: false,
+    isLobbyMusicPlaying: false,
     isBossMusicPlaying: false,
     isYoutubeAudioActive: false,
   });
@@ -61,7 +66,6 @@ describe('useAudio master volume', () => {
     useAudio.getState().fadeInMenuMusic();
     await vi.advanceTimersByTimeAsync(5000);
     expect(menu.volume).toBeCloseTo(0.2);
-    clearInterval(useAudio.getState().fadeTimer as unknown as number);
   });
 
   it('scales the success sound by master volume too', () => {
@@ -98,13 +102,13 @@ describe('useAudio master volume', () => {
   it('volume 0 is muted and unmuting resumes lobby music', () => {
     const lobby = makeAudio({ paused: false });
     useAudio.setState({ lobbyMusic: lobby });
+    useAudio.getState().playLobbyMusic();
     useAudio.getState().setMasterVolume(0);
     expect(useAudio.getState().isMuted).toBe(true);
     expect(lobby.pause).toHaveBeenCalled();
-    lobby.currentTime = 5;
     useAudio.getState().setMasterVolume(0.6);
     expect(useAudio.getState().isMuted).toBe(false);
-    expect(lobby.play).toHaveBeenCalled();
+    expect(lobby.play).toHaveBeenCalledTimes(2);
   });
 
   it('unmuting starts lobby music that was requested while muted', () => {
