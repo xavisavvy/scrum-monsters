@@ -40,6 +40,7 @@ vi.mock('@/components/game/endScreens/battleSlots', () => ({
   BattleTicketArt: () => null,
   BattleTicketHeadline: () => null,
   BattleVictoryArt: () => null,
+  BattleVictoryHeadline: () => null,
   BattleVictorySubhead: () => null,
   BattleReport: () => null,
   BattleDefeatArt: () => null,

@@ -47,6 +47,7 @@ vi.mock('@/components/game/endScreens/battleSlots', () => ({
   BattleTicketArt: () => null,
   BattleTicketHeadline: () => null,
   BattleVictoryArt: () => null,
+  BattleVictoryHeadline: () => null,
   BattleVictorySubhead: () => null,
   BattleReport: () => null,
   BattleDefeatArt: () => null,
@@ -59,7 +60,7 @@ vi.mock('@/components/game/endScreens/TicketCompleteScreen', () => ({
 }));
 vi.mock('@/components/game/endScreens/VictoryScreen', () => ({
   VictoryScreen: (p: any) => (
-    <div data-testid="victory-screen" data-has-art={String(!!p.art)} data-has-subhead={String(!!p.subhead)} data-has-report={String(!!p.report)}>
+    <div data-testid="victory-screen" data-has-art={String(!!p.art)} data-has-headline={String(!!p.headline)} data-has-subhead={String(!!p.subhead)} data-has-report={String(!!p.report)}>
       {p.report}
     </div>
   ),
@@ -120,6 +121,7 @@ describe('GamePage Simple routing', () => {
     const el = await screen.findByTestId('victory-screen');
     expect(el.getAttribute('data-has-art')).toBe('false');
     expect(el.getAttribute('data-has-subhead')).toBe('false');
+    expect(el.getAttribute('data-has-headline')).toBe('false');
     expect(el.getAttribute('data-has-report')).toBe('true');
   });
 
