@@ -76,7 +76,7 @@ export interface EstimationManagerDeps {
    * onTicketClosed: boss mutation when a ticket closes.
    */
   battle: {
-    onRoundBegin: (lobby: Lobby, ticketIndex: number) => void;
+    onRoundBegin: (lobby: Lobby, ticketIndex: number) => { introMs: number } | void;
     onTicketClosed: (lobby: Lobby, info: { hasNext: boolean }) => void;
   };
   now?: () => number;
@@ -113,6 +113,8 @@ interface RoundState {
   awaitingTeamAttack?: boolean;
   /** D-17: releases awaitingTeamAttack if combat:battle_complete never arrives. Guarded by roundId. */
   teamAttackSafety?: ReturnType<typeof setTimeout>;
+  /** Phase 59 D-15: removes lobby.bossIntro when the boss introduction ends. Guarded by roundId. */
+  introTimer?: ReturnType<typeof setTimeout>;
 }
 
 /** D-17 safety net: longer than CombatManager's 10 s team-attack countdown plus its 0.5 s attack delay. */
@@ -241,6 +243,7 @@ export class EstimationManager {
     this.clearGraceRechecks(lobbyId);
     state.awaitingTeamAttack = false;
     this.clearTeamAttackSafety(state);
+    this.clearIntro(lobby, state);
     state.revealRoster = undefined;
     state.roundId += 1;
     state.ticketId = lobby.currentTicket.id;
@@ -266,8 +269,39 @@ export class EstimationManager {
 
     // In Simple lobbies gamePhase 'battle' means 'round in progress'; the mode profile behind deps.battle creates no boss (Phase 56).
     // D-07: boss creation and combat init come last (reset votes -> clocks -> arm -> seam).
-    this.deps.battle.onRoundBegin(lobby, ticketIndex);
+    const intro = this.deps.battle.onRoundBegin(lobby, ticketIndex);
+    if (intro && intro.introMs > 0) this.holdForIntro(lobby, state, intro.introMs);
     return true;
+  }
+
+  /**
+   * D-15: offsets the round while a new boss is introduced. Everything is already set
+   * up; the voting clock starts `introMs` later, so nobody loses voting time and
+   * early votes and reconnects work as usual. The server alone decides how long:
+   * dismissing the card is local to a client (T-59-30).
+   */
+  private holdForIntro(lobby: Lobby, state: RoundState, introMs: number): void {
+    if (state.votingTimeout) clearTimeout(state.votingTimeout);
+    this.armVotingTimeout(lobby, state, introMs);
+    lobby.votingStartedAt = (lobby.votingStartedAt ?? this.now()) + introMs;
+    if (lobby.boss) lobby.bossIntro = { bossId: lobby.boss.id, sprite: lobby.boss.sprite };
+
+    const { roundId } = state;
+    state.introTimer = setTimeout(
+      () => this.guard(lobby.id, 'boss introduction', () => {
+        const current = this.rounds.get(lobby.id);
+        if (!current || current.roundId !== roundId) return;
+        this.clearIntro(this.deps.getLobby(lobby.id), current);
+      }),
+      introMs,
+    );
+  }
+
+  /** Ends the boss introduction, if one is showing. */
+  private clearIntro(lobby: Lobby | null | undefined, state: RoundState | undefined): void {
+    if (state?.introTimer) clearTimeout(state.introTimer);
+    if (state) state.introTimer = undefined;
+    if (lobby) delete lobby.bossIntro;
   }
 
   /**
@@ -608,17 +642,20 @@ export class EstimationManager {
     return { ok: true };
   }
 
-  /** Arms the timeout; the length is read here only (D-13). Returns the length in ms. */
-  private armVotingTimeout(lobby: Lobby, state: RoundState): number {
+  /**
+   * Arms the timeout; the length is read here only (D-13). Returns the length in ms.
+   * `holdMs` starts the clock that much later without changing its length (D-15).
+   */
+  private armVotingTimeout(lobby: Lobby, state: RoundState, holdMs = 0): number {
     const ms = getVotingTimeoutMs(lobby.timerSettings);
     const { roundId, ticketId } = state;
     state.votingTimeout = setTimeout(
       () => this.guard(lobby.id, 'voting timeout', () => this.onVotingTimeout(lobby.id, roundId, ticketId)),
-      ms,
+      holdMs + ms,
     );
     // D-11: the countdown is shown only when the host enabled the timer.
     lobby.currentTimer = lobby.timerSettings?.enabled
-      ? { startedAt: this.now(), durationMs: ms, isActive: true }
+      ? { startedAt: this.now() + holdMs, durationMs: ms, isActive: true }
       : undefined;
     return ms;
   }
@@ -676,6 +713,7 @@ export class EstimationManager {
     this.clearGraceRechecks(payload.lobbyId);
     this.clearVotingTimeout(payload.lobbyId);
     const lobby = this.deps.getLobby(payload.lobbyId);
+    this.clearIntro(lobby, this.rounds.get(payload.lobbyId));
     if (lobby) lobby.currentTimer = undefined;
   }
 
@@ -697,6 +735,7 @@ export class EstimationManager {
     this.clearCountdown(lobbyId);
     const roundState = this.rounds.get(lobbyId);
     if (roundState) this.clearTeamAttackSafety(roundState);
+    this.clearIntro(this.deps.getLobby(lobbyId), roundState);
     this.rounds.delete(lobbyId);
   }
 
@@ -715,6 +754,7 @@ export class EstimationManager {
     // force_reveal during the countdown reveals at once; the countdown must never fire afterwards.
     this.cancelRevealCountdown(lobbyId, false);
     this.clearGraceRechecks(lobbyId);
+    this.clearIntro(lobby, this.rounds.get(lobbyId));
     lobby.currentTimer = undefined;
 
     // D-21: nothing hurts the party once the votes are open.
@@ -741,7 +781,10 @@ export class EstimationManager {
           lobbyId,
           ticketId: lobby.currentTicket.id,
           voterIds,
-          ...(lobby.votingStartedAt ? { votingStartedAt: lobby.votingStartedAt } : {}),
+          // A round revealed during the boss introduction took no time, not a negative one.
+          ...(lobby.votingStartedAt
+            ? { votingStartedAt: lobby.votingStartedAt > this.now() ? this.now() - 1 : lobby.votingStartedAt }
+            : {}),
         });
       } catch (err) {
         gameLogger.error({ err, lobbyId }, 'full_consensus_reached listener failed');
@@ -830,7 +873,10 @@ export class EstimationManager {
           vote: score,
           team: player.team,
           // D-24: only the first vote of a round emits, so a changed vote never adds a speed sample.
-          ...(lobby.votingStartedAt ? { votingStartedAt: lobby.votingStartedAt, votedAt: this.now() } : {}),
+          // A vote during the boss introduction counts from the round's start: StatsTracker drops earlier ones.
+          ...(lobby.votingStartedAt
+            ? { votingStartedAt: lobby.votingStartedAt, votedAt: Math.max(this.now(), lobby.votingStartedAt) }
+            : {}),
         });
       } catch (err) {
         gameLogger.error({ err, playerId, lobbyId: lobby.id }, 'estimation:vote_cast listener failed');
@@ -854,7 +900,7 @@ export class EstimationManager {
       return;
     }
     if (lobby.votingStartedAt) {
-      recordVotingComplete(this.now() - lobby.votingStartedAt);
+      recordVotingComplete(Math.max(0, this.now() - lobby.votingStartedAt));
     }
     this.revealRound(lobby.id, reason);
   }

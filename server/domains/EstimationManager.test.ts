@@ -8,6 +8,7 @@ import { ScopedEventBus } from '../events/ScopedEventBus';
 import { eventBus as realEventBus, progressionManager, sessionManager } from './index.js';
 import type { Lobby } from '../../shared/gameEvents';
 import { BATTLE_ESTIMATION_RULES, simpleEstimationRules } from './modes/estimationRules';
+import { BOSS_INTRO_MS } from '../../shared/bossTypes';
 
 type Vote = number | '?' | 'break' | undefined;
 
@@ -2538,5 +2539,133 @@ describe('WR-02: dead countdown is cancelled (gap closure)', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(h.deps.emitToLobby).not.toHaveBeenCalled();
     expect(lobby.gamePhase).toBe('battle');
+  });
+});
+
+describe('EstimationManager boss introduction hold (Phase 59 D-15)', () => {
+  const ROUND_MS = 180_000;
+  const START = 1_000_000;
+
+  afterEach(() => vi.useRealTimers());
+
+  /** A 3-minute Battle round whose seam asks for a hold; `intro` changes what it answers. */
+  function held(opts: LobbyOpts = {}) {
+    vi.useFakeTimers();
+    vi.setSystemTime(START);
+    const lobby = makeLobby(opts);
+    lobby.timerSettings = { enabled: true, durationMinutes: 3 } as Lobby['timerSettings'];
+    lobby.boss = { id: 'b1', name: 'B', maxHealth: 10, currentHealth: 10, phase: 1, maxPhases: 1, sprite: 'new.png', defeated: false };
+    const made = makeDeps(lobby);
+    const intro: { value?: { introMs: number } } = { value: { introMs: BOSS_INTRO_MS } };
+    made.deps.battle.onRoundBegin.mockImplementation(() => intro.value);
+    return { lobby, intro, ...made };
+  }
+
+  it('starts the voting clock when the hold ends, with the full duration', () => {
+    const { lobby, manager } = held();
+    manager.beginRound('LOBBY1', 0);
+
+    expect(lobby.votingStartedAt).toBe(START + BOSS_INTRO_MS);
+    expect(lobby.currentTimer).toEqual({ startedAt: START + BOSS_INTRO_MS, durationMs: ROUND_MS, isActive: true });
+
+    vi.advanceTimersByTime(BOSS_INTRO_MS);
+    manager.castVote('dev1', 5);
+    vi.advanceTimersByTime(ROUND_MS - 1);
+    expect(lobby.gamePhase).toBe('battle');
+    vi.advanceTimersByTime(1);
+    expect(lobby.gamePhase).toBe('discussion');
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('does not add the hold again when a timeout with no votes re-arms', () => {
+    const { lobby, deps, manager } = held();
+    manager.beginRound('LOBBY1', 0);
+
+    vi.advanceTimersByTime(BOSS_INTRO_MS + ROUND_MS);
+    expect(lobby.currentTimer).toEqual({ startedAt: Date.now(), durationMs: ROUND_MS, isActive: true });
+    expect(deps.emitToLobby).toHaveBeenCalledWith('LOBBY1', 'estimation:timer_updated', { currentTimer: lobby.currentTimer });
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('shows the introduction until the hold ends', () => {
+    const { lobby, manager } = held();
+    manager.beginRound('LOBBY1', 0);
+
+    expect(lobby.bossIntro).toEqual({ bossId: 'b1', sprite: 'new.png' });
+    vi.advanceTimersByTime(BOSS_INTRO_MS - 1);
+    expect(lobby.bossIntro).toBeDefined();
+    vi.advanceTimersByTime(1);
+    expect(lobby.bossIntro).toBeUndefined();
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it.each<[string, (m: EstimationManager) => void]>([
+    ['reveal', (m) => { m.revealRound('LOBBY1', 'host_force'); }],
+    ['a phase change', (m) => m.handlePhaseChanged({ lobbyId: 'LOBBY1', newPhase: 'game_over' })],
+    ['cleanup', (m) => m.cleanupLobby('LOBBY1')],
+  ])('drops the introduction at once on %s', (_label, end) => {
+    const { lobby, manager } = held();
+    manager.beginRound('LOBBY1', 0);
+    end(manager);
+    expect(lobby.bossIntro).toBeUndefined();
+    manager.cleanupLobby('LOBBY1');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('accepts a vote during the hold and times it from the round start', () => {
+    const { lobby, emitSpy, manager } = held();
+    manager.beginRound('LOBBY1', 0);
+    vi.advanceTimersByTime(1000);
+
+    expect(manager.castVote('dev1', 5)).toBe(lobby);
+    expect(lobby.players[0].currentScore).toBe(5);
+    expect(emitSpy).toHaveBeenCalledWith('estimation:vote_cast', expect.objectContaining({
+      votingStartedAt: START + BOSS_INTRO_MS,
+      votedAt: START + BOSS_INTRO_MS,
+    }));
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('never reports consensus voting as starting in the future', () => {
+    const { emitSpy, manager } = held();
+    manager.beginRound('LOBBY1', 0);
+    for (const id of ['dev1', 'dev2', 'qa']) manager.castVote(id, 5);
+
+    expect(emitSpy).toHaveBeenCalledWith('estimation:full_consensus_reached', expect.objectContaining({
+      votingStartedAt: START - 1,
+    }));
+    manager.cleanupLobby('LOBBY1');
+  });
+
+  it('keeps an old round\'s intro timer away from the next round', () => {
+    const { lobby, manager } = held();
+    manager.beginRound('LOBBY1', 0);
+    vi.advanceTimersByTime(1000);
+    manager.beginRound('LOBBY1', 0);
+
+    // The first round's hold would have ended here.
+    vi.advanceTimersByTime(BOSS_INTRO_MS - 1000);
+    expect(lobby.bossIntro).toBeDefined();
+    vi.advanceTimersByTime(1000);
+    expect(lobby.bossIntro).toBeUndefined();
+    manager.cleanupLobby('LOBBY1');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('starts a round without an introduction exactly as before', () => {
+    const { lobby, intro, manager } = held();
+    manager.beginRound('LOBBY1', 0);
+    intro.value = undefined;
+    manager.beginRound('LOBBY1', 0);
+
+    expect(lobby.bossIntro).toBeUndefined();
+    expect(lobby.votingStartedAt).toBe(START);
+    expect(lobby.currentTimer).toEqual({ startedAt: START, durationMs: ROUND_MS, isActive: true });
+    expect(vi.getTimerCount()).toBe(1);
+
+    manager.castVote('dev1', 5);
+    vi.advanceTimersByTime(ROUND_MS);
+    expect(lobby.gamePhase).toBe('discussion');
+    manager.cleanupLobby('LOBBY1');
   });
 });
