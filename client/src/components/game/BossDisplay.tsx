@@ -9,6 +9,8 @@ import { ExplosionAnimation } from './ExplosionAnimation';
 import { HealthBar } from '@/components/ui/HealthBar';
 import { getBossImage, getLairBackground } from '@/lib/bossAssets';
 import { BossStatusRow, usePhasedOutSeconds } from './BossStatusRow';
+import { BOSS_INTRO_TEXT } from '@shared/bossCopy';
+import { bossTypeFromSprite } from '@shared/bossTypes';
 import { useQuality } from '@/lib/settings/qualitySettings';
 
 const CRIT_POPUP_MS = 1200;
@@ -541,6 +543,8 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   };
 
   if (fullscreen) {
+    const bossType = bossTypeFromSprite(boss.sprite);
+    const introText = bossType && BOSS_INTRO_TEXT[bossType];
     return (
       <>
         {renderBossSprite()}
@@ -551,6 +555,8 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
             <h2 className="text-2xl font-bold retro-text-glow mb-2">
               {boss.name}
             </h2>
+            {/* The intro card closes too soon for some screen readers, so its text stays here. */}
+            {introText && <p className="sr-only">{introText}</p>}
             <BossStatusRow boss={boss} />
             
             {/* Health Bar */}

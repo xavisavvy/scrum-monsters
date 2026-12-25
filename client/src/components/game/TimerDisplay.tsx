@@ -25,7 +25,8 @@ export function TimerDisplay({ inline = false }: { inline?: boolean } = {}) {
       
       const elapsed = Date.now() - currentTimer.startedAt;
       const remaining = currentTimer.durationMs - elapsed;
-      setRemainingTime(Math.max(0, remaining));
+      // startedAt is in the future while a new boss is introduced (D-15).
+      setRemainingTime(Math.min(currentTimer.durationMs, Math.max(0, remaining)));
     };
     
     // Update immediately

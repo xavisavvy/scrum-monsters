@@ -5,6 +5,11 @@ import { BOSS_INTRO_MS } from '@shared/bossTypes';
 import { useBossIntro } from '@/lib/stores/useBossIntro';
 import { useGameState } from '@/lib/stores/useGameState';
 import { BossIntroCard } from './BossIntroCard';
+import { RotateDeviceOverlay } from './RotateDeviceOverlay';
+
+// A phone held upright, for the rotate prompt.
+vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => true }));
+vi.mock('@/hooks/useOrientation', () => ({ useOrientation: () => true }));
 
 const TEXT = BOSS_INTRO_TEXT.heisenbug!;
 const INTRO = { bossId: 'boss-1', sprite: 'heisenbug.png' };
@@ -239,5 +244,37 @@ describe('BossIntroCard', () => {
     seed(over);
     render(<BossIntroCard />);
     expect(card()).toBeNull();
+  });
+});
+
+describe('rotate prompt while the card is up', () => {
+  const prompt = () => screen.queryByText('Rotate Your Device');
+
+  it('waits until the card closes', () => {
+    seed();
+    render(
+      <>
+        <RotateDeviceOverlay />
+        <BossIntroCard />
+      </>,
+    );
+    expect(card()).not.toBeNull();
+    expect(prompt()).toBeNull();
+    wait(BOSS_INTRO_MS);
+    expect(prompt()).not.toBeNull();
+  });
+
+  it('stays dismissed after a card has come and gone', () => {
+    seed({ bossIntro: undefined });
+    render(
+      <>
+        <RotateDeviceOverlay />
+        <BossIntroCard />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Continue Anyway' }));
+    seed();
+    wait(BOSS_INTRO_MS);
+    expect(prompt()).toBeNull();
   });
 });

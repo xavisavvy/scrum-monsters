@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useOrientation } from '@/hooks/useOrientation';
+import { useBossIntro } from '@/lib/stores/useBossIntro';
 import { useGameState } from '@/lib/stores/useGameState';
 
 const BATTLE_PHASES = new Set(['battle', 'scoring', 'reveal', 'discussion']);
@@ -16,6 +17,8 @@ export function RotateDeviceOverlay() {
   const isPortrait = useOrientation();
   const { currentLobby } = useGameState();
   const [dismissed, setDismissed] = useState(false);
+  // Both would open on the same phone at once; the boss intro card goes first.
+  const introOpen = useBossIntro((s) => s.openBossId !== null);
 
   const gamePhase = currentLobby?.gamePhase;
 
@@ -29,7 +32,8 @@ export function RotateDeviceOverlay() {
     isPortrait &&
     gamePhase !== undefined &&
     BATTLE_PHASES.has(gamePhase) &&
-    !dismissed;
+    !dismissed &&
+    !introOpen;
 
   if (!shouldShow) return null;
 
