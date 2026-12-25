@@ -14,6 +14,7 @@ import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { PageMeta } from '@/components/seo/PageMeta';
 import { getGameMeta } from '@/components/seo/metaConfig';
 import { TutorialOverlay } from '@/components/tutorial/TutorialOverlay';
+import { BossIntroCard } from '@/components/game/BossIntroCard';
 import { YoutubeAudioPlayer } from '@/components/ui/YoutubeAudioPlayer';
 import { QualityRuntime } from '@/lib/settings/QualityRuntime';
 import { SimpleReport } from '@/components/game/simple/SimpleReport';
@@ -580,6 +581,7 @@ export default function GamePage() {
       <PageMeta meta={getGameMeta(lobbyName, lobbyId)} />
       {renderGamePhase()}
       <TutorialOverlay />
+      <BossIntroCard />
       <YoutubeAudioPlayer />
       <QualityRuntime />
     </>
