@@ -487,6 +487,8 @@ test.describe("Simple table throwing", () => {
 
   test("finishing the last ticket names the Tomato Magnet", async ({ page, browser }) => {
     test.setTimeout(120_000);
+    // Auto can step down to Low on a busy computer, and Low keeps one splat.
+    await withMotion(page);
     let watcher!: Awaited<ReturnType<typeof joinAsSpectator>>;
     await table(page, "Title", voterSpecs(3), async (lobbyId) => {
       watcher = await joinAsSpectator(browser, lobbyId, "Watcher");
@@ -715,7 +717,8 @@ test.describe("Simple table throwing", () => {
     // hit, miss or block.
     test(`reduced motion ${size}: hits, blocks and misses appear and go without moving`, async ({ page }) => {
       test.setTimeout(120_000);
-      // The config asks for reduced motion already; say so where it matters.
+      // High, because Low draws only some of the ten splats; then reduced motion.
+      await withMotion(page);
       await page.emulateMedia({ reducedMotion: "reduce" });
       const inject = await fullTable(page);
 
