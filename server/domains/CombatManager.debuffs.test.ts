@@ -72,15 +72,15 @@ const warnings = (h: BossHarness) => h.events('combat:boss_telegraph');
 const debuffEvents = (h: BossHarness, name: 'combat:effect_applied' | 'combat:effect_expired') =>
   h.events(name).filter((e) => e.effectType === 'silenced' || e.effectType === 'drained');
 
-/** Runs the fight until the boss warns of `id`, then leaves the boss quiet. */
-function warn(h: BossHarness, id: string) {
+/** Runs the fight until the boss warns of `id`, then forces `then` (the patched 'quiet' pattern). */
+function warn(h: BossHarness, id: string, then = 'quiet') {
   const before = warnings(h).length;
   h.forcePattern(id);
   for (let waited = 0; warnings(h).length === before; waited += 100) {
     if (waited > 20_000) throw new Error(`${id} was never warned`);
     h.advance(100);
   }
-  h.forcePattern('quiet');
+  h.forcePattern(then);
   return warnings(h)[before];
 }
 
@@ -132,6 +132,26 @@ describe('a silence pattern', () => {
 
     h.advance(15_000);
     expect(warnings(h).length).toBeGreaterThan(0);
+  });
+});
+
+describe('the Meeting Lich (D-07)', () => {
+  it.each<[number, number, string, number]>([
+    [1, 1, 'meeting-lich-youre-on-mute', 1],
+    [3, 0.2, 'meeting-lich-take-it-offline', 2],
+  ])('in HP phase %i silences the right number of 5 players', (phase, hpShare, id, count) => {
+    const h = (harness = createBossHarness({
+      bossType: 'meeting-lich',
+      classes: ['ranger', 'warrior', 'cleric', 'rogue', 'wizard'],
+    }));
+    h.setBossHp(Math.floor(h.boss().maxHp * hpShare));
+    expect(h.boss().currentPhase).toBe(phase);
+
+    // A real boss has no 'quiet' pattern, so it stays on this one until the hit lands.
+    warn(h, id, id);
+    h.advance(WARN_MS);
+
+    expect(silenced(h)).toHaveLength(count);
   });
 });
 
