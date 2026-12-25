@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: ready_to_plan
-stopped_at: Phase 58 complete (16/16) — ready to discuss Phase 59
-last_updated: 2026-12-25T01:08:41.831Z
-last_activity: 2026-12-24 -- Phase 58 plans 01 to 16 complete, verification human_needed
+status: planning
+stopped_at: Phase 59 context gathered
+last_updated: "2026-12-25T09:15:46.655Z"
+last_activity: 2026-12-25
 progress:
   total_phases: 12
   completed_phases: 8
@@ -27,7 +27,7 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 
 Phase: 59 (New Bosses)
 Plan: Not started
-Status: Ready to plan. Phase 58 waits in PR #314 (feat/58-throwing). Ask the user before merging: a merge to main deploys
+Status: Context gathered, ready to plan. Phase 58 merged in PR #314
 Progress: [██████████] 96%
 Last activity: 2026-12-25
 
@@ -102,10 +102,10 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-24T07:34:43.297Z
-Stopped at: Phase 58 complete, reviewed and documented (docs/features/THROWING.md)
-Resume file: none
-Next action: Merge PR #314 when the user says so, then discuss Phase 59 (New Bosses)
+Last session: 2026-12-25T09:15:46.645Z
+Stopped at: Phase 59 context gathered
+Resume file: .planning/phases/59-new-bosses/59-CONTEXT.md
+Next action: Plan Phase 59 (New Bosses)
 
 ---
 *State initialized: 2026-02-11*
