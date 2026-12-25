@@ -44,12 +44,19 @@ Boss selection changes for every boss (D-14), and victory lines are added for al
 - **D-20:** Each new boss gets its own lair background (four new images in total). The user approves all four before merge.
 - **D-21:** **Victory lines for all seven bosses**, 2 or 3 each, in dry office humor (example: "Closed: could not reproduce."). They replace the generic "Boss Defeated!" text. No defeat lines.
 
+- **D-22:** **The intro card must not read like AI-written copy** (user, 2026-12-25). It says what the boss does, in the plain words a teammate would use.
+  - Banned: em dashes; "not X, but Y" and "it's not just X"; groups of three; rhetorical questions; one-word dramatic sentences; stock fantasy hype ("Beware", "unleash", "lurks", "emerges from the shadows", "prepare yourself"); puns that explain themselves; exclamation marks; emoji; a tagline or subtitle under the name.
+  - Shape: the boss name, then one or two short sentences. One must state the mechanic plainly.
+  - **Use allegory where it helps** (user, 2026-12-25): the boss stands for a real work problem, so the other sentence can describe it as that problem. Let the reader make the link; never explain it. Leave it out when it makes the mechanic harder to follow. The same goes for victory lines.
+  - Drafts: Heisenbug, "It stops happening whenever someone looks. Attacks miss while it's gone." Meeting Lich, "This meeting ended years ago and nobody left. Its silence locks your abilities for 5 seconds."
+  - The user approves the final wording along with the art. The same bans apply to the victory lines (D-21), which may still be jokes.
+
 ### Claude's Discretion
 - Drained's duration, how often the Lich uses each debuff, and warning lengths. Keep warnings around 2 seconds.
 - The rest of each boss's attack list. The existing shape is 9 patterns, 3 per HP phase.
 - What happens to an attack already warned when a phase-out begins, and to projectiles in flight. It must be consistent and never hit players during the window.
 - Whether spectators can heal Heisenbug during a phase-out.
-- Exact wording of victory lines, hints and labels, and the look of the silence and Drained icons (fit them into the existing buff row).
+- Draft wording of victory lines, hints and labels (within D-22), and the look of the silence and Drained icons (fit them into the existing buff row).
 - HP and damage numbers, tuned with the simulator.
 
 </decisions>
@@ -106,8 +113,16 @@ Phasing out makes Heisenbug unhittable about 20% of the time and pauses its atta
 <specifics>
 ## Specific Ideas
 
-- "Closed: could not reproduce." sets the tone for victory lines.
-- Example intro hint: "Heisenbug phases out. Save your abilities!"
+- Victory line tone (user, 2026-12-25): **epic funny**. Treat an office problem with the weight of a legend, told deadpan, within D-22.
+- Draft victory lines, shown to the user; final wording still needs approval:
+  - Bug Hydra: "The last head was a duplicate ticket." / "Fixed. Nobody has checked what the fix broke."
+  - Sprint Demon: "The sprint ended. The leftovers moved to the next one." / "It burned for two weeks. The burndown chart never moved."
+  - Deadline Dragon: "Shipped with four minutes to spare." / "For the first time in recorded history, the date did not move."
+  - Tech Debt Golem: "Someone finally deleted the file called temp_final_2." / "The shortcut from three years ago is paid off."
+  - Scope Creep Beast: "One of you said no in a meeting. Songs will be written." / "The one small extra request got its own ticket."
+  - Heisenbug: "Closed: could not reproduce." / "It went away when we added logging."
+  - Meeting Lich: "The recurring invite has been deleted." / "A thousand years of Thursdays, returned to the people."
+- Intro card wording: see D-22.
 
 </specifics>
 
