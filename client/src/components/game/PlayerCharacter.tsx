@@ -123,6 +123,20 @@ export const PlayerCharacter = memo(function PlayerCharacter({
   const handleDodgeDone = useCallback(() => {
     setActiveDodge(cur => (cur?.id === activeDodgeId ? undefined : cur));
   }, [activeDodgeId]);
+  // Phase 59: SILENCED / DRAINED popup. Seeded like the dodge popup: the store keeps the entry.
+  const debuff = useGameState(s => (playerId ? s.debuffPopups[playerId] : undefined));
+  const [activeDebuff, setActiveDebuff] = useState<typeof debuff>(undefined);
+  const seenDebuffIdRef = useRef(debuff?.id);
+  useEffect(() => {
+    if (debuff && debuff.id !== seenDebuffIdRef.current) {
+      seenDebuffIdRef.current = debuff.id;
+      setActiveDebuff(debuff);
+    }
+  }, [debuff]);
+  const activeDebuffId = activeDebuff?.id;
+  const handleDebuffDone = useCallback(() => {
+    setActiveDebuff(cur => (cur?.id === activeDebuffId ? undefined : cur));
+  }, [activeDebuffId]);
   // useShallow for array identity — prevents re-render when unrelated lobby fields change
   const { attackAnimations } = useGameState(useShallow(s => ({ attackAnimations: s.attackAnimations })));
   // combat:player_damaged / combat:player_healed numbers for this player.
@@ -186,8 +200,9 @@ export const PlayerCharacter = memo(function PlayerCharacter({
       // Only trigger flash for attacks targeting this player that are new
       if (latestAttack.id !== lastProcessedAttackId.current) {
         // Check if this attack is targeting this player (boss attacks or spectator attacks)
-        // Your own hits on the boss (boss_hit) are not attacks on you.
+        // Your own hits and misses on the boss are not attacks on you.
         const isTargetedAtThisPlayer = latestAttack.kind !== 'boss_hit' &&
+                                     latestAttack.kind !== 'boss_miss' &&
                                      (latestAttack.playerId === 'boss' || // Boss attacks affect everyone
                                       latestAttack.playerId === playerId); // Direct player attacks
         
@@ -289,7 +304,20 @@ export const PlayerCharacter = memo(function PlayerCharacter({
         />
       )}
 
-      {/* Phase 54 D-14: active buff icons under the avatar */}
+      {/* Phase 59: "SILENCED" / "DRAINED" popup (no number) */}
+      {activeDebuff && (
+        <FloatingDamage
+          key={activeDebuff.id}
+          amount={0}
+          type={activeDebuff.type}
+          centered
+          startPosition={{ x: characterSize / 2, y: -56 }}
+          duration={SHIELD_BLOCK_MS}
+          onComplete={handleDebuffDone}
+        />
+      )}
+
+      {/* Phase 54 D-14: active effect icons under the avatar */}
       {playerId && (
         <div
           className="absolute left-1/2 -translate-x-1/2 pointer-events-none"

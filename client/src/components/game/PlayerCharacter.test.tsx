@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, act } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { PlayerCharacter } from './PlayerCharacter';
 
@@ -360,5 +360,68 @@ describe('capDamageNumbers', () => {
   it('Low budget caps live numbers below High', async () => {
     const { QUALITY_BUDGETS } = await import('@/lib/settings/qualitySettings');
     expect(QUALITY_BUDGETS.low.maxDamageNumbers).toBeLessThan(QUALITY_BUDGETS.high.maxDamageNumbers);
+  });
+});
+
+describe('PlayerCharacter debuffs (Phase 59)', () => {
+  const props = {
+    avatarClass: 'warrior' as const,
+    playerName: 'Tester',
+    position: { x: 100, y: 100 },
+    onPositionChange: vi.fn(),
+    onShoot: vi.fn(),
+    isJumping: false,
+    isDead: false,
+    containerWidth: 800,
+    containerHeight: 600,
+    playerId: 'p1',
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useGameState.setState({
+      currentLobby: { gamePhase: 'battle', playerCombatStates: { p1: { hp: 100, maxHp: 100 } } } as any,
+      debuffPopups: {},
+      attackAnimations: [],
+      pendingDamageEvents: [],
+    } as any);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['silenced', 'SILENCED'],
+    ['drained', 'DRAINED'],
+  ] as const)('shows the %s popup once per event, over the player it hit', (type, text) => {
+    const { queryByText, unmount } = render(<PlayerCharacter {...props} />);
+    act(() => {
+      useGameState.getState().showDebuffPopup('p2', { id: 'other', type });
+    });
+    expect(queryByText(text)).toBeNull();
+
+    act(() => {
+      useGameState.getState().showDebuffPopup('p1', { id: 'e1', type });
+    });
+    expect(queryByText(text)).toBeTruthy();
+    act(() => {
+      vi.advanceTimersByTime(1100);
+    });
+    expect(queryByText(text)).toBeNull();
+
+    // The entry stays in the store, so a remounted avatar must not replay it.
+    unmount();
+    const remounted = render(<PlayerCharacter {...props} />);
+    expect(remounted.queryByText(text)).toBeNull();
+  });
+
+  it('does not flash your avatar for your own miss on the boss', () => {
+    const { container } = render(<PlayerCharacter {...props} />);
+    act(() => {
+      useGameState.setState({
+        attackAnimations: [{ id: 'm1', playerId: 'p1', damage: 0, timestamp: Date.now(), x: 0, y: 0, kind: 'boss_miss' }],
+      } as any);
+    });
+    expect(container.querySelector('[data-damaged="false"]')).toBeTruthy();
   });
 });
