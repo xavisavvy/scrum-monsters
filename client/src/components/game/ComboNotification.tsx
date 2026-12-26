@@ -32,6 +32,10 @@ export function ComboNotification() {
         clearTimeout(fadeTimer);
       };
     }
+    // Dismissed elsewhere (useComboSync, or another copy of this screen): the timers
+    // above are cancelled, so hide it here.
+    setVisible(false);
+    setDisplayCombo(null);
   }, [activeCombo, dismissCombo]);
 
   if (!displayCombo) return null;

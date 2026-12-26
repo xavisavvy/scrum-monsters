@@ -130,6 +130,12 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   // MIXED: setLobby + requestBattleRemount
   registerSyncedHandler(socket, 'session:phase_changed', (data) => {
     useGameState.getState().clearSpecialWarning();
+    // The team attack belongs to the ticket that was just discussed. The server stops its
+    // countdown without an event when the host moves on, so clear it here or it stays on
+    // the next boss. It starts around the reveal, so those two phases keep it.
+    if (data.newPhase !== 'reveal' && data.newPhase !== 'discussion') {
+      useGameState.getState().setCountdown(null);
+    }
     preloadBossArt(data.nextBossSprite);
     const { currentLobby, setLobby, requestBattleRemount } = useGameState.getState();
     if (currentLobby) {

@@ -4,8 +4,8 @@ import { ComboNotification } from './ComboNotification';
 import { useComboState, useComboSync } from '@/lib/stores/useComboState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 
-/** Deliver combo:triggered through the real sync hook. */
-function trigger(over: Record<string, unknown> = {}) {
+/** Deliver one socket event through the real sync hook. */
+function deliver(event: string, data: Record<string, unknown>) {
   const handlers = new Map<string, (data: unknown) => void>();
   const socket = {
     on: (event: string, handler: (data: unknown) => void) => handlers.set(event, handler),
@@ -14,17 +14,21 @@ function trigger(over: Record<string, unknown> = {}) {
   useWebSocket.setState({ socket: socket as any });
   const sync = renderHook(() => useComboSync());
   act(() => {
-    handlers.get('combo:triggered')!({
-      comboId: 'shield_wall',
-      comboName: 'Shield Wall',
-      damage: 195,
-      damageMultiplier: 1.3,
-      visualEffect: 'shield_barrier',
-      ...over,
-    });
+    handlers.get(event)!(data);
   });
   sync.unmount();
 }
+
+const trigger = (over: Record<string, unknown> = {}) =>
+  deliver('combo:triggered', {
+    comboId: 'shield_wall',
+    comboName: 'Shield Wall',
+    damage: 195,
+    damageMultiplier: 1.3,
+    visualEffect: 'shield_barrier',
+    ...over,
+  });
+const changePhase = (newPhase: string) => deliver('session:phase_changed', { oldPhase: 'battle', newPhase });
 
 describe('ComboNotification', () => {
   beforeEach(() => {
@@ -59,6 +63,28 @@ describe('ComboNotification', () => {
     act(() => vi.advanceTimersByTime(2500));
     view.unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['next_level', 'victory', 'battle'])('goes away when the team moves on to %s', (newPhase) => {
+    const view = render(<ComboNotification />);
+    trigger();
+    changePhase(newPhase);
+    expect(screen.queryByText('Shield Wall!')).toBeNull();
+    view.unmount();
+    render(<ComboNotification />);
+    expect(screen.queryByText('Shield Wall!')).toBeNull();
+  });
+
+  it('survives the reveal, and still closes when the battle screen is swapped', () => {
+    const first = render(<ComboNotification />);
+    trigger();
+    changePhase('reveal');
+    render(<ComboNotification />);
+    first.unmount();
+    changePhase('discussion');
+    expect(screen.getByText('Shield Wall!')).toBeTruthy();
+    act(() => vi.advanceTimersByTime(3000));
+    expect(screen.queryByText('Shield Wall!')).toBeNull();
   });
 
   it('does not let a fading combo dismiss the next one', () => {
