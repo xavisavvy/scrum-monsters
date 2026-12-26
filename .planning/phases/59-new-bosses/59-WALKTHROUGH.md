@@ -12,8 +12,8 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 
 | # | Screen | How to reach | Feedback | Outcome |
 |---|--------|--------------|----------|---------|
-| 1 | Stop 1 of 8: Heisenbug's intro card (BOSS-10) | Start a battle with Heisenbug forced |  |  |
-| 2 | Stop 2 of 8: Heisenbug, the phase-out (BOSS-07) | Vote, then wait for the warning |  |  |
+| 1 | Stop 1 of 8: Heisenbug's intro card (BOSS-10) | Start a battle with Heisenbug forced | None ("proceed") | accepted |
+| 2 | Stop 2 of 8: Heisenbug, the phase-out (BOSS-07) | Vote, then wait for the warning | "move MISS": it was hard to read over the HP bar. Fixed; shown again |  |
 | 3 | Stop 3 of 8: Consensus during a phase-out (BOSS-07) | Everyone votes the same while it is out |  |  |
 | 4 | Stop 4 of 8: Objective Complete (BOSS-10) | Finish the ticket |  |  |
 | 5 | Stop 5 of 8: Meeting Lich, silence (BOSS-08) | Start a battle with Meeting Lich forced, get silenced |  |  |
