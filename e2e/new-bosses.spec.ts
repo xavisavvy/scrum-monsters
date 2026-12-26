@@ -1,6 +1,7 @@
 import path from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { BOSS_INTRO_TEXT, BOSS_NAMES, BOSS_VICTORY_LINES } from "../shared/bossCopy";
+import { BOSS_INTRO_MS } from "../shared/bossTypes";
 import { addBots, disconnectAll, type Bot } from "./helpers/simple-table";
 import { seedName, seedTutorialSeen } from "./helpers/solo-battle";
 
@@ -410,7 +411,7 @@ test.describe("intro card", () => {
           } else {
             await expect(card).toBeHidden({ timeout: 1500 });
           }
-          expect(Date.now() - opened, "closed by the tap, not by its own clock").toBeLessThan(2900);
+          expect(Date.now() - opened, "closed by the tap, not by its own clock").toBeLessThan(BOSS_INTRO_MS - 100);
           if (isPortraitPhone(size)) {
             await expect(rotatePrompt(page)).toBeVisible();
             await shot(page, size, `rotate-after-intro-${motion}`);
@@ -428,14 +429,14 @@ test.describe("intro card", () => {
           const times = await page.evaluate(() => (window as unknown as { __timer: string[] }).__timer);
           expect(times[0]).toBe(TIMER_FULL);
           expect(times.filter((t) => t > TIMER_FULL), "the timer never reads above its full time").toEqual([]);
-          expect(times.filter((t) => t === TIMER_FULL).length, "held for about 3s").toBeGreaterThan(40);
+          expect(times.filter((t) => t === TIMER_FULL).length, "held for the whole intro").toBeGreaterThan(BOSS_INTRO_MS / 75);
         } finally {
           await game.close();
         }
       });
     }
 
-    test(`closes itself after 3s, after a held Enter on Begin, at ${size.name}`, async ({ browser }) => {
+    test(`closes itself after its full time, after a held Enter on Begin, at ${size.name}`, async ({ browser }) => {
       const game = await openLobby(browser, size);
       const { page } = game;
       try {
@@ -456,8 +457,8 @@ test.describe("intro card", () => {
         await shot(page, size, "intro-stand-in-art");
         await expect(card).toBeHidden({ timeout: 5_000 });
         const shown = Date.now() - opened;
-        expect(shown, "about 3s").toBeGreaterThan(2500);
-        expect(shown, "about 3s").toBeLessThan(4200);
+        expect(shown, "about BOSS_INTRO_MS").toBeGreaterThan(BOSS_INTRO_MS - 500);
+        expect(shown, "about BOSS_INTRO_MS").toBeLessThan(BOSS_INTRO_MS + 1200);
         const acted = game.sent.slice(sentBefore).filter((n) => /jump|attack|projectile|score|ability|item/.test(n));
         expect(acted, "the held key reached the game").toEqual([]);
       } finally {
@@ -480,7 +481,7 @@ test.describe("intro card", () => {
           await page.waitForTimeout(600);
           await page.keyboard.press(key);
           await expect(card, `${key} closes it`).toBeHidden({ timeout: 1500 });
-          expect(Date.now() - opened, `closed by ${key}`).toBeLessThan(2900);
+          expect(Date.now() - opened, `closed by ${key}`).toBeLessThan(BOSS_INTRO_MS - 100);
           await page.waitForTimeout(300);
           const acted = game.sent.slice(sentBefore).filter((n) => /jump|attack|projectile|score|ability|item|emote/.test(n));
           expect(acted, `${key} reached the game`).toEqual([]);
