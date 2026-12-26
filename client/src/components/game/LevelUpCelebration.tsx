@@ -61,6 +61,15 @@ export function LevelUpCelebration({ playerClass, onComplete }: LevelUpCelebrati
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [handleSkip]);
 
+  // The overlay lets clicks through, so an attack or a vote made during the
+  // celebration still counts. Any press also closes it.
+  const active = !!levelUp?.active;
+  useEffect(() => {
+    if (!active) return;
+    window.addEventListener('pointerdown', handleSkip, true);
+    return () => window.removeEventListener('pointerdown', handleSkip, true);
+  }, [active, handleSkip]);
+
   if (!levelUp?.active) return null;
 
   const effects = CLASS_EFFECTS[playerClass] || CLASS_EFFECTS.warrior;
@@ -74,8 +83,7 @@ export function LevelUpCelebration({ playerClass, onComplete }: LevelUpCelebrati
   return (
     <div
       className="level-up-overlay"
-      onClick={handleSkip}
-      style={{ position: 'fixed', inset: 0, zIndex: 100 }}
+      style={{ position: 'fixed', inset: 0, zIndex: 100, pointerEvents: 'none' }}
     >
       {/* Full-screen flash */}
       <div className="level-up-flash" />

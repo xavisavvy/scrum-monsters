@@ -1,6 +1,8 @@
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useProgression } from '@/lib/stores/useProgression';
 import { useAudio } from '@/lib/stores/useAudio';
+import { LevelUpCelebration } from './LevelUpCelebration';
 
 // Mock stores
 vi.mock('@/lib/stores/useProgression', () => ({
@@ -73,5 +75,53 @@ describe('LevelUpCelebration - Smoke Tests', () => {
     const { playLevelUp } = useAudio();
     playLevelUp();
     expect(mockPlayLevelUp).toHaveBeenCalled();
+  });
+});
+
+describe('LevelUpCelebration over a battle', () => {
+  const clearLevelUp = vi.fn();
+  const show = (active: boolean) => {
+    vi.mocked(useProgression).mockReturnValue({
+      levelUp: active ? { active: true, oldLevel: 1, newLevel: 2, triggeredAt: Date.now() } : null,
+      clearLevelUp,
+    } as any);
+    const onAttack = vi.fn();
+    const view = render(
+      <>
+        <button onClick={onAttack}>Boss</button>
+        <LevelUpCelebration playerClass="warrior" />
+      </>,
+    );
+    return { onAttack, ...view };
+  };
+
+  beforeEach(() => clearLevelUp.mockClear());
+
+  it('lets clicks through to the game', () => {
+    const { container } = show(true);
+    expect(screen.getByText('LEVEL UP!')).toBeTruthy();
+    expect(container.querySelector<HTMLElement>('.level-up-overlay')!.style.pointerEvents).toBe('none');
+  });
+
+  it('closes on a press anywhere, and the press still does its job', () => {
+    const { onAttack } = show(true);
+    const boss = screen.getByText('Boss');
+    fireEvent.pointerDown(boss);
+    fireEvent.click(boss);
+    expect(clearLevelUp).toHaveBeenCalledTimes(1);
+    expect(onAttack).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not listen for presses when there is nothing to close', () => {
+    show(false);
+    fireEvent.pointerDown(screen.getByText('Boss'));
+    expect(clearLevelUp).not.toHaveBeenCalled();
+  });
+
+  it('stops listening when it unmounts', () => {
+    const { unmount } = show(true);
+    unmount();
+    fireEvent.pointerDown(document.body);
+    expect(clearLevelUp).not.toHaveBeenCalled();
   });
 });
