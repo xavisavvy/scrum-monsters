@@ -66,7 +66,7 @@ export function PricingPage({ onBackToHome, onNavigate }: PricingPageProps) {
                   </li>
                   <li className="flex items-start">
                     <span className="text-green-400 mr-2">✓</span>
-                    <span className="text-gray-300">All 5 boss battles included</span>
+                    <span className="text-gray-300">All 7 boss battles included</span>
                   </li>
                   <li className="flex items-start">
                     <span className="text-green-400 mr-2">✓</span>

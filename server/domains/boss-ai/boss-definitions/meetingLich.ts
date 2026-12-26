@@ -181,8 +181,6 @@ export const MEETING_LICH_BEHAVIOR: BossBehavior = {
   description: "The 10 o'clock that is still going",
   hpMultiplier: 5.55,
   unlockTicket: 3,
-  // Hidden from players until its art and wording are approved.
-  available: false,
   patterns,
   phaseTransitionMessages: {
     1: '',

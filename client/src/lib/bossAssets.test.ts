@@ -2,19 +2,16 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { BOSS_SPRITES, type BossType } from '@shared/bossTypes';
+import { BOSS_BEHAVIORS } from '../../../server/domains/boss-ai/boss-definitions';
 import { BOSS_ASSETS, getBossImage, getDefeatImage, getLairBackground } from './bossAssets';
 
 const PUBLIC_DIR = join(__dirname, '../../public');
 
-// A literal list, not the map's keys: a boss whose art is still being made
-// must not fail here. Add it when its files are committed.
-const BOSSES_WITH_ART: BossType[] = [
-  'bug-hydra',
-  'sprint-demon',
-  'deadline-dragon',
-  'tech-debt-golem',
-  'scope-creep-beast',
-];
+// Every boss players can meet needs both files on disk. One whose art is still
+// being made has `available: false` and is left out.
+const BOSSES_WITH_ART = (Object.keys(BOSS_BEHAVIORS) as BossType[]).filter(
+  (type) => BOSS_BEHAVIORS[type].available !== false,
+);
 
 afterEach(() => {
   vi.restoreAllMocks();

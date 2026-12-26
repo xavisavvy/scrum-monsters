@@ -136,7 +136,7 @@ State colors, never the only signal:
 
 - `DialogDescription` wraps the text inside `DialogBody`, left-aligned, not truncated.
 - Art: `object-fit: contain`, `image-rendering: pixelated`, `alt=""` (the title names the boss). Its box has a fixed size, so nothing moves when the image arrives. If the image fails, leave the box empty; no emoji fallback.
-- Preload the sprite and lair of `lobby.boss` on the ticket-complete screen, where the server has already chosen the next boss. The files are 1 to 3 MB and the card lasts 3 seconds.
+- Preload the sprite and lair of `lobby.boss` on the ticket-complete screen, where the server has already chosen the next boss. The files are 1 to 3 MB and the card lasts 4 seconds.
 
 | Screen | Shell | Art | Arrangement |
 |--------|-------|-----|-------------|
@@ -149,7 +149,7 @@ The whole card must show without scrolling at these sizes. With larger text or z
 
 ### Timing
 
-- Opens when `lobby.bossIntro` arrives for a `bossId` this client hasn't dismissed. It shows for **3000ms**, then closes itself.
+- Opens when `lobby.bossIntro` arrives for a `bossId` this client hasn't dismissed. It shows for **4000ms**, then closes itself.
 - The voting timer reads its full time and does not move during the hold, even for players who dismissed the card. It must never read more than the full time.
 - Any player closing the card closes it for that player only.
 - It also closes at once if the game leaves the battle phase.
@@ -185,7 +185,7 @@ The shell already drops the slide and zoom. The card appears and disappears at o
 
 ### Reconnect and late join
 
-- Rejoining within the 3-second hold shows the card, unless it was dismissed on this page load. It runs its own 3000ms. **[Default]**
+- Rejoining within the 4-second hold shows the card, unless it was dismissed on this page load. It runs its own 4000ms. **[Default]**
 - Rejoining after the hold, or joining mid-round, shows no card. A page change or battle remount never reopens a dismissed one.
 
 ---
@@ -499,10 +499,10 @@ All of it follows D-22: no em dashes, exclamation marks, hype words, explained j
 | # | Default | Reason |
 |---|---------|--------|
 | 1 | Intro card uses the shared dialog shell with its X | Already fits every screen, and gives a visible, focusable way out |
-| 2 | Card shows for exactly 3000ms | D-15 says about 3 seconds. The Lich text is 16 words, which is tight for slower readers; 4000ms is the alternative to offer the user |
+| 2 | Card shows for exactly 4000ms | The user picked 4 seconds over 3 on 2026-12-26 (59-APPROVALS.md), because the 16-word Lich text was tight to read in 3 |
 | 3 | Dismissal ignored for 400ms | Protects against the host's double click on Next Ticket |
 | 4 | Intro text stays in the boss card for screen readers | Three seconds is too short for speech |
-| 5 | A rejoin inside the hold replays 3000ms | Simple, rare, and one tap closes it |
+| 5 | A rejoin inside the hold replays 4000ms | Simple, rare, and one tap closes it |
 | 6 | Rotate prompt waits for the card | Two stacked prompts on phones |
 | 7 | Warnings and the Phased out chip use the 32px "Phase N of M" line; Slowed stays beside the HP bar | The card keeps its size, so nothing jumps every 15 seconds, and the existing five bosses look exactly as they do now |
 | 8 | Phone strip beside the ability buttons | The boss card can be covered there |
