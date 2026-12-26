@@ -140,8 +140,6 @@ export const HEISENBUG_BEHAVIOR: BossBehavior = {
     message: 'Someone opened the debugger. It is leaving.',
   },
   unlockTicket: 3,
-  // Hidden from players until its art and wording are approved.
-  available: false,
   patterns,
   phaseTransitionMessages: {
     1: '',

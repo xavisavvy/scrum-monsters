@@ -181,8 +181,12 @@ describe('battle boss order (Phase 59 D-12 to D-14)', () => {
   });
 
   it('counts tickets from completed ones, not from the slice left to play', () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.999);
     beast.unlockTicket = 3;
+    // A roll that lands on the beast when ticket 3 is counted right.
+    const unlocked = Object.values(BOSS_BEHAVIORS).filter(
+      (boss) => boss.available !== false && (boss.unlockTicket ?? 1) <= 3,
+    );
+    vi.spyOn(Math, 'random').mockReturnValue((unlocked.indexOf(beast) + 0.5) / unlocked.length);
     const lobby = makeLobby({ tickets, completedTickets: [closed('t1'), closed('t2')] });
     battle().onRoundBegin(lobby, 2);
     expect(lobby.boss!.sprite).toBe(beast.sprite);

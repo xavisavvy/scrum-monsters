@@ -39,4 +39,4 @@ export function bossTypeFromSprite(sprite?: string): BossType | null {
 export type BossMechanicKind = 'phase_out' | 'silence' | 'drain';
 
 /** How long the intro card shows before the round timer starts (D-15). */
-export const BOSS_INTRO_MS = 3000;
+export const BOSS_INTRO_MS = 4000;
