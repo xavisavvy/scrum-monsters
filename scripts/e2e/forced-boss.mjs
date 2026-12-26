@@ -6,7 +6,8 @@
  *   node scripts/e2e/forced-boss.mjs heisenbug -- --grep "intro card"
  *
  * Boss names before `--` limit the runs; arguments after it go to Playwright.
- * Set E2E_SHOT_DIR to a folder outside the repo to keep screenshots.
+ * Set E2E_SHOT_DIR to a folder outside the repo to keep screenshots, and E2E_PORT
+ * (with a different --output after `--`) to run two at once.
  *
  * The server is one Node process with no npx or shell around it, so it is
  * stopped through its own handle. Nothing is ever looked up by name or port.
@@ -20,7 +21,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const PORT = 5015;
+const PORT = Number(process.env.E2E_PORT) || 5015;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const HEALTH_TIMEOUT_MS = 60_000;
 const BOSSES = ['heisenbug', 'meeting-lich', 'bug-hydra'];
