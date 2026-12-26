@@ -1,10 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { BOSS_NAMES, pickVictoryLine } from '@shared/bossCopy';
 import { bossTypeFromSprite } from '@shared/bossTypes';
 import { useGameState } from '@/lib/stores/useGameState';
 import { usePhaseVictoryImage } from '@/lib/victoryImages';
-import { getDefeatImage, preloadBossArt } from '@/lib/bossAssets';
+import { BOSS_ASSETS, getDefeatImage, preloadBossArt } from '@/lib/bossAssets';
 import { SessionStatsCard } from '@/components/game/SessionStatsCard';
 import { asTicketList } from './formatResults';
 
@@ -16,13 +16,13 @@ export { getDefeatImage };
  * The boss just beaten and its line (D-21), or null when it isn't known. Read
  * from the last completed ticket: lobby.boss is already the next boss here.
  */
-function useBeatenBoss(): { name: string; line: string } | null {
+function useBeatenBoss(): { name: string; line: string; image: string } | null {
   const completed = useGameState((s) => s.currentLobby?.completedTickets);
   const tickets = asTicketList(completed);
   const last = tickets[tickets.length - 1];
   const bossType = bossTypeFromSprite(last?.bossSprite);
   if (!last || !bossType) return null;
-  return { name: BOSS_NAMES[bossType], line: pickVictoryLine(bossType, last.id) };
+  return { name: BOSS_NAMES[bossType], line: pickVictoryLine(bossType, last.id), image: BOSS_ASSETS[bossType].image };
 }
 
 const BOSS_NAME_CLASS = 'text-xs leading-normal text-gray-400';
@@ -44,17 +44,21 @@ function usePreloadNextBoss() {
   useEffect(() => preloadBossArt(sprite), [sprite]);
 }
 
+/** The beaten boss, or a victory portrait when the boss or its picture is missing. */
 export function BattleTicketArt() {
   usePreloadNextBoss();
-  const image = usePhaseVictoryImage('next_level');
+  const portrait = usePhaseVictoryImage('next_level');
   const boss = useBeatenBoss();
+  const [failed, setFailed] = useState<string | null>(null);
+  const showBoss = !!boss && boss.image !== failed;
   return (
     <div className="flex justify-center">
       <img
-        src={image}
+        src={showBoss ? boss.image : portrait}
         alt={boss ? `${boss.name} defeated` : 'Boss defeated'}
-        className="w-24 h-24 pixelated"
+        className="w-24 h-24 object-contain pixelated sm:w-32 sm:h-32 [@media(max-height:500px)]:w-24 [@media(max-height:500px)]:h-24"
         style={{ imageRendering: 'pixelated' }}
+        onError={showBoss ? () => setFailed(boss.image) : undefined}
       />
     </div>
   );
