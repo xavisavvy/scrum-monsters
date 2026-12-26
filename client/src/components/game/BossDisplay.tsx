@@ -23,6 +23,20 @@ const PHASE_GLITCH_MS = 500;
 const MAX_MISS_POPUPS = 3;
 /** Popups float up 80px, and on a short screen the sprite starts above the top edge. */
 const POPUP_MIN_TOP = 80;
+/** How far a popup rises (the floatUp keyframes in index.css). */
+const POPUP_RISE = 80;
+/** Room for MISS under its starting line: the random offset (up to 40px) and the text. */
+const MISS_ROOM = 60;
+
+/**
+ * Where MISS starts: the middle of the boss, or lower when the boss card is tall, so it
+ * rises clear of the HP bar. With no such spot on the boss (a phone held sideways, where
+ * the card covers it) MISS starts at the top like the damage numbers.
+ */
+function missTop(sprite: DOMRect, cardBottom: number, top: number): number {
+  const start = Math.max(sprite.top + sprite.height / 2, cardBottom + POPUP_RISE);
+  return start + MISS_ROOM <= sprite.bottom ? start : top;
+}
 const noop = () => {};
 
 /** Phase 54 D-13: "Slowed Ns" chip while Aura of Dread's attack_slow is live. */
@@ -174,6 +188,9 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   const hitNumbers = bossHits.filter(a => !a.isCrit);
   // Your own attacks that missed a phased-out boss.
   const misses = attackAnimations.filter(a => a.kind === 'boss_miss').slice(-MAX_MISS_POPUPS);
+  const spriteAnchorRef = useRef<HTMLDivElement | null>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number; missOffset: number } | null>(null);
+  const missOffset = fullscreen ? (anchor?.missOffset ?? 0) : '50%';
   const popupContent = (
     <>
       {activeCrit && (
@@ -204,16 +221,18 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
           -{hit.damage}
         </div>
       ))}
-      {misses.map(miss => (
-        <FloatingDamage
-          key={miss.id}
-          amount={0}
-          type="miss"
-          centered
-          startPosition={{ x: miss.x, y: miss.y }}
-          onComplete={noop}
-        />
-      ))}
+      <div data-testid="boss-miss-popups" className="absolute left-0" style={{ top: missOffset }}>
+        {misses.map(miss => (
+          <FloatingDamage
+            key={miss.id}
+            amount={0}
+            type="miss"
+            centered
+            startPosition={{ x: miss.x, y: miss.y }}
+            onComplete={noop}
+          />
+        ))}
+      </div>
     </>
   );
   const hasPopups = !!activeCrit || hitNumbers.length > 0 || misses.length > 0;
@@ -221,14 +240,15 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   // Fullscreen: the boss layer is pinned at z-index 0, so the battle sidebar (z-50) covered
   // popups near its edge. They render in a body portal instead, anchored to the top centre
   // of the boss sprite and stacked just above the sidebar.
-  const spriteAnchorRef = useRef<HTMLDivElement | null>(null);
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
   const latestPopupId =
     activeCrit?.id ?? misses[misses.length - 1]?.id ?? hitNumbers[hitNumbers.length - 1]?.id;
   useLayoutEffect(() => {
     if (!fullscreen || !latestPopupId) return;
     const rect = spriteAnchorRef.current?.getBoundingClientRect();
-    if (rect) setAnchor({ x: rect.left + rect.width / 2, y: Math.max(POPUP_MIN_TOP, rect.top) });
+    if (!rect) return;
+    const y = Math.max(POPUP_MIN_TOP, rect.top);
+    const cardBottom = cardRef.current?.getBoundingClientRect().bottom ?? 0;
+    setAnchor({ x: rect.left + rect.width / 2, y, missOffset: missTop(rect, cardBottom, y) - y });
   }, [fullscreen, latestPopupId]);
   const fullscreenPopups =
     fullscreen && hasPopups && anchor
@@ -244,7 +264,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
         )
       : null;
   const inlinePopups = hasPopups && (
-    <div className="absolute left-1/2 top-0 w-0 h-0 pointer-events-none" style={{ zIndex: 60 }}>
+    <div className="absolute left-1/2 top-0 w-0 h-full pointer-events-none" style={{ zIndex: 60 }}>
       {popupContent}
     </div>
   );

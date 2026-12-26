@@ -276,7 +276,7 @@ Nothing triggers it. The only mention in client code is its definition in `useTu
 **Chip:** `👻 Phased out 3s`, same classes as Slowed, in the status row. Counts 3, 2, 1 from the effect's `expiresAt`, updating every 250ms. `role="img"`, `aria-label="Phased out, {N}s left"`. No announcement each second; the warning already spoke.
 
 **MISS**
-- New `FloatingDamage` type `miss`: text `MISS`, no number, in the same popup layer and place as your hit numbers.
+- New `FloatingDamage` type `miss`: text `MISS`, no number, in the same popup layer as your hit numbers. It starts at the middle of the boss, or lower under a tall boss card, so it stays clear of the HP bar (user, walkthrough Stop 2). Where the card covers the boss (a phone held sideways) it starts at the top, as the hit numbers do.
 - Only your own misses. A basic attack, projectile or damage ability each gives one. Keep the newest 3.
 - Spectator attacks and minion attacks are blocked during a phase-out as well (D-04). A spectator whose own attack is blocked gets the same MISS over the boss. Minions act by themselves, so theirs shows nothing.
 - No boss flash, shake, explosion sound or red flash on your avatar.

@@ -406,20 +406,27 @@ describe('BossDisplay intro text for screen readers', () => {
   });
 });
 
-describe('BossDisplay popups on a short screen', () => {
+describe('BossDisplay popup placement', () => {
   it.each([
-    ['a sprite that starts above the screen', -12, '80px'],
-    ['a sprite lower down', 160, '160px'],
-  ])('keeps them on screen for %s', (_label, spriteTop, expected) => {
-    const rect = vi
-      .spyOn(Element.prototype, 'getBoundingClientRect')
-      .mockReturnValue({ left: 100, top: spriteTop, width: 400, height: 400, bottom: spriteTop + 400 } as DOMRect);
+    ['at the top when the sprite starts above the screen', -12, 400, 380, '80px', 80],
+    ['at the middle of the boss', 160, 400, 240, '160px', 360],
+    ['lower when the card is tall', 160, 400, 300, '160px', 380],
+    ['at the top when the card covers the boss', 0, 375, 242, '80px', 80],
+  ])('starts MISS %s', (_label, spriteTop, spriteHeight, cardBottom, layerTop, missTop) => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const isCard = this.querySelector('[role="progressbar"]') !== null;
+      const [top, height] = isCard ? [0, cardBottom] : [spriteTop, spriteHeight];
+      return { left: 100, top, width: 400, height, bottom: top + height } as DOMRect;
+    });
     render(<BossDisplay boss={boss} fullscreen />);
 
     act(() => useGameState.setState({ attackAnimations: [miss('m1')] }));
 
-    const layer = document.querySelector<HTMLElement>('[data-testid="boss-popup-layer"]');
-    expect(layer?.style.top).toBe(expected);
+    const layer = document.querySelector<HTMLElement>('[data-testid="boss-popup-layer"]')!;
+    expect(layer.style.top).toBe(layerTop);
+    const misses = layer.querySelector<HTMLElement>('[data-testid="boss-miss-popups"]')!;
+    expect(misses.textContent).toBe('MISS');
+    expect(parseFloat(layer.style.top) + parseFloat(misses.style.top)).toBe(missTop);
     rect.mockRestore();
     act(() => useGameState.setState({ attackAnimations: [] }));
   });

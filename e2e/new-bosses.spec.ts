@@ -603,6 +603,9 @@ test.describe("Heisenbug phase-out", () => {
         expectInViewport(missBox, size, "MISS popup");
         const sprite = await box(phase(page));
         expect(Math.abs(missBox.x + missBox.width / 2 - (sprite.x + sprite.width / 2)), "MISS is over the boss").toBeLessThan(80);
+        expect(overlap(missBox, await box(bossHp(page))), "MISS is clear of the HP bar").toBe(false);
+        expect(missBox.y, "MISS is on the boss").toBeGreaterThan(sprite.y);
+        expect(missBox.y + missBox.height, "MISS is on the boss").toBeLessThan(sprite.y + sprite.height);
         await shot(page, size, `miss${tag}`);
         await page.waitForTimeout(400);
         expect(await hpNow(page), "HP unchanged by a miss").toBe(hp);
