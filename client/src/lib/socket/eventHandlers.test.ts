@@ -1725,3 +1725,23 @@ describe('Phase 59 attack misses', () => {
     expect(socket.off).toHaveBeenCalledWith('combat:attack_missed');
   });
 });
+
+describe('team attack countdown across phases', () => {
+  const countdown = { active: true, remainingSeconds: 8, multiplier: 2.7 };
+  const enter = (oldPhase: string, newPhase: string) => {
+    useEventSync.getState().reset();
+    useGameState.setState({ currentLobby: null, currentBoss: null, currentPlayer: null, countdown });
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    handlers.get('session:phase_changed')!({ oldPhase, newPhase, seq: 1, timestamp: 0 });
+    return useGameState.getState().countdown;
+  };
+
+  it.each(['next_level', 'victory', 'game_over', 'battle', 'lobby'])('is cleared on %s', (newPhase) => {
+    expect(enter('discussion', newPhase)).toBeNull();
+  });
+
+  it.each(['reveal', 'discussion'])('keeps running into %s', (newPhase) => {
+    expect(enter('battle', newPhase)).toEqual(countdown);
+  });
+});

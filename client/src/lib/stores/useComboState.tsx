@@ -104,10 +104,20 @@ export function useComboSync() {
       });
     };
 
+    // A combo belongs to the ticket it was made on. The host can move on before its
+    // banner has closed; without this it shows again over the next boss.
+    const handlePhaseChanged = (data: { newPhase: string }) => {
+      if (data.newPhase !== 'reveal' && data.newPhase !== 'discussion') {
+        useComboState.getState().dismissCombo();
+      }
+    };
+
+    socket.on('session:phase_changed', handlePhaseChanged);
     socket.on('combo:triggered', handleComboTriggered);
     socket.on('combo:consensus_ultimate', handleConsensusUltimate);
 
     return () => {
+      socket.off('session:phase_changed', handlePhaseChanged);
       socket.off('combo:triggered', handleComboTriggered);
       socket.off('combo:consensus_ultimate', handleConsensusUltimate);
     };
