@@ -822,7 +822,9 @@ test.describe("closing a ticket", () => {
         const shown = (await lineLocator.textContent())!;
         expect(lines).toContain(shown);
         await expect(page.getByText(BOSS_NAMES[boss], { exact: true })).toBeVisible();
-        await expect(page.getByRole("img", { name: `${BOSS_NAMES[boss]} defeated` })).toBeAttached();
+        const picture = page.getByRole("img", { name: `${BOSS_NAMES[boss]} defeated` });
+        await expect(picture).toHaveAttribute("src", `/images/bosses/${boss}.png`);
+        await expect.poll(() => picture.evaluate((el) => (el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
         expect(await sideScroll(page), "no sideways scroll").toEqual([]);
         await shot(page, size, "ticket-complete");
 

@@ -344,7 +344,8 @@ The row stays on one line and shows for every player, not only you. A second hit
 | Total Party Kill | No change (no defeat lines) |
 | Simple mode | No change |
 
-- The small boss name is there because the generic victory picture doesn't say who was beaten. **[Default]**
+- The Objective Complete picture is the beaten boss, for all seven bosses (user, walkthrough Stop 4). It is 96px, or 128px from 640px wide and over 500px high. A missing picture or unknown boss shows a random victory portrait, as before. The final Victory screen keeps its portraits.
+- The small boss name names the boss above its line. **[Default]**
 - The picture's alt text becomes `{Boss name} defeated`.
 - No quotation marks on screen.
 

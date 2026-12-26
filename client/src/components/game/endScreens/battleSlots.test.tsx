@@ -1,8 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
-import { BOSS_VICTORY_LINES, pickVictoryLine } from '@shared/bossCopy';
+import { BOSS_NAMES, BOSS_VICTORY_LINES, pickVictoryLine } from '@shared/bossCopy';
+import { BOSS_ASSETS } from '@/lib/bossAssets';
+import { BOSS_SPRITES, type BossType } from '@shared/bossTypes';
 import {
   BattleTicketArt,
   BattleTicketHeadline,
@@ -67,7 +69,7 @@ afterEach(() => {
 });
 
 describe('battle ticket / victory slots', () => {
-  it('BattleTicketArt uses next_level image', () => {
+  it('BattleTicketArt shows a victory portrait when the boss is unknown', () => {
     render(<BattleTicketArt />);
     const img = screen.getByAltText('Boss defeated');
     expect(img.className).toContain('w-24 h-24');
@@ -164,10 +166,19 @@ describe('victory line on Objective Complete (D-21)', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Boss defeated' })).toBeTruthy();
   });
 
-  it('names the beaten boss in the picture alt text', () => {
+  it.each(Object.keys(BOSS_SPRITES) as BossType[])('pictures the beaten boss: %s', (type) => {
+    seedBeaten(BOSS_SPRITES[type]);
+    render(<BattleTicketArt />);
+    const img = screen.getByAltText(`${BOSS_NAMES[type]} defeated`);
+    expect(img.getAttribute('src')).toBe(BOSS_ASSETS[type].image);
+  });
+
+  it('shows a victory portrait when the boss picture fails to load', () => {
     seedBeaten('sprint-demon.png');
     render(<BattleTicketArt />);
-    expect(screen.getByAltText('Sprint Demon defeated')).toBeTruthy();
+    fireEvent.error(screen.getByAltText('Sprint Demon defeated'));
+    const img = screen.getByAltText('Sprint Demon defeated');
+    expect(img.getAttribute('src')).toBe('/images/victory-next_level.png');
   });
 });
 
