@@ -179,7 +179,7 @@ npm run sim -- --seeds 30 --strict     # the full check, about 15 seconds
 
 The five original bosses are pinned: each must stay within 0.5 points of its own recorded result. If your change moves them, you changed shared combat code, not just your boss.
 
-Adjust `hpMultiplier` first, then `baseDamage` and `weight`. More HP leaves more HP at the end. The test suite runs this check too, so **the commit hook rejects a registered boss that is off target**. Tune it before the first commit.
+Start with `hpMultiplier` around 5.5 and adjust that first, then `baseDamage` and `weight`. More HP leaves more HP at the end. The test suite runs this check too, so **the commit hook rejects a registered boss that is off target**. Tune it before the first commit.
 
 ## 8. Test it
 
