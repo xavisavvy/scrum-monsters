@@ -406,6 +406,13 @@ describe('BossDisplay intro text for screen readers', () => {
   });
 });
 
+describe('BossDisplay sprite placement', () => {
+  it.each(Object.keys(BOSS_SPRITES) as (keyof typeof BOSS_SPRITES)[])('moves only Meeting Lich below the card: %s', type => {
+    const { container } = render(<BossDisplay boss={{ ...boss, sprite: BOSS_SPRITES[type] }} fullscreen />);
+    expect(container.querySelectorAll('.boss-below-card')).toHaveLength(type === 'meeting-lich' ? 1 : 0);
+  });
+});
+
 describe('BossDisplay popup placement', () => {
   it.each([
     ['at the top when the sprite starts above the screen', -12, 400, 380, '80px', 80],

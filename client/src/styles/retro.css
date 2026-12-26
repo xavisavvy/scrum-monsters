@@ -620,6 +620,15 @@ html[data-animations="reduced"] .retro-text-glow-light {
   }
 }
 
+/* A boss whose head is at the top of its picture sits lower, clear of the boss card
+   (BOSS_ASSETS headAtTop). The sprite is up to 400px tall and centred, so its top is at
+   50vh - 200px. Phones keep the usual place: they have no room under the card. */
+@media (min-width: 640px) and (min-height: 600px) {
+  .boss-below-card {
+    translate: 0 clamp(0px, calc(var(--boss-card-bottom, 0px) + 200px - 50vh), 80px);
+  }
+}
+
 /* Phase 59 D-03: Heisenbug's phase-out. Position only, so nothing strobes; the
    fade is an opacity transition and reduced animations drops these classes
    (BossDisplay). */

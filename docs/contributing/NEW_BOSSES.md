@@ -29,7 +29,7 @@ Add the new id to `BossType` in `shared/bossTypes.ts`, then run `npm run check`.
 | `BOSS_NAMES` | `shared/bossCopy.ts` | Name shown to players |
 | `BOSS_INTRO_TEXT` | `shared/bossCopy.ts` | Intro card text, or `null` for no card |
 | `BOSS_VICTORY_LINES` | `shared/bossCopy.ts` | Two or three lines for the victory screen |
-| `BOSS_ASSETS` | `client/src/lib/bossAssets.ts` | Paths of the boss image and the lair |
+| `BOSS_ASSETS` | `client/src/lib/bossAssets.ts` | Paths of the boss image and the lair. Add `headAtTop: true` if the face is at the top of the picture, so the card doesn't cover it |
 | `BOSS_BEHAVIORS` | `server/domains/boss-ai/boss-definitions/index.ts` | The definition from step 3 |
 
 The battle screen, end screens and developer tools all read these maps, so there is nothing else to register on the client.
