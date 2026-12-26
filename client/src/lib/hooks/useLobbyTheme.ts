@@ -5,6 +5,9 @@ import { useAudio } from '@/lib/stores/useAudio';
  * D-07: the tavern/lobby track. Lobby.tsx uses it for the lobby phase; GamePage
  * uses it through Simple rounds and their end screens so the track does not
  * restart per phase. Does nothing while inactive.
+ *
+ * The two callers can overlap: React may run the leaving screen's cleanup after
+ * the next screen has started its track. So the cleanup names its own element.
  */
 export function useLobbyTheme(active: boolean): void {
   const setLobbyMusic = useAudio((s) => s.setLobbyMusic);
@@ -18,7 +21,7 @@ export function useLobbyTheme(active: boolean): void {
     setLobbyMusic(lobbyAudio);
     playLobbyMusic();
     return () => {
-      stopLobbyMusic();
+      stopLobbyMusic(lobbyAudio);
     };
   }, [active, setLobbyMusic, playLobbyMusic, stopLobbyMusic]);
 }
