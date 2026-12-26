@@ -11,6 +11,8 @@ import { bossTypeFromSprite, type BossType } from '@shared/bossTypes';
 interface BossArt {
   image: string;
   lair: string;
+  /** The face is at the top of the picture: the battle moves it down, clear of the boss card. */
+  headAtTop?: boolean;
 }
 
 export const BOSS_ASSETS: Record<BossType, BossArt> = {
@@ -41,6 +43,7 @@ export const BOSS_ASSETS: Record<BossType, BossArt> = {
   'meeting-lich': {
     image: '/images/bosses/meeting-lich.png',
     lair: '/images/lairs/boardroom-lair.png',
+    headAtTop: true,
   },
 };
 
@@ -58,6 +61,10 @@ export function getBossImage(sprite: string): string {
     return BOSS_ASSETS['bug-hydra'].image;
   }
   return art.image;
+}
+
+export function hasHeadAtTop(sprite: string): boolean {
+  return findBossArt(sprite)?.headAtTop ?? false;
 }
 
 export function getLairBackground(sprite: string): string {

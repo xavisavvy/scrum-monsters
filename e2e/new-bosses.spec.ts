@@ -670,6 +670,13 @@ test.describe("Meeting Lich silence and drain", () => {
       const { page } = game;
       try {
         await enterBattle(game, size);
+        if (!isPhone(size)) {
+          const sprite = await box(phase(page));
+          const card = await box(bossCard(page));
+          // The picture has 2% of empty space above the calendars.
+          expect(sprite.y + sprite.height * 0.02, "the crown is clear of the card").toBeGreaterThanOrEqual(card.y + card.height - 1);
+          await shot(page, size, "sprite");
+        }
         await vote(page);
         // Novice abilities are locked; raise the class so silence has something to lock.
         const grant = page.getByTestId("dev-grant-master");

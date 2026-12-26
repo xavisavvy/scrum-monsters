@@ -335,6 +335,10 @@ The row stays on one line and shows for every player, not only you. A second hit
 
 ## Surface 6. Victory lines (D-21)
 
+### Boss position
+
+- Meeting Lich sits up to 80px lower, only as far as his crown needs to clear the boss card (user, walkthrough Stop 5). From 640px wide and 600px high; phones keep the shared position. Set by `headAtTop` in `BOSS_ASSETS`.
+
 ### Placement
 
 | Screen | Change |

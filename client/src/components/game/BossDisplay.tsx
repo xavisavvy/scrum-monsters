@@ -7,7 +7,7 @@ import { useAudio } from '@/lib/stores/useAudio';
 import { Boss } from '@/lib/gameTypes';
 import { ExplosionAnimation } from './ExplosionAnimation';
 import { HealthBar } from '@/components/ui/HealthBar';
-import { getBossImage, getLairBackground } from '@/lib/bossAssets';
+import { getBossImage, getLairBackground, hasHeadAtTop } from '@/lib/bossAssets';
 import { BossStatusRow, usePhasedOutSeconds } from './BossStatusRow';
 import { BOSS_INTRO_TEXT } from '@shared/bossCopy';
 import { bossTypeFromSprite } from '@shared/bossTypes';
@@ -407,7 +407,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
           
           {/* Boss Sprite positioned in center */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="relative" ref={spriteAnchorRef}>
+            <div className={hasHeadAtTop(boss.sprite) ? 'relative boss-below-card' : 'relative'} ref={spriteAnchorRef}>
               {/* Explosion Animation Overlay */}
               {isDeathAnimationActive && (
                 <ExplosionAnimation 
