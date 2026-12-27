@@ -19,6 +19,8 @@ interface TeamFinalizePanelProps {
   statuses: TeamStatuses;
   estimationSettings?: EstimationSettings;
   onFinalize: (picks: FinalizePicks) => void;
+  /** The look of the confirm button. */
+  confirmVariant?: 'primary' | 'secondary';
 }
 
 const TEAM_STYLE: Record<ConsensusTeam, { name: string; label: string; surface: string }> = {
@@ -35,7 +37,7 @@ const TEAM_STYLE: Record<ConsensusTeam, { name: string; label: string; surface: 
 };
 
 /** Host's per-team finalize rows and the single arithmetic Finalize button (D-07..D-10). */
-export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize }: TeamFinalizePanelProps) {
+export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize, confirmVariant = 'primary' }: TeamFinalizePanelProps) {
   const [picks, setPicks] = useState<TeamPicks>({});
 
   const [ticketValue, setTicketValue] = useState<number | undefined>();
@@ -183,7 +185,7 @@ export function TeamFinalizePanel({ statuses, estimationSettings, onFinalize }: 
       })}
       <div className="text-center">
         <RetroButton
-          variant="primary"
+          variant={confirmVariant}
           className="min-h-[44px]"
           disabled={!ready}
           onClick={handleFinalize}
