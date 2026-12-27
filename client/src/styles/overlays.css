@@ -32,7 +32,8 @@
 @media (max-width: 639px) {
   .game-overlay {
     max-height: calc(100vh - 24px);
-    max-height: calc(100dvh - 24px);
+    /* A tall sheet stops below the notch, so its close button stays tappable. */
+    max-height: calc(100dvh - 24px - var(--safe-top, 0px));
     border-width: var(--jrpg-border-width) 0 0;
     padding-bottom: env(safe-area-inset-bottom);
   }
@@ -50,7 +51,7 @@
     width: 100% !important;
     max-width: none !important;
     max-height: calc(100vh - 24px) !important;
-    max-height: calc(100dvh - 24px) !important;
+    max-height: calc(100dvh - 24px - var(--safe-top, 0px)) !important;
     border-width: var(--jrpg-border-width) 0 0 !important;
     border-radius: 12px 12px 0 0 !important;
     padding-bottom: env(safe-area-inset-bottom);
