@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
@@ -9,12 +9,18 @@ import { CharacterDetailsPanel } from './CharacterDetailsPanel';
 import { getAvatarImage } from '@/lib/avatarImages';
 import { MasteryBadge } from './MasteryBadge';
 import { MasteryProgressBar } from './MasteryProgressBar';
+import { AvatarGrid } from './phone/AvatarGrid';
+import { useIsMobile } from '@/hooks/use-is-mobile';
+import { PHONE_PILL_PADDING, usePillBar } from '@/lib/hooks/usePillBar';
+import { usePhoneToastArea } from '@/lib/hooks/usePhoneToastArea';
+import './phone/phone-avatar.css';
 
 export function AvatarSelection() {
   const [selectedAvatar, setSelectedAvatar] = useState<AvatarClass>('warrior');
   const { emit } = useWebSocket();
   const { currentPlayer } = useGameState();
   const { getMasteryForClass } = useClassMastery();
+  const isMobile = useIsMobile();
 
   const handleConfirmAvatar = () => {
     emit('select_avatar', { avatarClass: selectedAvatar });
@@ -49,6 +55,17 @@ export function AvatarSelection() {
       </div>
     );
   };
+
+  if (isMobile) {
+    return (
+      <PhoneAvatarSelection
+        playerName={currentPlayer?.name}
+        selected={selectedAvatar}
+        onSelect={setSelectedAvatar}
+        onConfirm={handleConfirmAvatar}
+      />
+    );
+  }
 
   return (
     <div className="flex items-center justify-center min-h-screen p-4 pb-safe" style={{ minHeight: '100dvh' }}>
@@ -118,6 +135,60 @@ export function AvatarSelection() {
           <CharacterDetailsPanel selectedClass={selectedAvatar} />
           {/* Mastery progress bar for selected class */}
           <MasteryProgressBar avatarClass={selectedAvatar} className="mt-4" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface PhoneAvatarSelectionProps {
+  playerName: string | undefined;
+  selected: AvatarClass;
+  onSelect: (avatarClass: AvatarClass) => void;
+  onConfirm: () => void;
+}
+
+/** Every class in view; only the picked class's details scroll. */
+function PhoneAvatarSelection({ playerName, selected, onSelect, onConfirm }: PhoneAvatarSelectionProps) {
+  const { getMasteryForClass } = useClassMastery();
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  usePhoneToastArea(detailsRef);
+  usePillBar(barRef);
+
+  const pick = (avatarClass: AvatarClass) => {
+    onSelect(avatarClass);
+    // A new class starts at its picture.
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  };
+
+  return (
+    <div className="phone-avatar" data-phone-shell>
+      <p className="phone-avatar-welcome truncate">Welcome, {playerName}</p>
+      <div className="phone-avatar-details" ref={detailsRef}>
+        <div className="phone-avatar-scroll" ref={scrollRef} data-testid="avatar-details">
+          <CharacterDetailsPanel selectedClass={selected} />
+          <MasteryProgressBar avatarClass={selected} />
+        </div>
+      </div>
+      <div className="phone-avatar-grid-area">
+        <AvatarGrid
+          value={selected}
+          onValueChange={pick}
+          getTier={(avatarClass) => getMasteryForClass(avatarClass)?.currentTier}
+        />
+      </div>
+      <div ref={barRef} className="phone-bar phone-avatar-bar" style={PHONE_PILL_PADDING}>
+        {/* The marked box is the bar's content; its background also fills the safe areas. */}
+        <div className="phone-avatar-bar-content" data-testid="phone-bar">
+          <RetroButton
+            onClick={onConfirm}
+            className="phone-primary phone-focus phone-avatar-confirm"
+            data-hint-target="avatar-confirm"
+          >
+            Confirm Avatar
+          </RetroButton>
         </div>
       </div>
     </div>
