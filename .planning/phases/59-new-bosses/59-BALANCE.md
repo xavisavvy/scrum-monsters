@@ -1,5 +1,8 @@
 # Fight Simulator Balance Report
 
+Rule used: 59 D-25, stated in full under Balance rule below.
+The five older bosses were not retuned: each is held to its own earlier median, and only Heisenbug and Meeting Lich were tuned.
+
 - Effects mode: live
 - Seeds per cell: 30
 - Generated: 2026-12-26T10:31:57.416Z
