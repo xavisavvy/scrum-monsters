@@ -78,7 +78,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 
 </details>
 
-## v6.1 Simple Mode & Content Expansion (Phases 53-64)
+## v6.1 Simple Mode & Content Expansion (Phases 53-66)
 
 **Milestone goal:** Add a no-combat Simple mode (round table, face-down cards, light item throwing) and expand combat content (ability effects, 2 bosses, 1 class, items, spectator reanimation), without breaking Battle mode.
 
@@ -95,12 +95,14 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat (completed 2026-12-18)
 - [x] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready (completed 2026-12-20)
 - [x] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats (completed 2026-12-25)
-- [ ] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art
+- [x] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art (completed 2026-12-27)
 - [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
 - [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
 - [ ] **Phase 64: Kick Disconnected Players** - The host can remove an offline player from the lobby
+- [ ] **Phase 65: Link Previews** - Shared links, invites included, unfurl with an engaging image in chat and social apps
+- [ ] **Phase 66: Mobile Screens** - The game is usable on a phone, starting with the battle screen
 
 ### Phase Details
 
@@ -536,7 +538,7 @@ Plans:
 
 **Wave 10**
 
-- [ ] 59-17-PLAN.md — Art and wording approval (blocking), release, guide and balance report, walkthrough (blocking), then ask before shipping
+- [x] 59-17-PLAN.md — Art and wording approval (blocking), release, guide and balance report, walkthrough (blocking), then ask before shipping
 
 **UI hint**: yes
 **Research flag**: Deeper research during planning (whether bosses need mechanics beyond pattern tables, since `performBossAttack` ignores `specialType`). Human-approval checkpoint: boss sprite art.
@@ -651,6 +653,42 @@ Plans:
 **Plans**: TBD
 **UI hint**: yes
 
+### Phase 65: Link Previews
+
+**Goal**: A shared ScrumMonsters link unfurls with a pretty, informative and engaging image wherever people paste it
+**Depends on**: Nothing
+**Requirements**: TBD
+**Origin**: User request with a screenshot (2026-12-25), for Facebook, Google Chat, iMessage and similar
+**Success Criteria** (what must be TRUE):
+
+  1. The home page link shows a title, description and image in Facebook, Google Chat and iMessage
+  2. An invite link (`/join/<code>`) unfurls too, and reads as an invitation to a game
+  3. The image is readable at the small size chat apps show, and the user has approved it
+  4. A preview never shows player names, tickets or votes, and fetching one never joins or changes a lobby
+
+**To settle in discuss-phase**: one image or one per page or game mode, whether an invite preview says anything about its lobby, and what an expired invite shows
+**Plans**: TBD
+**UI hint**: yes
+
+### Phase 66: Mobile Screens
+
+**Goal**: Players can comfortably play a whole game on a phone, upright and sideways
+**Depends on**: Phase 59
+**Requirements**: TBD
+**Origin**: User feedback at Phase 59 walkthrough Stop 8, with a screenshot of the battle screen at 375x667 (2026-12-26): "at small sizes this is nonsense / not usable"
+**Success Criteria** (what must be TRUE):
+
+  1. At 375x667 and 667x375 no control, label or character covers another control, the boss's name, the HP bar, the ticket or the vote buttons
+  2. The boss is visible during battle, both ways up
+  3. Each boss warning shows once, clear of the buttons
+  4. Phones show no keyboard hints ("Hit Tab for controls")
+  5. The lobby, voting, reveal, discussion and end screens pass the same checks, and the user accepts them on a real phone
+
+**Known problems** (all bosses, older than Phase 59): Settings and mute cover the boss's title; Emote and Team Stats cover the HP bar; the hero stands on the ticket text and vote buttons; sideways the boss card covers the boss and the warning strip covers part of the bottom bar
+**To settle in discuss-phase**: which buttons move into a menu, whether the hero walks over the panel at all on a phone, and whether to keep the rotate prompt
+**Plans**: TBD
+**UI hint**: yes
+
 ## Progress
 
 | Phases | Milestone | Plans Complete | Status | Completed |
@@ -676,12 +714,14 @@ Plans:
 | 56. Game Mode Flag & Profile | 10/10 | Complete    | 2026-12-18 |
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
-| 59. New Bosses | 17/18 | In Progress|  |
+| 59. New Bosses | 18/18 | Complete    | 2026-12-27 |
 | 60. New Class & Combat Items | 0/TBD | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
+| 65. Link Previews | 0/TBD | Not started | - |
+| 66. Mobile Screens | 0/TBD | Not started | - |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 

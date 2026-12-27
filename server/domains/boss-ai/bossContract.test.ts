@@ -24,6 +24,14 @@ const idsWhere = (boss: BossBehavior, broken: (p: AttackPattern) => boolean) =>
 const isWarnedDamage = (p: AttackPattern) => p.telegraphDurationMs > 0 && p.baseDamage > 0;
 
 describe('boss contract: data', () => {
+  it('only Heisenbug and Meeting Lich wait, both until ticket 3', () => {
+    const gated = BOSSES.filter(([, boss]) => (boss.unlockTicket ?? 1) > 1);
+    expect(gated.map(([type, boss]) => [type, boss.unlockTicket])).toEqual([
+      ['heisenbug', 3],
+      ['meeting-lich', 3],
+    ]);
+  });
+
   it('pattern ids are unique across all bosses', () => {
     const ids = BOSSES.flatMap(([, boss]) => boss.patterns.map((p) => p.id));
     expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([]);
