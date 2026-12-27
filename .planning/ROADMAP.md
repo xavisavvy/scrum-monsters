@@ -726,7 +726,7 @@ Plans:
 **Wave 5** *(blocked on Wave 4 completion)*
 
 - [x] 66-22-PLAN.md — browser checks of voting, heroes and attacking, all parts together (D-01, D-02, D-03, D-06, D-07)
-- [ ] 66-23-PLAN.md — Simple mode phone checks and spacing fixes (D-21, D-22)
+- [x] 66-23-PLAN.md — Simple mode phone checks and spacing fixes (D-21, D-22)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -781,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 22/28 | In Progress|  |
+| 66. Mobile Screens | 23/28 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
