@@ -1,27 +1,20 @@
-import React, { useEffect, useLayoutEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useReducedMotion } from 'framer-motion';
 import { useGameState, BOSS_EFFECT_KEY } from '@/lib/stores/useGameState';
 import { FloatingDamage } from './FloatingDamage';
-import { useAudio } from '@/lib/stores/useAudio';
 import { Boss } from '@/lib/gameTypes';
 import { ExplosionAnimation } from './ExplosionAnimation';
 import { HealthBar } from '@/components/ui/HealthBar';
 import { getBossImage, getLairBackground, hasHeadAtTop } from '@/lib/bossAssets';
-import { BossStatusRow, usePhasedOutSeconds } from './BossStatusRow';
+import { BossStatusRow } from './BossStatusRow';
 import { BOSS_INTRO_TEXT, BOSS_NAMES } from '@shared/bossCopy';
 import { bossTypeFromSprite } from '@shared/bossTypes';
-import { useQuality } from '@/lib/settings/qualitySettings';
+import { useBossEffects } from '@/lib/hooks/useBossEffects';
+import { usePhaseLook } from '@/lib/hooks/usePhaseLook';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 
 const CRIT_POPUP_MS = 1200;
 const SLOW_TICK_MS = 250;
-const PHASED_OPACITY = 0.35;
-const PHASE_FADE_MS = 200;
-/** Return speed when the team attack breaks the phase-out early. */
-const PHASE_BREAK_MS = 120;
-const PHASE_GLITCH_MS = 500;
-const MAX_MISS_POPUPS = 3;
 /** Popups float up 80px, and on a short screen the sprite starts above the top edge. */
 const POPUP_MIN_TOP = 80;
 /** How far a popup rises (the floatUp keyframes in index.css). */
@@ -77,60 +70,6 @@ function SlowedChip() {
   );
 }
 
-/**
- * Phase 59 D-03: how the sprite looks around a phase-out. Reduced animations
- * keeps the fade and drops the jitter and glitch.
- */
-function usePhaseLook(isBossDead: boolean) {
-  const effect = useGameState(s =>
-    s.activeEffects[BOSS_EFFECT_KEY]?.find(e => e.effectType === 'phased_out'),
-  );
-  const warned = useGameState(s => s.specialWarning?.kind === 'phase_out');
-  const live = usePhasedOutSeconds() !== null;
-  const prefersReduced = useReducedMotion();
-  const animations = useQuality(s => s.animations);
-  const reduced = !!prefersReduced || animations === 'reduced';
-
-  const state: 'solid' | 'warning' | 'out' = isBossDead
-    ? 'solid'
-    : live ? 'out' : warned ? 'warning' : 'solid';
-
-  // An effect removed well before its expiry was broken by the team attack.
-  const [previous, setPrevious] = useState(effect);
-  const [fadeMs, setFadeMs] = useState(PHASE_FADE_MS);
-  if (previous !== effect) {
-    setPrevious(effect);
-    const brokenEarly = !effect && !!previous && previous.expiresAt - Date.now() > 300;
-    setFadeMs(brokenEarly ? PHASE_BREAK_MS : PHASE_FADE_MS);
-  }
-
-  // Glitch only at the start: a reconnect halfway through shows the fade alone.
-  const startedAt = state === 'out' && !reduced ? effect?.startedAt : undefined;
-  const [glitching, setGlitching] = useState(false);
-  useEffect(() => {
-    if (startedAt === undefined) return;
-    const remaining = PHASE_GLITCH_MS - (Date.now() - startedAt);
-    if (remaining <= 0) return;
-    setGlitching(true);
-    const id = setTimeout(() => setGlitching(false), remaining);
-    return () => {
-      clearTimeout(id);
-      setGlitching(false);
-    };
-  }, [startedAt]);
-
-  const jitter = state === 'warning' && !reduced;
-  return {
-    state,
-    glitching,
-    className: glitching ? 'relative boss-phase-glitch' : jitter ? 'boss-phase-jitter' : '',
-    style: {
-      opacity: state === 'out' ? PHASED_OPACITY : 1,
-      transition: `opacity ${fadeMs}ms linear`,
-    },
-  };
-}
-
 /** CSS custom property on <html>: bottom edge (px) of the fullscreen boss card. */
 export const BOSS_CARD_BOTTOM_VAR = '--boss-card-bottom';
 
@@ -141,16 +80,11 @@ interface BossDisplayProps {
 }
 
 export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayProps) {
-  const [isDamaged, setIsDamaged] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const [isDeathAnimationActive, setIsDeathAnimationActive] = useState(false);
-  const [deathAnimationStarted, setDeathAnimationStarted] = useState(false);
-  const { attackAnimations } = useGameState();
   const isMobile = useIsMobile();
-  const { playExplosion, fadeOutBossMusicSlowly } = useAudio();
-  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastProcessedAttackId = useRef<string | null>(null);
-  const deathAnimationRef = useRef<NodeJS.Timeout | null>(null);
+  const {
+    isDamaged, flash, isDeathAnimationActive, isBossDead, activeCrit, clearCrit, hitNumbers, misses,
+  } = useBossEffects(boss);
   const cardRef = useRef<HTMLDivElement>(null);
 
   // Publish the card's real bottom edge so the battle side panel can start below it.
@@ -171,25 +105,6 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
     };
   }, [fullscreen]);
 
-  // Phase 54 D-11: gold CRIT! popup over the boss; seeded so remounts don't replay.
-  const bossCrit = useGameState(s => s.bossCrit);
-  const [activeCrit, setActiveCrit] = useState<typeof bossCrit>(null);
-  const seenCritIdRef = useRef(bossCrit?.id);
-  useEffect(() => {
-    if (bossCrit && bossCrit.id !== seenCritIdRef.current) {
-      seenCritIdRef.current = bossCrit.id;
-      setActiveCrit(bossCrit);
-    }
-  }, [bossCrit]);
-  const activeCritId = activeCrit?.id;
-  const handleCritDone = useCallback(() => {
-    setActiveCrit(cur => (cur?.id === activeCritId ? null : cur));
-  }, [activeCritId]);
-  // Your own hits on the boss, with the damage the server applied (crits use the popup above).
-  const bossHits = attackAnimations.filter(a => a.kind === 'boss_hit');
-  const hitNumbers = bossHits.filter(a => !a.isCrit);
-  // Your own attacks that missed a phased-out boss.
-  const misses = attackAnimations.filter(a => a.kind === 'boss_miss').slice(-MAX_MISS_POPUPS);
   const spriteAnchorRef = useRef<HTMLDivElement | null>(null);
   const [anchor, setAnchor] = useState<{ x: number; y: number; missOffset: number } | null>(null);
   const missOffset = fullscreen ? (anchor?.missOffset ?? 0) : '50%';
@@ -203,7 +118,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
           centered
           startPosition={{ x: 0, y: -40 }}
           duration={CRIT_POPUP_MS}
-          onComplete={handleCritDone}
+          onComplete={clearCrit}
         />
       )}
       {hitNumbers.map(hit => (
@@ -271,84 +186,6 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
     </div>
   );
 
-  // No need to load explosion sound separately - using central audio store
-
-  // Cleanup timeouts on unmount
-  useEffect(() => {
-    return () => {
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-        timeoutRef.current = null;
-      }
-      if (deathAnimationRef.current) {
-        clearTimeout(deathAnimationRef.current);
-        deathAnimationRef.current = null;
-      }
-    };
-  }, []);
-
-  // Handle boss death animation trigger
-  useEffect(() => {
-    if (boss.defeated && !deathAnimationStarted) {
-      setDeathAnimationStarted(true);
-      setIsDeathAnimationActive(true);
-      
-      // Play multiple layered explosion sounds
-      setTimeout(() => playExplosion(), 0);
-      setTimeout(() => playExplosion(), 200);
-      setTimeout(() => playExplosion(), 400);
-      setTimeout(() => playExplosion(), 800);
-      
-      // Fade out boss music slowly over 5 seconds
-      fadeOutBossMusicSlowly();
-      
-      // Reset death animation after it completes
-      deathAnimationRef.current = setTimeout(() => {
-        setIsDeathAnimationActive(false);
-      }, 3000);
-    }
-    
-    // Reset if boss is no longer defeated (new level)
-    if (!boss.defeated && deathAnimationStarted) {
-      setDeathAnimationStarted(false);
-      setIsDeathAnimationActive(false);
-      if (deathAnimationRef.current) {
-        clearTimeout(deathAnimationRef.current);
-        deathAnimationRef.current = null;
-      }
-    }
-  }, [boss.defeated, deathAnimationStarted, playExplosion, fadeOutBossMusicSlowly]);
-
-  // Flash and explode on each of your server-confirmed hits (boss_hit animations only:
-  // the boss's own projectile hits on players also live in attackAnimations).
-  useEffect(() => {
-    const hits = attackAnimations.filter(a => a.kind === 'boss_hit');
-    if (hits.length > 0) {
-      const latestAttack = hits[hits.length - 1];
-      
-      // Only trigger flicker for new attacks, not repeated renders
-      if (latestAttack.id !== lastProcessedAttackId.current) {
-        lastProcessedAttackId.current = latestAttack.id;
-        setIsDamaged(true);
-        
-        // Play explosion sound using central audio store
-        playExplosion();
-        
-        // Clear any existing timeout
-        if (timeoutRef.current) {
-          clearTimeout(timeoutRef.current);
-        }
-        
-        // Set new timeout and store reference for flickering effect
-        timeoutRef.current = setTimeout(() => {
-          setIsDamaged(false);
-          timeoutRef.current = null;
-        }, 300); // Slightly longer flash for projectile hits
-      }
-    }
-  }, [attackAnimations, playExplosion]);
-
-  const isBossDead = boss.defeated || boss.currentHealth <= 0;
   const phaseLook = usePhaseLook(isBossDead);
 
   const handleBossClick = () => {
@@ -356,18 +193,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
       onAttack();
       // A phased-out boss can't be hit, so it doesn't flash.
       if (phaseLook.state === 'out') return;
-      setIsDamaged(true);
-
-      // Clear any existing timeout
-      if (timeoutRef.current) {
-        clearTimeout(timeoutRef.current);
-      }
-
-      // Set new timeout and store reference
-      timeoutRef.current = setTimeout(() => {
-        setIsDamaged(false);
-        timeoutRef.current = null;
-      }, 500);
+      flash();
     }
   };
 
