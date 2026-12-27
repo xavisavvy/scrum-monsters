@@ -692,7 +692,7 @@ Plans:
 
 **Wave 1**
 
-- [ ] 66-01-PLAN.md — shared local server, one-command spec runner, desktop reference pictures and compare command (D-13)
+- [x] 66-01-PLAN.md — shared local server, one-command spec runner, desktop reference pictures and compare command (D-13)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -781,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 0/28 | Planned | - |
+| 66. Mobile Screens | 1/28 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
