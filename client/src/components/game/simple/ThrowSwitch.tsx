@@ -48,7 +48,7 @@ export function ThrowSwitch() {
       }
       onClick={toggle}
       className={`absolute flex h-11 w-11 flex-col items-center justify-center rounded border-2 border-gray-600 bg-gray-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ffd700] ${on ? '' : 'border-dashed'}`}
-      style={{ left: 'max(8px, env(safe-area-inset-left))', top: 8 }}
+      style={{ left: 'max(8px, var(--safe-left, 0px))', top: 8 }}
     >
       <span className="relative block">
         <PixelArt grid={ITEM_ART.tomato} size={18} />

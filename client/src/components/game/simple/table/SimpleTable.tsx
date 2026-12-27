@@ -190,7 +190,7 @@ export function SimpleTable() {
           // them. The gap is the clearance the geometry test checks seats against.
           <div
             aria-hidden="true"
-            className={`flex font-bold uppercase text-gray-300 ${portrait ? 'text-[10px]' : 'text-xs'}`}
+            className="flex font-bold uppercase text-xs text-gray-300"
             style={portrait ? { marginBottom: 4 } : { marginBottom: topClearancePx }}
             data-testid="table-team-labels"
           >

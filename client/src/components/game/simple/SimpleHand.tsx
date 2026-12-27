@@ -4,6 +4,10 @@ import { toast } from 'sonner';
 import { RetroButton } from '@/components/ui/retro-button';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
+import { useCanPerform } from '@/lib/permissions';
+import { useIsMobile } from '@/hooks/use-is-mobile';
+import { useRevealCountdown } from '@/lib/hooks/useRevealCountdown';
+import type { Lobby } from '@shared/gameEvents';
 import { ESTIMATION_SCALES } from '@/lib/gameTypes';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 import { BREAK_VOTE, BREAK_VOTE_LABEL } from '@shared/voteValue';
@@ -15,6 +19,14 @@ type HandOption = number | string;
 export const VOTE_CONFIRM_TIMEOUT_MS = 3000;
 
 const JOINED_LATE_NOTE = 'You joined during this ticket. You can vote on the next one.';
+
+/** Whether every voter who is online has voted. */
+export function everyOnlineVoterVoted(lobby: Lobby | null | undefined): boolean {
+  const online = (lobby?.players ?? []).filter(
+    (p) => p.team !== 'spectators' && !lobby?.offlinePlayerIds?.includes(p.id),
+  );
+  return online.length > 0 && online.every((p) => p.hasSubmittedScore);
+}
 
 /** Map a revealed vote back to the hand card that produced it. */
 function optionForVote(
@@ -53,6 +65,10 @@ export function SimpleHand() {
     return s.currentLobby?.players?.find((p) => p.id === id)?.currentScore;
   });
   const prefersReducedMotion = useReducedMotion();
+  const isMobile = useIsMobile();
+  const canRunRound = useCanPerform('run_round');
+  const allVoted = useGameState((s) => everyOnlineVoterVoted(s.currentLobby));
+  const countdown = useRevealCountdown();
 
   const [selected, setSelected] = useState<HandOption | null>(null);
   const [voted, setVoted] = useState<HandOption | null>(null);
@@ -172,6 +188,10 @@ export function SimpleHand() {
   };
 
   const mid = (options.length - 1) / 2;
+  // D-22: the gold border moves to the host's next step (in the host bar) once
+  // there is one.
+  const hostsStep =
+    canRunRound && (inDiscussion || (gamePhase === 'battle' && allVoted && countdown === null));
 
   return (
     <div className="space-y-3" data-hint-target="vote-cards" data-reduced-motion={prefersReducedMotion ? 'true' : undefined}>
@@ -209,7 +229,7 @@ export function SimpleHand() {
           onClick={confirm}
           disabled={confirmDisabled}
           variant="accent"
-          className="px-8 min-h-[44px]"
+          className={`px-8 min-h-[44px] ${isMobile && !hostsStep ? 'phone-primary' : ''}`}
         >
           {confirmLabel}
         </RetroButton>

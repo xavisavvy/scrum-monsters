@@ -3,6 +3,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useQuietConnectedPill } from '@/lib/hooks/usePillBar';
 import { MusicControls } from '@/components/ui/MusicControls';
 import { ScoreSubmission } from '../ScoreSubmission';
@@ -91,6 +92,7 @@ export function SimpleScreen() {
   const reduceMotion = useReducedMotion();
 
   const short = viewportHeight < 500;
+  const isMobile = useIsMobile();
   const isSpectator = team === 'spectators';
   const voting = phase === 'battle' || phase === 'scoring';
   const showHand = !isSpectator && (voting || phase === 'discussion');
@@ -168,19 +170,33 @@ export function SimpleScreen() {
   }, [phase]);
 
   return (
-    <main data-testid="simple-screen" className="relative min-h-dvh overflow-y-auto">
+    // On phones the page itself must be what scrolls, or the host bar cannot
+    // stick: an overflow-y box around it never scrolls and holds it at the end.
+    <main
+      data-testid="simple-screen"
+      className={`relative min-h-dvh ${isMobile ? 'overflow-x-clip' : 'overflow-y-auto'}`}
+    >
       <TavernBackdrop short={short} />
       <motion.div
         className={`relative z-20 max-w-3xl lg:max-w-5xl mx-auto space-y-4 pb-32 ${short ? 'p-4' : 'p-4 sm:p-6'}`}
         initial={{ opacity: reduceMotion ? 1 : 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: reduceMotion ? 0 : 0.25 }}
+        // A sideways phone: keep the table and hand out of the notch.
+        style={
+          isMobile && short
+            ? {
+                paddingLeft: 'max(16px, var(--safe-left, 0px))',
+                paddingRight: 'max(16px, var(--safe-right, 0px))',
+              }
+            : undefined
+        }
       >
         {/* In the page flow, so neither covers the ticket card on a phone.
             The music status line is about Battle's custom boss music. */}
         <div
           className="flex items-center justify-between gap-2"
-          style={{ paddingTop: 'env(safe-area-inset-top)' }}
+          style={{ paddingTop: 'var(--safe-top, 0px)' }}
         >
           <TimerDisplay inline />
           <div className="ml-auto">
