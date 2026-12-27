@@ -85,9 +85,7 @@ export async function setupVite(app: Express, server: Server) {
   });
 }
 
-export function serveStatic(app: Express) {
-  const distPath = path.resolve(__dirname, "public");
-
+export function serveStatic(app: Express, distPath = path.resolve(__dirname, "public")) {
   if (!fs.existsSync(distPath)) {
     throw new Error(
       `Could not find the build directory: ${distPath}, make sure to build the client first`,
@@ -96,6 +94,14 @@ export function serveStatic(app: Express) {
 
   // Serve static files but exclude index.html (we handle it with meta tag injection)
   app.use(htmlLimiter, express.static(distPath, { index: false }));
+
+  // A missing file must not get the page below: the proxy in front saves
+  // whatever answers an image or script address, so a new image asked for
+  // before its deploy stayed broken after it. No page address has an extension.
+  app.use((req, res, next) => {
+    if (!path.extname(req.path)) return next();
+    res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found");
+  });
 
   // Cache the base HTML template for performance
   const htmlPath = path.resolve(distPath, "index.html");
