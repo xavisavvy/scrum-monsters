@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: executing
-stopped_at: Phase 59 context gathered
-last_updated: "2026-12-25T10:23:57.251Z"
-last_activity: 2026-12-25 -- Phase 59 execution started
+status: ready_to_plan
+stopped_at: Phase 59 complete (18/18) — not shipped yet; next up is the user's choice of Phase 60, 65 or 66
+last_updated: 2026-12-27T03:31:16.913Z
+last_activity: 2026-12-26 -- Phase 59 complete, not shipped yet
 progress:
-  total_phases: 12
-  completed_phases: 8
+  total_phases: 15
+  completed_phases: 9
   total_plans: 137
-  completed_plans: 119
-  percent: 67
+  completed_plans: 137
+  percent: 60
 ---
 
 # Project State
@@ -21,21 +21,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 59 — new-bosses
+**Current focus:** Phase 59 — new-bosses, complete and waiting for the user to ship it
 
 ## Current Position
 
-Phase: 59 (new-bosses) — EXECUTING
-Plan: 1 of 18
-Status: Executing Phase 59
+Phase: next one not chosen (60, 65 or 66)
+Plan: Not started
+Status: Ready to plan
 Progress: [██████████] 96%
-Last activity: 2026-12-25 -- Phase 59 execution started
+Last activity: 2026-12-27
 
 ## Performance Metrics
 
 **Velocity (all shipped milestones):**
 
-- Total plans completed: 281 (1 deferred)
+- Total plans completed: 299 (1 deferred)
 - Total milestones shipped: 10
 
 **By Milestone:**
@@ -85,6 +85,8 @@ None. All 11 todos from the 2026-12-14 playtest were completed in Phases 55.1 an
 
 ### Roadmap Evolution
 
+- Phase 66 added (2026-12-26): Mobile Screens. The battle screen is not usable on a phone; from Phase 59 walkthrough Stop 8.
+- Phase 65 added (2026-12-26): Link Previews. Shared links and invites unfurl with an engaging image; from a user request.
 - Phase 64 added (2026-12-25): Kick Disconnected Players. The host can remove an offline player from the lobby; from a user request with a screenshot of the Simple table's player menu.
 - Phase 63 added (2026-12-12): Per-team Consensus. Developers and QA estimate separately; from the Phase 53 walkthrough. Spec in `.planning/phases/53-estimation-extraction-per-ticket-timeout/deferred-items.md`.
 - Phase 55.1 inserted after Phase 55: Live Playtest Fixes: 10 todos from the 2026-12-14 live prod game (HIGH: performance on weak machines). The Finalize-buttons todo goes to Phase 63. (URGENT)

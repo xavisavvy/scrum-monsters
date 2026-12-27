@@ -56,10 +56,10 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 
 ### New Bosses
 
-- [ ] **BOSS-07**: Players can face Heisenbug, which targets at random and phases out for short windows where it can't be hit
-- [ ] **BOSS-08**: Players can face Meeting Lich, which debuffs players and silences abilities
-- [ ] **BOSS-09**: The new bosses appear only after a gate (a ticket number or team level), not from the first ticket
-- [ ] **BOSS-10**: Each new boss has its own sprite art (drafted by Claude, approved by the user), boss display and victory lines
+- [x] **BOSS-07**: Players can face Heisenbug, which targets at random and phases out for short windows where it can't be hit
+- [x] **BOSS-08**: Players can face Meeting Lich, which debuffs players and silences abilities
+- [x] **BOSS-09**: The new bosses appear only after a gate (a ticket number or team level), not from the first ticket
+- [x] **BOSS-10**: Each new boss has its own sprite art (drafted by Claude, approved by the user), boss display and victory lines
 
 ### New Class
 
@@ -163,10 +163,10 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | THROW-06 | Phase 58 | Complete |
 | THROW-07 | Phase 58 | Complete |
 | THROW-08 | Phase 58 | Complete |
-| BOSS-07 | Phase 59 | Pending |
-| BOSS-08 | Phase 59 | Pending |
-| BOSS-09 | Phase 59 | Pending |
-| BOSS-10 | Phase 59 | Pending |
+| BOSS-07 | Phase 59 | Complete |
+| BOSS-08 | Phase 59 | Complete |
+| BOSS-09 | Phase 59 | Complete |
+| BOSS-10 | Phase 59 | Complete |
 | AVAT-02 | Phase 60 | Pending |
 | AVAT-03 | Phase 60 | Pending |
 | AVAT-04 | Phase 60 | Pending |
