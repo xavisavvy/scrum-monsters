@@ -30,6 +30,8 @@ import { useAbilitySync } from '@/lib/stores/useAbilities';
 import { CountdownOverlay } from './CountdownOverlay';
 import { ComboNotification } from './ComboNotification';
 import { ItemBar } from './combat/ItemBar';
+import { PhoneBattle } from './phone/PhoneBattle';
+import { usePhoneLayout } from './phone/phoneLayout';
 
 // The HUD children take no props, so memo keeps them out of BattleScreen's own
 // re-renders (viewport changes, emotes, sidebar toggle).
@@ -60,7 +62,58 @@ function handleBossAttack() {
   useAudio.getState().playHit();
 }
 
+/**
+ * Runs what both layouts need, then draws one of them: the phone battle or the
+ * desktop one. Only one is ever mounted, so nothing sounds or sends twice.
+ */
 export function BattleScreen() {
+  const phoneLayout = usePhoneLayout();
+  const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
+  const fadeInBossMusic = useAudio(s => s.fadeInBossMusic);
+  const stopBossMusic = useAudio(s => s.stopBossMusic);
+  // Class abilities live on this screen: the old phases/BattlePhase (where they used to
+  // be wired) is not mounted by the live app.
+  useAbilitySync();
+
+  // Hide root page scrollbar during battle phases using CSS class to avoid React conflicts
+  useEffect(() => {
+    const battlePhases = ['battle', 'discussion', 'reveal'];
+    const shouldHideScrollbar = battlePhases.includes(gamePhase || '');
+    
+    // Use CSS class toggle instead of direct style manipulation
+    if (shouldHideScrollbar) {
+      document.body.classList.add('battle-mode-no-scroll');
+    } else {
+      document.body.classList.remove('battle-mode-no-scroll');
+    }
+
+    // Cleanup on unmount
+    return () => {
+      document.body.classList.remove('battle-mode-no-scroll');
+    };
+  }, [gamePhase]);
+
+  // Handle boss music when entering/leaving battle
+  useEffect(() => {
+    if (gamePhase === 'battle' && useGameState.getState().currentLobby?.boss) {
+      // Fade in boss music when battle starts
+      fadeInBossMusic();
+    } else {
+      // Stop boss music when leaving battle
+      stopBossMusic();
+    }
+
+    // Cleanup on unmount
+    return () => {
+      stopBossMusic();
+    };
+    // currentLobby?.boss deliberately excluded — including it re-runs the music effect on any boss state change (HP, etc.).
+  }, [gamePhase, fadeInBossMusic, stopBossMusic]);
+
+  return phoneLayout ? <PhoneBattle /> : <DesktopBattle />;
+}
+
+function DesktopBattle() {
   // Narrow selectors: only what this component renders (perf trace F2).
   const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
   const hasLobby = useGameState(s => s.currentLobby !== null);
@@ -70,13 +123,8 @@ export function BattleScreen() {
   const playerTeam = useGameState(s => s.currentPlayer?.team);
   const playerAvatar = useGameState(s => s.currentPlayer?.avatar);
   const hasSubmittedScore = useGameState(selectOwnHasSubmitted);
-  const fadeInBossMusic = useAudio(s => s.fadeInBossMusic);
-  const stopBossMusic = useAudio(s => s.stopBossMusic);
   const levelUp = useProgression(s => s.levelUp);
   const viewport = useViewport();
-  // Class abilities live on this screen: the old phases/BattlePhase (where they used to
-  // be wired) is not mounted by the live app.
-  useAbilitySync();
   // Collapsible sidebar state
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   
@@ -130,24 +178,6 @@ export function BattleScreen() {
     }
   }, [gamePhase, viewport.viewportWidth]);
 
-  // Hide root page scrollbar during battle phases using CSS class to avoid React conflicts
-  useEffect(() => {
-    const battlePhases = ['battle', 'discussion', 'reveal'];
-    const shouldHideScrollbar = battlePhases.includes(gamePhase || '');
-    
-    // Use CSS class toggle instead of direct style manipulation
-    if (shouldHideScrollbar) {
-      document.body.classList.add('battle-mode-no-scroll');
-    } else {
-      document.body.classList.remove('battle-mode-no-scroll');
-    }
-
-    // Cleanup on unmount
-    return () => {
-      document.body.classList.remove('battle-mode-no-scroll');
-    };
-  }, [gamePhase]);
-
   // Emote system state
   const [showEmoteModal, setShowEmoteModal] = useState(false);
   const playerPositionsRef = useRef<Record<string, { x: number, y: number }>>({});
@@ -181,23 +211,6 @@ export function BattleScreen() {
   // runs on a real key press, PlayerController re-registered its listener
   // mid-dispatch, and its Tab handler was skipped — controls never opened in
   // a team battle (UAT bug #2).
-
-  // Handle boss music when entering/leaving battle
-  useEffect(() => {
-    if (gamePhase === 'battle' && useGameState.getState().currentLobby?.boss) {
-      // Fade in boss music when battle starts
-      fadeInBossMusic();
-    } else {
-      // Stop boss music when leaving battle
-      stopBossMusic();
-    }
-
-    // Cleanup on unmount
-    return () => {
-      stopBossMusic();
-    };
-    // currentLobby?.boss deliberately excluded — including it re-runs the music effect on any boss state change (HP, etc.).
-  }, [gamePhase, fadeInBossMusic, stopBossMusic]);
 
   const handlePlayerPositionsUpdate = useCallback((positions: Record<string, { x: number; y: number }>) => {
     playerPositionsRef.current = positions;
