@@ -8,6 +8,9 @@ vi.mock('@/lib/stores/useWebSocket', () => ({
   useWebSocket: () => ({ emit: mockEmit }),
 }));
 
+let mockIsMobile = false;
+vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => mockIsMobile }));
+
 const bea = { id: 'bea', name: 'Bea' };
 
 function seed(viewerId: string, extra: Record<string, unknown> = {}) {
@@ -32,7 +35,23 @@ function openMenu() {
 }
 
 describe('PlayerActionsMenu', () => {
-  beforeEach(() => mockEmit.mockClear());
+  beforeEach(() => {
+    mockEmit.mockClear();
+    mockIsMobile = false;
+  });
+
+  it.each([
+    { where: 'desktop', mobile: false, red: true },
+    { where: 'a phone', mobile: true, red: false },
+  ])('the Remove co-host confirm is red on desktop only ($where)', ({ mobile, red }) => {
+    mockIsMobile = mobile;
+    seed('host', { coHostIds: ['bea'] });
+    render(<PlayerActionsMenu player={bea} />);
+    openMenu();
+    fireEvent.click(screen.getByText('Remove co-host'));
+    const confirm = screen.getByRole('button', { name: 'Remove co-host' });
+    expect(confirm.classList.contains('bg-jrpg-btn-danger')).toBe(red);
+  });
 
   it('host sees the trigger and both items', () => {
     seed('host');

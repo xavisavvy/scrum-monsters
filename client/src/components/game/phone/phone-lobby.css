@@ -1,0 +1,165 @@
+/* The phone lobby's frame (PhoneLobby.tsx). The bar is a grid row, so it
+   covers nothing. Only .phone-lobby-content scrolls. */
+.phone-lobby {
+  container: phone-lobby / size;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  background: #1a1a2e;
+  color: #f5f5f5;
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+}
+
+.phone-lobby-grid {
+  display: grid;
+  height: 100%;
+  padding-top: var(--safe-top);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 56px 48px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'header menu'
+    'tabs tabs'
+    'content content'
+    'bar bar';
+}
+
+.phone-lobby-header {
+  grid-area: header;
+  min-width: 0;
+  padding-left: calc(8px + var(--safe-left));
+}
+
+.phone-lobby-name {
+  min-width: 0;
+  height: 44px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.phone-lobby-name-input.phone-lobby-name-input {
+  height: 44px;
+  padding: 0 8px;
+  font-size: 16px;
+}
+
+/* Sits in the empty foot of the 44px name button; taps pass through to it. */
+.phone-lobby-counts {
+  position: relative;
+  margin-top: -4px;
+  pointer-events: none;
+}
+
+.phone-lobby-counts,
+.phone-lobby-party-counts {
+  font-size: 12px;
+  line-height: 16px;
+  color: #b0b0b0;
+  white-space: nowrap;
+}
+
+.phone-lobby-party-counts {
+  display: none;
+  margin-bottom: 8px;
+}
+
+.phone-lobby-menu {
+  grid-area: menu;
+  align-self: center;
+  padding: 0 calc(8px + var(--safe-right)) 0 8px;
+}
+
+.phone-lobby .phone-lobby-tabs {
+  grid-area: tabs;
+  display: flex;
+  height: 48px;
+  gap: 8px;
+  padding: 2px calc(8px + var(--safe-right)) 2px calc(8px + var(--safe-left));
+  border-radius: 0;
+  background: transparent;
+}
+
+.phone-lobby .phone-lobby-tab {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: #b0b0b0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.phone-lobby .phone-lobby-tab[data-state='active'] {
+  border-bottom-color: #ffd700;
+  color: #fff;
+}
+
+.phone-lobby-content {
+  grid-area: content;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
+}
+
+/* Right padding comes from PHONE_PILL_PADDING. */
+.phone-lobby-bar {
+  grid-area: bar;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: calc(60px + var(--safe-bottom));
+  padding-left: calc(8px + var(--safe-left));
+}
+
+/* Upright the QR code is under the buttons; sideways it is beside them. */
+.phone-lobby-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+@container phone-lobby (orientation: landscape) {
+  /* The name, the tabs and the menu button share one row. */
+  .phone-lobby-grid {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 48px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'header tabs menu'
+      'content content content'
+      'bar bar bar';
+  }
+
+  .phone-lobby-header {
+    align-self: center;
+  }
+
+  .phone-lobby-counts {
+    display: none;
+  }
+
+  .phone-lobby-party-counts {
+    display: block;
+  }
+
+  .phone-lobby .phone-lobby-tabs {
+    padding-left: 8px;
+    padding-right: 0;
+  }
+
+  .phone-lobby-bar {
+    height: calc(56px + var(--safe-bottom));
+  }
+
+  .phone-lobby-invite {
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    justify-content: center;
+  }
+}
