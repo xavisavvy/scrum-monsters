@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Locator, type Page } from "@playwright
 import { checkLayout, PHONE_SIZES } from "../helpers/layout-checks";
 import { confirmAvatar } from "../helpers/lobby-flow";
 import { openLobbyTab, openPhonePage, resizePhone, type LobbyTab, type PhonePage } from "../helpers/phone";
-import { addBots, disconnectAll, type Bot } from "../helpers/simple-table";
+import { addBots, disconnectAll, toastsGone, type Bot } from "../helpers/simple-table";
 
 /** The phone lobby (66-11): Party, Tickets and Invite, the bar and the menu. */
 
@@ -46,15 +46,9 @@ async function addTickets(page: Page, titles: string[]) {
   await expect(page.getByTestId("lobby-ticket-row")).toHaveCount(titles.length);
 }
 
-/** Toasts never time out under a pointer and would be measured over the content. */
-async function noToasts(page: Page) {
-  await page.mouse.move(0, 0);
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 20000 });
-}
-
 /** Every tab at every size, at the top and scrolled to the end. */
 async function sweep(page: Page, state: string) {
-  await noToasts(page);
+  await toastsGone(page);
   const problems: string[] = [];
   for (const size of PHONE_SIZES) {
     await resizePhone(page, size);
@@ -146,6 +140,35 @@ async function fitsAndReturnsFocus(page: Page, dialog: Locator, opener: Locator,
   await expect(opener, `${name}: focus`).toBeFocused();
 }
 
+test("the lobby still takes taps while the mode message is up", async ({ browser }) => {
+  const host = await hostLobby(browser);
+  try {
+    const { page } = host;
+    for (const [size, mode] of [[UPRIGHT, /simple/i], [SIDEWAYS, /battle/i]] as const) {
+      await toastsGone(page);
+      await resizePhone(page, size);
+      await openLobbyTab(page, "Party");
+      await page.getByRole("radio", { name: mode }).first().click();
+      const toast = page.locator("[data-sonner-toast]");
+      await expect(toast).toContainText("switched to");
+      await expect(async () => {
+        const message = (await toast.boundingBox())!;
+        const content = (await page.locator('[role="tabpanel"]:visible').boundingBox())!;
+        expect(message.y - content.y, "the message sits at the top of the tab").toBeLessThan(20);
+      }).toPass({ timeout: 3000 });
+      const blocked = await toast.evaluate((el) => {
+        const { bottom } = el.getBoundingClientRect();
+        const points = [];
+        for (let y = Math.ceil(bottom) + 10; y < window.innerHeight; y += 20) points.push(y);
+        return points.filter((y) => document.elementFromPoint(window.innerWidth / 2, y)?.closest("[data-sonner-toaster]"));
+      });
+      expect(blocked, `${size.name}: heights where the message list takes the tap`).toEqual([]);
+    }
+  } finally {
+    await host.close();
+  }
+});
+
 test("turning the phone, the dialogs, a failed copy and the start button", async ({ browser }) => {
   test.setTimeout(90_000);
   const host = await hostLobby(browser);
@@ -176,7 +199,7 @@ test("turning the phone, the dialogs, a failed copy and the start button", async
     await expect(page.getByText("Couldn't copy. Press and hold the link to copy it.")).toBeVisible();
     await expect(page.getByText(`/join/${host.lobbyId}`)).toBeVisible();
 
-    await noToasts(page);
+    await toastsGone(page);
     for (const size of [UPRIGHT, SIDEWAYS]) {
       await resizePhone(page, size);
       const menu = page.getByRole("button", { name: "Menu" });

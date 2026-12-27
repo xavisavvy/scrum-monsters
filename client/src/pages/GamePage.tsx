@@ -377,7 +377,6 @@ export default function GamePage() {
         id: 'game-mode-switched',
         description: 'Ready was cleared. Ready up again.',
         duration: 5000,
-        ...(window.matchMedia?.('(max-width: 639px)').matches ? { position: 'bottom-center' as const } : {}),
       });
     };
     socket.on('session:settings_updated', onSettingsUpdated);

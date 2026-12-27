@@ -30,6 +30,22 @@ export interface Bot {
 }
 
 /**
+ * Waits until no toast is up. One under the pointer never times out, and one that
+ * slides past a pointer at rest can keep thinking it is there, so the pointer is
+ * parked halfway down the left edge (toasts sit at the top or the bottom) and
+ * moved a little between looks.
+ */
+export async function toastsGone(page: Page): Promise<void> {
+  const y = Math.round(page.viewportSize()!.height / 2);
+  let x = 1;
+  await expect(async () => {
+    x = 3 - x;
+    await page.mouse.move(x, y);
+    expect(await page.locator("[data-sonner-toast]").count()).toBe(0);
+  }).toPass({ timeout: 20000, intervals: [250] });
+}
+
+/**
  * Create a lobby in the browser, confirm the host's avatar, switch it to
  * Simple, pick Developers and add tickets. Does NOT start the round.
  */
@@ -59,10 +75,8 @@ export async function startSimpleTable(
   const simple = page.getByRole("radio", { name: /simple/i }).first();
   await simple.click();
   await expect(simple).toBeChecked({ timeout: 10000 });
-  // Toasts can sit over the tickets panel's Add button, and one under the
-  // pointer never times out, so move the pointer away before waiting.
-  await page.mouse.move(0, 0);
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 20000 });
+  // Toasts can sit over the tickets panel's Add button.
+  await toastsGone(page);
 
   await openLobbyTab(page, "Tickets");
   const ticketInput = page.getByPlaceholder(/add tickets/i).or(page.getByLabel(/add tickets/i)).first();

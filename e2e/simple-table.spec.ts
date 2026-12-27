@@ -10,6 +10,7 @@ import {
   startSimpleTable,
   withSettings,
   type Bot,
+  toastsGone,
 } from "./helpers/simple-table";
 
 // The YouTube music widget (#movie_player) lives outside the screen and is third party.
@@ -24,6 +25,7 @@ const hostBar = (page: Page) => page.getByRole("navigation", { name: "Host contr
 /** Cast the host's own vote from the hand. */
 async function hostVotes(page: Page, option = "5") {
   await page.locator(`.score-hand-card[data-option="${option}"]`).click();
+  await toastsGone(page);
   await page.getByRole("button", { name: "Cast vote" }).click();
 }
 
