@@ -325,10 +325,12 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
     ctx.estimationManager.handlePhaseChanged(payload);
   };
   bus.on('session:phase_changed', onPhaseChangedEstimation);
-  // Abandon and party wipe end the fight without a reveal, so the boss loops stop here.
+  // Abandon and party wipe end the fight without a reveal, so the boss loops and any team
+  // attack stop here.
   const onPhaseChangedCombat = (payload: { lobbyId: string; newPhase: GamePhase }) => {
     if (payload.newPhase === 'lobby' || payload.newPhase === 'game_over') {
       ctx.combatManager.stopAttackLoops(payload.lobbyId);
+      ctx.combatManager.cancelTeamAttack(payload.lobbyId);
     }
   };
   bus.on('session:phase_changed', onPhaseChangedCombat);

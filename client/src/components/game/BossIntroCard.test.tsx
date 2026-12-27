@@ -73,6 +73,27 @@ describe('BossIntroCard', () => {
     expect(art.getAttribute('alt')).toBe('');
   });
 
+  it('stays closed for a player who left the page and came back after it ended', () => {
+    seed();
+    render(<BossIntroCard />).unmount();
+    wait(BOSS_INTRO_MS);
+    render(<BossIntroCard />);
+    expect(card()).toBeNull();
+    wait(0);
+    expect(useBossIntro.getState().openBossId).toBeNull();
+  });
+
+  it('shows only the time left to a player who comes back early', () => {
+    seed();
+    render(<BossIntroCard />).unmount();
+    wait(1000);
+    render(<BossIntroCard />);
+    wait(BOSS_INTRO_MS - 1001);
+    expect(card()).not.toBeNull();
+    wait(1);
+    expect(card()).toBeNull();
+  });
+
   it('leaves the art box empty when the image fails', () => {
     seed();
     render(<BossIntroCard />);

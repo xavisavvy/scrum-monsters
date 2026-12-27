@@ -8,6 +8,8 @@ import { create } from 'zustand';
  */
 interface BossIntroState {
   openBossId: string | null;
+  /** When the card opened (Date.now()), so leaving the page doesn't stop its clock. */
+  openedAt: number;
   /** Sprite of the open card, or of the last one while it animates out. */
   sprite: string | null;
   dismissed: ReadonlySet<string>;
@@ -18,9 +20,10 @@ interface BossIntroState {
 
 export const useBossIntro = create<BossIntroState>()((set) => ({
   openBossId: null,
+  openedAt: 0,
   sprite: null,
   dismissed: new Set<string>(),
-  open: (bossId, sprite) => set({ openBossId: bossId, sprite }),
+  open: (bossId, sprite) => set((s) => (s.openBossId === bossId ? s : { openBossId: bossId, openedAt: Date.now(), sprite })),
   dismiss: (bossId) =>
     set((s) => {
       const id = bossId ?? s.openBossId;

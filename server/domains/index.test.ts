@@ -40,6 +40,7 @@ function makeMockDeps(testBus: ScopedEventBus) {
       getBossAI: vi.fn(() => null),
       getCombatState: vi.fn(() => null),
       stopAttackLoops: vi.fn(),
+      cancelTeamAttack: vi.fn(),
     } as unknown as import('./CombatManager').CombatManager,
     statsTracker: {
       cleanupLobby: vi.fn(),
@@ -290,6 +291,37 @@ describe('Phase 59: the boss stops with the fight', () => {
     expect(counts()).toEqual(atEnd);
     expect(h.events('combat:effect_expired').filter((e) => e.effectType === 'phased_out')).toHaveLength(1);
     expect(h.effects.snapshot(h.lobbyId).filter((e) => e.effectType === 'phased_out')).toEqual([]);
+  });
+
+  it.each<[string, number]>([
+    ['during the countdown', 3_000],
+    ['between the countdown and its hit', 10_200],
+  ])('abandoning %s cancels the team attack', (_name, elapsed) => {
+    const h = (harness = createBossHarness({ bossType: 'bug-hydra', classes: ['ranger', 'warrior'] }));
+    dispose = wireDomains({
+      ...makeMockDeps(h.bus),
+      combatManager: h.combat,
+      effectStore: h.effects,
+    }).dispose;
+    h.combat.startCountdown(h.lobbyId);
+    h.advance(elapsed);
+    h.bus.emit('session:phase_changed', { lobbyId: h.lobbyId, oldPhase: 'discussion', newPhase: 'lobby' });
+    const ticks = h.events('combat:countdown_tick').length;
+    h.advance(20_000);
+    expect(h.events('combat:countdown_tick')).toHaveLength(ticks);
+    expect(h.events('combat:team_attack')).toEqual([]);
+  });
+
+  it('a team attack never lands on the next boss', () => {
+    const h = (harness = createBossHarness({ bossType: 'bug-hydra', classes: ['ranger', 'warrior'] }));
+    h.combat.startCountdown(h.lobbyId);
+    h.advance(10_200);
+    expect(h.events('combat:countdown_complete')).toHaveLength(1);
+    // What initializeCombatForTicket does for the next ticket.
+    h.combat.cleanupLobby(h.lobbyId);
+    h.combat.initializeCombat(h.lobbyId, [{ id: 'p1', team: 'developers' }], 1, 'bug-hydra.png');
+    h.advance(1_000);
+    expect(h.events('combat:team_attack')).toEqual([]);
   });
 
   it('leaves the loops alone on other phase changes, and dispose removes the listener', () => {

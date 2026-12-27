@@ -87,6 +87,18 @@ describe('ComboNotification', () => {
     expect(screen.queryByText('Shield Wall!')).toBeNull();
   });
 
+  it('keeps fading, instead of playing again, when the screen is swapped during the fade', () => {
+    const first = render(<ComboNotification />);
+    trigger();
+    act(() => vi.advanceTimersByTime(2700));
+    first.unmount();
+    const { container } = render(<ComboNotification />);
+    expect(container.firstElementChild!.className).toContain('opacity-0');
+    act(() => vi.advanceTimersByTime(300));
+    expect(screen.queryByText('Shield Wall!')).toBeNull();
+    expect(useComboState.getState().activeCombo).toBeNull();
+  });
+
   it('does not let a fading combo dismiss the next one', () => {
     render(<ComboNotification />);
     trigger();

@@ -1,9 +1,9 @@
-import { render, act } from '@testing-library/react';
+import { render, renderHook, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState, BOSS_EFFECT_KEY, type SpecialWarning } from '@/lib/stores/useGameState';
-import { BossStatusRow, SHOW_ORDINARY_WARNINGS } from './BossStatusRow';
+import { BossStatusRow, SHOW_ORDINARY_WARNINGS, usePhasedOutSeconds } from './BossStatusRow';
 
-const boss = { name: 'Heisenbug', phase: 2, maxPhases: 3, defeated: false, currentHealth: 500 };
+const boss = { name: 'Heisenbug of 3 Challenges (2 Warriors)', sprite: 'heisenbug.png', phase: 2, maxPhases: 3, defeated: false, currentHealth: 500 };
 
 const me = { id: 'p1', name: 'Me', team: 'developers', hasSubmittedScore: true };
 const sam = { id: 'p2', name: 'Sam', team: 'developers', hasSubmittedScore: true };
@@ -87,6 +87,15 @@ describe('BossStatusRow', () => {
     expect(queryByTestId('boss-phased-chip')).toBeNull();
     unmount();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('starts a later phase-out at the right number', () => {
+    // Every value the hook renders, including the first one, before its effect runs.
+    const seen: (number | null)[] = [];
+    renderHook(() => seen.push(usePhasedOutSeconds()));
+    vi.setSystemTime(Date.now() + 12_000);
+    act(() => useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: [phasedOut(3000)] } }));
+    expect(new Set(seen)).toEqual(new Set([null, 3]));
   });
 
   it('stops ticking when unmounted mid-countdown', () => {
