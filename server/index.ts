@@ -18,11 +18,12 @@ process.on('uncaughtException', (error: Error) => {
   process.exit(1);
 });
 
-import express, { type Request, Response, NextFunction } from "express";
+import express from "express";
 import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import { registerRoutes, setSessionMiddleware } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
+import { errorHandler } from "./errorHandler.js";
 import { initializeRedis, shutdownRedis } from "./redis";
 import { configureAuth0, syncAuth0ToSession } from "./auth/auth0.js";
 import { globalAuthLimiter } from "./middleware/rateLimiter.js";
@@ -153,13 +154,7 @@ app.use((req, res, next) => {
     request: server.requestTimeout
   }, 'Server timeouts configured');
 
-  app.use((err: Error & { status?: number; statusCode?: number }, _req: Request, res: Response, _next: NextFunction) => {
-    const status = err.status || err.statusCode || 500;
-    const message = err.message || "Internal Server Error";
-
-    res.status(status).json({ message });
-    throw err;
-  });
+  app.use(errorHandler);
 
   // importantly only setup vite in development and after
   // setting up all the other routes so the catch-all route
