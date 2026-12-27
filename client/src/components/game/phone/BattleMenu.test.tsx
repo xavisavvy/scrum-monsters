@@ -5,6 +5,8 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { BattleMenu } from './BattleMenu';
 import { createPhoneArena, PhoneArenaContext } from './phoneArena';
 
+const phone = vi.hoisted(() => ({ on: false }));
+vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => phone.on }));
 vi.mock('../TeamScoreboard', () => ({ TeamScoreboard: () => <p>scores</p> }));
 
 const emit = vi.fn();
@@ -142,6 +144,18 @@ describe('BattleMenu actions', () => {
     expect(sendEmote).toHaveBeenCalledWith('hello');
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(button());
+  });
+
+  it.each([
+    [true, true],
+    [false, false],
+  ])('makes the emote input 16px on a phone only (phone: %s)', async (mobile, large) => {
+    phone.on = mobile;
+    seed('player');
+    show();
+    await choose('Emote');
+    expect(screen.getByLabelText('Your Message:').classList.contains('text-base')).toBe(large);
+    phone.on = false;
   });
 
   it('abandons only after the confirm', async () => {

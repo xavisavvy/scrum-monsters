@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useProgression } from '@/lib/stores/useProgression';
 import { useAudio } from '@/lib/stores/useAudio';
 import { LevelUpCelebration } from './LevelUpCelebration';
+
+const phone = vi.hoisted(() => ({ on: false }));
+vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => phone.on }));
 
 // Mock stores
 vi.mock('@/lib/stores/useProgression', () => ({
@@ -123,5 +126,30 @@ describe('LevelUpCelebration over a battle', () => {
     unmount();
     fireEvent.pointerDown(document.body);
     expect(clearLevelUp).not.toHaveBeenCalled();
+  });
+});
+
+describe('LevelUpCelebration skip hint', () => {
+  const show = (mobile: boolean) => {
+    phone.on = mobile;
+    vi.mocked(useProgression).mockReturnValue({
+      levelUp: { active: true, oldLevel: 1, newLevel: 2, triggeredAt: Date.now() },
+      clearLevelUp: vi.fn(),
+    } as any);
+    return render(<LevelUpCelebration playerClass="warrior" />).container;
+  };
+  afterEach(() => {
+    phone.on = false;
+  });
+
+  it('says to tap on a phone, at the phone size', () => {
+    const container = show(true);
+    expect(screen.getByText('Tap to skip').className).toBe('level-up-skip level-up-skip--phone');
+    expect(container.textContent).not.toMatch(/ESC|Click/);
+  });
+
+  it('is as before on desktop', () => {
+    show(false);
+    expect(screen.getByText('Click or press ESC to skip').className).toBe('level-up-skip');
   });
 });

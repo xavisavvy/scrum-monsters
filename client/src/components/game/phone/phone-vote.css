@@ -21,9 +21,10 @@
   flex: none;
   align-items: center;
   gap: 8px;
-  width: 100%;
+  /* The menu button sits beside the row, not over its box. */
+  width: calc(100% - var(--menu-room-ticket, 0px));
   height: 44px;
-  padding: 0 var(--menu-room-ticket, 0px) 0 0;
+  padding: 0;
   text-align: left;
 }
 

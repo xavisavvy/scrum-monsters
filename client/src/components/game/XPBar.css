@@ -110,6 +110,14 @@
   to { transform: scale(1.15); }
 }
 
+/* Inside the phone battle's bar and hero details, nothing is under 12px. */
+.pb-hud .xp-level,
+.pb-hud .xp-details,
+.phone-hero-details .xp-level,
+.phone-hero-details .xp-details {
+  font-size: 12px;
+}
+
 /* Phones: the HUD shares one row with its buttons, so let the bar shrink */
 @media (max-width: 639px) {
   .xp-bar-container,

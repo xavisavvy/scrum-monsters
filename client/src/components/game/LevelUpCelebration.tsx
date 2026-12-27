@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react';
 import type { AvatarClass } from '@shared/gameEvents';
 import { useProgression } from '@/lib/stores/useProgression';
 import { useAudio } from '@/lib/stores/useAudio';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import './LevelUpCelebration.css';
 
 interface LevelUpCelebrationProps {
@@ -26,6 +27,7 @@ const CLASS_EFFECTS: Record<AvatarClass, { color: string; secondary: string }> =
 export function LevelUpCelebration({ playerClass, onComplete }: LevelUpCelebrationProps) {
   const { levelUp, clearLevelUp } = useProgression();
   const { playLevelUp } = useAudio();
+  const isMobile = useIsMobile();
 
   const duration = 4000; // 4 seconds — enough to read and appreciate
 
@@ -118,7 +120,9 @@ export function LevelUpCelebration({ playerClass, onComplete }: LevelUpCelebrati
       </div>
 
       {/* Skip hint */}
-      <div className="level-up-skip">Click or press ESC to skip</div>
+      <div className={isMobile ? 'level-up-skip level-up-skip--phone' : 'level-up-skip'}>
+        {isMobile ? 'Tap to skip' : 'Click or press ESC to skip'}
+      </div>
     </div>
   );
 }

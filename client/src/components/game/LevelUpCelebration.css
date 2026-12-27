@@ -125,6 +125,13 @@
   opacity: 0;
 }
 
+/* Phones: readable over the burst. */
+.level-up-skip--phone {
+  font-size: 12px;
+  color: #fff;
+  text-shadow: 1px 1px 2px #000, 0 0 4px #000;
+}
+
 @keyframes skip-fade-in {
   to { opacity: 1; }
 }

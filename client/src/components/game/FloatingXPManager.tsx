@@ -20,7 +20,9 @@ interface ActiveXPGain {
   position: { x: number; y: number };
 }
 
-export function FloatingXPManager() {
+/** `contained`: numbers start in the middle of the parent box, not of the window (phones). */
+export function FloatingXPManager({ contained = false }: { contained?: boolean }) {
+  const layerRef = useRef<HTMLDivElement>(null);
   const { pendingXPGains, clearPendingGain } = useProgression();
   const [activeGains, setActiveGains] = useState<ActiveXPGain[]>([]);
   const stackCountRef = useRef<Record<XPSource, number>>({
@@ -40,8 +42,11 @@ export function FloatingXPManager() {
         // Calculate pixel position from percentage
         const basePos = SOURCE_POSITIONS[gain.source];
         const stackOffset = stackCountRef.current[gain.source] * STACK_OFFSET;
-        const x = (parseFloat(basePos.x) / 100) * window.innerWidth;
-        const y = (parseFloat(basePos.y) / 100) * window.innerHeight - stackOffset;
+        const layer = contained ? layerRef.current : null;
+        const x = layer ? layer.clientWidth / 2 : (parseFloat(basePos.x) / 100) * window.innerWidth;
+        const y = layer
+          ? Math.max(0, layer.clientHeight * 0.6 - stackOffset)
+          : (parseFloat(basePos.y) / 100) * window.innerHeight - stackOffset;
 
         setActiveGains(prev => [...prev, {
           id: gain.id,
@@ -61,7 +66,7 @@ export function FloatingXPManager() {
         }, 1200);
       }
     });
-  }, [pendingXPGains]);
+  }, [pendingXPGains, contained]);
 
   const handleComplete = useCallback((id: string) => {
     setActiveGains(prev => prev.filter(g => g.id !== id));
@@ -70,7 +75,7 @@ export function FloatingXPManager() {
   }, [clearPendingGain]);
 
   return (
-    <div className="absolute inset-0 pointer-events-none" style={{ zIndex: 55 }}>
+    <div ref={layerRef} className="absolute inset-0 pointer-events-none" style={{ zIndex: 55 }}>
       {activeGains.map((gain) => (
         <FloatingXP
           key={gain.id}
