@@ -27,6 +27,7 @@ import { useIsMobile } from '@/hooks/use-is-mobile';
 import { avatarScreenCenter } from './avatarPlacement';
 import { useOwnEffect } from '@/lib/hooks/useOwnEffect';
 import { isSpecialSilenced, useSpecialAttack } from '@/lib/hooks/useSpecialAttack';
+import { useShots } from '@/lib/hooks/useShots';
 import { EFFECT_UI } from '@/lib/bossMechanicsUi';
 
 // Stable no-op callbacks for remote avatars, so memo(PlayerCharacter) holds (perf trace F6).
@@ -91,7 +92,6 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   const [playerPosition, setPlayerPosition] = useState<PlayerPosition>({ x: 100, y: 100 });
   const [isJumping, setIsJumping] = useState(false);
   const [jumpHeight, setJumpHeight] = useState(0); // Vertical offset for jump animation
-  const [projectiles, setProjectiles] = useState<Projectile[]>([]);
   const [bossProjectiles, setBossProjectiles] = useState<Projectile[]>([]);
   const [otherPlayersPositions, setOtherPlayersPositions] = useState<Record<string, { x: number; y: number }>>({});
   const [otherPlayersProjectiles, setOtherPlayersProjectiles] = useState<Projectile[]>([]);
@@ -578,15 +578,32 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     // are the only true deps of the effect closure.
   }, [keys, viewport, characterSize, moveSpeed, emit, setMovingIfChanged]);
 
-  const handleShoot = useCallback((projectileData: Omit<Projectile, 'id' | 'progress'>) => {
-    const newProjectile: Projectile = {
-      ...projectileData,
-      id: Math.random().toString(36).substring(2, 15),
-      progress: 0
-    };
-    
-    setProjectiles(prev => [...prev, newProjectile]);
-  }, []);
+  // Where the boss can be hit on a desktop screen: the middle of the window.
+  const isBossHit = useCallback((x: number, y: number) =>
+    x >= viewport.viewportWidth * 0.3 && x <= viewport.viewportWidth * 0.7 &&
+    y >= viewport.viewportHeight * 0.2 && y <= viewport.viewportHeight * 0.8,
+  [viewport.viewportWidth, viewport.viewportHeight]);
+
+  // Screen pixels to the world percentages other players receive.
+  // Site 4: worldToPercent now clamps to [0,100] — intentional canonicalization (MAINT-10)
+  const toRelay = useCallback((x: number, y: number) => {
+    const world = viewport.screenToWorld(x, y);
+    return worldToPercent(world.x, world.y, viewport.worldWidth, viewport.worldHeight);
+  }, [viewport]);
+
+  const { projectiles, shoot, handleComplete: handleProjectileComplete } = useShots({
+    player: currentPlayer,
+    gamePhase: currentLobby?.gamePhase,
+    emit,
+    playHit,
+    addAttackAnimation,
+    isBossHit,
+    toRelay,
+  });
+
+  const handleShoot = useCallback(({ startX, startY, targetX, targetY }: Omit<Projectile, 'id' | 'progress'>) => {
+    shoot({ start: { x: startX, y: startY }, target: { x: targetX, y: targetY } });
+  }, [shoot]);
 
   // Handle screen pointer down for shooting (replaces onClick to avoid mobile double-fire)
   const handleScreenPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
@@ -621,55 +638,11 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     const targetY = event.clientY - rect.top;
     
     // Start from the avatar as drawn (PlayerCharacter clamps the raw position)
-    const { x: characterCenterX, y: characterCenterY } =
-      avatarScreenCenter(playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize);
-    
-    // Create projectile from character to click position
-    const projectileData = {
-      startX: characterCenterX,
-      startY: characterCenterY,
-      targetX,
-      targetY,
-      emoji: currentPlayer ? getProjectileEmoji(currentPlayer.avatar) : '⚡'
-    };
-    
-    handleShoot(projectileData);
-    
-    // Convert screen coordinates to world coordinates, then to percentages before emitting
-    // Site 4: worldToPercent now clamps to [0,100] — intentional canonicalization (MAINT-10)
-    const startWorld = viewport.screenToWorld(characterCenterX, characterCenterY);
-    const targetWorld = viewport.screenToWorld(targetX, targetY);
-    const { x: percentStartX, y: percentStartY } = worldToPercent(startWorld.x, startWorld.y, viewport.worldWidth, viewport.worldHeight);
-    const { x: percentTargetX, y: percentTargetY } = worldToPercent(targetWorld.x, targetWorld.y, viewport.worldWidth, viewport.worldHeight);
-
-    // Emit projectile event for multiplayer visibility with percentage coordinates
-    emit('player_projectile', {
-      startX: percentStartX,
-      startY: percentStartY,
-      targetX: percentTargetX,
-      targetY: percentTargetY,
-      emoji: currentPlayer ? getProjectileEmoji(currentPlayer.avatar) : '⚡'
+    shoot({
+      start: avatarScreenCenter(playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize),
+      target: { x: targetX, y: targetY },
     });
-    // emit and other viewport fields read via closure — including them would re-create the callback on every viewport tick.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize, handleShoot, currentPlayer]);
-
-  const getProjectileEmoji = (avatarClass: AvatarClass): string => {
-    const projectileEmojis: Record<AvatarClass, string> = {
-      ranger: '🏹',
-      rogue: '🔪', 
-      bard: '🎵',
-      sorcerer: '🔥',
-      wizard: '⚡',
-      warrior: '⚔️',
-      paladin: '✨',
-      cleric: '💫',
-      oathbreaker: '🖤',
-      monk: '👊'
-    };
-    
-    return projectileEmojis[avatarClass];
-  };
+  }, [playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize, shoot]);
 
   // Where another player's avatar is drawn on this screen (top-left-origin pixels, the
   // frame projectiles use). UAT bug #9: lobby.playerPositions are world percentages and
@@ -752,9 +725,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   }, [currentLobby, currentPlayer, playerPosition, viewport, drawnCenterOf]);
 
   // MAINT-14: unified Ctrl-shoot helper for the keyboard and mobile Ctrl paths.
-  // Creates the local projectile (its landing deals the boss damage, in
-  // handleProjectileComplete) and relays it to the other players as player_projectile.
-  // worldToPercent is already imported at L12 — do NOT re-implement the math (Pitfall 6).
+  // The shot's landing deals the boss damage, and shoot() relays it to the other players.
   const handleShootAtTarget = useCallback((
     targetX: number,
     targetY: number,
@@ -764,34 +735,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
     // Start from the avatar as drawn (PlayerCharacter clamps the raw position).
     const start = avatarScreenCenter(playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize);
-
-    const newProjectile: Projectile = {
-      id: Math.random().toString(36).substring(2, 15),
-      startX: start.x,
-      startY: start.y,
-      targetX,
-      targetY,
-      emoji: getProjectileEmoji(currentPlayer.avatar),
-      progress: 0
-    };
-
-    setProjectiles(prev => [...prev, newProjectile]);
-
-    // Receivers draw the shot from this player's avatar on their own screen; the start
-    // coordinates are a fallback for when they don't know where this player is yet.
-    const startWorld = viewport.screenToWorld(start.x, start.y);
-    const targetWorld = viewport.screenToWorld(targetX, targetY);
-    const { x: psx, y: psy } = worldToPercent(startWorld.x, startWorld.y, viewport.worldWidth, viewport.worldHeight);
-    const { x: ptx, y: pty } = worldToPercent(targetWorld.x, targetWorld.y, viewport.worldWidth, viewport.worldHeight);
-    emit('player_projectile', {
-      startX: psx,
-      startY: psy,
-      targetX: ptx,
-      targetY: pty,
-      emoji: getProjectileEmoji(currentPlayer.avatar),
-      targetPlayerId: targetPlayerId || undefined
-    });
-  }, [playerPosition, characterSize, viewport, currentPlayer, emit]);
+    shoot({ start, target: { x: targetX, y: targetY }, targetPlayerId });
+  }, [playerPosition, characterSize, viewport, currentPlayer, shoot]);
 
   // Mobile touch input handlers — update the same keys Set as keyboard input
   const handleMobileKeyDown = useCallback((code: string) => {
@@ -901,57 +846,6 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       emit('boss_damage_player', { playerId: currentPlayer.id, damage });
     }
   }, [currentPlayer, playerPosition, characterSize, viewport, playHit, addAttackAnimation, emit]);
-
-  const handleProjectileComplete = useCallback((projectile: Projectile) => {
-    // Remove the projectile from the list
-    setProjectiles(prev => prev.filter(p => p.id !== projectile.id));
-    
-    if (!currentPlayer) return;
-    
-    if (currentPlayer.team === 'spectators' && projectile.targetPlayerId) {
-      // Spectator attacking player
-      const damage = Math.floor(Math.random() * 3) + 1; // 1-3 damage
-      
-      // Play hit sound
-      playHit();
-      
-      // Add attack animation
-      addAttackAnimation({
-        id: projectile.id,
-        playerId: currentPlayer.id,
-        damage,
-        timestamp: Date.now(),
-        x: projectile.targetX,
-        y: projectile.targetY
-      });
-      
-      // Emit player attack to server
-      emit('attack_player', { targetId: projectile.targetPlayerId, damage });
-    } else {
-      // Dev/QA attacking boss
-      const bossAreaX = viewport.viewportWidth * 0.3; // Boss takes up center area
-      const bossAreaY = viewport.viewportHeight * 0.2;
-      const bossAreaWidth = viewport.viewportWidth * 0.4;
-      const bossAreaHeight = viewport.viewportHeight * 0.6;
-      
-      const hitBoss = projectile.targetX >= bossAreaX && 
-                     projectile.targetX <= bossAreaX + bossAreaWidth &&
-                     projectile.targetY >= bossAreaY && 
-                     projectile.targetY <= bossAreaY + bossAreaHeight;
-      
-      if (hitBoss && currentLobby?.gamePhase === 'battle') {
-        // The server decides the damage (gameState.attackBoss ignores this value);
-        // the number shown over the boss comes from combat:boss_damaged.
-        const damage = Math.floor(Math.random() * 3) + 1;
-        
-        // Play hit sound
-        playHit();
-        
-        // Emit attack to server
-        emit('attack_boss', { damage });
-      }
-    }
-  }, [viewport, currentPlayer, currentLobby, playHit, addAttackAnimation, emit]);
 
   // Reset player to visible position when entering battle
   useEffect(() => {
