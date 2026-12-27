@@ -1,12 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { toast } from 'sonner';
 import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
-import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
+import { useGameState } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
-import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
+import { useVoteSubmission } from '@/lib/hooks/useVoteSubmission';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 import { SimpleHand } from './simple/SimpleHand';
 
@@ -21,62 +20,27 @@ const unselectedGlow = { scale: 1, boxShadow: '0 0 0px rgba(0, 0, 0, 0)' };
 export function ScoreSubmission(
   { variant = 'battle', layout = 'grid' }: { variant?: 'battle' | 'simple'; layout?: 'grid' | 'hand' } = {},
 ) {
-  const [selectedScore, setSelectedScore] = useState<number | string | '?' | null>(null);
-  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const {
+    options,
+    selected: selectedScore,
+    select: setSelectedScore,
+    submit: handleScoreSubmit,
+    submitted,
+    teams,
+    waitingFor,
+  } = useVoteSubmission();
   const emit = useWebSocket(s => s.emit);
   // Narrow selectors: a boss HP update replaces currentLobby but keeps these
   // slices referentially equal, so this panel does not re-render on it.
-  const estimationSettings = useGameState(s => s.currentLobby?.estimationSettings);
   const currentTicket = useGameState(s => s.currentLobby?.currentTicket);
-  const players = useGameState(s => s.currentLobby?.players);
   const jiraBaseUrl = useGameState(s => s.currentLobby?.jiraSettings?.baseUrl);
   const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
   const hasPlayer = useGameState(s => s.currentPlayer !== null);
   const playerTeam = useGameState(s => s.currentPlayer?.team);
   const canRunRound = useCanPerform('run_round');
-  const playerHasSubmitted = useGameState(selectOwnHasSubmitted);
   const prefersReducedMotion = useReducedMotion();
 
-
-  // Reset local hasSubmitted state when server state changes
-  useEffect(() => {
-    if (hasPlayer && !playerHasSubmitted) {
-      setHasSubmitted(false);
-      setSelectedScore(null);
-    }
-    // Only re-run when the submission flag flips, not on every currentPlayer change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [playerHasSubmitted]);
-
-  // The server's flag survives a reload; local state alone came back false and
-  // re-showed the deck to a player who had already voted (walkthrough Stop 9).
-  const submitted = hasSubmitted || !!playerHasSubmitted;
-
-  const handleScoreSubmit = () => {
-    if (selectedScore === null) return;
-
-    // Convert T-shirt sizes to numeric points
-    const scoreToSubmit = toSubmittedScore(selectedScore, estimationSettings);
-
-    emit('submit_score', { score: scoreToSubmit });
-    setHasSubmitted(true);
-    toast.success('Estimate Submitted!', {
-      description: `You voted ${selectedScore} story points`,
-      duration: 2000,
-      id: 'score-submitted',
-    });
-  };
-
-  // Count submitted scores by team
-  const devPlayers = players?.filter(p => p.team === 'developers') || [];
-  const qaPlayers = players?.filter(p => p.team === 'qa') || [];
-  const devSubmitted = devPlayers.filter(p => p.hasSubmittedScore).length;
-  const qaSubmitted = qaPlayers.filter(p => p.hasSubmittedScore).length;
-  
-  const submittedCount = players?.filter(p => 
-    p.team !== 'spectators' && p.hasSubmittedScore
-  ).length || 0;
-  const totalPlayers = players?.filter(p => p.team !== 'spectators').length || 0;
+  const { dev, qa, all } = teams;
 
   if (!currentTicket || !hasPlayer) return null;
   const simple = variant === 'simple';
@@ -138,7 +102,7 @@ export function ScoreSubmission(
             </p>
             
             <div className="fibonacci-grid" key={currentTicket?.id} data-hint-target="vote-cards">
-              {getScoringOptions(estimationSettings).map(option => (
+              {options.slice(0, -1).map(({ value: option, label }) => (
                 <motion.div
                   key={option}
                   animate={prefersReducedMotion ? {} : (selectedScore === option ? selectedGlow : unselectedGlow)}
@@ -148,9 +112,9 @@ export function ScoreSubmission(
                     className="fibonacci-button w-full"
                     onClick={() => setSelectedScore(option)}
                     variant={selectedScore === option ? 'accent' : 'primary'}
-                    title={typeof option === 'string' ? `T-shirt size: ${getScoreDisplayText(option, estimationSettings)}` : undefined}
+                    title={typeof option === 'string' ? `T-shirt size: ${label}` : undefined}
                   >
-                    {getScoreDisplayText(option, estimationSettings)}
+                    {label}
                   </RetroButton>
                 </motion.div>
               ))}
@@ -219,10 +183,10 @@ export function ScoreSubmission(
                 👨‍💻 Developers
               </div>
               <div className="text-lg font-bold">
-                {devPlayers.length === 0 ? '— No members' : `${devSubmitted} / ${devPlayers.length}`}
+                {dev.total === 0 ? '— No members' : `${dev.voted} / ${dev.total}`}
               </div>
               <div className="text-xs text-gray-500">
-                {devPlayers.length === 0 ? '' : (devSubmitted === devPlayers.length ? '✅ Ready' : '⏳ Voting...')}
+                {dev.total === 0 ? '' : (dev.voted === dev.total ? '✅ Ready' : '⏳ Voting...')}
               </div>
             </div>
 
@@ -232,10 +196,10 @@ export function ScoreSubmission(
                 🧪 QA Engineers
               </div>
               <div className="text-lg font-bold">
-                {qaPlayers.length === 0 ? '— No members' : `${qaSubmitted} / ${qaPlayers.length}`}
+                {qa.total === 0 ? '— No members' : `${qa.voted} / ${qa.total}`}
               </div>
               <div className="text-xs text-gray-500">
-                {qaPlayers.length === 0 ? '' : (qaSubmitted === qaPlayers.length ? '✅ Ready' : '⏳ Testing...')}
+                {qa.total === 0 ? '' : (qa.voted === qa.total ? '✅ Ready' : '⏳ Testing...')}
               </div>
             </div>
           </div>
@@ -245,11 +209,11 @@ export function ScoreSubmission(
               Overall Progress
             </div>
             <div className="text-xl font-bold retro-text-glow">
-              {submittedCount} / {totalPlayers}
+              {all.voted} / {all.total}
             </div>
-            {submittedCount < totalPlayers && (
+            {waitingFor > 0 && (
               <div className="text-xs text-gray-500 mt-2">
-                {devPlayers.length > 0 && qaPlayers.length > 0 
+                {dev.total > 0 && qa.total > 0 
                   ? 'Both teams must submit estimates to reveal scores...'
                   : 'All team members must submit estimates to reveal scores...'
                 }
@@ -264,7 +228,7 @@ export function ScoreSubmission(
           )}
 
           {/* Host Force Reveal Button */}
-          {canRunRound && submittedCount > 0 && gamePhase === 'battle' && (
+          {canRunRound && all.voted > 0 && gamePhase === 'battle' && (
             <div className="text-center mt-4 pt-4 border-t border-gray-600">
               <RetroButton
                 onClick={() => emit('force_reveal')}
