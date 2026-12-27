@@ -91,11 +91,16 @@ export function EndScreenShell({
           {title}
         </h1>
         <PhoneToastArea />
-        <div data-testid="end-screen-scroll" className="relative z-20 min-h-0 flex-1 overflow-y-auto">
+        {/* Starts under the notch, so nothing scrolls behind the status bar. */}
+        <div
+          data-testid="end-screen-scroll"
+          className="relative z-20 min-h-0 flex-1 overflow-y-auto"
+          style={{ marginTop: 'var(--safe-top)' }}
+        >
           {/* Scrolls away with the top of the page, like the corner controls. */}
           <div
             className="absolute z-40"
-            style={{ top: 'calc(var(--safe-top) + 6px)', right: 'calc(var(--safe-right) + 8px)' }}
+            style={{ top: 6, right: 'calc(var(--safe-right) + 8px)' }}
           >
             {phoneMenu}
           </div>
@@ -103,7 +108,7 @@ export function EndScreenShell({
             data-testid="end-screen-content"
             className="mx-auto w-full max-w-4xl space-y-4 pb-4"
             style={{
-              paddingTop: 'calc(var(--safe-top) + 56px)',
+              paddingTop: 56,
               paddingLeft: 'max(16px, var(--safe-left))',
               paddingRight: 'max(16px, var(--safe-right))',
             }}
