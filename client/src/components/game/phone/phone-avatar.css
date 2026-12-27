@@ -80,6 +80,7 @@
 .phone-avatar .phone-avatar-scroll h2 {
   color: var(--jrpg-text-primary) !important; /* the panel sets the class colour inline */
   text-shadow: none; /* the glow blurs it at this size */
+  -webkit-text-stroke: 0; /* the glow's black outline covers letters this thin */
 }
 
 .phone-avatar-scroll p {

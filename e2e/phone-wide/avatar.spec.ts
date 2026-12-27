@@ -40,6 +40,11 @@ async function checkAvatarScreen(page: Page, size: PhoneSize) {
   const portrait = (await details.getByRole("img").first().locator("..").boundingBox())!;
   expect(Math.round(portrait.width)).toBe(upright ? 160 : 96);
 
+  // The desktop glow outlines letters in black, which hides text this small.
+  const className = details.getByRole("heading", { level: 2 });
+  await expect(className).toHaveCSS("-webkit-text-stroke-width", "0px");
+  await expect(className).toHaveCSS("text-shadow", "none");
+
   // The details scroll to their end; the page does not scroll.
   await details.evaluate((el) => el.scrollTo(0, el.scrollHeight));
   await expect(details.getByText(/Team Bonus/)).toBeInViewport({ ratio: 1 });
