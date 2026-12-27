@@ -35,7 +35,6 @@ export function useVoteSubmission({ toast: withToast = true }: { toast?: boolean
       select(null);
     }
     // Only re-run when the submission flag flips, not on every currentPlayer change.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [playerHasSubmitted]);
 
   // The server's flag survives a reload; local state alone came back false and
