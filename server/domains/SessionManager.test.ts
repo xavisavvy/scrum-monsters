@@ -856,6 +856,22 @@ describe('SessionManager - Reconnection System', () => {
       expect(updatedLobby?.playerPositions[hostId]).toEqual(initialPosition);
       expect(updatedLobby?.playerCombatStates[hostId]).toEqual(initialCombatState);
     });
+
+    it('keeps what happened to a hero while they were away', () => {
+      const lobby = sessionManager.createLobby('Host Player', 'Test Lobby');
+      const hostId = lobby.players[0].id;
+      lobby.playerCombatStates[hostId] = { hp: 0, maxHp: 100, isDowned: true, reviveEndsAt: 1 } as any;
+      const { reconnectToken } = (sessionManager as any).handlePlayerDisconnect(hostId);
+
+      // Combat updates replace the record, as syncPlayerCombatProjection does.
+      const revived = { hp: 50, maxHp: 100, isDowned: false, revivedBy: 'healer' } as any;
+      lobby.playerCombatStates[hostId] = revived;
+
+      const response = (sessionManager as any).attemptPlayerReconnect(reconnectToken);
+
+      expect(response.result).toBe('success');
+      expect(response.lobbySync.lobby.playerCombatStates[hostId]).toEqual(revived);
+    });
   });
 
   describe('processDisconnectedPlayers', () => {

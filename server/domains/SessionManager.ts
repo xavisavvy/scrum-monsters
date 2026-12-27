@@ -1311,12 +1311,17 @@ export class SessionManager {
       };
     }
 
-    // Restore lastKnownPosition and lastKnownCombatState
+    // Restore lastKnownPosition. The combat record stays in the lobby during the
+    // grace period and follows damage, revives and new tickets, so the saved copy
+    // only fills a gap: putting it back would undo what happened meanwhile.
     if (disconnectedPlayer.lastKnownPosition) {
       lobby.playerPositions[token.playerId] =
         disconnectedPlayer.lastKnownPosition;
     }
-    if (disconnectedPlayer.lastKnownCombatState) {
+    if (
+      disconnectedPlayer.lastKnownCombatState &&
+      !lobby.playerCombatStates[token.playerId]
+    ) {
       lobby.playerCombatStates[token.playerId] =
         disconnectedPlayer.lastKnownCombatState;
     }
