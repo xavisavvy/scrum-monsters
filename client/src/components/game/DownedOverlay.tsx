@@ -4,6 +4,8 @@ import { AVATAR_CLASSES } from '@shared/gameEvents';
 interface DownedOverlayProps {
   /** Epoch ms when the server's down timer ends (client copy, from combat:player_downed). */
   reviveEndsAt?: number;
+  /** The phone's smaller banner: at most 96px tall, at the top of its box. */
+  compact?: boolean;
 }
 
 const TICK_MS = 250;
@@ -26,7 +28,7 @@ function secondsLeft(reviveEndsAt: number | undefined): number | null {
  * Banner for the local downed player: how long the revive window has left and who can
  * revive them. Owns its own tick so PlayerController does not re-render every 250ms.
  */
-export function DownedOverlay({ reviveEndsAt }: DownedOverlayProps) {
+export function DownedOverlay({ reviveEndsAt, compact }: DownedOverlayProps) {
   const [remaining, setRemaining] = useState<number | null>(() => secondsLeft(reviveEndsAt));
 
   useEffect(() => {
@@ -49,15 +51,18 @@ export function DownedOverlay({ reviveEndsAt }: DownedOverlayProps) {
       data-no-shoot
       role="status"
       aria-live="polite"
-      className="absolute top-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none text-center bg-black bg-opacity-80 border-2 border-red-500 rounded-lg px-6 py-3"
+      data-over-boss={compact ? '' : undefined}
+      className={`absolute left-1/2 -translate-x-1/2 z-50 pointer-events-none text-center bg-black bg-opacity-80 border-2 border-red-500 rounded-lg ${
+        compact ? 'top-1 w-max max-w-[calc(100%-16px)] px-2 py-1' : 'top-6 px-6 py-3'
+      }`}
     >
-      <div className="text-red-400 font-bold text-lg">You're down!</div>
+      <div className={`text-red-400 font-bold ${compact ? 'text-sm' : 'text-lg'}`}>You're down!</div>
       {expired ? (
-        <div className="text-white text-sm">You've been knocked out of this fight.</div>
+        <div className={`text-white ${compact ? 'text-xs' : 'text-sm'}`}>You've been knocked out of this fight.</div>
       ) : (
         <>
           {remaining !== null && (
-            <div className="text-white text-sm">
+            <div className={`text-white ${compact ? 'text-xs' : 'text-sm'}`}>
               Revive window: <span data-testid="downed-countdown">{remaining}</span>s
             </div>
           )}

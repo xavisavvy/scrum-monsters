@@ -125,9 +125,49 @@
 .ph-tag-down { background: #b91c1c; }
 .ph-tag-out { background: #4b5563; }
 
-/* 4px for the revive channel bar. */
+/* 4px above the tag for the revive channel bar. */
 .ph-place[data-state='downed'] .ph-tag {
   margin-top: 4px;
+}
+
+.ph-channel {
+  flex: none;
+  width: var(--ph-sprite);
+  height: 4px;
+  overflow: hidden;
+  background: #4b5563;
+}
+
+.ph-channel > div {
+  height: 100%;
+  background: #ffd700;
+  transition: width 0.2s linear;
+}
+
+.ph-channel + .ph-tag {
+  margin-top: 0 !important;
+}
+
+/* ---- the Revive button ---- */
+
+.ph-tappable {
+  cursor: pointer;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ph-pulse {
+  animation: ph-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes ph-pulse {
+  from { box-shadow: 0 0 0 0 #ffd700; }
+  to { box-shadow: 0 0 0 2px #ffd700; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-channel > div { transition: none; }
 }
 
 /* The 44px band: the tag covers the whole place, over the dimmed sprite. */
@@ -149,6 +189,26 @@
 }
 
 .ph-compact[data-state='downed'] .ph-tag { background: rgba(185, 28, 28, 0.7); }
+
+/* The bar lies over the bottom of the tag, which fills the place. */
+.ph-compact .ph-channel {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+}
+
+/* The pulse stays inside, where the line's edge cannot cut it. */
+.ph-compact .ph-pulse {
+  animation-name: ph-pulse-in;
+}
+
+@keyframes ph-pulse-in {
+  from { box-shadow: inset 0 0 0 0 #ffd700; }
+  to { box-shadow: inset 0 0 0 2px #ffd700; }
+}
 .ph-compact[data-state='out'] .ph-tag { background: rgba(31, 41, 55, 0.5); }
 
 /* ---- popups: they start at the band and rise into the sprite box ---- */
@@ -186,4 +246,28 @@
   justify-content: space-between;
   gap: 12px;
   min-height: 32px;
+}
+
+/* 44px to touch, and 8px between the buttons of neighbouring rows. */
+.ph-list-revive {
+  flex: none;
+  min-width: 88px;
+  height: 44px;
+  margin: 4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ---- your own knockdown, at the top of the sprite box ---- */
+
+.pb-downed {
+  grid-area: boss;
+  position: relative;
+  align-self: start;
+  height: 0;
+  pointer-events: none;
 }

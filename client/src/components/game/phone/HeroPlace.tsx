@@ -1,6 +1,8 @@
-import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { useShallow } from 'zustand/react/shallow';
 import type { AvatarClass } from '@/lib/gameTypes';
+import { useReviveByTap } from '@/lib/hooks/useReviveByTap';
 import { useQuality, QUALITY_BUDGETS } from '@/lib/settings/qualitySettings';
 import { useGameState } from '@/lib/stores/useGameState';
 import { AvatarDamageNumber } from '../AvatarDamageNumber';
@@ -115,10 +117,34 @@ export const HeroPlace = memo(function HeroPlace({
   playerId, name, avatar, width, compact, named, state, own, spectator, nudge = 0,
 }: HeroPlaceProps) {
   const arena = usePhoneArena();
+  const placeRef = useRef<HTMLDivElement | null>(null);
   const register = useCallback(
-    (element: HTMLDivElement | null) => arena.registerHero(playerId, element),
+    (element: HTMLDivElement | null) => {
+      placeRef.current = element;
+      arena.registerHero(playerId, element);
+    },
     [arena, playerId],
   );
+  // With `Revive` on its tag the whole place is a button (D-09).
+  const tag = useReviveByTap(playerId, name);
+  const tappable = state === 'downed' && tag.canRevive;
+  const wasTappable = useRef(tappable);
+  useLayoutEffect(() => {
+    // A button that stops being one must not drop focus to the page.
+    const place = placeRef.current;
+    if (wasTappable.current && !tappable && place && document.activeElement === place) {
+      place.closest<HTMLElement>('[data-testid="hero-line"]')?.focus();
+    }
+    wasTappable.current = tappable;
+  }, [tappable]);
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    if (!event.repeat) tag.revive();
+  };
+  const prefersReduced = useReducedMotion();
+  const animations = useQuality(s => s.animations);
+  const pulse = tappable && !prefersReduced && animations !== 'reduced';
   const down = state === 'downed';
   const out = state === 'out';
   // The name row is for standing heroes; `Down` and `Out` take it over.
@@ -133,8 +159,14 @@ export const HeroPlace = memo(function HeroPlace({
       data-testid="hero-place"
       data-player-id={playerId}
       data-state={state}
-      className={`ph-place ${look}${own && !showName ? ' ph-own-mark' : ''}${spectator ? ' ph-spectator' : ''}`}
+      className={`ph-place ${look}${own && !showName ? ' ph-own-mark' : ''}${spectator ? ' ph-spectator' : ''}${tappable ? ' ph-tappable phone-focus' : ''}`}
       style={{ width }}
+      // One element either way, so the hero is not drawn anew when the tag changes.
+      role={tappable ? 'button' : undefined}
+      aria-label={tappable ? `Revive ${name}` : undefined}
+      tabIndex={tappable ? 0 : -1}
+      onClick={tappable ? tag.revive : undefined}
+      onKeyDown={tappable ? onKeyDown : undefined}
     >
       <div className="ph-sprite">
         <div className="ph-clip">
@@ -152,10 +184,17 @@ export const HeroPlace = memo(function HeroPlace({
           <PlayerChipName name={name} className="min-w-0" />
         </div>
       )}
+      {down && tag.percent !== null && (
+        <div className="ph-channel" aria-hidden="true">
+          <div style={{ width: `${tag.percent}%` }} />
+        </div>
+      )}
       {(down || out) && (
-        <div className={`ph-tag ${down ? 'ph-tag-down' : 'ph-tag-out'}`}>
+        <div
+          className={`ph-tag ${down ? 'ph-tag-down' : 'ph-tag-out'}${tag.percent !== null && down ? ' ph-tag-healing' : ''}${pulse ? ' ph-pulse' : ''}`}
+        >
           <span className="sr-only">{`${name} is `}</span>
-          {down ? 'Down' : 'Out'}
+          {down ? tag.text : 'Out'}
         </div>
       )}
       <HeroPopups playerId={playerId} x={width / 2 + nudge} />

@@ -9,14 +9,32 @@ import { useQuality } from '@/lib/settings/qualitySettings';
 import { useGameState } from '@/lib/stores/useGameState';
 import { BOSS_INTRO_TEXT, BOSS_NAMES } from '@shared/bossCopy';
 import { bossTypeFromSprite } from '@shared/bossTypes';
+import { DownedOverlay } from '../DownedOverlay';
 import { ExplosionAnimation } from '../ExplosionAnimation';
 import { FloatingDamage } from '../FloatingDamage';
 import { LimitBreak } from './LimitBreak';
 import { usePhoneArena, type Point } from './phoneArena';
 import { WarningLine } from './WarningLine';
+import './phone-heroes.css';
 
 const CRIT_POPUP_MS = 1200;
 const noop = () => {};
+
+/** Your own knockdown. Beside the sprite box, not in it: a button hides its text. */
+function OwnDown() {
+  const down = useGameState(s => {
+    const id = s.currentPlayer?.id;
+    return !!id && !!s.currentLobby?.playerCombatStates?.[id]?.isDowned;
+  });
+  const reviveEndsAt = useGameState(
+    s => s.currentLobby?.playerCombatStates?.[s.currentPlayer?.id ?? '']?.reviveEndsAt,
+  );
+  return down ? (
+    <div className="pb-downed">
+      <DownedOverlay reviveEndsAt={reviveEndsAt} compact />
+    </div>
+  ) : null;
+}
 
 /**
  * Boss header and sprite box: two grid items of the phone battle. The box is the
@@ -189,6 +207,7 @@ function BossArea({ boss }: { boss: Boss }) {
           {sprite}
         </div>
       )}
+      {gamePhase === 'battle' && <OwnDown />}
     </>
   );
 }

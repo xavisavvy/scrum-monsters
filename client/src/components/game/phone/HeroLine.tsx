@@ -70,6 +70,14 @@ export function HeroLine() {
   const ownId = useGameState(s => s.currentPlayer?.id) ?? '';
   const heroes = useHeroes();
   const [listOpen, setListOpen] = useState(false);
+  // Who is being revived, one line each, so screen readers hear a name once.
+  // Here and not in the places: a hero behind `+N` has none.
+  const reviving = useGameState(s => JSON.stringify(
+    Object.keys(s.revivalSessions).flatMap(id => {
+      const player = s.currentLobby?.players.find(p => p.id === id);
+      return player && s.currentLobby?.playerCombatStates?.[id]?.isDowned ? [[id, player.name]] : [];
+    }),
+  ));
   // Desktop players see this hero where the fixed spot puts it.
   usePhoneHeroPosition();
 
@@ -106,7 +114,13 @@ export function HeroLine() {
   let left = LINE_PADDING + (size.width - used) / 2;
 
   return (
-    <div ref={lineRef} data-testid="hero-line" className="ph-line">
+    // Focusable by script only: a revived hero's button hands its focus here.
+    <div ref={lineRef} data-testid="hero-line" className="ph-line phone-focus" tabIndex={-1}>
+      <div className="sr-only" aria-live="polite">
+        {(JSON.parse(reviving) as [string, string][]).map(([id, name]) => (
+          <p key={id}>{`Reviving ${name}`}</p>
+        ))}
+      </div>
       {layout?.places.map(({ id, width }) => {
         const hero = byId.get(id)!;
         const centre = left + width / 2;

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useReviveByTap } from '@/lib/hooks/useReviveByTap';
 import { useGameState } from '@/lib/stores/useGameState';
 import { PlayerChipName } from '../PlayerChipName';
 import type { HeroState } from './heroLineSlots';
@@ -13,7 +14,16 @@ export interface ListedHero {
 function Condition({ hero }: { hero: ListedHero }) {
   const hp = useGameState(s => s.currentLobby?.playerCombatStates?.[hero.id]?.hp ?? 100);
   const maxHp = useGameState(s => s.currentLobby?.playerCombatStates?.[hero.id]?.maxHp ?? 100);
-  if (hero.state === 'downed') return <span className="ph-tag ph-tag-down">Down</span>;
+  const tag = useReviveByTap(hero.id, hero.name);
+  if (hero.state === 'downed') {
+    return tag.canRevive ? (
+      <button type="button" className="ph-list-revive phone-focus" aria-label={`Revive ${hero.name}`} onClick={tag.revive}>
+        Revive
+      </button>
+    ) : (
+      <span className="ph-tag ph-tag-down">{tag.text}</span>
+    );
+  }
   if (hero.state === 'out') return <span className="ph-tag ph-tag-out">Out</span>;
   return <span>{`${hp} of ${maxHp} HP`}</span>;
 }

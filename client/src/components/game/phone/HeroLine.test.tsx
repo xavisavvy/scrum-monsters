@@ -12,8 +12,9 @@ vi.mock('../SpriteRenderer', () => ({
     return <div data-testid="sprite" data-animation={animation} />;
   },
 }));
+const emit = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/stores/useWebSocket', () => ({
-  useWebSocket: (selector: (s: unknown) => unknown) => selector({ emit: vi.fn(), socket: null }),
+  useWebSocket: (selector: (s: unknown) => unknown) => selector({ emit, socket: null }),
 }));
 
 const size = { width: 359, height: 64 };
@@ -23,6 +24,7 @@ interface Seed {
   id: string;
   name?: string;
   team?: string;
+  avatar?: string;
   hp?: number;
   isDowned?: boolean;
   reviveEndsAt?: number;
@@ -30,7 +32,7 @@ interface Seed {
 
 function seed(players: Seed[], own = players[0].id) {
   const list = players.map(p => ({
-    id: p.id, name: p.name ?? p.id, team: p.team ?? 'developers', avatar: p.id,
+    id: p.id, name: p.name ?? p.id, team: p.team ?? 'developers', avatar: p.avatar ?? p.id,
   }));
   useGameState.setState({
     currentPlayer: list.find(p => p.id === own) as any,
@@ -46,6 +48,7 @@ function seed(players: Seed[], own = players[0].id) {
     dodges: {},
     debuffPopups: {},
     activeEffects: {},
+    revivalSessions: {},
   });
 }
 
@@ -63,6 +66,7 @@ const place = (id: string) => places().find(el => el.dataset.playerId === id)!;
 beforeEach(() => {
   size.width = 359;
   size.height = 64;
+  emit.mockClear();
   arena = createPhoneArena(vi.fn());
   for (const key of Object.keys(renders)) delete renders[key];
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(() => size.width);
@@ -221,5 +225,73 @@ describe('HeroLine', () => {
     expect(register).toHaveBeenCalledWith('p0', null);
     expect(overflow).toHaveBeenLastCalledWith(null);
     expect(arena.getHeroCenter('p0')).toBeNull();
+  });
+});
+
+describe('HeroLine revive (D-09)', () => {
+  const party = (extra: Seed[] = []) => seed([
+    { id: 'me', name: 'Me', avatar: 'bard' },
+    { id: 'mia', name: 'Mia', isDowned: true, reviveEndsAt: Date.now() + 9000 },
+    ...extra,
+  ]);
+  const channel = (percent: number) => act(() => {
+    useGameState.setState({
+      revivalSessions: { mia: { reviverId: 'me', targetId: 'mia', percent, startedAt: Date.now(), durationMs: 2500 } },
+    });
+  });
+  // The line also sends the fixed hero position.
+  const revives = () => emit.mock.calls.filter(([event]) => event === 'revive_start');
+  const button = () => screen.queryByRole('button', { name: 'Revive Mia' });
+
+  it('makes the whole downed place a button that sends one revive_start per tap', () => {
+    party();
+    view();
+    expect(button()).toBe(place('mia'));
+    expect(place('mia').querySelector('.ph-tag-down')?.textContent).toContain('Revive');
+    fireEvent.click(button()!);
+    fireEvent.click(button()!);
+    expect(revives()).toEqual([['revive_start', { targetId: 'mia' }]]);
+  });
+
+  it.each(['Enter', ' '])('is pressed by the %j key', key => {
+    party();
+    view();
+    fireEvent.keyDown(button()!, { key });
+    expect(revives()).toHaveLength(1);
+  });
+
+  it('is not a button for a Warrior', () => {
+    seed([{ id: 'me', avatar: 'warrior' }, { id: 'mia', name: 'Mia', isDowned: true }]);
+    view();
+    expect(button()).toBeNull();
+    expect(place('mia').querySelector('.ph-tag-down')?.textContent).toBe('Mia is Down');
+  });
+
+  it('shows Healing with its bar, says the name once and hands focus to the line', () => {
+    party();
+    view();
+    const before = place('mia');
+    before.focus();
+    expect(document.activeElement).toBe(before);
+    channel(20);
+    expect(button()).toBeNull();
+    expect(place('mia')).toBe(before);
+    expect(place('mia').querySelector('.ph-tag')?.textContent).toContain('Healing');
+    expect(place('mia').querySelector<HTMLElement>('.ph-channel > div')?.style.width).toBe('20%');
+    expect(document.activeElement).toBe(screen.getByTestId('hero-line'));
+    const spoken = screen.getByText('Reviving Mia');
+    channel(60);
+    expect(screen.getByText('Reviving Mia')).toBe(spoken);
+  });
+
+  it('has a Revive button in the list for a hero behind +N', () => {
+    const others = many(30).map(p => ({ ...p, isDowned: true }));
+    seed([{ id: 'me', avatar: 'paladin' }, ...others]);
+    view();
+    fireEvent.click(screen.getByTestId('hero-overflow'));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Revive p29' }));
+    expect(revives()).toEqual([['revive_start', { targetId: 'p29' }]]);
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 });
