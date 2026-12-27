@@ -50,3 +50,28 @@ export function useQuietConnectedPill(active = true): void {
     };
   }, [active]);
 }
+
+/**
+ * Phone bars: the badge is hidden while connected, so they keep their full
+ * width. A connection problem shows as a 44px icon at the bar's right end, and
+ * `usePublishPillProblem` then makes room for it there.
+ */
+export const PHONE_PILL_ROOM_VAR = '--phone-pill-room';
+export const PHONE_PILL_PADDING = {
+  paddingRight: `max(8px, calc(var(--safe-right, 0px) + var(${PHONE_PILL_ROOM_VAR}, 0px)))`,
+} as const;
+
+/** Publish a phone's connection problem on the root element while `problem`. */
+export function usePublishPillProblem(problem: boolean): void {
+  useEffect(() => {
+    if (!problem) return;
+    const root = document.documentElement;
+    root.dataset.connectionProblem = 'true';
+    // 44px icon with a 4px gap on each side.
+    root.style.setProperty(PHONE_PILL_ROOM_VAR, '52px');
+    return () => {
+      delete root.dataset.connectionProblem;
+      root.style.removeProperty(PHONE_PILL_ROOM_VAR);
+    };
+  }, [problem]);
+}
