@@ -76,3 +76,30 @@ export async function checkAt(page: Page, size: PhoneSize, state: string): Promi
     expect(await checkLayout(page, { state: `${state} ${size.name}` })).toEqual([]);
   }).toPass({ timeout: 3_000 });
 }
+
+export interface Sent {
+  player_projectile: number;
+  attack_boss: number;
+}
+
+/**
+ * Counts what the page sends, and drops the boss's ring shots on their way in:
+ * how they hurt a phone player is waiting for a balance decision, so the combat
+ * specs leave it out. Call it before the page opens a socket.
+ */
+export async function dropRingShots(page: Page): Promise<() => Sent> {
+  const names: string[] = [];
+  await page.routeWebSocket(/socket\.io/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      const event = /^42\["([^"]+)"/.exec(String(message))?.[1];
+      if (event) names.push(event);
+      server.send(message);
+    });
+    server.onMessage((message) => {
+      if (!String(message).startsWith('42["boss_ring_attack"')) ws.send(message);
+    });
+  });
+  const of = (name: string) => names.filter((n) => n === name).length;
+  return () => ({ player_projectile: of("player_projectile"), attack_boss: of("attack_boss") });
+}

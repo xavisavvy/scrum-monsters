@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PHONE_SIZES, SHORT_SIZES, type PhoneSize } from "../helpers/layout-checks";
 import { confirmAvatar } from "../helpers/lobby-flow";
-import { openPhonePage, resizePhone } from "../helpers/phone";
+import { openPhonePage } from "../helpers/phone";
 import { BASE, beginBattle, checkAt, createPhoneLobby, joinRaider, shoot, type Raider } from "../helpers/phone-battle";
 import { seedName, seedTutorialSeen } from "../helpers/solo-battle";
 
