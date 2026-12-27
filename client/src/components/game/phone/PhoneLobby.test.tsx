@@ -98,6 +98,25 @@ describe('PhoneLobby tavern panel and dots', () => {
     expect(panel).not.toHaveAttribute('inert');
   });
 
+  it('marks a closed tab that has changes, and tells a screen reader', () => {
+    render(
+      <PhoneLobby
+        tab="party"
+        onTabChange={() => {}}
+        header={null}
+        countsLine=""
+        party={null}
+        tickets={null}
+        invite={null}
+        bar={null}
+        menu={null}
+        dots={new Set<LobbyTabId>(['party', 'tickets'])}
+      />,
+    );
+    expect(screen.getByRole('tab', { name: 'Tickets new changes' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Party' })).toBeTruthy();
+    expect(document.querySelectorAll('.phone-lobby-dot')).toHaveLength(1);
+  });
 });
 
 describe('the phone lobby in the Lobby', () => {
@@ -108,8 +127,7 @@ describe('the phone lobby in the Lobby', () => {
     emit.mockClear();
     scene.active.length = 0;
     media.clear();
-    // A phone, upright, with the preview flag on.
-    window.localStorage.setItem('scrum-monsters-phone-preview', '1');
+    // A phone, upright.
     window.matchMedia = ((query: string) => {
       const listeners = media.get(query) ?? new Set<() => void>();
       media.set(query, listeners);
@@ -133,7 +151,6 @@ describe('the phone lobby in the Lobby', () => {
 
   afterEach(() => {
     window.matchMedia = realMatchMedia;
-    window.localStorage.clear();
   });
 
   /** Frames run for a moment, then we count what was sent while they did. */

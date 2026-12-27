@@ -108,6 +108,17 @@
   padding: 16px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
 }
 
+/* The change dot, in the tab's corner. */
+.phone-lobby-dot {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd700;
+}
+
 /* The Tavern shares the content area and is not padded. */
 .phone-lobby-tavern {
   grid-area: content;

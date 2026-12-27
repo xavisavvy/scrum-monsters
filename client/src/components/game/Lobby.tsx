@@ -43,7 +43,7 @@ import { useFitAboveFloor } from '@/lib/hooks/useFitAboveFloor';
 import { Check, Copy, MessageCircle, Pencil, Trash2, X } from 'lucide-react';
 import { PhoneLobby, type LobbyTabId } from './phone/PhoneLobby';
 import { LobbyMenu } from './phone/LobbyMenu';
-import { usePhoneLayout } from './phone/phoneLayout';
+import { useLobbyChangeCues } from '@/lib/hooks/useLobbyChangeCues';
 
 /** A second press of the start button inside this is part of the same click. */
 const START_RETRY_MS = 1000;
@@ -148,8 +148,7 @@ const TEAM_DESCRIPTIONS: Record<TeamType, string> = {
 };
 
 export function Lobby() {
-  const isMobile = useIsMobile();
-  const phone = usePhoneLayout();
+  const phone = useIsMobile();
   // Above the choice of layout, so the open tab survives turning the phone.
   const [phoneTab, setPhoneTab] = useState<LobbyTabId>('party');
   const [uncopiedLink, setUncopiedLink] = useState<string | null>(null);
@@ -292,6 +291,31 @@ export function Lobby() {
   const currentLobbyRef = React.useRef(currentLobby);
   React.useEffect(() => { currentLobbyRef.current = currentLobby; }, [currentLobby]);
   // Removed old charge system variables - using simple jump instead
+
+  // What the phone's change dots watch besides the lobby itself.
+  const [tavernSignal, setTavernSignal] = useState(0);
+  const [syncCount, setSyncCount] = useState(0);
+  const ownTicketIdsRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (!socket) return;
+    // A full snapshot (join or reconnect) is not a change anybody needs a dot for.
+    const handleSync = () => setSyncCount((n) => n + 1);
+    socket.on('lobby_sync', handleSync);
+    socket.on('system:full_state', handleSync);
+    return () => {
+      socket.off('lobby_sync', handleSync);
+      socket.off('system:full_state', handleSync);
+    };
+  }, [socket]);
+  const tabDots = useLobbyChangeCues({
+    tab: phoneTab,
+    players: currentLobby?.players,
+    tickets: currentLobby?.tickets,
+    tavernSignal,
+    selfId: currentPlayer?.id,
+    ownTicketIds: ownTicketIdsRef.current,
+    resetKey: syncCount,
+  });
 
   // Lobby background music (D-07: shared hook)
   useLobbyTheme(currentLobby?.gamePhase === 'lobby');
@@ -642,6 +666,8 @@ export function Lobby() {
         ...prev,
         [playerId]: { message, timestamp, x, y }
       }));
+      // The server does not echo our own emote, so this is somebody else's.
+      setTavernSignal((n) => n + 1);
 
       // Detect magic words and trigger effects
       const detectedEffects = detectMagicWords(message);
@@ -797,6 +823,7 @@ export function Lobby() {
         description: 'Jira ticket to be estimated by the team'
       }));
       
+      newTickets.forEach((ticket) => ownTicketIdsRef.current.add(ticket.id));
       // Send tickets to server for real-time synchronization
       emit('add_tickets', { tickets: newTickets });
     }
@@ -806,6 +833,7 @@ export function Lobby() {
 
   const removeTicket = (ticketId: string) => {
     if (!canManageTickets) return;
+    ownTicketIdsRef.current.add(ticketId);
     // Send remove event to server for real-time synchronization  
     emit('remove_ticket', { ticketId });
   };
@@ -1497,7 +1525,7 @@ export function Lobby() {
             browser/GPU, headless test runner) must not take down the
             whole lobby. */}
         <ErrorBoundary fallback={null}>
-          <TavernScene isMobile={isMobile} active={!phone || phoneTab === 'tavern'} />
+          <TavernScene isMobile={phone} active={!phone || phoneTab === 'tavern'} />
         </ErrorBoundary>
       </div>
 
@@ -2147,6 +2175,7 @@ export function Lobby() {
           tickets={ticketsTab}
           invite={invite}
           tavern={tavern}
+          dots={tabDots}
           bar={bar}
           menu={<LobbyMenu onLobbySettings={() => setShowSettingsModal(true)} closeKey={currentLobby.gamePhase} />}
         />

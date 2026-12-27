@@ -25,6 +25,8 @@ interface PhoneLobbyProps {
   tavern?: ReactNode;
   bar: ReactNode;
   menu: ReactNode;
+  /** Tabs with changes not seen yet. */
+  dots?: ReadonlySet<LobbyTabId>;
 }
 
 /**
@@ -42,6 +44,7 @@ export function PhoneLobby({
   tavern,
   bar,
   menu,
+  dots,
 }: PhoneLobbyProps) {
   const contentRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
@@ -79,6 +82,12 @@ export function PhoneLobby({
               data-hint-target={id === 'invite' ? 'lobby-invite' : undefined}
             >
               {label}
+              {id !== tab && dots?.has(id) && (
+                <>
+                  <span className="phone-lobby-dot" aria-hidden="true" />
+                  <span className="sr-only">new changes</span>
+                </>
+              )}
             </TabsTrigger>
           ))}
         </TabsList>
