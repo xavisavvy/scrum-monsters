@@ -203,7 +203,7 @@ describe('PhoneCombat incoming shots', () => {
     seed();
     const { arena, unmount } = show();
     expect([...socket.listeners.keys()].sort()).toEqual(
-      ['boss_ring_attack', 'player_projectile_fired'],
+      ['battle_emote', 'boss_ring_attack', 'player_projectile_fired'],
     );
     unmount();
     expect([...socket.listeners.values()].every(set => set.size === 0)).toBe(true);

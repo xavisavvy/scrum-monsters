@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
+import { useBattleEmotes } from '@/lib/hooks/useBattleEmotes';
 import { useIncomingShots } from '@/lib/hooks/useIncomingShots';
 import { useShots } from '@/lib/hooks/useShots';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { ProjectileSystem } from '../ProjectileSystem';
+import { EmoteBubbles } from './EmoteBubbles';
 import { phoneHeroSpot, usePhoneArena, type Point } from './phoneArena';
 import './phone-combat.css';
 
@@ -28,7 +30,7 @@ function ownSpot(): Point {
 }
 
 /**
- * The shots of the phone battle. It sits in the battle root, not in
+ * Shots and emote bubbles of the phone battle. It sits in the battle root, not in
  * the grid, and takes no taps: PhoneBossArea hands it the tapped point. A tap is
  * one shot, and the shot's landing is the one attack_boss (D-07).
  */
@@ -138,12 +140,17 @@ export function PhoneCombat() {
       },
     });
 
+  const { emotes, sendEmote } = useBattleEmotes({ getOwnPosition: arena.getOwnCenter });
+  useEffect(() => {
+    arena.sendEmote.current = sendEmote;
+  });
 
   return (
     <div className="pb-combat" data-testid="phone-combat" data-over-boss="">
       <ProjectileSystem kind="own" projectiles={projectiles} onProjectileComplete={handleComplete} />
       <ProjectileSystem kind="boss" projectiles={bossProjectiles} onProjectileComplete={handleBossComplete} />
       <ProjectileSystem kind="other" projectiles={otherProjectiles} onProjectileComplete={handleOtherComplete} />
+      <EmoteBubbles emotes={emotes} />
     </div>
   );
 }
