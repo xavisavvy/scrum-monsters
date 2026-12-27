@@ -1,0 +1,163 @@
+/* ============================================================
+ * Voting on a phone: the panel (VotePanel), the line it shrinks to
+ * (VotedLine) and the ticket details (TicketDetails). Sizes come from the
+ * grid variables in phone-battle.css.
+ * ============================================================ */
+
+.pv-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+  padding: 8px;
+  box-sizing: border-box;
+  background: #16213e;
+  /* A shadow, not a border, so the height budget stays as measured. */
+  box-shadow: inset 0 2px 0 #333366;
+}
+
+.pv-ticket {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 var(--menu-room-ticket, 0px) 0 0;
+  text-align: left;
+}
+
+.pv-title,
+.pv-line-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pv-title {
+  flex: 1;
+  font-weight: 700;
+}
+
+.pv-count {
+  flex: none;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pv-countdown {
+  padding: 4px 6px;
+  background: #7f1d1d;
+  border: 2px solid #ef4444;
+  color: #fee2e2;
+}
+
+.pv-pulse {
+  animation: pv-pulse 1s ease-in-out infinite;
+}
+
+@keyframes pv-pulse {
+  50% { opacity: 0.6; }
+}
+
+/* Only this scrolls when the panel is too low. */
+.pv-grid {
+  display: grid;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: var(--vote-h);
+  align-content: start;
+  gap: 8px;
+}
+
+.pv-vote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  background: #1a1a2e;
+  border: 2px solid #333366;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.pv-vote[aria-pressed='true'] {
+  border-color: #ffd700;
+  color: #ffd700;
+}
+
+/* Inside the button, so the scrolling grid does not cut it off. */
+.pv-vote.phone-focus:focus-visible {
+  outline-offset: -6px;
+}
+
+.pv-points {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 14px;
+}
+
+.pv-submit {
+  flex: none;
+  width: 100%;
+  height: var(--submit-h);
+}
+
+/* ---- the voted line ---- */
+
+.pv-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: var(--voted-h);
+  padding: 0 6px;
+  box-sizing: border-box;
+  background: #16213e;
+  border: 2px solid #333366;
+  text-align: center;
+}
+
+.pv-line-value {
+  color: #ffd700;
+}
+
+@container phone-battle (orientation: landscape) {
+  .pv-line-text {
+    -webkit-line-clamp: 3;
+  }
+}
+
+/* ---- ticket details ---- */
+
+.pv-details {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.pv-details-link {
+  display: inline-block;
+  min-height: 44px;
+  color: #ffd700;
+  text-decoration: underline;
+}
+
+.pv-team {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
