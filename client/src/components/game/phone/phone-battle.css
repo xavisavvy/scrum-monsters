@@ -83,6 +83,129 @@
 .pb-actions { grid-area: actions; padding: 0 8px; margin-bottom: 8px; }
 .pb-voted { grid-area: voted; padding: 0 8px; }
 
+/* ---- boss header and sprite box (PhoneBossArea.tsx) ---- */
+
+/* 4 pad, 44 name row, 20 HP bar, 4 gap, 16 warning line: 88px. */
+.pb-header {
+  padding: 4px 8px 0;
+}
+
+.pb-name-row {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding-right: var(--menu-room-header);
+}
+
+.pb-name {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+  text-shadow: 1px 1px 2px #000;
+}
+
+.pb-warning {
+  height: 16px;
+  margin: 4px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  text-shadow: 1px 1px 2px #000;
+}
+
+.pb-sprite {
+  display: block;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  color: inherit;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.pb-sprite {
+  cursor: pointer;
+}
+
+.pb-sprite:focus-visible {
+  outline: 2px solid #ffd700;
+  outline-offset: -2px;
+}
+
+/* 16px of headroom for the hover motion. */
+.pb-stage {
+  position: absolute;
+  inset: 16px 0 0;
+}
+
+.pb-phase {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.pb-boss {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.pb-boss-mark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 4rem;
+  pointer-events: none;
+}
+
+.pb-boss-ring {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  max-width: 100%;
+  aspect-ratio: 1;
+  translate: -50% 0;
+  border: 4px solid #f97316;
+  border-radius: 9999px;
+  box-shadow: 0 0 30px rgba(255, 102, 0, 0.8);
+  pointer-events: none;
+}
+
+/* Where the numbers start: low enough to rise inside the box. */
+.pb-popups {
+  position: absolute;
+  top: min(calc(100% - 64px), 60%);
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.pb-hit {
+  translate: -50% 0;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 1.25rem;
+  white-space: nowrap;
+  text-shadow: 2px 2px 4px #000;
+}
+
 /* The bar reaches the screen edges; PhoneBar pads its own contents. */
 .pb-bar {
   grid-area: bar;
