@@ -1,8 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { PlayerCharacter, PlayerPosition, Projectile } from './PlayerCharacter';
 import { ProjectileSystem } from './ProjectileSystem';
-import { canAdmitOther } from '@/lib/projectiles/projectileBudget';
-import { getQualityBudget } from '@/lib/settings/qualitySettings';
 import { MobileControls } from './MobileControls';
 import { isOverlayKeyEvent } from '@/lib/utils/overlayKeys';
 import {
@@ -18,8 +16,6 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
-import { AvatarClass } from '@/lib/gameTypes';
-import type { RingAttack, RingAttackProjectile } from '@shared/gameEvents';
 import { DownedOverlay } from './DownedOverlay';
 import { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import { useViewport, worldToPercent, percentToWorld } from '@/lib/hooks/useViewport';
@@ -28,6 +24,7 @@ import { avatarScreenCenter } from './avatarPlacement';
 import { useOwnEffect } from '@/lib/hooks/useOwnEffect';
 import { isSpecialSilenced, useSpecialAttack } from '@/lib/hooks/useSpecialAttack';
 import { useShots } from '@/lib/hooks/useShots';
+import { useIncomingShots } from '@/lib/hooks/useIncomingShots';
 import { EFFECT_UI } from '@/lib/bossMechanicsUi';
 
 // Stable no-op callbacks for remote avatars, so memo(PlayerCharacter) holds (perf trace F6).
@@ -92,9 +89,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   const [playerPosition, setPlayerPosition] = useState<PlayerPosition>({ x: 100, y: 100 });
   const [isJumping, setIsJumping] = useState(false);
   const [jumpHeight, setJumpHeight] = useState(0); // Vertical offset for jump animation
-  const [bossProjectiles, setBossProjectiles] = useState<Projectile[]>([]);
   const [otherPlayersPositions, setOtherPlayersPositions] = useState<Record<string, { x: number; y: number }>>({});
-  const [otherPlayersProjectiles, setOtherPlayersProjectiles] = useState<Projectile[]>([]);
   // Ref mirrors for the socket listeners, which don't re-register when these change.
   const otherPlayersPositionsRef = useRef(otherPlayersPositions);
   useEffect(() => { otherPlayersPositionsRef.current = otherPlayersPositions; }, [otherPlayersPositions]);
@@ -331,39 +326,38 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     };
   }, [isJumping]);
 
-  // Handle movement based on pressed keys
-  // WebSocket listeners for multiplayer features
+  // Boss ring attacks, hits on you and other players' shots
+  const {
+    bossProjectiles,
+    otherProjectiles: otherPlayersProjectiles,
+    handleBossComplete: handleBossProjectileComplete,
+    handleOtherComplete: handleOtherProjectileComplete,
+  } = useIncomingShots({
+    socket,
+    playerId: currentPlayer?.id,
+    emit,
+    playHit,
+    addAttackAnimation,
+    ownCenter: () => ({
+      x: playerPosition.x + characterSize / 2,
+      y: viewport.viewportHeight - (playerPosition.y + characterSize / 2), // Convert to top-based Y
+    }),
+    fromWorldPercent: (x, y) =>
+      viewport.worldToScreen((x / 100) * viewport.worldWidth, (y / 100) * viewport.worldHeight),
+    heroCenter: (playerId) => {
+      const pos = playerId === currentPlayer?.id
+        ? playerPositionRef.current
+        : otherPlayersPositionsRef.current[playerId];
+      return pos ? avatarScreenCenter(pos, viewport.viewportWidth, viewport.viewportHeight, characterSize) : null;
+    },
+  });
+
+  // Where the other players are
   useEffect(() => {
     if (!socket) return;
 
-    // Create handler functions that can be properly removed.
-    const handleBossRingAttack = ({ projectiles: ringProjectiles }: RingAttack) => {
-      // Convert percentage coordinates to world coordinates, then to screen coordinates
-      const convertedProjectiles = ringProjectiles.map((proj: RingAttackProjectile) => {
-        const targetWorld = { x: (proj.targetX / 100) * viewport.worldWidth, y: (proj.targetY / 100) * viewport.worldHeight };
-        const targetScreen = viewport.worldToScreen(targetWorld.x, targetWorld.y);
-
-        // Use projectile's startX/startY as boss position (server sends boss center as 50%, 40%)
-        const bossWorld = { x: (proj.startX / 100) * viewport.worldWidth, y: (proj.startY / 100) * viewport.worldHeight };
-        const bossScreen = viewport.worldToScreen(bossWorld.x, bossWorld.y);
-
-        return {
-          id: proj.id,
-          startX: bossScreen.x,
-          startY: bossScreen.y,
-          targetX: targetScreen.x,
-          targetY: targetScreen.y,
-          progress: 0,
-          emoji: proj.emoji
-        };
-      });
-
-      setBossProjectiles(convertedProjectiles);
-    };
-
-    // players_pos and player_projectile_fired remain `any` until 45-05 types
-    // the full socket boundary — their schemas need cross-checking against
-    // server emit sites (Phase 45 H5 cluster).
+    // players_pos remains `any` until 45-05 types the full socket boundary —
+    // its schema needs cross-checking against server emit sites (Phase 45 H5 cluster).
     /* eslint-disable @typescript-eslint/no-explicit-any */
     const handlePlayersPos = ({ positions }: any) => {
       if (!currentPlayer || !positions) return;
@@ -395,56 +389,12 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       }
     };
 
-    const handlePlayerProjectileFired = ({ playerId, playerName: _playerName, startX, startY, targetX, targetY, emoji, targetPlayerId, projectileId }: any) => {
-      if (playerId === currentPlayer?.id) return; // Skip own projectiles
-
-      // Other players' shots are cosmetic: over budget they are dropped before any state update.
-      if (!canAdmitOther(getQualityBudget().maxProjectiles)) return;
-
-      // Avatars are drawn in screen space, but the relayed coordinates went through the
-      // shooter's world mapping, which only agrees with ours on windows of the same shape.
-      // So start the shot at the shooter's avatar as drawn here, and aim a player-targeted
-      // shot at that avatar as drawn here. The relayed points are the fallback, and the
-      // boss target, which lives in world space.
-      const fromRelay = (px: number, py: number) =>
-        viewport.worldToScreen((px / 100) * viewport.worldWidth, (py / 100) * viewport.worldHeight);
-      const drawnCenter = (pos: { x: number; y: number }) =>
-        avatarScreenCenter(pos, viewport.viewportWidth, viewport.viewportHeight, characterSize);
-
-      const shooterPos = otherPlayersPositionsRef.current[playerId];
-      const startScreen = shooterPos ? drawnCenter(shooterPos) : fromRelay(startX, startY);
-
-      let targetScreen = fromRelay(targetX, targetY);
-      if (targetPlayerId && targetPlayerId === currentPlayer?.id) {
-        targetScreen = drawnCenter(playerPositionRef.current);
-      } else if (targetPlayerId && otherPlayersPositionsRef.current[targetPlayerId]) {
-        targetScreen = drawnCenter(otherPlayersPositionsRef.current[targetPlayerId]);
-      }
-
-      const newProjectile = {
-        id: projectileId,
-        startX: startScreen.x,
-        startY: startScreen.y,
-        targetX: targetScreen.x,
-        targetY: targetScreen.y,
-        emoji,
-        targetPlayerId,
-        progress: 0
-      };
-      
-      setOtherPlayersProjectiles(prev => [...prev, newProjectile]);
-    };
     /* eslint-enable @typescript-eslint/no-explicit-any */
 
-    // Add listeners with specific handler references
-    socket.on('boss_ring_attack', handleBossRingAttack);
     socket.on('players_pos', handlePlayersPos);
-    socket.on('player_projectile_fired', handlePlayerProjectileFired);
 
     return () => {
-      socket.off('boss_ring_attack', handleBossRingAttack);
       socket.off('players_pos', handlePlayersPos);
-      socket.off('player_projectile_fired', handlePlayerProjectileFired);
     };
     // Socket listeners register per socket/viewport change; positions and currentLobby read latest via closure to avoid teardown thrash.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -803,49 +753,6 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       ctrlHeldRef.current = false;
     }
   }, []);
-
-  const handleOtherProjectileComplete = useCallback((projectile: Projectile) => {
-    setOtherPlayersProjectiles(prev => prev.filter(p => p.id !== projectile.id));
-  }, []);
-
-  // Boss projectile collision handler
-  const handleBossProjectileComplete = useCallback((projectile: Projectile) => {
-    // Remove the boss projectile
-    setBossProjectiles(prev => prev.filter(p => p.id !== projectile.id));
-    
-    if (!currentPlayer) return;
-    
-    // Use screen coordinates for both player and projectile (projectiles are already in screen coordinates)
-    const playerPixelX = playerPosition.x + characterSize / 2;
-    const playerPixelY = viewport.viewportHeight - (playerPosition.y + characterSize / 2); // Convert to top-based Y
-    
-    // Check collision with projectile target (both in pixel coordinates)
-    const distance = Math.sqrt(
-      Math.pow(playerPixelX - projectile.targetX, 2) + 
-      Math.pow(playerPixelY - projectile.targetY, 2)
-    );
-    
-    // If hit (within 300 pixels - much larger collision area for boss projectiles)
-    if (distance < 300) {
-      const damage = Math.floor(Math.random() * 3) + 2; // 2-4 damage
-      
-      // Play hit sound
-      playHit();
-      
-      // Add attack animation
-      addAttackAnimation({
-        id: projectile.id,
-        playerId: 'boss',
-        damage,
-        timestamp: Date.now(),
-        x: projectile.targetX,
-        y: projectile.targetY
-      });
-      
-      // Emit boss damage to server
-      emit('boss_damage_player', { playerId: currentPlayer.id, damage });
-    }
-  }, [currentPlayer, playerPosition, characterSize, viewport, playHit, addAttackAnimation, emit]);
 
   // Reset player to visible position when entering battle
   useEffect(() => {
