@@ -24,6 +24,25 @@ function unmetBossSprite(lobby: Lobby): string | undefined {
   return lobby.seenBossIntros?.includes(sprite) ? undefined : sprite;
 }
 
+/**
+ * Combat was just rebuilt for the ticket, so the lobby copy starts over too:
+ * it otherwise only follows damage, heal, revive and down events. Entries are
+ * changed in place, because a disconnected player's saved state is this same
+ * object. Position and jump state are not part of the fight and stay.
+ */
+function resetCombatProjection(lobby: Lobby, combat: ModeProfileDeps['combatManager']): void {
+  const fighters = combat.getCombatState(lobby.id)?.players;
+  for (const [playerId, state] of Object.entries(lobby.playerCombatStates ?? {})) {
+    const fresh = fighters?.get(playerId);
+    state.hp = fresh?.hp ?? state.maxHp;
+    state.maxHp = fresh?.maxHp ?? state.maxHp;
+    state.isDowned = fresh?.isDowned ?? false;
+    delete state.reviveEndsAt;
+    delete state.revivedBy;
+    delete state.lastDamagedBy;
+  }
+}
+
 export function createBattleProfile(deps: ModeProfileDeps): GameModeProfile {
   return {
     id: 'battle',
@@ -49,6 +68,7 @@ export function createBattleProfile(deps: ModeProfileDeps): GameModeProfile {
       const newBoss = unmetBossSprite(lobby);
       const introMs = newBoss ? BOSS_INTRO_MS : 0;
       initializeCombatForTicket(lobby, ticketIndex, deps.combatManager, { holdMs: introMs });
+      resetCombatProjection(lobby, deps.combatManager);
       if (!newBoss) return;
       lobby.seenBossIntros = [...(lobby.seenBossIntros ?? []), newBoss];
       return { introMs };
