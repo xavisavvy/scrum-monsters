@@ -103,9 +103,21 @@ describe('PhoneBossArea', () => {
     seed();
     const { tap } = show();
     const image = screen.getByAltText('Bug Hydra');
+    screen.getByTestId('sprite-box').getBoundingClientRect = () => new DOMRect(0, 88, 375, 171);
     fireEvent.pointerDown(image, { button: 0, clientX: 40, clientY: 90 });
     fireEvent.click(image, { detail: 1 });
     expect(tap.mock.calls).toEqual([[{ x: 40, y: 90 }]]);
+  });
+
+  it('ignores a press the browser handed to the box from just outside it', () => {
+    seed();
+    const { tap } = show();
+    const button = screen.getByRole('button', { name: 'Attack Bug Hydra' });
+    button.getBoundingClientRect = () => new DOMRect(0, 88, 375, 171);
+    // A finger on the warning line: phone browsers give the press to the nearest button.
+    fireEvent.pointerDown(button, { button: 0, clientX: 187, clientY: 80 });
+    fireEvent.click(button, { detail: 1 });
+    expect(tap).not.toHaveBeenCalled();
   });
 
   it('sends one tap from the box centre for a keyboard press', () => {

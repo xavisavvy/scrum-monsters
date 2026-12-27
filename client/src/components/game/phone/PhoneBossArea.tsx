@@ -61,7 +61,12 @@ function BossArea({ boss }: { boss: Boss }) {
     if (!isBossDead && phaseLook.state !== 'out') flash();
   };
   const handlePointerDown = (event: PointerEvent) => {
-    if (event.button === 0) tap({ x: event.clientX, y: event.clientY });
+    if (event.button !== 0) return;
+    // A phone browser can hand the box a finger that landed just beside it, on
+    // the warning line say. That is not a tap on the boss (D-07).
+    const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+    const { clientX: x, clientY: y } = event;
+    if (x >= left && x <= right && y >= top && y <= bottom) tap({ x, y });
   };
   // A pointer press was handled above; detail 0 is a keyboard or screen reader.
   const handleClick = (event: MouseEvent<HTMLElement>) => {
