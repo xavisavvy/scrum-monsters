@@ -734,7 +734,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 66-25-PLAN.md — revive by tap with refusal copy, compact downed banner (D-09)
+- [x] 66-25-PLAN.md — revive by tap with refusal copy, compact downed banner (D-09)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
@@ -781,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 24/28 | In Progress|  |
+| 66. Mobile Screens | 25/28 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
