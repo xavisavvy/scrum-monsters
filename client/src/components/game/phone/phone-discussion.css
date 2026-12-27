@@ -30,7 +30,8 @@
 
 .pd-status {
   display: flex;
-  padding-right: var(--menu-room-status, 0px);
+  /* The menu button sits beside the row, not over its box. */
+  width: calc(100% - var(--menu-room-status, 0px));
 }
 
 /* The status row's text, in the list, when the panel is short. */
