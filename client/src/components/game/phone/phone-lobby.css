@@ -164,6 +164,17 @@
   padding-right: calc(8px + var(--safe-right));
 }
 
+/* The spell banners are sized for a desktop; in the small scene they were cut off. */
+.phone-tavern-scene .text-4xl {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.phone-tavern-scene .bottom-32 {
+  bottom: 72px;
+  width: 100%;
+}
+
 /* Right padding comes from PHONE_PILL_PADDING. */
 .phone-lobby-bar {
   grid-area: bar;

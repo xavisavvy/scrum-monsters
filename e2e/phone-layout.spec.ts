@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
-import { checkLayout } from "./helpers/layout-checks";
+import { checkLayout, PHONE_SIZES } from "./helpers/layout-checks";
+import { confirmAvatar } from "./helpers/lobby-flow";
+import { openLobbyTab, openPhonePage, resizePhone, type LobbyTab } from "./helpers/phone";
 
 /**
  * The one phone layout spec that runs in CI (Phase 66).
@@ -10,7 +12,8 @@ import { checkLayout } from "./helpers/layout-checks";
  * and SHORT_SIZES. Everything wider goes in e2e/phone-wide, which runs locally
  * with scripts/e2e/phone-wide.mjs.
  *
- * The tests below open no app page: they prove the checks on made-up pages.
+ * The first tests open no app page: they prove the checks on made-up pages.
+ * The last one is the session through the app.
  */
 
 test.skip(({ browserName }) => browserName !== "chromium", "the phone layout checks are Chromium only");
@@ -188,4 +191,50 @@ test("dialogs, ignored lines and screens that lack marked elements", async ({ pa
 
   await page.setContent("<p>Nothing marked here</p>");
   expect(await checkLayout(page, { state: "empty" })).toEqual([]);
+});
+
+test("the avatar screen and the four lobby tabs keep the layout rules", async ({ browser, baseURL }) => {
+  test.setTimeout(60_000);
+  const [upright, sideways] = PHONE_SIZES;
+  // No preview flag: this is what every phone gets.
+  const phone = await openPhonePage(browser, upright, { preview: false, baseURL });
+  const { page } = phone;
+  const problems: string[] = [];
+  const sweep = async (state: string) => {
+    // A toast covers things for a moment; the screen under it is what is checked.
+    await page.mouse.move(0, 0);
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 20000 });
+    for (const size of PHONE_SIZES) {
+      await resizePhone(page, size);
+      problems.push(...(await checkLayout(page, { state: `${state} ${size.name}` })));
+    }
+    await resizePhone(page, upright);
+  };
+  try {
+    await page.goto("/play");
+    await page.getByRole("button", { name: "Create Battle Lobby" }).click();
+    await page.locator('input[name="hostName"]').fill("Host");
+    await page.locator('input[name="lobbyName"]').fill("Phone check");
+    await page.getByRole("button", { name: /create battle lobby/i }).click();
+    await page.waitForURL(/\/game\/[A-Z0-9]{6}/, { timeout: 15000 });
+    await expect(page.getByRole("button", { name: /^confirm avatar$/i })).toBeVisible();
+    await sweep("avatar");
+    await resizePhone(page, sideways);
+    await confirmAvatar(page);
+    await resizePhone(page, upright);
+
+    await openLobbyTab(page, "Tickets");
+    await page.getByLabel("Add tickets").fill("JIRA-1, JIRA-2");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(page.getByTestId("lobby-ticket-row")).toHaveCount(2);
+
+    await expect(page.getByTestId("lobby-tab")).toHaveCount(4);
+    for (const tab of ["Party", "Tickets", "Invite", "Tavern"] as LobbyTab[]) {
+      await openLobbyTab(page, tab);
+      await sweep(tab);
+    }
+    expect(problems).toEqual([]);
+  } finally {
+    await phone.close();
+  }
 });

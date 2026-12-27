@@ -2,6 +2,7 @@ import path from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { BOSS_INTRO_TEXT, BOSS_NAMES, BOSS_VICTORY_LINES } from "../shared/bossCopy";
 import { BOSS_INTRO_MS } from "../shared/bossTypes";
+import { openLobbyTab } from "./helpers/phone";
 import { addBots, disconnectAll, type Bot } from "./helpers/simple-table";
 import { seedName, seedTutorialSeen } from "./helpers/solo-battle";
 
@@ -143,8 +144,10 @@ async function openLobby(browser: Browser, size: Size, opts: OpenOptions = {}): 
   await page.waitForURL(/\/game\/[A-Z0-9]{6}/, { timeout: 30_000 });
   const lobbyId = /\/game\/([A-Z0-9]{6})/.exec(page.url())![1];
   await page.getByRole("button", { name: /confirm avatar/i }).click();
+  await openLobbyTab(page, "Party");
   await page.getByRole("button", { name: /^Developers/ }).click();
-  const input = page.getByPlaceholder(/add tickets/i);
+  await openLobbyTab(page, "Tickets");
+  const input = page.getByPlaceholder(/add tickets/i).or(page.getByLabel(/add tickets/i)).first();
   for (const ticket of opts.tickets ?? ["BOSS-1"]) {
     await input.fill(ticket);
     await page.getByRole("button", { name: /^Add$/ }).click();
