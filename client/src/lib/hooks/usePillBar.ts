@@ -26,7 +26,8 @@ export function usePillBar(navRef: RefObject<HTMLElement | null>, active = true)
     publish();
     root.style.setProperty(END_SCREEN_PILL_SHIFT_VAR, '50%');
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(publish);
-    observer?.observe(nav);
+    // The border box: a turned phone changes only the safe-area padding.
+    observer?.observe(nav, { box: 'border-box' });
     return () => {
       observer?.disconnect();
       root.style.removeProperty(END_SCREEN_BAR_VAR);
