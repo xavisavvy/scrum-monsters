@@ -2,10 +2,10 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: ready_to_plan
-stopped_at: Phase 59 complete (18/18) — not shipped yet; next up is the user's choice of Phase 60, 65 or 66
-last_updated: 2026-12-27T03:31:16.913Z
-last_activity: 2026-12-26 -- Phase 59 complete, not shipped yet
+status: planning
+stopped_at: Phase 66 context gathered
+last_updated: "2026-12-27T16:39:03.685Z"
+last_activity: 2026-12-27
 progress:
   total_phases: 15
   completed_phases: 9
@@ -105,9 +105,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-25T09:15:46.645Z
-Stopped at: Phase 59 context gathered
-Resume file: .planning/phases/59-new-bosses/59-CONTEXT.md
+Last session: 2026-12-27T16:39:03.670Z
+Stopped at: Phase 66 context gathered
+Resume file: .planning/phases/66-mobile-screens/66-CONTEXT.md
 Next action: Plan Phase 59 (New Bosses)
 
 ---
