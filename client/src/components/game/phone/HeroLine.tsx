@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AvatarClass } from '@/lib/gameTypes';
+import { usePhoneHeroPosition } from '@/lib/hooks/usePhoneHeroPosition';
 import { useGameState } from '@/lib/stores/useGameState';
 import { EveryoneList } from './EveryoneList';
 import { HeroPlace } from './HeroPlace';
@@ -69,6 +70,8 @@ export function HeroLine() {
   const ownId = useGameState(s => s.currentPlayer?.id) ?? '';
   const heroes = useHeroes();
   const [listOpen, setListOpen] = useState(false);
+  // Desktop players see this hero where the fixed spot puts it.
+  usePhoneHeroPosition();
 
   const lineRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
