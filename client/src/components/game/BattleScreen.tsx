@@ -19,6 +19,7 @@ import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useViewport } from '@/lib/hooks/useViewport';
+import { useBattleEmotes } from '@/lib/hooks/useBattleEmotes';
 import { FloatingXPManager } from '@/components/game/FloatingXPManager';
 import { LevelUpCelebration } from '@/components/game/LevelUpCelebration';
 import { useProgression } from '@/lib/stores/useProgression';
@@ -69,7 +70,6 @@ export function BattleScreen() {
   const playerTeam = useGameState(s => s.currentPlayer?.team);
   const playerAvatar = useGameState(s => s.currentPlayer?.avatar);
   const hasSubmittedScore = useGameState(selectOwnHasSubmitted);
-  const socket = useWebSocket(s => s.socket);
   const fadeInBossMusic = useAudio(s => s.fadeInBossMusic);
   const stopBossMusic = useAudio(s => s.stopBossMusic);
   const levelUp = useProgression(s => s.levelUp);
@@ -80,10 +80,6 @@ export function BattleScreen() {
   // Collapsible sidebar state
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   
-  // Refs for timeout cleanup and component mount tracking
-  const timeoutRefs = useRef<Set<NodeJS.Timeout>>(new Set());
-  const isMountedRef = useRef(true);
-
   // Helper function to render collapsible sidebar
   const renderCollapsibleSidebar = (content: React.ReactNode, fullscreenUntilVoted = false) => {
     const hasVoted = hasSubmittedScore;
@@ -152,31 +148,15 @@ export function BattleScreen() {
     };
   }, [gamePhase]);
 
-  // Cleanup all timeouts on unmount and track component state
-  useEffect(() => {
-    isMountedRef.current = true;
-    
-    return () => {
-      isMountedRef.current = false;
-      // Clear all tracked timeouts to prevent DOM manipulation errors.
-      // Intentionally reads the live ref at unmount time — disable applies to the .clear() call ESLint flags below.
-      timeoutRefs.current.forEach(timeoutId => {
-        clearTimeout(timeoutId);
-      });
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      timeoutRefs.current.clear();
-    };
-  }, []);
-
   // Emote system state
   const [showEmoteModal, setShowEmoteModal] = useState(false);
-  const [emotes, setEmotes] = useState<Record<string, {
-    message: string;
-    timestamp: number;
-    x: number;
-    y: number;
-  }>>({});
   const playerPositionsRef = useRef<Record<string, { x: number, y: number }>>({});
+  const { emotes, sendEmote } = useBattleEmotes({
+    // Your avatar's screen position, or the window centre if it is not known.
+    getOwnPosition: () =>
+      playerPositionsRef.current[useGameState.getState().currentPlayer?.id ?? ''] ??
+      { x: viewport.viewportWidth / 2, y: viewport.viewportHeight / 2 },
+  });
 
   // Team Competition Modal state
   const [showTeamCompetitionModal, setShowTeamCompetitionModal] = useState(false);
@@ -201,88 +181,6 @@ export function BattleScreen() {
   // runs on a real key press, PlayerController re-registered its listener
   // mid-dispatch, and its Tab handler was skipped — controls never opened in
   // a team battle (UAT bug #2).
-
-  // Handle battle emotes from other players
-  useEffect(() => {
-    if (!socket) return;
-
-    const handleBattleEmote = ({ playerId, message, x, y }: { 
-      playerId: string; 
-      message: string; 
-      x: number; 
-      y: number; 
-    }) => {
-      const timestamp = Date.now();
-      setEmotes(prev => ({
-        ...prev,
-        [playerId]: { message, timestamp, x, y }
-      }));
-
-      // Auto-remove emote after 3.5 seconds
-      const timeoutId = setTimeout(() => {
-        // Only update state if component is still mounted
-        if (isMountedRef.current) {
-          setEmotes(prev => {
-            const newEmotes = { ...prev };
-            delete newEmotes[playerId];
-            return newEmotes;
-          });
-        }
-        timeoutRefs.current.delete(timeoutId);
-      }, 3500);
-      timeoutRefs.current.add(timeoutId);
-    };
-
-    socket.on('battle_emote', handleBattleEmote);
-    return () => {
-      socket.off('battle_emote', handleBattleEmote);
-    };
-  }, [socket]);
-
-  // Handle emote submission
-  const handleEmoteSubmit = (message: string) => {
-    const currentPlayer = useGameState.getState().currentPlayer;
-    if (!currentPlayer) return;
-    const emit = useWebSocket.getState().emit;
-
-    // Get current player's actual screen position
-    const myScreenPosition = playerPositionsRef.current[currentPlayer.id];
-    const myPosition = myScreenPosition 
-      ? {
-          x: myScreenPosition.x,
-          y: myScreenPosition.y
-        }
-      : { x: viewport.viewportWidth / 2, y: viewport.viewportHeight / 2 }; // Fallback to center if position not found
-
-    // Emit emote to server
-    emit('battle_emote', { message, x: myPosition.x, y: myPosition.y });
-    
-    // Show emote locally
-    const timestamp = Date.now();
-    setEmotes(prev => ({
-      ...prev,
-      [currentPlayer.id]: { 
-        message, 
-        timestamp, 
-        x: myPosition.x, 
-        y: myPosition.y
-      }
-    }));
-    
-    // Auto-remove emote after 3.5 seconds
-    const timeoutId = setTimeout(() => {
-      // Only update state if component is still mounted
-      if (isMountedRef.current) {
-        setEmotes(prev => {
-          const newEmotes = { ...prev };
-          delete newEmotes[currentPlayer.id];
-          return newEmotes;
-        });
-      }
-      timeoutRefs.current.delete(timeoutId);
-    }, 3500);
-    timeoutRefs.current.add(timeoutId);
-  };
 
   // Handle boss music when entering/leaving battle
   useEffect(() => {
@@ -477,7 +375,7 @@ export function BattleScreen() {
       <EmoteModal 
         isOpen={showEmoteModal}
         onClose={() => setShowEmoteModal(false)}
-        onSubmit={handleEmoteSubmit}
+        onSubmit={sendEmote}
       />
 
       {/* E Key Hint - only show during battle */}
