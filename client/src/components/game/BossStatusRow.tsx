@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useGameState, selectOwnHasSubmitted, BOSS_EFFECT_KEY } from '@/lib/stores/useGameState';
+import { BOSS_NAMES } from '@shared/bossCopy';
+import { bossTypeFromSprite } from '@shared/bossTypes';
 import { WARNING_TEXT, EFFECT_UI, type WarningText } from '@/lib/bossMechanicsUi';
 
 /**
@@ -15,7 +17,7 @@ export function usePhasedOutSeconds(): number | null {
   const effect = useGameState(s =>
     s.activeEffects[BOSS_EFFECT_KEY]?.find(e => e.effectType === 'phased_out'),
   );
-  const [now, setNow] = useState(() => Date.now());
+  const [, setNow] = useState(0);
 
   // Tick only while the effect exists.
   useEffect(() => {
@@ -25,6 +27,8 @@ export function usePhasedOutSeconds(): number | null {
     return () => clearInterval(id);
   }, [effect]);
 
+  // Read here, not from the last tick, which may be from the phase-out before.
+  const now = Date.now();
   return effect && effect.expiresAt > now ? Math.ceil((effect.expiresAt - now) / 1000) : null;
 }
 
@@ -52,8 +56,10 @@ export function useSpecialWarningText(): WarningText | null {
     const fighting = players.filter(
       p => p.team !== 'spectators' && !currentLobby?.playerCombatStates?.[p.id]?.isDowned,
     );
+    // Not the server's boss name: it adds the ticket and player counts to the spoken sentence.
+    const type = bossTypeFromSprite(currentLobby?.boss?.sprite);
     return WARNING_TEXT[warning.kind]({
-      bossName: currentLobby?.boss?.name ?? 'The boss',
+      bossName: type ? BOSS_NAMES[type] : (currentLobby?.boss?.name ?? 'The boss'),
       // T-59-13: names only; an ID never reaches the screen.
       otherTargetNames: warning.targetIds
         .filter(id => id !== currentPlayer?.id)

@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { useComboState } from '@/lib/stores/useComboState';
 import { useGameState } from '@/lib/stores/useGameState';
 
+const SHOW_MS = 2500;
+const FADE_MS = 500;
+
 export function ComboNotification() {
   const activeCombo = useComboState(state => state.activeCombo);
   const dismissCombo = useComboState(state => state.dismissCombo);
@@ -13,23 +16,20 @@ export function ComboNotification() {
 
   useEffect(() => {
     if (activeCombo) {
+      // Timed from the combo, not from this mount: the battle screen is swapped at the
+      // reveal, and a banner that was already fading must not play again.
+      const age = Math.max(0, Date.now() - activeCombo.timestamp);
       setDisplayCombo(activeCombo);
-      setVisible(true);
-
-      // Auto-dismiss after 2.5 seconds
-      let fadeTimer: ReturnType<typeof setTimeout> | undefined;
-      const timer = setTimeout(() => {
-        setVisible(false);
-        // Wait for fade-out animation then clear
-        fadeTimer = setTimeout(() => {
-          dismissCombo();
-          setDisplayCombo(null);
-        }, 500);
-      }, 2500);
+      setVisible(age < SHOW_MS);
+      const fadeTimer = setTimeout(() => setVisible(false), Math.max(0, SHOW_MS - age));
+      const closeTimer = setTimeout(() => {
+        dismissCombo();
+        setDisplayCombo(null);
+      }, Math.max(0, SHOW_MS + FADE_MS - age));
 
       return () => {
-        clearTimeout(timer);
         clearTimeout(fadeTimer);
+        clearTimeout(closeTimer);
       };
     }
     // Dismissed elsewhere (useComboSync, or another copy of this screen): the timers

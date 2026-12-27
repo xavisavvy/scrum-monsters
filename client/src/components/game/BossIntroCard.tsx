@@ -76,6 +76,7 @@ export function BossIntroCard() {
   const inBattle = useGameState((s) => s.currentLobby?.gamePhase === 'battle' && s.currentLobby.gameMode !== 'simple');
   const choosingAvatar = useGameState((s) => s.currentPlayer?.hasSelectedAvatar === false);
   const openBossId = useBossIntro((s) => s.openBossId);
+  const openedAt = useBossIntro((s) => s.openedAt);
   const sprite = useBossIntro((s) => s.sprite);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -94,24 +95,25 @@ export function BossIntroCard() {
   }, [openBossId, inBattle]);
 
   // Its own clock from the moment it opens: an update that drops bossIntro early
-  // doesn't cut it short, and no server time is compared.
+  // doesn't cut it short, and no server time is compared. It keeps running while the
+  // player is on another page, so coming back later doesn't show the card again.
   useEffect(() => {
     if (!openBossId) return;
     const dismiss = () => useBossIntro.getState().dismiss(openBossId);
-    const timer = setTimeout(dismiss, BOSS_INTRO_MS);
+    const timer = setTimeout(dismiss, Math.max(0, openedAt + BOSS_INTRO_MS - Date.now()));
     const stopListening = listenForDismissal(() => cardRef.current, dismiss);
     return () => {
       clearTimeout(timer);
       stopListening();
     };
-  }, [openBossId]);
+  }, [openBossId, openedAt]);
 
   const type = bossTypeFromSprite(sprite ?? undefined);
   if (!sprite || !type) return null;
   const image = getBossImage(sprite);
 
   return (
-    <Dialog open={openBossId !== null && inBattle}>
+    <Dialog open={openBossId !== null && inBattle && Date.now() < openedAt + BOSS_INTRO_MS}>
       <DialogContent ref={cardRef} size="sm">
         <DialogHeader>
           <DialogTitle className="text-xl font-bold leading-[1.4] sm:text-xl">{BOSS_NAMES[type]}</DialogTitle>

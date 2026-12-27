@@ -174,6 +174,8 @@ export interface LobbyCombatState {
   countdownActive: boolean;
   countdownStartedAt?: number;
   countdownIntervalHandle?: NodeJS.Timeout;
+  /** The team attack between the countdown's end and its hit. */
+  teamAttackHandle?: NodeJS.Timeout;
   /** D-21: set by stopAttackLoops; blocks loop re-arming and in-flight boss/minion damage for this combat state. */
   loopsStopped?: boolean;
   /** D-10: boss HP healed by minions and spectator click-heals this ticket (capped at 10% of max HP). */
@@ -358,9 +360,24 @@ export class CombatManager {
     });
 
     // Apply team attack damage after brief delay for animation
-    setTimeout(() => {
+    combatState.teamAttackHandle = setTimeout(() => {
+      combatState.teamAttackHandle = undefined;
       this.applyTeamAttack(lobbyId, finalMultiplier);
     }, 500);
+  }
+
+  /**
+   * Drop a running countdown and its pending hit, without an event. Not part of
+   * stopAttackLoops: that also runs at the reveal, which the countdown outlives.
+   */
+  cancelTeamAttack(lobbyId: string): void {
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState) return;
+    clearInterval(combatState.countdownIntervalHandle);
+    clearTimeout(combatState.teamAttackHandle);
+    combatState.countdownIntervalHandle = undefined;
+    combatState.teamAttackHandle = undefined;
+    combatState.countdownActive = false;
   }
 
   /**
@@ -2212,11 +2229,8 @@ export class CombatManager {
       this.stopPhaseOutCycle(lobbyId, combatState);
       this.mechanics?.clearDebuffs(lobbyId);
 
-      // Clear countdown interval
-      if (combatState.countdownIntervalHandle) {
-        clearInterval(combatState.countdownIntervalHandle);
-        combatState.countdownIntervalHandle = undefined;
-      }
+      // The next fight has its own state, so a late hit would land on the wrong boss.
+      this.cancelTeamAttack(lobbyId);
 
       // Clear minion attack interval
       if (combatState.minionAttackIntervalHandle) {
