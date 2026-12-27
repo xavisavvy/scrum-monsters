@@ -149,7 +149,7 @@ export function ActionButtons() {
   );
 
   return (
-    <div className="pb-actions">
+    <>
       <div className="pa-actions">
         <p className="pa-caption" data-testid="ability-caption">{caption}</p>
         <div className="pa-buttons">
@@ -176,6 +176,6 @@ export function ActionButtons() {
       </div>
       <span role="status" className="sr-only">{silencedMessage}</span>
       <span role="status" className="sr-only">{drainedMessage}</span>
-    </div>
+    </>
   );
 }
