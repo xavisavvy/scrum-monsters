@@ -40,6 +40,10 @@ import { useCanPerform, useIsCoHost } from '@/lib/permissions';
 import { PlayerActionsMenu } from '@/components/game/PlayerActionsMenu';
 import { RoleBadge } from '@/components/game/RoleBadge';
 import { useFitAboveFloor } from '@/lib/hooks/useFitAboveFloor';
+import { Check, Copy, MessageCircle, Pencil, Trash2, X } from 'lucide-react';
+import { PhoneLobby, type LobbyTabId } from './phone/PhoneLobby';
+import { LobbyMenu } from './phone/LobbyMenu';
+import { usePhoneLayout } from './phone/phoneLayout';
 
 /** A second press of the start button inside this is part of the same click. */
 const START_RETRY_MS = 1000;
@@ -137,8 +141,18 @@ function remoteSpawnX(index: number): number {
   return 200 + ((index % 5) + 1) * 120;
 }
 
+const TEAM_DESCRIPTIONS: Record<TeamType, string> = {
+  developers: 'Estimate story points and develop features',
+  qa: 'Provide testing perspective and quality insights',
+  spectators: 'Observe the session without voting',
+};
+
 export function Lobby() {
   const isMobile = useIsMobile();
+  const phone = usePhoneLayout();
+  // Above the choice of layout, so the open tab survives turning the phone.
+  const [phoneTab, setPhoneTab] = useState<LobbyTabId>('party');
+  const [uncopiedLink, setUncopiedLink] = useState<string | null>(null);
   const [newTicketTitle, setNewTicketTitle] = useState('');
   const [showQRCode, setShowQRCode] = useState(false);
   const [showCopiedNotification, setShowCopiedNotification] = useState(false);
@@ -340,6 +354,9 @@ export function Lobby() {
 
       // An open dialog, popover or menu owns its keys.
       if (isOverlayKeyEvent(event)) return;
+
+      // Arrow keys on a phone lobby tab move between the tabs, not the avatar.
+      if (event.code.startsWith('Arrow') && target.closest?.('[role="tab"]')) return;
 
       // Handle emote key (E)
       if (event.code === 'KeyE') {
@@ -800,16 +817,33 @@ export function Lobby() {
     setEditedLobbyName('');
   };
 
-  const copyInviteLink = () => {
-    if (inviteLink) {
-      navigator.clipboard.writeText(inviteLink);
-      setShowCopiedNotification(true);
+  const showCopied = () => {
+    setShowCopiedNotification(true);
 
-      // Auto-hide notification after 2 seconds
-      setTimeout(() => {
-        setShowCopiedNotification(false);
-      }, 2000);
+    // Auto-hide notification after 2 seconds
+    setTimeout(() => {
+      setShowCopiedNotification(false);
+    }, 2000);
+  };
+
+  // A phone that cannot copy shows the link, to press and hold. The write stays
+  // inside the tap: Safari refuses it any later.
+  const copyText = (url: string) => {
+    if (!phone) {
+      navigator.clipboard.writeText(url);
+      showCopied();
+      return;
     }
+    setUncopiedLink(null);
+    try {
+      navigator.clipboard.writeText(url).then(showCopied, () => setUncopiedLink(url));
+    } catch {
+      setUncopiedLink(url);
+    }
+  };
+
+  const copyInviteLink = () => {
+    if (inviteLink) copyText(inviteLink);
   };
 
   const copyLobbyCode = () => {
@@ -819,14 +853,7 @@ export function Lobby() {
       // is what users actually want when they click "copy" — a link they
       // can paste into chat. The server-issued inviteLink is host-only;
       // this gives every player a working share URL.
-      const url = `${window.location.origin}/join/${currentLobby.id}`;
-      navigator.clipboard.writeText(url);
-      setShowCopiedNotification(true);
-
-      // Auto-hide notification after 2 seconds
-      setTimeout(() => {
-        setShowCopiedNotification(false);
-      }, 2000);
+      copyText(`${window.location.origin}/join/${currentLobby.id}`);
     }
   };
 
@@ -836,9 +863,10 @@ export function Lobby() {
     
     // Calculate current player position for emote
     const movementArea = movementAreaRef.current;
-    if (!movementArea) return;
+    if (!movementArea && !phone) return;
     
-    const movementAreaWidth = movementArea.clientWidth;
+    // Without a tavern on screen (phones), the window stands in for its width.
+    const movementAreaWidth = movementArea?.clientWidth ?? window.innerWidth;
     const maxX = Math.max(0, movementAreaWidth - characterSize);
     const percentX = (myPosition.x / maxX) * 100;
     
@@ -1090,8 +1118,9 @@ export function Lobby() {
     </>
   );
 
-  const settingsDialog = (
+  const renderSettingsDialog = (hideTrigger = false) => (
     <LobbySettingsDialog
+      hideTrigger={hideTrigger}
       currentLobby={currentLobby}
       currentPlayer={currentPlayer}
       onTimerUpdate={updateTimerSettings}
@@ -1147,12 +1176,6 @@ export function Lobby() {
           const teamPlayers = currentLobby.teams[team] || [];
           const isCurrentTeam = currentPlayer?.team === team;
 
-          const teamDescriptions: Record<TeamType, string> = {
-            developers: 'Estimate story points and develop features',
-            qa: 'Provide testing perspective and quality insights',
-            spectators: 'Observe the session without voting'
-          };
-
           return (
             <div
               key={team}
@@ -1173,7 +1196,7 @@ export function Lobby() {
                       {teamName}
                     </div>
                     <div className="text-xs text-gray-400 mt-0.5">
-                      {teamDescriptions[team]}
+                      {TEAM_DESCRIPTIONS[team]}
                     </div>
                   </div>
                   <div className="text-xs text-gray-400 whitespace-nowrap ml-2">
@@ -1257,6 +1280,21 @@ export function Lobby() {
     </div>
   );
 
+  /** The title, linked to Jira when the lobby has a safe base URL (`content` is what it shows). */
+  const renderTicketTitle = (linkClass: string, textClass: string, title: string, content: React.ReactNode = title) =>
+    isSafeJiraBaseUrl(currentLobby.jiraSettings?.baseUrl) ? (
+      <a
+        href={`${currentLobby.jiraSettings.baseUrl}${title}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={linkClass}
+      >
+        {content}
+      </a>
+    ) : (
+      <span className={textClass}>{content}</span>
+    );
+
   const ticketList = (
     <>
       <div className="space-y-2 mb-4 max-h-[50vh] overflow-y-auto scrollbar-thin scrollbar-track-gray-800 scrollbar-thumb-gray-600 hover:scrollbar-thumb-gray-500">
@@ -1267,17 +1305,10 @@ export function Lobby() {
           >
             <div className="flex-1 min-w-0">
               <span className="font-mono text-sm text-blue-400">#{index + 1}</span>
-              {isSafeJiraBaseUrl(currentLobby.jiraSettings?.baseUrl) ? (
-                <a
-                  href={`${currentLobby.jiraSettings.baseUrl}${ticket.title}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="ml-2 min-w-0 truncate inline-block max-w-full text-blue-300 hover:text-blue-200 hover:underline"
-                >
-                  {ticket.title}
-                </a>
-              ) : (
-                <span className="ml-2 min-w-0 truncate inline-block max-w-full">{ticket.title}</span>
+              {renderTicketTitle(
+                'ml-2 min-w-0 truncate inline-block max-w-full text-blue-300 hover:text-blue-200 hover:underline',
+                'ml-2 min-w-0 truncate inline-block max-w-full',
+                ticket.title,
               )}
             </div>
             {canManageTickets && (
@@ -1781,9 +1812,302 @@ export function Lobby() {
     />
   );
 
+  if (phone) {
+    const playerTotal = currentLobby.players.length;
+    const countsLine = `${playerTotal}/32 players, ${tickets.length} ticket${tickets.length !== 1 ? 's' : ''}`;
+    const iconButton =
+      'phone-focus phone-tap flex h-11 w-11 shrink-0 items-center justify-center rounded border-2 border-[#333366] bg-[#16213e] text-gray-100';
+
+    const header = isEditingLobbyName ? (
+      <div className="flex items-center gap-2 py-1">
+        <input
+          type="text"
+          aria-label="Lobby name"
+          value={editedLobbyName}
+          onChange={(e) => setEditedLobbyName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') saveLobbyName();
+            if (e.key === 'Escape') cancelEditingLobbyName();
+          }}
+          className="retro-input phone-lobby-name-input min-w-0 flex-1"
+          autoFocus
+          maxLength={50}
+        />
+        <button type="button" onClick={saveLobbyName} className={iconButton} aria-label="Save">
+          <Check className="h-5 w-5" aria-hidden="true" />
+        </button>
+        <button type="button" onClick={cancelEditingLobbyName} className={iconButton} aria-label="Cancel">
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+      </div>
+    ) : (
+      <h1 className="phone-lobby-name">
+        {canEditSettings ? (
+          <button
+            type="button"
+            onClick={startEditingLobbyName}
+            title="Tap to edit lobby name"
+            className="phone-focus phone-tap flex h-11 min-w-[44px] max-w-full items-center gap-2"
+          >
+            <span className="truncate">{currentLobby.name}</span>
+            <Pencil className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
+          </button>
+        ) : (
+          <span className="block truncate leading-[44px]">{currentLobby.name}</span>
+        )}
+      </h1>
+    );
+
+    const teamRows = (
+      <>
+        {playerTotal === 0 && (
+          <EmptyState
+            icon="👥"
+            title="No Adventurers Yet"
+            message="Share the lobby code to invite your party!"
+          />
+        )}
+        <div className="space-y-2">
+          {Object.entries(TEAM_NAMES).map(([teamKey, teamName]) => {
+            const team = teamKey as TeamType;
+            const members = currentLobby.teams[team] || [];
+            const isCurrentTeam = currentPlayer?.team === team;
+            return (
+              <div
+                key={team}
+                className={`rounded border-2 p-2 ${
+                  isCurrentTeam ? 'border-blue-500 bg-blue-500/20' : 'border-gray-600 bg-gray-800'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => changeTeam(team)}
+                  aria-pressed={isCurrentTeam}
+                  className="phone-focus phone-tap block min-h-[44px] w-full text-left"
+                >
+                  <span className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-bold">{teamName}</span>
+                    <span className="whitespace-nowrap text-xs text-gray-300">
+                      {members.length} player{members.length !== 1 ? 's' : ''}
+                    </span>
+                  </span>
+                  <span className="mt-1 block text-xs text-gray-300">{TEAM_DESCRIPTIONS[team]}</span>
+                </button>
+                {members.length > 0 && (
+                  <ul className="mt-2 space-y-2 border-t border-gray-700 pt-2">
+                    {members.map((player) => (
+                      <li
+                        key={player.id}
+                        data-testid="lobby-player-row"
+                        className={`flex min-h-[44px] items-center gap-2 rounded pl-1 text-xs ${
+                          player.id === currentPlayer?.id ? 'border border-blue-400 bg-blue-600/30' : 'bg-gray-700/50'
+                        }`}
+                      >
+                        <span className="shrink-0">{renderPlayerSprite(player.avatar)}</span>
+                        <span className="flex min-w-0 flex-1">
+                          <PlayerChipName name={player.name} className="max-w-full" />
+                        </span>
+                        {player.level > 1 && (
+                          <span className="shrink-0 font-bold text-amber-400">Lv{player.level}</span>
+                        )}
+                        <span className="shrink-0">
+                          <RoleBadge playerId={player.id} />
+                        </span>
+                        {player.isReady && (
+                          <span className="shrink-0 text-green-400" aria-label="Ready">
+                            ✓
+                          </span>
+                        )}
+                        <PlayerActionsMenu player={player} className="shrink-0" />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </>
+    );
+
+    const party = (
+      <div className="space-y-3">
+        {(!canRunRound || isCoHostViewer) && (
+          <div>
+            {waitingText}
+            {coHostNote}
+          </div>
+        )}
+        {/* The bar holds the start button, so a starter readies up here. */}
+        {canRunRound && currentPlayer && <LobbyReadyButton className="min-h-[44px] w-full" />}
+        {modeBar}
+        <p className="text-xs text-gray-300">Tap a team to join.</p>
+        {teamRows}
+      </div>
+    );
+
+    const ticketsTab = (
+      <div className="space-y-3">
+        {canManageTickets && (
+          <div className="space-y-2">
+            <label htmlFor="phone-add-tickets" className="block text-xs">
+              Add tickets
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="phone-add-tickets"
+                type="text"
+                value={newTicketTitle}
+                onChange={(e) => setNewTicketTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    addTicket();
+                  }
+                }}
+                className="retro-input min-w-0 flex-1 text-[16px]"
+                placeholder="JIRA-1, JIRA-2"
+              />
+              <RetroButton size="sm" onClick={addTicket} disabled={!newTicketTitle.trim()}>
+                Add
+              </RetroButton>
+            </div>
+            <p className="text-xs text-gray-300">
+              💡 Tip: Enter multiple tickets separated by commas to add them all at once
+            </p>
+            {duplicateNotification && (
+              <div role="status" className="break-words rounded-lg border border-yellow-500 bg-yellow-600/20 px-3 py-2 text-xs text-yellow-300">
+                ⚠️ {duplicateNotification}
+              </div>
+            )}
+          </div>
+        )}
+        {tickets.length === 0 ? (
+          <p className="py-8 text-center text-xs text-gray-300">
+            {canManageTickets ? lobbyCopy.hostAddTickets : 'Waiting for host to add tickets...'}
+          </p>
+        ) : (
+          <ul className="space-y-2">
+            {tickets.map((ticket, index) => (
+              <li
+                key={ticket.id}
+                data-testid="lobby-ticket-row"
+                className="flex min-h-[44px] items-center gap-2 rounded border border-gray-600 bg-gray-800 p-2 text-xs"
+              >
+                <span className="shrink-0 text-blue-400">#{index + 1}</span>
+                <div className="min-w-0 flex-1">
+                  {renderTicketTitle(
+                    'phone-focus flex min-h-[44px] items-center text-blue-300 underline',
+                    'block',
+                    ticket.title,
+                    <span className="line-clamp-2 break-all">{ticket.title}</span>,
+                  )}
+                </div>
+                {canManageTickets && (
+                  <button
+                    type="button"
+                    onClick={() => removeTicket(ticket.id)}
+                    className={iconButton}
+                    aria-label={`Remove ${ticket.title}`}
+                  >
+                    <Trash2 className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+
+    const invite = (
+      <div className="phone-lobby-invite">
+        <div className="flex min-w-0 flex-col items-center gap-3">
+          <div className="flex items-center gap-2">
+            <p className="text-xs text-gray-300">
+              Lobby Code: <span className="font-mono text-base text-white">{currentLobby.id}</span>
+            </p>
+            <button type="button" onClick={copyLobbyCode} className={iconButton} aria-label="Copy lobby code">
+              <Copy className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>
+          {inviteLink && (
+            <RetroButton size="sm" onClick={copyInviteLink}>
+              Copy Invite Link
+            </RetroButton>
+          )}
+          {showCopiedNotification && (
+            <p role="status" className="rounded-lg bg-green-700 px-3 py-1 text-xs text-white">
+              ✓ Link copied to clipboard!
+            </p>
+          )}
+          {uncopiedLink && (
+            <div role="alert" className="max-w-full space-y-2 text-xs">
+              <p>Couldn&apos;t copy. Press and hold the link to copy it.</p>
+              <p className="select-all break-all text-blue-300">{uncopiedLink}</p>
+            </div>
+          )}
+        </div>
+        {inviteLink && <div className="shrink-0">{renderQrCode(160)}</div>}
+      </div>
+    );
+
+    const bar = (
+      <>
+        {currentPlayer && (
+          <button
+            type="button"
+            onClick={() => setShowEmoteModal(true)}
+            className={`${iconButton} !h-12 !w-12`}
+            aria-label="Send emote message"
+            data-testid="lobby-bar-button"
+          >
+            <MessageCircle className="h-6 w-6" aria-hidden="true" />
+          </button>
+        )}
+        {canRunRound ? (
+          <div className="min-w-0 flex-1" data-hint-target="lobby-start">
+            <RetroButton
+              onClick={startBattle}
+              disabled={tickets.length === 0}
+              className="phone-primary min-h-[48px] w-full !px-2 !py-0"
+              data-testid="lobby-bar-button"
+            >
+              {tickets.length > 0 ? getStartButtonLabel(gameMode, tickets.length) : 'Add a ticket first'}
+            </RetroButton>
+          </div>
+        ) : (
+          currentPlayer && (
+            <div className="min-w-0 flex-1">
+              <LobbyReadyButton className="phone-primary min-h-[48px] w-full" />
+            </div>
+          )
+        )}
+      </>
+    );
+
+    return (
+      <>
+        <PhoneLobby
+          tab={phoneTab}
+          onTabChange={setPhoneTab}
+          header={header}
+          countsLine={countsLine}
+          party={party}
+          tickets={ticketsTab}
+          invite={invite}
+          bar={bar}
+          menu={<LobbyMenu onLobbySettings={() => setShowSettingsModal(true)} closeKey={currentLobby.gamePhase} />}
+        />
+        {canEditSettings && renderSettingsDialog(true)}
+        {emoteModal}
+      </>
+    );
+  }
+
   return (
     <div
-      className="retro-container relative overflow-x-hidden"
+      className="retro-container relative overflow-x-hidden\"
       style={{ animation: shakeAnimation }}
     >
       <style>{spectatorStyles}</style>
@@ -1804,7 +2128,7 @@ export function Lobby() {
               <div className="relative" data-hint-target="lobby-invite">
                 <div className="flex gap-2 justify-center flex-wrap">
                   {inviteButtons}
-                  {settingsDialog}
+                  {renderSettingsDialog()}
                 </div>
                 
                 {/* Copy notification */}
