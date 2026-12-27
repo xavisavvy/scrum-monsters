@@ -1,3 +1,4 @@
+/* global getComputedStyle */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PHONE_SIZES, SHORT_SIZES, type PhoneSize } from "../helpers/layout-checks";
 import { openPhonePage, resizePhone } from "../helpers/phone";
