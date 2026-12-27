@@ -1,9 +1,10 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { render, screen } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useReducedMotion } from 'framer-motion';
+import { MOBILE_QUERY } from '@/hooks/use-is-mobile';
 import { EndScreenShell, getEndScreenFade, END_SCREEN_BAR_VAR, END_SCREEN_PILL_SHIFT_VAR } from './EndScreenShell';
 
 vi.mock('@/components/ui/MusicControls', () => ({
@@ -123,5 +124,69 @@ describe('EndScreenShell', () => {
     vi.mocked(useReducedMotion).mockReturnValue(false);
     renderShell();
     expect(screen.getByTestId('end-screen-content').style.opacity).toBe('0');
+  });
+});
+
+/** Makes useIsMobile() true, as on a phone. Returns the undo. */
+function onPhone(): () => void {
+  const real = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: query === MOBILE_QUERY,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  return () => {
+    window.matchMedia = real;
+  };
+}
+
+/** The buttons of the bottom bar. */
+const barButtons = () =>
+  within(screen.getByRole('navigation', { name: 'Actions' }))
+    .queryAllByRole('button')
+    .map((b) => b.textContent);
+
+describe('EndScreenShell on a phone', () => {
+  let restore: () => void;
+  beforeEach(() => {
+    restore = onPhone();
+  });
+  afterEach(() => restore());
+
+  function renderPhone() {
+    return render(
+      <EndScreenShell
+        title="Victory"
+        testId="shell"
+        actions={<button>Desk</button>}
+        phoneAction={<button>Go</button>}
+        phoneMenu={<button>Menu</button>}
+      >
+        <p>body</p>
+      </EndScreenShell>,
+    );
+  }
+
+  it('shows the one phone button and the menu instead of the actions and corner controls', () => {
+    renderPhone();
+    expect(barButtons()).toEqual(['Go']);
+    expect(screen.queryByText('Desk')).toBeNull();
+    expect(screen.queryByTestId('music-controls')).toBeNull();
+    const scroll = screen.getByTestId('end-screen-scroll');
+    expect(scroll.contains(screen.getByRole('button', { name: 'Menu' }))).toBe(true);
+    expect(scroll.contains(screen.getByRole('navigation', { name: 'Actions' }))).toBe(false);
+  });
+
+  it('says where toasts go and publishes the bar height, and clears both on unmount', () => {
+    const root = document.documentElement;
+    const { unmount } = renderPhone();
+    expect(root.style.getPropertyValue('--phone-toast-top')).toMatch(/px$/);
+    expect(root.style.getPropertyValue(END_SCREEN_BAR_VAR)).toMatch(/^\d+px$/);
+    unmount();
+    expect(root.style.getPropertyValue('--phone-toast-top')).toBe('');
+    expect(root.style.getPropertyValue(END_SCREEN_BAR_VAR)).toBe('');
   });
 });

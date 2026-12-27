@@ -2,10 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
 import { AbandonQuestModal } from '../AbandonQuestModal';
+import { ResultsMenu } from '../phone/ResultsMenu';
 import { END_SESSION_MODAL } from '../gameModeCopy';
 import { EndScreenShell, type EndScreenSlotProps } from './EndScreenShell';
 import { TicketResultRow } from './TicketResultRow';
@@ -28,6 +30,8 @@ export function TicketCompleteScreen(props: EndScreenSlotProps & { abandonLabel?
   const { copied, failed, copy } = useCopyFeedback();
   const [showAbandonModal, setShowAbandonModal] = useState(false);
   const abandonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
+  const isMobile = useIsMobile();
   // WR-04: one proceed_next_level per click burst. A second emit reaches the
   // server after the phase moved to battle and comes back as a game_error
   // toast on the host's battle screen. The ref blocks a same-tick double
@@ -98,11 +102,39 @@ export function TicketCompleteScreen(props: EndScreenSlotProps & { abandonLabel?
     <p className="text-xs text-gray-400">Waiting for host…</p>
   );
 
+  const phoneAction = isHost ? (
+    <RetroButton
+      variant="primary"
+      className="phone-primary h-11 w-full"
+      disabled={advancing}
+      onClick={proceed}
+    >
+      Next Ticket
+    </RetroButton>
+  ) : (
+    <p className="text-xs text-gray-300">Waiting for host...</p>
+  );
+  const phoneMenu = (
+    <ResultsMenu
+      buttonRef={menuRef}
+      danger={
+        isHost
+          ? {
+              label: props.abandonLabel ? 'End Session' : 'Abandon Quest',
+              onSelect: () => setShowAbandonModal(true),
+            }
+          : undefined
+      }
+    />
+  );
+
   return (
     <EndScreenShell
       title="Objective Complete!"
       testId="ticket-complete-screen"
       actions={actions}
+      phoneAction={phoneAction}
+      phoneMenu={phoneMenu}
     >
       <RetroCard title="Objective Complete!">
         <div className="text-center space-y-4">
@@ -126,12 +158,30 @@ export function TicketCompleteScreen(props: EndScreenSlotProps & { abandonLabel?
           )}
         </div>
       </RetroCard>
+      {isMobile && isHost && lastCompleted && (
+        <div className="space-y-2 text-center">
+          <RetroButton
+            variant="secondary"
+            size="sm"
+            className="w-full"
+            onClick={() => copy(formatTicketResult(lastCompleted))}
+          >
+            <span aria-live="polite">{copied ? '✅ Copied!' : '📋 Copy Results'}</span>
+          </RetroButton>
+          {failed && (
+            <p role="alert" className="text-xs text-red-400">
+              {COPY_FAILED_MESSAGE}
+            </p>
+          )}
+        </div>
+      )}
       {props.report}
       <AbandonQuestModal
         isOpen={showAbandonModal}
         onClose={() => {
           setShowAbandonModal(false);
-          abandonRef.current?.focus();
+          // On phones the row that opened it is gone with the menu.
+          (isMobile ? menuRef : abandonRef).current?.focus();
         }}
         onConfirm={() => emit('abandon_quest')}
         {...(props.abandonLabel

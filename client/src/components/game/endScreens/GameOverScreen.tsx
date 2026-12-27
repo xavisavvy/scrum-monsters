@@ -6,6 +6,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { EndScreenShell, type EndScreenSlotProps } from './EndScreenShell';
 import { TicketTitleLink } from './TicketResultRow';
+import { ResultsMenu } from '../phone/ResultsMenu';
 import { useLeaveGame } from './useLeaveGame';
 
 /**
@@ -36,6 +37,17 @@ export function GameOverScreen({ art, headline, subhead, report }: EndScreenSlot
           </RetroButton>
         )
       }
+      phoneAction={
+        <RetroButton
+          variant="primary"
+          className="phone-primary h-11 w-full"
+          onClick={isHost ? () => emit('return_to_lobby') : leave}
+          disabled={!isHost && leaving}
+        >
+          {isHost ? 'Back to Lobby' : 'Leave Game'}
+        </RetroButton>
+      }
+      phoneMenu={<ResultsMenu />}
     >
       <RetroCard title="Session ended">
         <div className="text-center space-y-6">

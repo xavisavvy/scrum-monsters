@@ -1,7 +1,8 @@
 import React from 'react';
 import { render, screen, within, fireEvent, waitFor, act } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
+import { MOBILE_QUERY } from '@/hooks/use-is-mobile';
 import { formatTicketResult } from './formatResults';
 import { TicketCompleteScreen, NEXT_TICKET_RETRY_MS } from './TicketCompleteScreen';
 
@@ -269,5 +270,107 @@ describe('TicketCompleteScreen abandonLabel', () => {
       .find((b) => !nav.contains(b));
     fireEvent.click(confirm!);
     expect(mockEmit).toHaveBeenCalledWith('abandon_quest');
+  });
+});
+
+/** Makes useIsMobile() true, as on a phone. Returns the undo. */
+function onPhone(): () => void {
+  const real = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: query === MOBILE_QUERY,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  return () => {
+    window.matchMedia = real;
+  };
+}
+
+/** The buttons of the bottom bar. */
+const barButtons = () =>
+  within(screen.getByRole('navigation', { name: 'Actions' }))
+    .queryAllByRole('button')
+    .map((b) => b.textContent);
+
+describe('TicketCompleteScreen on a phone', () => {
+  let restore: () => void;
+  beforeEach(() => {
+    mockEmit.mockClear();
+    restore = onPhone();
+  });
+  afterEach(() => restore());
+
+  const openMenu = () => fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  const menuRow = (name: string) =>
+    within(screen.getByRole('dialog')).queryByRole('button', { name });
+
+  it('the host has one button in the bar, Next Ticket, with the gold style', () => {
+    seed();
+    render(<TicketCompleteScreen />);
+    expect(barButtons()).toEqual(['Next Ticket']);
+    expect(screen.getByRole('button', { name: 'Next Ticket' }).className).toContain('phone-primary');
+    expect(screen.queryByRole('button', { name: 'Abandon Quest' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next Ticket' }));
+    expect(mockEmit).toHaveBeenCalledWith('proceed_next_level');
+    expect((screen.getByRole('button', { name: 'Next Ticket' }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('Copy Results sits with the results, not in the bar', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    seed();
+    render(<TicketCompleteScreen />);
+    const copy = screen.getByRole('button', { name: /Copy Results/ });
+    expect(screen.getByRole('navigation', { name: 'Actions' }).contains(copy)).toBe(false);
+    fireEvent.click(copy);
+    await waitFor(() => expect(screen.getByText('✅ Copied!')).toBeTruthy());
+    expect(writeText).toHaveBeenCalledWith(formatTicketResult(c1 as any));
+  });
+
+  it('without the right: waiting text, no buttons in the bar, no Copy and no red row', () => {
+    seed({ isHost: false });
+    render(<TicketCompleteScreen />);
+    expect(barButtons()).toEqual([]);
+    expect(screen.getByText('Waiting for host...')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Copy Results/ })).toBeNull();
+    openMenu();
+    expect(menuRow('Settings')).toBeTruthy();
+    expect(menuRow('Abandon Quest')).toBeNull();
+    expect(menuRow('End Session')).toBeNull();
+  });
+
+  it('Abandon Quest goes through the menu and the confirm, and Cancel focuses the menu button', async () => {
+    seed();
+    render(<TicketCompleteScreen />);
+    openMenu();
+    fireEvent.click(menuRow('Abandon Quest')!);
+    const confirm = await screen.findByRole('alertdialog');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Menu' })),
+    );
+    expect(mockEmit).not.toHaveBeenCalled();
+
+    openMenu();
+    fireEvent.click(menuRow('Abandon Quest')!);
+    const again = await screen.findByRole('alertdialog');
+    fireEvent.click(within(again).getByRole('button', { name: 'Abandon Quest' }));
+    expect(mockEmit).toHaveBeenCalledWith('abandon_quest');
+  });
+
+  it('a Simple table says End Session in the menu and the confirm', async () => {
+    seed();
+    render(<TicketCompleteScreen abandonLabel="End Session" />);
+    openMenu();
+    expect(menuRow('Abandon Quest')).toBeNull();
+    fireEvent.click(menuRow('End Session')!);
+    const confirm = await screen.findByRole('alertdialog');
+    expect(within(confirm).getByText(/End this session\?/)).toBeTruthy();
+    expect(mockEmit).not.toHaveBeenCalled();
   });
 });

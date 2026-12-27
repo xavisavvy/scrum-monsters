@@ -1,0 +1,6 @@
+/* The result screens on a phone (EndScreenShell adds .phone-results there only).
+   Headings, the boss lines and "Total Party Kill" all drop to 16px. */
+.phone-results :is(h2, h3, .text-xl, .text-2xl, .text-5xl) {
+  font-size: 16px;
+  line-height: 20px;
+}
