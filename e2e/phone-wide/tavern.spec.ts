@@ -209,9 +209,8 @@ test("another player's changes set dots, and both emotes show in the Tavern", as
 async function tutorialAt(browser: Browser, size: PhoneSize) {
   const phone = await openPhonePage(browser, size, { name: "Host", preview: false });
   const { page } = phone;
-  // Runs after the helper's seed: once the window is named, the lobby walkthrough is still to be seen.
+  // Runs after the helper's seed: the lobby walkthrough is still to be seen.
   await page.addInitScript(() => {
-    if (window.name !== "walkthrough") return;
     window.localStorage.setItem(
       "scrum-monsters-tutorial",
       JSON.stringify({
@@ -223,12 +222,7 @@ async function tutorialAt(browser: Browser, size: PhoneSize) {
   try {
     await createLobby(page);
     await confirmAvatar(page);
-    // Today the walkthrough starts, and skips every step, while the avatar screen
-    // is still up (all devices). Reload so it starts with the lobby on screen.
-    await page.evaluate(() => {
-      window.name = "walkthrough";
-    });
-    await page.reload();
+    // It waits for the lobby, so picking an avatar does not use it up.
     const bubble = page.getByTestId("hint-bubble-card");
     for (const [step, words] of [[1, "Welcome"], [2, "Share this rune"], [3, "When all are ready"]] as const) {
       await expect(bubble.getByText(`Step ${step} of 3`)).toBeVisible();

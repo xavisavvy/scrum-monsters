@@ -1219,7 +1219,7 @@ export function Lobby() {
         />
       </div>
       <div className="text-xs text-gray-500">
-        📱 Scan QR code to join on mobile
+        📱 Scan to join
       </div>
     </div>
   );

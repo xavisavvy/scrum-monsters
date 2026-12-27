@@ -325,7 +325,7 @@ async function record(page: Page, state: string): Promise<void> {
   // Added after the reference was taken, on purpose: the ready count and the nudge.
   // Taken out of the page, so the rest is still compared in its old place.
   await page.addStyleTag({
-    content: 'div:has(> [data-testid="ready-count"], > [data-testid="nudge-button"]) { display: none !important; }',
+    content: 'div:has(> [data-testid="ready-count"], > [data-testid="nudge-button"]:only-child), [data-testid="nudge-button"] { display: none !important; }',
   });
   const items = await settled(page);
   const picture = await page.screenshot({
