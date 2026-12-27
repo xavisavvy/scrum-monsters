@@ -98,9 +98,10 @@ export function serveStatic(app: Express, distPath = path.resolve(__dirname, "pu
   // A missing file must not get the page below: the proxy in front saves
   // whatever answers an image or script address, so a new image asked for
   // before its deploy stayed broken after it. No page address has an extension.
+  // That proxy ignores Cache-Control; `Vary: *` is what stops it saving the 404.
   app.use((req, res, next) => {
     if (!path.extname(req.path)) return next();
-    res.status(404).set("Cache-Control", "no-store").type("text/plain").send("Not found");
+    res.status(404).set({ "Cache-Control": "no-store", Vary: "*" }).type("text/plain").send("Not found");
   });
 
   // Cache the base HTML template for performance

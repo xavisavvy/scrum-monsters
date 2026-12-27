@@ -47,6 +47,7 @@ describe('serveStatic', () => {
       expect(res.status).toBe(404);
       expect(res.headers['content-type']).toMatch(/^text\/plain/);
       expect(res.headers['cache-control']).toBe('no-store');
+      expect(res.headers.vary).toBe('*');
       expect(res.text).not.toContain('game shell');
     },
   );
