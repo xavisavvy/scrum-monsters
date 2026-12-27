@@ -1,42 +1,12 @@
-import React, { useEffect, useState } from 'react';
-import { useComboState } from '@/lib/stores/useComboState';
+import React from 'react';
+import { useComboDismiss } from '@/lib/hooks/useComboDismiss';
 import { useGameState } from '@/lib/stores/useGameState';
 
-const SHOW_MS = 2500;
-const FADE_MS = 500;
-
 export function ComboNotification() {
-  const activeCombo = useComboState(state => state.activeCombo);
-  const dismissCombo = useComboState(state => state.dismissCombo);
   // The consensus ultimate lands as the LIMIT BREAK countdown opens; sit above
   // its centred number instead of under it.
   const countdownShowing = useGameState(state => state.countdown !== null);
-  const [visible, setVisible] = useState(false);
-  const [displayCombo, setDisplayCombo] = useState<typeof activeCombo>(null);
-
-  useEffect(() => {
-    if (activeCombo) {
-      // Timed from the combo, not from this mount: the battle screen is swapped at the
-      // reveal, and a banner that was already fading must not play again.
-      const age = Math.max(0, Date.now() - activeCombo.timestamp);
-      setDisplayCombo(activeCombo);
-      setVisible(age < SHOW_MS);
-      const fadeTimer = setTimeout(() => setVisible(false), Math.max(0, SHOW_MS - age));
-      const closeTimer = setTimeout(() => {
-        dismissCombo();
-        setDisplayCombo(null);
-      }, Math.max(0, SHOW_MS + FADE_MS - age));
-
-      return () => {
-        clearTimeout(fadeTimer);
-        clearTimeout(closeTimer);
-      };
-    }
-    // Dismissed elsewhere (useComboSync, or another copy of this screen): the timers
-    // above are cancelled, so hide it here.
-    setVisible(false);
-    setDisplayCombo(null);
-  }, [activeCombo, dismissCombo]);
+  const { combo: displayCombo, visible } = useComboDismiss();
 
   if (!displayCombo) return null;
 

@@ -1,0 +1,128 @@
+/* ============================================================
+ * The discussion panel (PhoneDiscussion) and the Limit Break count inside
+ * the boss sprite box (LimitBreak).
+ * ============================================================ */
+
+/* ---- Limit Break, inside the sprite box ---- */
+
+.lb {
+  position: absolute;
+  inset: 0;
+  container: limit-break / size;
+  pointer-events: none;
+  text-align: center;
+}
+
+.lb-counting {
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.lb-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 0 4px;
+  box-sizing: border-box;
+}
+
+.lb-line {
+  display: block;
+  min-height: 16px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #fff;
+}
+
+/* A combo without a count: the first line, at the top of the box. */
+.lb-combo {
+  padding: 2px 4px;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.lb-faded {
+  opacity: 0;
+}
+
+.lb-dropping {
+  color: #fca5a5;
+}
+
+.lb-label {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  color: #facc15;
+}
+
+.lb-number {
+  display: block;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 48px;
+  color: #fff;
+}
+
+.lb-strike {
+  font-size: 16px;
+}
+
+.lb-damage {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 21px;
+  color: #facc15;
+}
+
+/* A low box: the number on the left, the text beside it. */
+@container limit-break (max-height: 116.98px) {
+  .lb-stack {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto);
+    grid-template-areas: 'number line' 'number label' 'number damage';
+    align-content: center;
+    justify-content: center;
+    justify-items: start;
+    column-gap: 8px;
+    text-align: left;
+  }
+
+  .lb-line { grid-area: line; }
+  .lb-label { grid-area: label; }
+  .lb-number { grid-area: number; align-self: center; }
+  .lb-damage { grid-area: damage; }
+}
+
+.lb-motion .lb-line {
+  transition: opacity 200ms;
+}
+
+.lb-motion .lb-label {
+  animation: lb-pulse 2s ease-in-out infinite;
+}
+
+.lb-motion .lb-number {
+  animation: lb-pop 200ms ease-out;
+}
+
+.lb-motion .lb-dropping {
+  animation: lb-bounce 1s ease-in-out infinite;
+}
+
+@keyframes lb-pulse {
+  50% { opacity: 0.6; }
+}
+
+@keyframes lb-pop {
+  from { transform: scale(1.5); }
+}
+
+@keyframes lb-bounce {
+  50% { transform: translateY(-3px); }
+}
