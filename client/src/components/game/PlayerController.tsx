@@ -20,24 +20,19 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
 import { AvatarClass } from '@/lib/gameTypes';
 import type { RingAttack, RingAttackProjectile } from '@shared/gameEvents';
-import { AVATAR_CLASSES } from '@shared/gameEvents';
 import { DownedOverlay } from './DownedOverlay';
 import { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import { useViewport, worldToPercent, percentToWorld } from '@/lib/hooks/useViewport';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { avatarScreenCenter } from './avatarPlacement';
-import { isOwnEffectLive, useOwnEffect } from '@/lib/hooks/useOwnEffect';
+import { useOwnEffect } from '@/lib/hooks/useOwnEffect';
+import { isSpecialSilenced, useSpecialAttack } from '@/lib/hooks/useSpecialAttack';
 import { EFFECT_UI } from '@/lib/bossMechanicsUi';
 
 // Stable no-op callbacks for remote avatars, so memo(PlayerCharacter) holds (perf trace F6).
 const NOOP = () => {};
 
 const MOVEMENT_KEYS = ['ArrowLeft', 'KeyA', 'ArrowRight', 'KeyD', 'ArrowUp', 'KeyW', 'ArrowDown', 'KeyS'];
-
-/** Q is the Cleric's heal, the one special that silence blocks (Phase 59 D-08). */
-function isSpecialSilenced(avatar: AvatarClass): boolean {
-  return avatar === 'cleric' && isOwnEffectLive('silenced');
-}
 
 /**
  * Returns `next` with every entry whose x/y match `prev` replaced by the previous
@@ -112,9 +107,6 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   // and could swallow every later Ctrl press (UAT phase 52, test 11).
   const ctrlHeldRef = useRef(false);
   const qHeldRef = useRef(false);
-  const [specialAttackCooldown, setSpecialAttackCooldown] = useState(0);
-  const cooldownRef = useRef(0);
-  useEffect(() => { cooldownRef.current = specialAttackCooldown; }, [specialAttackCooldown]);
   const [currentDirection, setCurrentDirection] = useState<SpriteDirection>('down');
   // MAINT-11: ref-mirror so movePlayer closure reads the latest direction
   // without adding currentDirection to the movement dep array (which caused
@@ -723,46 +715,14 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     return nearestPlayer;
   }, [currentLobby, currentPlayer, playerPosition, viewport, drawnCenterOf]);
 
-  // Special attack system with class-specific effects
-  const handleSpecialAttack = useCallback((avatarClass: AvatarClass) => {
-    // CLERIC: Heal entire party 50% HP
-    if (avatarClass === 'cleric') {
-      emit('heal_party');
-      if (playHit) playHit();
-      return;
-    }
-    
-    // Bard and Paladin revive through revive_start. Non-healers skip it because the
-    // server always refuses them (UAT 2026-12-10); their Q stays the special attack.
-    if (AVATAR_CLASSES[avatarClass]?.role === 'healer') {
-      const nearestDowned = findNearestDownedPlayer();
-      if (nearestDowned) {
-        emit('revive_start', { targetId: nearestDowned.id });
-        if (playHit) playHit();
-        return;
-      }
-    }
-    
-    // NO DOWNED PLAYERS NEARBY: Attack boss with special attack.
-    // (effectText labels were here previously but never consumed —
-    // emit('attack_boss') sends damage only. Re-add at the floating-
-    // damage layer if class-flavored attack labels are wanted again.)
-    let damage = 25;
-    switch (avatarClass) {
-      case 'ranger':      damage = 30; break;
-      case 'rogue':       damage = 35; break;
-      case 'bard':        damage = 20; break;
-      case 'sorcerer':    damage = 40; break;
-      case 'wizard':      damage = 38; break;
-      case 'warrior':     damage = 32; break;
-      case 'paladin':     damage = 28; break;
-      case 'oathbreaker': damage = 42; break;
-      case 'monk':        damage = 33; break;
-    }
-    
-    emit('attack_boss', { damage });
-    if (playHit) playHit();
-  }, [emit, playHit, findNearestDownedPlayer]);
+  const { cooldownMs: specialAttackCooldown, handleSpecialAttack, startCooldown } = useSpecialAttack({
+    avatar: currentPlayer?.avatar,
+    emit,
+    playHit,
+    findReviveTarget: findNearestDownedPlayer,
+  });
+  const cooldownRef = useRef(0);
+  useEffect(() => { cooldownRef.current = specialAttackCooldown; }, [specialAttackCooldown]);
 
   // Removed createParticleExplosion function to prevent DOM manipulation errors
 
@@ -832,22 +792,6 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       targetPlayerId: targetPlayerId || undefined
     });
   }, [playerPosition, characterSize, viewport, currentPlayer, emit]);
-
-  // MAINT-14: unified cooldown ticker — replaces two identical inline blocks (Sites 1 & 2).
-  // Sets specialAttackCooldown to 5000 and decrements by 100 every 100ms until 0.
-  // setSpecialAttackCooldown is guaranteed stable by React (no dep needed).
-  const cooldownIntervalRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
-  const startCooldown = useCallback(() => {
-    clearInterval(cooldownIntervalRef.current);
-    let remaining = 5000;
-    setSpecialAttackCooldown(remaining);
-    cooldownIntervalRef.current = setInterval(() => {
-      remaining -= 100;
-      setSpecialAttackCooldown(remaining);
-      if (remaining <= 0) clearInterval(cooldownIntervalRef.current);
-    }, 100);
-  }, []); // setSpecialAttackCooldown is stable (React guarantees setState identity)
-  useEffect(() => () => clearInterval(cooldownIntervalRef.current), []);
 
   // Mobile touch input handlers — update the same keys Set as keyboard input
   const handleMobileKeyDown = useCallback((code: string) => {
