@@ -248,6 +248,13 @@
   min-height: 32px;
 }
 
+/* One line, small enough to leave a name its number. */
+.ph-list-hp {
+  flex: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
 /* 44px to touch, and 8px between the buttons of neighbouring rows. */
 .ph-list-revive {
   flex: none;

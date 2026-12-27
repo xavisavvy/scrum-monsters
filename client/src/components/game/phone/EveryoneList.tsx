@@ -25,7 +25,7 @@ function Condition({ hero }: { hero: ListedHero }) {
     );
   }
   if (hero.state === 'out') return <span className="ph-tag ph-tag-out">Out</span>;
-  return <span>{`${hp} of ${maxHp} HP`}</span>;
+  return <span className="ph-list-hp">{`${hp} of ${maxHp} HP`}</span>;
 }
 
 /** Every player, for those the line has no room for. */
