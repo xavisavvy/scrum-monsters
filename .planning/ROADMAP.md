@@ -715,7 +715,7 @@ Plans:
 **Wave 4** *(blocked on Wave 3 completion)*
 
 - [x] 66-14-PLAN.md — boss area, warning line, battle behind the preview flag (D-07, D-14)
-- [ ] 66-15-PLAN.md — vote panel, voted line, countdown, ticket details (D-01, D-02, D-03, D-11, D-22)
+- [x] 66-15-PLAN.md — vote panel, voted line, countdown, ticket details (D-01, D-02, D-03, D-11, D-22)
 - [ ] 66-16-PLAN.md — hero line, everyone list, fixed position for desktop screens (D-06)
 - [ ] 66-17-PLAN.md — tap to attack, projectiles, emote bubbles (D-07)
 - [ ] 66-18-PLAN.md — round ability, item and special buttons (D-08)
@@ -781,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 12/28 | In Progress|  |
+| 66. Mobile Screens | 13/28 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
