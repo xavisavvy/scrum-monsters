@@ -856,8 +856,14 @@ test.describe("closing a ticket", () => {
         const longest = Object.values(BOSS_VICTORY_LINES)
           .flat()
           .reduce((a, b) => (a.length >= b.length ? a : b));
-        await lineLocator.evaluate((el, text) => (el.textContent = text), longest);
         const longLine = page.getByRole("heading", { name: longest });
+        // Narrowing a desktop window swaps in the phone screen, which draws the line
+        // again: put the text in until it stays.
+        await expect(async () => {
+          await lineLocator.or(longLine).first().evaluate((el, text) => (el.textContent = text), longest);
+          await page.waitForTimeout(250);
+          await expect(longLine).toBeVisible({ timeout: 250 });
+        }).toPass({ timeout: 10_000 });
         expect(await sideScroll(page), "no sideways scroll at 320px").toEqual([]);
         const found = await box(longLine);
         expect(found.x).toBeGreaterThanOrEqual(0);
