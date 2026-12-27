@@ -394,9 +394,9 @@ Special: `Star`. If an icon name is missing in the installed `lucide-react`, pic
 
 ### Tap to attack (D-07)
 
-- The sprite box is the only attack area, in the battle phase only, before and after voting. It is a button named `Attack {boss name}`.
+- The sprite box is the only attack area, in the battle phase only, before and after voting. It is a button named `Attack {boss name}`, or `Heal {boss name}` for a spectator.
 - In reveal and discussion it is not a button, and a tap does nothing. (Today discussion still passes an attack handler to the boss, BattleScreen.tsx:391-420.)
-- A tap inside it does what a tap does today: a shot from your hero to the tap point (PlayerController.tsx:600-662).
+- A tap inside it does what a tap does today: a shot from your hero to the tap point (PlayerController.tsx:600-662). A spectator's shot heals the boss, as today (server/gameState.ts, attackBoss). `attack_player` is not offered on phones.
 - Taps on the header, hero line, panel, voted line, ability buttons or bar never shoot. No Shoot, Jump or Special text buttons, and no D-pad in battle (`MobileControls` is not mounted here).
 
 ---

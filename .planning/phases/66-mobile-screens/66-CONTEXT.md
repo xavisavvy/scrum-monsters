@@ -23,6 +23,7 @@ Make a whole game comfortable to play on a phone, upright and sideways: avatar s
 ### Hero and touch controls (battle)
 - **D-06:** **Heroes stand in a line below the boss**, JRPG style, and attack from there. No walking and no movement pad in battle on a phone. A hero never stands on the ticket or vote buttons.
 - **D-07:** **Tap the boss's area to attack**, before and after voting. No Shoot button.
+  - **Spectators (settled 2026-12-27):** a spectator's tap on the boss's area heals the boss, as clicking the boss does today. Hitting a player (Ctrl on a computer) is not offered on phones.
 - **D-08:** **Abilities, items and the special attack appear as a row of round buttons under the boss once you have voted.** Before that, only the boss and vote buttons show.
   - **Sideways (settled 2026-12-27 from drawings):** the buttons and the voted line sit in a slim column on the right instead of a row, so the boss area stays as tall as before the vote and gets wider.
 - **D-09:** **Revive by tapping the fallen teammate**, who shows a Revive label to players able to revive. On phones that is the bard and paladin, as in today's game. (The server would also accept a cleric, but the game never offers it, and that stays the same.)

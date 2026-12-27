@@ -686,7 +686,67 @@ Plans:
 
 **Known problems** (all bosses, older than Phase 59): Settings and mute cover the boss's title; Emote and Team Stats cover the HP bar; the hero stands on the ticket text and vote buttons; sideways the boss card covers the boss and the warning strip covers part of the bottom bar
 **To settle in discuss-phase**: which buttons move into a menu, whether the hero walks over the panel at all on a phone, and whether to keep the rotate prompt
-**Plans**: TBD
+**Plans**: 28 plans in 10 waves
+
+Plans:
+
+**Wave 1**
+
+- [ ] 66-01-PLAN.md — shared local server, one-command spec runner, desktop reference pictures and compare command (D-13)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 66-02-PLAN.md — layout checks, phone helpers, CI spec with self-test, wide runner
+- [ ] 66-03-PLAN.md — combat state reset between tickets, `revivedBy` on the server, phone known on first render (D-09, D-13)
+- [ ] 66-04-PLAN.md — special attack, own shots and incoming shots out of PlayerController (D-07, D-09)
+- [ ] 66-05-PLAN.md — vote, discussion and timer rules as hooks (D-05, D-11)
+- [ ] 66-06-PLAN.md — boss effects and battle emotes as hooks (D-10)
+- [ ] 66-07-PLAN.md — safe areas, gold main button, shared menu (D-10, D-20, D-22)
+- [ ] 66-08-PLAN.md — lobby markup in named parts, D-pad parts that can be placed (D-18)
+- [ ] 66-09-PLAN.md — connection badge and toasts on phones
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 66-10-PLAN.md — phone battle contracts: grid, shared refs, slots, one place for the menu button (D-01, D-02)
+- [ ] 66-11-PLAN.md — phone lobby with Party, Tickets, Invite, bar and menu (D-17, D-18, D-22)
+- [ ] 66-12-PLAN.md — avatar grid (D-19, D-22)
+- [ ] 66-13-PLAN.md — end screens with one main button (D-20, D-22)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 66-14-PLAN.md — boss area, warning line, battle behind the preview flag (D-07, D-14)
+- [ ] 66-15-PLAN.md — vote panel, voted line, countdown, ticket details (D-01, D-02, D-03, D-11, D-22)
+- [ ] 66-16-PLAN.md — hero line, everyone list, fixed position for desktop screens (D-06)
+- [ ] 66-17-PLAN.md — tap to attack, projectiles, emote bubbles (D-07)
+- [ ] 66-18-PLAN.md — round ability, item and special buttons (D-08)
+- [ ] 66-19-PLAN.md — battle menu, bottom bar, celebrations, `Tap to skip` (D-10, D-12)
+- [ ] 66-20-PLAN.md — Limit Break in the boss area, discussion panel (D-05, D-16, D-22)
+- [ ] 66-21-PLAN.md — Tavern tab, change dots, phone lobby switched on (D-18)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 66-22-PLAN.md — browser checks of voting, heroes and attacking, all parts together (D-01, D-02, D-03, D-06, D-07)
+- [ ] 66-23-PLAN.md — Simple mode phone checks and spacing fixes (D-21, D-22)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 66-24-PLAN.md — browser checks of abilities, menu and discussion (D-05, D-08, D-10, D-12, D-16)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 66-25-PLAN.md — revive by tap with refusal copy, compact downed banner (D-09)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 66-26-PLAN.md — phone battle switched on, rotate prompt deleted, CI round (D-04, D-06, D-13, D-15)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [ ] 66-27-PLAN.md — old phone code removed, keyboard-hint scan, wide run over seven bosses (D-13)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [ ] 66-28-PLAN.md — walkthrough with the user in the browser and on a real phone; closes MOBL-01 to MOBL-05 and FIX-09
 **UI hint**: yes
 
 ## Progress
@@ -721,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 0/TBD | Not started | - |
+| 66. Mobile Screens | 0/28 | Planned | - |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 

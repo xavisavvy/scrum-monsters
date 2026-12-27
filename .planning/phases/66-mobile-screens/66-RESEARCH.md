@@ -336,11 +336,11 @@ Grid children need `min-height: 0` or the sprite image will push the panel off s
 | A3 | iOS input zoom, keyboard and long-press behaviour | Pitfall 6 | Found on the real-phone pass |
 | A4 | Revival channel progress is not restored on reload | Pitfall 4 | Minor |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 None needs the user before planning. Two to settle during execution:
-1. Does the stale downed state reproduce (Pitfall 3)? The failing test answers it.
-2. "Desktop screenshots are unchanged" has no baselines for lobby, battle or results. Recommendation: before any source change, capture 1280x720 screenshots and element boxes locally (folder outside the repo), and compare after each screen. Do not add CI baselines.
+1. Does the stale downed state reproduce (Pitfall 3)? The failing test answers it. **RESOLVED:** settled by the failing server test in plan 66-03.
+2. "Desktop screenshots are unchanged" has no baselines for lobby, battle or results. Recommendation: before any source change, capture 1280x720 screenshots and element boxes locally (folder outside the repo), and compare after each screen. Do not add CI baselines. **RESOLVED:** captured in plan 66-01 with `desktop-check.mjs`, compared after every wave.
 
 ## Environment Availability
 
