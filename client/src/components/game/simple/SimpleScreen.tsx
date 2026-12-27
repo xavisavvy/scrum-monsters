@@ -5,6 +5,7 @@ import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useQuietConnectedPill } from '@/lib/hooks/usePillBar';
+import { usePhoneToastArea } from '@/lib/hooks/usePhoneToastArea';
 import { MusicControls } from '@/components/ui/MusicControls';
 import { ScoreSubmission } from '../ScoreSubmission';
 import { TimerDisplay } from '../TimerDisplay';
@@ -49,6 +50,24 @@ function TavernBackdrop({ short }: { short: boolean }) {
       />
       <div className="absolute inset-0 bg-black/50" />
     </div>
+  );
+}
+
+/** Where toasts go on a phone: under the timer and sound buttons, at any scroll. */
+function PhoneToastArea() {
+  const ref = useRef<HTMLDivElement>(null);
+  usePhoneToastArea(ref);
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      className="fixed pointer-events-none"
+      style={{
+        top: 'calc(var(--safe-top, 0px) + 80px)',
+        left: 'var(--safe-left, 0px)',
+        right: 'var(--safe-right, 0px)',
+      }}
+    />
   );
 }
 
@@ -177,6 +196,7 @@ export function SimpleScreen() {
       className={`relative min-h-dvh ${isMobile ? 'overflow-x-clip' : 'overflow-y-auto'}`}
     >
       <TavernBackdrop short={short} />
+      {isMobile && <PhoneToastArea />}
       <motion.div
         className={`relative z-20 max-w-3xl lg:max-w-5xl mx-auto space-y-4 pb-32 ${short ? 'p-4' : 'p-4 sm:p-6'}`}
         initial={{ opacity: reduceMotion ? 1 : 0 }}

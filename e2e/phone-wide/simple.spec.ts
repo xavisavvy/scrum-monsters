@@ -160,6 +160,9 @@ async function measure(page: Page, state: string, voters: number, open?: () => P
     await page.evaluate(() => window.dispatchEvent(new Event("resize")));
     await scrollTo(page, false);
     await page.waitForTimeout(500); // the table measures itself and the seats move
+    // A toast can arrive at any moment (quality is lowered on a loaded machine)
+    // and covers things for a few seconds. Where toasts rest is checked apart.
+    const noToasts = await page.addStyleTag({ content: "[data-sonner-toaster] { display: none !important; }" });
     const insets = INSETS[size.notch];
     const violations: string[] = [];
     let checked = await page.locator("button:visible, select:visible, a[href]:visible").count();
@@ -212,6 +215,8 @@ async function measure(page: Page, state: string, voters: number, open?: () => P
       await scrollTo(page, false);
     }
 
+    await noToasts.evaluate((el) => el.parentNode!.removeChild(el));
+
     const unique = [...new Set(violations)];
     report.push({ state, size: size.name, voters, checked, violations: unique });
     if (REPORT) {
@@ -221,6 +226,28 @@ async function measure(page: Page, state: string, voters: number, open?: () => P
       expect(checked, `${state} ${size.name}: something was measured`).toBeGreaterThan(0);
       expect.soft(unique, `${state} ${size.name}, ${voters} voters`).toEqual([]);
     }
+  }
+  await resizePhone(page, DESKTOP);
+}
+
+/** A toast rests below the timer and sound buttons, inside the safe area. */
+async function toastsClearTheCorner(page: Page, toast: (message: string) => void): Promise<void> {
+  for (const size of [PHONE_SIZES[2], PHONE_SIZES[3]]) {
+    await resizePhone(page, size);
+    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+    await scrollTo(page, false);
+    const message = `Test message ${size.name}`;
+    toast(message);
+    const shown = page.locator("[data-sonner-toast]", { hasText: message });
+    await expect(shown).toBeVisible();
+    const corner = (await page.getByRole("button", { name: "⚙️ Settings" }).boundingBox())!;
+    const inset = INSETS[size.notch];
+    await expect
+      .poll(async () => (await shown.boundingBox())!.y, { message: `${size.name}: toast below the corner buttons` })
+      .toBeGreaterThanOrEqual(corner.y + corner.height);
+    const box = (await shown.boundingBox())!;
+    expect(box.x, `${size.name}: toast left`).toBeGreaterThanOrEqual(inset.left);
+    expect(box.x + box.width, `${size.name}: toast right`).toBeLessThanOrEqual(size.width - inset.right);
   }
   await resizePhone(page, DESKTOP);
 }
@@ -275,6 +302,9 @@ for (const voters of [8, 16]) {
       await expect(page.getByTestId("voting-timer")).toBeVisible();
       await expectPrimary(page, /^Cast vote$/);
       await measure(page, "voting", voters);
+      await toastsClearTheCorner(page, (message) =>
+        send(`42["game_error",${JSON.stringify({ message })}]`),
+      );
 
       await resizePhone(page, PHONE_SIZES[2]);
       await page.getByRole("group", { name: "Your cards" }).locator('[data-option="5"]').click();
