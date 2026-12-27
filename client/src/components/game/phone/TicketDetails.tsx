@@ -6,6 +6,7 @@ import { useCanPerform } from '@/lib/permissions';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
+import { NudgeButton } from '../Nudge';
 import type { PhoneVote } from './phoneArena';
 import { YourButtons } from './YourButtons';
 import './phone-vote.css';
@@ -74,6 +75,7 @@ export function TicketDetails({ open, onOpenChange, vote }: {
             <TeamLine name="QA Engineers" count={qa} />
             <TeamLine name="All" count={all} />
           </div>
+          <div className="text-center empty:hidden"><NudgeButton className="phone-focus" /></div>
           {spectator && <p>You are watching. Developers and QA vote.</p>}
           {vote.submitted && !spectator && <YourButtons />}
           {canRunRound && gamePhase === 'battle' && all.voted > 0 && (

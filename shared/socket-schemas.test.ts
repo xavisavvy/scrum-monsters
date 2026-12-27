@@ -3,8 +3,8 @@ import { FinalizeEstimatePayloadSchema, TargetPlayerPayloadSchema, ClientEventSc
 import { isSafeJiraBaseUrl } from './jiraUrl';
 
 describe('ClientEventSchemas', () => {
-  it('has exactly 52 entries (parity with ClientToServerEvents)', () => {
-    expect(Object.keys(ClientEventSchemas).length).toBe(52);
+  it('has exactly 53 entries (parity with ClientToServerEvents)', () => {
+    expect(Object.keys(ClientEventSchemas).length).toBe(53);
   });
 });
 

@@ -44,6 +44,7 @@ import { handleThrowItem, handleSetThrowPreference } from './websocket.throwHand
 import { isCombatEventBlocked } from '../shared/gameMode.js';
 import { handleUpdateGameMode, handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers.js';
 import { handleTransferHost, handleAddCoHost, handleRemoveCoHost } from './websocket.hostHandlers.js';
+import { handleNudgePlayers } from './websocket.nudgeHandler.js';
 import { canPerform } from '../shared/permissions.js';
 import { handleDevGrantClassXP } from './devClassXPGrant.js';
 import { CombatError } from './errors/CombatErrors.js';
@@ -69,6 +70,7 @@ const WS_RATE_LIMITS: Readonly<Record<string, RateLimitConfig>> = {
   transfer_host: { capacity: 5, refillPerSec: 0.5 },
   add_co_host: { capacity: 5, refillPerSec: 0.5 },
   remove_co_host: { capacity: 5, refillPerSec: 0.5 },
+  nudge_players: { capacity: 5, refillPerSec: 0.5 },
 };
 import {
   recordWebsocketMessageReceived,
@@ -261,6 +263,8 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
   registerGameplayMetrics(eventBus);
 
   configureGameErrorContext({ getLobbyPhase: (id) => sessionManager.getLobby(id)?.gamePhase });
+
+  const lastNudge = new Map<string, number>();
 
   io.on('connection', (socket: Socket<ClientToServerEvents, ServerToClientEvents, InterServerEvents, SocketData>) => {
     totalConnections++;
@@ -1042,6 +1046,13 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     on('transfer_host', (d) => handleTransferHost(socket, d, hostDeps));
     on('add_co_host', (d) => handleAddCoHost(socket, d, hostDeps));
     on('remove_co_host', (d) => handleRemoveCoHost(socket, d, hostDeps));
+    on('nudge_players', () =>
+      handleNudgePlayers(socket, {
+        getLobby: (id) => sessionManager.getLobby(id),
+        sockets: () => io.sockets.sockets.values(),
+        lastNudge,
+      }),
+    );
 
     // Throwing (Phase 58). Floods are dropped silently, like the projectile relay.
     const throwDeps = { throwManager };

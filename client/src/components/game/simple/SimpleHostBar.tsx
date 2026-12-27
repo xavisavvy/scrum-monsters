@@ -24,6 +24,7 @@ import {
   useFinalizePicks,
 } from './table/finalizePicksStore';
 import { ThrowSwitch } from './ThrowSwitch';
+import { NudgeButton } from '../Nudge';
 
 /**
  * Sticky host/co-host controls for the Simple screen (Phase 56 D-09).
@@ -90,7 +91,7 @@ export function SimpleHostBar() {
     <nav
       ref={navRef}
       aria-label="Host controls"
-      className={`sticky bottom-0 z-30 w-full border-t-2 border-[#333366] ${PILL_BAR_CLASS}`}
+      className={`sticky bottom-0 z-30 w-full border-t-2 border-[#333366] ${PILL_BAR_CLASS} [--left-tools:52px] sm:[--left-tools:104px] max-sm:has-[[data-testid=nudge-button]]:min-h-[118px]`}
       style={{
         backgroundColor: '#16213e',
         paddingTop: '8px',
@@ -98,11 +99,20 @@ export function SimpleHostBar() {
         ...PILL_BAR_PADDING,
         paddingRight: 'max(16px, var(--safe-right, 0px), var(--pill-room))',
         // Phase 58: keep a notch from pushing the throwing switch onto a button.
-        paddingLeft: 'max(16px, var(--pill-room), calc(var(--safe-left, 0px) + 52px))',
+        paddingLeft: 'max(16px, var(--pill-room), calc(var(--safe-left, 0px) + var(--left-tools)))',
       }}
     >
       <ThrowSwitch />
+      {/* On a phone it takes the free corner by the switch: under it upright,
+          beside it sideways. In the row it would push End Session down. */}
+      {showReveal && countdown === null && isMobile && (
+        <NudgeButton
+          compact
+          className="!absolute left-[max(8px,var(--safe-left,0px))] top-[64px] h-11 w-11 !p-0 sm:left-[calc(max(8px,var(--safe-left,0px))+52px)] sm:top-2 [&_span]:flex-col [&_span]:!gap-0"
+        />
+      )}
       <div className="max-w-3xl mx-auto flex flex-wrap justify-center gap-2">
+        {showReveal && countdown === null && !isMobile && <NudgeButton />}
         {showReveal && countdown === null && (
           <div className="flex flex-col items-center flex-1 sm:flex-none">
             <motion.div

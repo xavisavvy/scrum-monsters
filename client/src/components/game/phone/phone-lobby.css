@@ -182,10 +182,35 @@
   padding-left: calc(8px + var(--safe-left));
 }
 
+.phone-lobby-ready {
+  flex: none;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  color: #d1d5db;
+}
+
+/* Upright the ready count is a line of its own over the buttons. */
+@container phone-lobby (orientation: portrait) {
+  .phone-lobby-bar:has(.phone-lobby-ready) {
+    height: calc(86px + var(--safe-bottom));
+  }
+
+  .phone-lobby-ready {
+    flex: 0 0 100%;
+  }
+
+  .phone-lobby-bar-row {
+    flex-wrap: wrap;
+  }
+}
+
 .phone-lobby-bar-row {
   display: flex;
+  align-content: center;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   height: 100%;
 }
 

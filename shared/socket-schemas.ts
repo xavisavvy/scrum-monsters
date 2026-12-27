@@ -754,6 +754,7 @@ export const ClientEventSchemas = {
   force_reveal: EmptyPayloadSchema,
   transfer_host: TargetPlayerPayloadSchema,
   add_co_host: TargetPlayerPayloadSchema,
+  nudge_players: EmptyPayloadSchema,
   remove_co_host: TargetPlayerPayloadSchema,
   update_timer_settings: UpdateTimerSettingsPayloadSchema,
   youtube_play: YoutubePlayPayloadSchema,

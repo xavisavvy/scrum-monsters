@@ -6,6 +6,7 @@ import { SpriteRenderer } from './SpriteRenderer';
 import { EmoteModal } from './EmoteModal';
 import { LobbyAvatar } from './LobbyAvatar';
 import { LobbyReadyButton } from './LobbyReadyButton';
+import { NudgeButton, ReadyCount } from './Nudge';
 import { LobbySettingsDialog } from './LobbySettingsDialog';
 import { MusicControls } from '@/components/ui/MusicControls';
 import { ActionPad, Dpad } from './MobileControls';
@@ -2114,6 +2115,7 @@ export function Lobby() {
 
     const bar = (
       <>
+        <ReadyCount className="phone-lobby-ready" />
         {currentPlayer && (
           <button
             type="button"
@@ -2125,6 +2127,7 @@ export function Lobby() {
             <MessageCircle className="h-6 w-6" aria-hidden="true" />
           </button>
         )}
+        <NudgeButton compact className="min-h-[48px] min-w-[48px]" />
         {canRunRound ? (
           <div className="min-w-0 flex-1" data-hint-target="lobby-start">
             <RetroButton
@@ -2236,6 +2239,10 @@ export function Lobby() {
             <RetroCard title={lobbyCopy.ticketsTitle}>
               {ticketForm}
               {ticketList}
+              <div data-testid="ready-row" className="my-3 flex flex-wrap items-center justify-center gap-3 empty:hidden">
+                <ReadyCount className="text-sm text-gray-300" />
+                <NudgeButton />
+              </div>
               {startButton}
             </RetroCard>
           </div>
