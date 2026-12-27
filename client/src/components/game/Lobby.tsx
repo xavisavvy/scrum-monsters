@@ -1141,12 +1141,12 @@ export function Lobby() {
     </div>
   );
 
-  const renderQrCode = (size = 128) => (
+  const renderQrCode = (size = 128, value = inviteLink ?? '') => (
     <div className="space-y-2">
       {/* QR Code for easy mobile sharing */}
       <div className="bg-white p-4 rounded-lg inline-block">
         <QRCode
-          value={inviteLink ?? ''}
+          value={value}
           size={size}
           level="M"
         />
@@ -1814,6 +1814,9 @@ export function Lobby() {
 
   if (phone) {
     const playerTotal = currentLobby.players.length;
+    // The server sends its invite link once, to a page that is often not
+    // listening yet; this is the same address, so the tab is never without it.
+    const joinLink = inviteLink || `${window.location.origin}/join/${currentLobby.id}`;
     const countsLine = `${playerTotal}/32 players, ${tickets.length} ticket${tickets.length !== 1 ? 's' : ''}`;
     const iconButton =
       'phone-focus phone-tap flex h-11 w-11 shrink-0 items-center justify-center rounded border-2 border-[#333366] bg-[#16213e] text-gray-100';
@@ -2024,18 +2027,16 @@ export function Lobby() {
       <div className="phone-lobby-invite">
         <div className="flex min-w-0 flex-col items-center gap-3">
           <div className="flex items-center gap-2">
-            <p className="text-xs text-gray-300">
+            <p className="whitespace-nowrap text-xs text-gray-300">
               Lobby Code: <span className="font-mono text-base text-white">{currentLobby.id}</span>
             </p>
             <button type="button" onClick={copyLobbyCode} className={iconButton} aria-label="Copy lobby code">
               <Copy className="h-5 w-5" aria-hidden="true" />
             </button>
           </div>
-          {inviteLink && (
-            <RetroButton size="sm" onClick={copyInviteLink}>
-              Copy Invite Link
-            </RetroButton>
-          )}
+          <RetroButton size="sm" onClick={() => copyText(joinLink)}>
+            Copy Invite Link
+          </RetroButton>
           {showCopiedNotification && (
             <p role="status" className="rounded-lg bg-green-700 px-3 py-1 text-xs text-white">
               ✓ Link copied to clipboard!
@@ -2048,7 +2049,7 @@ export function Lobby() {
             </div>
           )}
         </div>
-        {inviteLink && <div className="shrink-0">{renderQrCode(160)}</div>}
+        <div className="shrink-0">{renderQrCode(160, joinLink)}</div>
       </div>
     );
 
@@ -2070,7 +2071,7 @@ export function Lobby() {
             <RetroButton
               onClick={startBattle}
               disabled={tickets.length === 0}
-              className="phone-primary min-h-[48px] w-full !px-2 !py-0"
+              className="phone-primary min-h-[48px] w-full !px-2 !py-0 [text-wrap:balance]"
               data-testid="lobby-bar-button"
             >
               {tickets.length > 0 ? getStartButtonLabel(gameMode, tickets.length) : 'Add a ticket first'}

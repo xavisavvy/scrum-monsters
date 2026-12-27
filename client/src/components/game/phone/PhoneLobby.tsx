@@ -90,8 +90,11 @@ export function PhoneLobby({
             </TabsContent>
           ))}
         </div>
-        <div ref={barRef} className="phone-bar phone-lobby-bar" data-testid="phone-bar" style={PHONE_PILL_PADDING}>
-          {bar}
+        {/* The outer box paints into the safe areas; the marked one stays inside them. */}
+        <div ref={barRef} className="phone-bar phone-lobby-bar" style={PHONE_PILL_PADDING}>
+          <div className="phone-lobby-bar-row" data-testid="phone-bar">
+            {bar}
+          </div>
         </div>
       </Tabs>
     </div>
