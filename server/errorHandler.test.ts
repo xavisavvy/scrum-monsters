@@ -74,28 +74,28 @@ describe('errorHandler', () => {
     expect(httpLogger.error).not.toHaveBeenCalled();
   });
 
-  it('answers 500 and logs the error when no status is given', async () => {
+  it('answers 500 without the details, and logs them, when no status is given', async () => {
     const reply = await get(server, '/broken', agent);
 
-    expect(reply.status).toBe(500);
+    expect(reply).toEqual({ status: 500, body: JSON.stringify({ message: 'Internal Server Error' }) });
     expect(httpLogger.error).toHaveBeenCalledWith(
       { status: 500, stack: expect.stringContaining('boom') },
       expect.any(String),
     );
   });
 
-  it('keeps the request body out of the log', async () => {
+  it.each(['{"password":"hunter2",', '{"password":hunter2}'])('keeps the request body %s out of the log', async (body) => {
     const { port } = server.address() as AddressInfo;
     const reply = await fetch(`http://127.0.0.1:${port}/json`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: '{"password":"hunter2-secret",',
+      body,
     });
 
     expect(reply.status).toBe(400);
     const [fields] = vi.mocked(httpLogger.warn).mock.calls[0] as unknown as [Record<string, unknown>];
-    expect(fields.stack).toContain('SyntaxError');
-    expect(inspect(fields, { depth: null })).not.toContain('hunter2-secret');
+    expect(fields).toEqual({ status: 400, name: 'SyntaxError' });
+    expect(inspect(fields, { depth: null })).not.toContain('hunter');
   });
 
   it('cuts the connection when part of the reply was already sent', async () => {
