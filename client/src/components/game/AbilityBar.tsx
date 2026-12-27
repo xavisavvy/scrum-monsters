@@ -11,7 +11,7 @@ import { useOwnEffect } from '@/lib/hooks/useOwnEffect';
 import { EFFECT_UI } from '@/lib/bossMechanicsUi';
 
 /** Holds the sentence from when the effect started, so it is spoken once and not every second. */
-function useSpokenOnce(active: boolean, sentence: string): string {
+export function useSpokenOnce(active: boolean, sentence: string): string {
   const [spoken, setSpoken] = useState('');
   useEffect(() => {
     setSpoken(prev => (active ? prev || sentence : ''));

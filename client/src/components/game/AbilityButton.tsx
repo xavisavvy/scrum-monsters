@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
+import { Lock } from 'lucide-react';
 import { AbilityDefinition } from '@shared/abilityTypes';
 import { MasteryTier } from '@shared/classMasteryTypes';
 import { useAbilities, formatCooldown } from '@/lib/stores/useAbilities';
 import { EFFECT_UI } from '@/lib/bossMechanicsUi';
+import { ABILITY_ICONS, type AbilityId } from './phone/abilityIcons';
 
 interface AbilityButtonProps {
   ability: AbilityDefinition;
@@ -13,6 +15,101 @@ interface AbilityButtonProps {
   disabled?: boolean;
   /** Whole seconds of silence left on the player (Phase 59 D-08). */
   silencedSeconds?: number;
+  /** 'square' is the desktop button, 'round' the 48px icon button of phones. */
+  variant?: 'square' | 'round';
+  /** A press, also one that does nothing (locked, silenced, cooling). */
+  onPress?: () => void;
+}
+
+/** Border color by what the ability does. */
+export function abilityBorderColor(effectType: AbilityDefinition['effectType']): string {
+  switch (effectType) {
+    case 'taunt':
+    case 'shield':
+      return 'border-amber-500/80'; // Tank classes
+    case 'heal':
+      return 'border-green-500/80'; // Healer classes
+    case 'damage':
+    case 'buff':
+    case 'debuff':
+    default:
+      return 'border-blue-500/80'; // DPS classes
+  }
+}
+
+function CooldownSweep({ progress, shape }: { progress: number; shape: string }) {
+  return (
+    <div
+      className={`absolute inset-0 ${shape} pointer-events-none`}
+      style={{
+        background: `conic-gradient(rgba(0, 0, 0, 0.7) ${100 - progress}%, transparent ${100 - progress}%)`,
+      }}
+    />
+  );
+}
+
+interface RoundButtonProps {
+  /** The accessible name. */
+  label: string;
+  /** What the circle shows: an icon, or an item's emoji and count. */
+  children: React.ReactNode;
+  borderColor: string;
+  disabled: boolean;
+  onClick: () => void;
+  silencedSeconds?: number;
+  cooldown?: { progress: number; remainingMs: number } | null;
+  locked?: boolean;
+}
+
+/**
+ * The round button of the phone battle, with today's state overlays. It is
+ * aria-disabled, not disabled, so a press on it still names it in the caption.
+ * The caller's onClick must do nothing while `disabled`.
+ */
+export function RoundButton({
+  label,
+  children,
+  borderColor,
+  disabled,
+  onClick,
+  silencedSeconds = 0,
+  cooldown = null,
+  locked = false,
+}: RoundButtonProps) {
+  const silenced = silencedSeconds > 0;
+  return (
+    <button
+      type="button"
+      data-testid="action-button"
+      className={`pa-button phone-focus phone-tap relative flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-full border-2 bg-black/80 p-0 text-white ${borderColor} ${disabled && !silenced ? 'opacity-50' : ''}`}
+      onClick={onClick}
+      aria-disabled={disabled || undefined}
+      aria-label={label}
+    >
+      {children}
+      {cooldown && !silenced && (
+        <>
+          <CooldownSweep progress={cooldown.progress} shape="rounded-full" />
+          {cooldown.remainingMs > 0 && (
+            <span className="absolute inset-0 flex items-center justify-center text-xs font-bold drop-shadow-[0_0_4px_rgba(0,0,0,1)]">
+              {formatCooldown(cooldown.remainingMs)}
+            </span>
+          )}
+        </>
+      )}
+      {silenced && (
+        <span className="absolute inset-0 flex flex-col items-center justify-center rounded-full bg-black/60">
+          <span className="text-xs leading-4" aria-hidden="true">{EFFECT_UI.silenced.glyph}</span>
+          <span className="text-xs font-bold leading-4">{silencedSeconds}</span>
+        </span>
+      )}
+      {locked && (
+        <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/60">
+          <Lock className="h-5 w-5" aria-hidden="true" />
+        </span>
+      )}
+    </button>
+  );
 }
 
 export function AbilityButton({
@@ -22,6 +119,8 @@ export function AbilityButton({
   onActivate,
   disabled = false,
   silencedSeconds = 0,
+  variant = 'square',
+  onPress,
 }: AbilityButtonProps) {
   const { isOnCooldown, getCooldownProgress, getRemainingMs } = useAbilities();
   const prefersReducedMotion = useReducedMotion();
@@ -67,27 +166,12 @@ export function AbilityButton({
     };
   }, [isCooling, ability.id, getCooldownProgress, getRemainingMs]);
 
-  // Determine border color based on role (effectType of ability)
-  const getBorderColor = () => {
-    switch (ability.effectType) {
-      case 'taunt':
-      case 'shield':
-        return 'border-amber-500/80'; // Tank classes
-      case 'heal':
-        return 'border-green-500/80'; // Healer classes
-      case 'damage':
-      case 'buff':
-      case 'debuff':
-      default:
-        return 'border-blue-500/80'; // DPS classes
-    }
-  };
-
   // State order: tier lock, then silence, then cooldown.
   const isSilenced = isUnlocked && silencedSeconds > 0;
   const silencedName = isSilenced ? `${ability.name}. Silenced, ${silencedSeconds}s left` : undefined;
 
   const handleClick = () => {
+    onPress?.();
     if (!isUnlocked || isSilenced || isCooling || disabled) return;
     onActivate(ability.id);
     setJustActivated(true);
@@ -95,7 +179,25 @@ export function AbilityButton({
   };
 
   const isDisabled = !isUnlocked || isSilenced || isCooling || disabled;
-  const borderColor = getBorderColor();
+  const borderColor = abilityBorderColor(ability.effectType);
+  if (variant === 'round') {
+    const Icon = ABILITY_ICONS[ability.id as AbilityId];
+    const lockedName = isUnlocked ? undefined : `${ability.name}. Locked until ${requiredTier}`;
+    return (
+      <RoundButton
+        label={silencedName ?? lockedName ?? ability.name}
+        borderColor={borderColor}
+        disabled={isDisabled}
+        onClick={handleClick}
+        silencedSeconds={isSilenced ? silencedSeconds : 0}
+        cooldown={isCooling ? { progress, remainingMs } : null}
+        locked={!isUnlocked}
+      >
+        <Icon className="h-6 w-6" aria-hidden="true" />
+      </RoundButton>
+    );
+  }
+
   // A silenced button stays at full opacity so its countdown reads; the overlay dims it.
   const stateClass = isSilenced
     ? 'cursor-not-allowed'
@@ -121,14 +223,7 @@ export function AbilityButton({
       </div>
 
       {/* Cooldown overlay - CSS conic-gradient */}
-      {isCooling && !isSilenced && (
-        <div
-          className="absolute inset-0 rounded-lg pointer-events-none"
-          style={{
-            background: `conic-gradient(rgba(0, 0, 0, 0.7) ${100 - progress}%, transparent ${100 - progress}%)`,
-          }}
-        />
-      )}
+      {isCooling && !isSilenced && <CooldownSweep progress={progress} shape="rounded-lg" />}
 
       {/* Cooldown timer text */}
       {isCooling && !isSilenced && remainingMs > 0 && (
