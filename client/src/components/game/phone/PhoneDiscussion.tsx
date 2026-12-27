@@ -136,7 +136,7 @@ export function PhoneDiscussion() {
     allAgreed && autoAdvance ? 'Consensus Reached! Auto-advancing soon...'
     : !canRunRound ? null
     : allAgreed ? 'Every team agreed. The host can advance.'
-    : noTeamTakesPart ? 'No team is taking part. Finalize the ticket below.'
+    : noTeamTakesPart ? 'No team is taking part. Finalize the ticket to go on.'
     : 'Advance Now unlocks when every team agrees.';
   const goldAdvance = canRunRound && allAgreed;
 
