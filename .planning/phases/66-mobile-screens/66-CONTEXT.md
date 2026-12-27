@@ -24,7 +24,8 @@ Make a whole game comfortable to play on a phone, upright and sideways: avatar s
 - **D-06:** **Heroes stand in a line below the boss**, JRPG style, and attack from there. No walking and no movement pad in battle on a phone. A hero never stands on the ticket or vote buttons.
 - **D-07:** **Tap the boss's area to attack**, before and after voting. No Shoot button.
 - **D-08:** **Abilities, items and the special attack appear as a row of round buttons under the boss once you have voted.** Before that, only the boss and vote buttons show.
-- **D-09:** **Revive by tapping the fallen teammate**, who shows a Revive label to players able to revive. Today that is the bard and paladin; the server refuses everyone else, and that rule does not change.
+  - **Sideways (settled 2026-12-27 from drawings):** the buttons and the voted line sit in a slim column on the right instead of a row, so the boss area stays as tall as before the vote and gets wider.
+- **D-09:** **Revive by tapping the fallen teammate**, who shows a Revive label to players able to revive. On phones that is the bard and paladin, as in today's game. (The server would also accept a cleric, but the game never offers it, and that stays the same.)
 
 ### Menu and bottom bar (battle)
 - **D-10:** **One menu button in the top corner** holds Settings, mute, Emote, Team Stats, help, Abandon Quest and the voting timer. None of them stays outside. Emote must be a real button there: today it is only an "E" key hint, so phones cannot emote in battle.
@@ -33,7 +34,7 @@ Make a whole game comfortable to play on a phone, upright and sideways: avatar s
 - **D-13:** **Phones only**, using the same detection as today (`useIsMobile`).
 
 ### Boss warnings and intro
-- **D-14:** **Each warning shows once, in one reserved line directly under the HP bar.** Nothing moves when a warning appears.
+- **D-14:** **Each warning ("Phased out", "Silenced" and the rest) shows once, in one reserved line directly under the HP bar.** Nothing moves when a warning appears.
 - **D-15:** **The boss intro card keeps covering the whole screen, as today.** It closes by itself after a few seconds, or on a tap.
 
 ### Reveal
@@ -46,6 +47,9 @@ Make a whole game comfortable to play on a phone, upright and sideways: avatar s
 
 ### Results and end screens
 - **D-20:** **One main button (Next Ticket) in a slim fixed bar.** Copy Results sits with the results, and Abandon Quest goes in the menu.
+
+### Main buttons
+- **D-22:** **On phones, main buttons (Submit, Ready Up, Next Ticket and so on) get a gold border instead of red.** Red is kept for ending the game, such as Abandon Quest. Desktop buttons do not change.
 
 ### Simple mode
 - **D-21:** **Run the same phone checks on the Simple round table and fix overlaps**, but keep its Phase 57 design.

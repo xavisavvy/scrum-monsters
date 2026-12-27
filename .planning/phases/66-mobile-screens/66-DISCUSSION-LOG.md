@@ -102,6 +102,17 @@ Before the discussion, the user was sent screenshots of a whole game at 375x667 
 | Simple mode | Leave it out |  |
 | Simple mode | Match the new style |  |
 
+---
+
+## Screen design, after seeing drawings
+
+| Question | Option | Selected |
+|----------|--------|----------|
+| Sideways, after voting | Buttons on the right | ✓ |
+| Sideways, after voting | Row under the boss |  |
+| Main button color on phones | Gold | ✓ |
+| Main button color on phones | Keep them red |  |
+
 **Notes:** The user asked for all timers and buttons in the menu, then agreed to a last-30-seconds countdown. Offered to write the decisions down after four areas, the user chose to discuss more.
 
 ---

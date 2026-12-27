@@ -674,7 +674,7 @@ Plans:
 
 **Goal**: Players can comfortably play a whole game on a phone, upright and sideways
 **Depends on**: Phase 59
-**Requirements**: TBD
+**Requirements**: MOBL-01, MOBL-02, MOBL-03, MOBL-04, MOBL-05
 **Origin**: User feedback at Phase 59 walkthrough Stop 8, with a screenshot of the battle screen at 375x667 (2026-12-26): "at small sizes this is nonsense / not usable"
 **Success Criteria** (what must be TRUE):
 

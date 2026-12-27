@@ -79,6 +79,16 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 - [ ] **REAN-03**: Reanimation never stops the host from moving on, does nothing without spectators and is unavailable in Simple mode
 - [ ] **REAN-04**: Combat XP and item drops for a kill pay out only once the boss stays dead, and each boss defeat is counted once per ticket
 
+### Mobile Screens
+
+Added 2026-12-27 from the user's Phase 59 walkthrough feedback.
+
+- [ ] **MOBL-01**: On a phone, upright and sideways, no control, label or character covers another control, the boss's name, the HP bar, the ticket or the vote buttons
+- [ ] **MOBL-02**: The boss is visible during battle on a phone, both ways up
+- [ ] **MOBL-03**: Each boss warning shows once on a phone, clear of the buttons
+- [ ] **MOBL-04**: Phones show no keyboard hints
+- [ ] **MOBL-05**: The lobby, avatar selection, voting, reveal, discussion and end screens can be used comfortably on a phone, accepted by the user on a real phone
+
 ### Balance
 
 - [x] **BAL-02**: A seeded fight simulator runs deterministic fights at 2, 5 and 8 players for every boss and reports balance, and is used to tune the new effects, bosses and class
@@ -186,12 +196,17 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | DEBT-06 | Phase 62 | Pending |
 | DEBT-07 | Phase 62 | Pending |
 | DEBT-08 | Phase 62 | Pending |
+| MOBL-01 | Phase 66 | Pending |
+| MOBL-02 | Phase 66 | Pending |
+| MOBL-03 | Phase 66 | Pending |
+| MOBL-04 | Phase 66 | Pending |
+| MOBL-05 | Phase 66 | Pending |
 
 **Coverage:**
-- v6.1 requirements: 56 total
-- Mapped to phases: 56
+- v6.1 requirements: 61 total
+- Mapped to phases: 61
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-11*
-*Last updated: 2026-12-24: THROW-01 to THROW-08 complete, accepted at the Phase 58 walkthrough*
+*Last updated: 2026-12-27: MOBL-01 to MOBL-05 added for Phase 66*
