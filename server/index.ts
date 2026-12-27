@@ -24,6 +24,7 @@ import connectPgSimple from "connect-pg-simple";
 import { registerRoutes, setSessionMiddleware } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import { errorHandler } from "./errorHandler.js";
+import { handleBrokenRequests } from "./brokenRequestHandler.js";
 import { initializeRedis, shutdownRedis } from "./redis";
 import { configureAuth0, syncAuth0ToSession } from "./auth/auth0.js";
 import { globalAuthLimiter } from "./middleware/rateLimiter.js";
@@ -153,6 +154,8 @@ app.use((req, res, next) => {
     headers: server.headersTimeout,
     request: server.requestTimeout
   }, 'Server timeouts configured');
+
+  handleBrokenRequests(server);
 
   app.use(errorHandler);
 
