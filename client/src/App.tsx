@@ -24,6 +24,7 @@ import '@/styles/retro.css';
 import '@/styles/tokens.css';
 import '@/styles/mobile.css';
 import '@/styles/overlays.css';
+import '@/styles/phone.css';
 
 /**
  * App Layout Component
