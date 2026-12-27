@@ -53,7 +53,7 @@ export function PhoneLobby({
     if (contentRef.current) contentRef.current.scrollTop = 0;
   }, [tab]);
 
-  const panels: Record<LobbyTabId, ReactNode> = { party, tickets, invite, tavern };
+  const panels: Record<Exclude<LobbyTabId, 'tavern'>, ReactNode> = { party, tickets, invite };
   const shown = TABS.filter(({ id }) => id !== 'tavern' || tavern !== undefined);
 
   return (
@@ -82,11 +82,24 @@ export function PhoneLobby({
             </TabsTrigger>
           ))}
         </TabsList>
+        {/* The tavern is always mounted and keeps its size: avatar positions are
+            scaled from its width, so it is hidden with visibility, never display. */}
+        {tavern !== undefined && (
+          <TabsContent
+            value="tavern"
+            forceMount
+            className="phone-lobby-tavern mt-0"
+            style={{ visibility: tab === 'tavern' ? 'visible' : 'hidden' }}
+            inert={tab !== 'tavern'}
+          >
+            {tavern}
+          </TabsContent>
+        )}
         <div ref={contentRef} className="phone-lobby-content">
-          {shown.map(({ id }) => (
+          {shown.filter(({ id }) => id !== 'tavern').map(({ id }) => (
             <TabsContent key={id} value={id} className="mt-0">
               {id === 'party' && <div className="phone-lobby-party-counts">{countsLine}</div>}
-              {panels[id]}
+              {panels[id as Exclude<LobbyTabId, 'tavern'>]}
             </TabsContent>
           ))}
         </div>

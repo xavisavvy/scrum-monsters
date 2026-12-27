@@ -1,18 +1,34 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { useState } from 'react';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor, within, act, createEvent } from '@testing-library/react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { PhoneLobby, type LobbyTabId } from './PhoneLobby';
 import { LobbyMenu } from './LobbyMenu';
+import { Lobby } from '../Lobby';
+
+const { emit, scene, socket } = vi.hoisted(() => ({
+  emit: vi.fn(),
+  scene: { active: [] as boolean[] },
+  socket: { on: vi.fn(), off: vi.fn() },
+}));
 
 vi.mock('@/lib/stores/useWebSocket', () => ({
   useWebSocket: (selector?: (s: unknown) => unknown) => {
-    const state = { emit: vi.fn() };
+    const state = { emit, socket };
     return selector ? selector(state) : state;
   },
 }));
+
+// WebGL is not available here: record what the lobby asks of the scene.
+vi.mock('../TavernScene', () => ({
+  TavernScene: ({ active }: { active: boolean }) => {
+    scene.active.push(active);
+    return null;
+  },
+}));
+vi.mock('@/lib/hooks/useLobbyTheme', () => ({ useLobbyTheme: () => {} }));
 
 function Frame({ tavern }: { tavern?: React.ReactNode }) {
   const [tab, setTab] = useState<LobbyTabId>('party');
@@ -66,6 +82,108 @@ describe('PhoneLobby', () => {
 
   it('never floats anything over the content', () => {
     expect(readFileSync(join(__dirname, 'phone-lobby.css'), 'utf-8')).not.toMatch(/position:\s*fixed/);
+  });
+});
+
+describe('PhoneLobby tavern panel and dots', () => {
+  it('hides the panel without display none while another tab is open', () => {
+    render(<Frame tavern={<p>tavern part</p>} />);
+    const panel = screen.getByText('tavern part').closest('[role="tabpanel"]') as HTMLElement;
+    expect(panel).not.toHaveAttribute('hidden');
+    expect(panel.style.display).toBe('');
+    expect(panel.style.visibility).toBe('hidden');
+    expect(panel).toHaveAttribute('inert');
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Tavern' }), { button: 0 });
+    expect(panel.style.visibility).toBe('visible');
+    expect(panel).not.toHaveAttribute('inert');
+  });
+
+});
+
+describe('the phone lobby in the Lobby', () => {
+  const media = new Map<string, Set<() => void>>();
+  const realMatchMedia = window.matchMedia;
+
+  beforeEach(() => {
+    emit.mockClear();
+    scene.active.length = 0;
+    media.clear();
+    // A phone, upright, with the preview flag on.
+    window.localStorage.setItem('scrum-monsters-phone-preview', '1');
+    window.matchMedia = ((query: string) => {
+      const listeners = media.get(query) ?? new Set<() => void>();
+      media.set(query, listeners);
+      return {
+        matches: true,
+        media: query,
+        addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+        removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+      };
+    }) as any;
+    seed('p2');
+    useGameState.setState((s: any) => ({
+      currentLobby: {
+        ...s.currentLobby,
+        name: 'Phone check',
+        tickets: [],
+        teams: { developers: [], qa: [], spectators: [] },
+      },
+    }));
+  });
+
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+    window.localStorage.clear();
+  });
+
+  /** Frames run for a moment, then we count what was sent while they did. */
+  async function sends(): Promise<number> {
+    const count = () => emit.mock.calls.filter(([event]) => event === 'lobby_player_pos').length;
+    await act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+    const before = count();
+    await act(() => new Promise((resolve) => setTimeout(resolve, 80)));
+    return count() - before;
+  }
+
+  async function holdRight() {
+    render(<Lobby />);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Tavern' }), { button: 0 });
+    const area = document.querySelector('.phone-tavern-scene > div') as HTMLElement;
+    Object.defineProperty(area, 'clientWidth', { value: 2000 });
+    const right = screen.getByRole('button', { name: 'Walk right' });
+    const press = createEvent.pointerDown(right);
+    fireEvent(right, press);
+    expect(await sends()).toBeGreaterThan(0);
+  }
+
+  it('draws the scene only while the Tavern is open', () => {
+    render(<Lobby />);
+    expect(scene.active.at(-1)).toBe(false);
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Tavern' }), { button: 0 });
+    expect(scene.active.at(-1)).toBe(true);
+  });
+
+  it.each([
+    [
+      'another tab is opened',
+      () => fireEvent.mouseDown(screen.getByRole('tab', { name: 'Party' }), { button: 0 }),
+    ],
+    ['the phone is turned', () => media.get('(orientation: portrait)')!.forEach((fn) => fn())],
+    [
+      'the page is hidden',
+      () => {
+        const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+        visibility.mockRestore();
+      },
+    ],
+    ['the page is left', () => window.dispatchEvent(new Event('pagehide'))],
+  ])('lets go of a held direction when %s', async (_name, leave) => {
+    await holdRight();
+    act(() => {
+      leave();
+    });
+    expect(await sends()).toBe(0);
   });
 });
 

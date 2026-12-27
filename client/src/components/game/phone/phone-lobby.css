@@ -108,6 +108,51 @@
   padding: 16px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
 }
 
+/* The Tavern shares the content area and is not padded. */
+.phone-lobby-tavern {
+  grid-area: content;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The empty content area must not sit over the Tavern. */
+.phone-lobby-tavern[data-state='active'] ~ .phone-lobby-content {
+  visibility: hidden;
+}
+
+/* Upright: the scene, then a strip under its floor with the controls. */
+.phone-tavern {
+  display: grid;
+  height: 100%;
+  grid-template-columns: auto auto;
+  grid-template-rows: minmax(0, 1fr) 112px;
+  grid-template-areas:
+    'scene scene'
+    'dpad jump';
+  justify-content: space-between;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.phone-tavern-scene {
+  grid-area: scene;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.phone-tavern-dpad {
+  grid-area: dpad;
+  align-self: center;
+  padding-left: calc(8px + var(--safe-left));
+}
+
+.phone-tavern-jump {
+  grid-area: jump;
+  align-self: center;
+  padding-right: calc(8px + var(--safe-right));
+}
+
 /* Right padding comes from PHONE_PILL_PADDING. */
 .phone-lobby-bar {
   grid-area: bar;
@@ -168,6 +213,25 @@
 
   .phone-lobby-bar {
     height: calc(56px + var(--safe-bottom));
+  }
+
+  /* Sideways: the controls move into gutters beside the scene. */
+  .phone-tavern {
+    grid-template-columns: calc(164px + var(--safe-left)) minmax(0, 1fr) calc(72px + var(--safe-right));
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'dpad scene jump';
+  }
+
+  .phone-tavern-dpad {
+    align-self: end;
+    padding: 0 0 4px var(--safe-left);
+    justify-self: center;
+  }
+
+  .phone-tavern-jump {
+    align-self: end;
+    justify-self: center;
+    padding: 0 var(--safe-right) 4px 0;
   }
 
   .phone-lobby-invite {

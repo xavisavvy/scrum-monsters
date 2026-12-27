@@ -8,7 +8,7 @@ import { LobbyAvatar } from './LobbyAvatar';
 import { LobbyReadyButton } from './LobbyReadyButton';
 import { LobbySettingsDialog } from './LobbySettingsDialog';
 import { MusicControls } from '@/components/ui/MusicControls';
-import { MobileControls } from './MobileControls';
+import { ActionPad, Dpad } from './MobileControls';
 import { PlayerChipName } from './PlayerChipName';
 import { TavernScene } from './TavernScene';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -450,10 +450,16 @@ export function Lobby() {
   // Spawn slot of every remote player, rebuilt each render (same order as the render below), so
   // a player who has not moved since this client loaded stands, and jumps, where they are drawn.
   const remoteSpawnXRef = React.useRef(new Map<string, number>());
+  // A phone's scene is narrower than the spawn row. The shorter side of the screen
+  // fits the scene both ways up, so a spawn slot stays put when the phone turns.
+  const spawnSlot = (index: number) =>
+    phone
+      ? remoteSpawnX(index) % (Math.min(window.innerWidth, window.innerHeight) - characterSize + 1)
+      : remoteSpawnX(index);
   remoteSpawnXRef.current = new Map(
     (currentLobby?.players ?? [])
       .filter((p) => p.id !== currentPlayer?.id)
-      .map((p, index) => [p.id, remoteSpawnX(index)] as const),
+      .map((p, index) => [p.id, spawnSlot(index)] as const),
   );
   const getRemoteBaseX = useCallback((id: string) => remoteSpawnXRef.current.get(id) ?? null, []);
   const handleRemoteFlags = useCallback((playerId: string, flags: { isMoving?: boolean; isJumping?: boolean; direction?: SpriteDirection; x?: number }) => {
@@ -480,6 +486,40 @@ export function Lobby() {
   });
 
   remoteGetXRef.current = remote.getRemoteX;
+
+  // A phone has no key up for a button that is out of sight: letting go is up to us,
+  // or the avatar walks on by itself.
+  const releaseKeys = useCallback(() => setKeys((prev) => (prev.size ? new Set<string>() : prev)), []);
+  useEffect(() => {
+    releaseKeys();
+  }, [phoneTab, releaseKeys]);
+  useEffect(() => {
+    if (!phone) return;
+    const upright = window.matchMedia?.('(orientation: portrait)');
+    const handleTurn = () => {
+      releaseKeys();
+      // Turned upright, the scene is narrower: keep our own avatar inside it.
+      const maxX = window.innerWidth - characterSize;
+      if (upright.matches && myPositionRef.current.x > maxX) {
+        const el = localAvatarElRef.current;
+        if (el) el.style.transform = `translate3d(${maxX}px, 0px, 0)`;
+        setMyPosition((prev) => ({ ...prev, x: maxX }));
+      }
+    };
+    const handleHide = () => {
+      if (document.visibilityState === 'hidden') releaseKeys();
+    };
+    upright?.addEventListener('change', handleTurn);
+    document.addEventListener('visibilitychange', handleHide);
+    window.addEventListener('pagehide', releaseKeys);
+    window.addEventListener('blur', releaseKeys);
+    return () => {
+      upright?.removeEventListener('change', handleTurn);
+      document.removeEventListener('visibilitychange', handleHide);
+      window.removeEventListener('pagehide', releaseKeys);
+      window.removeEventListener('blur', releaseKeys);
+    };
+  }, [phone, releaseKeys]);
 
   // MAINT-13 seam 5 (LAST): movement interval + jump animation extracted to useLobbyMovement.
   // The collapsed dep array from MAINT-11 travels into the hook; refs are stable props, not deps.
@@ -863,11 +903,9 @@ export function Lobby() {
     
     // Calculate current player position for emote
     const movementArea = movementAreaRef.current;
-    if (!movementArea && !phone) return;
+    if (!movementArea) return;
     
-    // Without a tavern on screen (phones), the window stands in for its width.
-    const movementAreaWidth = movementArea?.clientWidth ?? window.innerWidth;
-    const maxX = Math.max(0, movementAreaWidth - characterSize);
+    const maxX = Math.max(0, movementArea.clientWidth - characterSize);
     const percentX = (myPosition.x / maxX) * 100;
     
     // Emit emote to server for other players to see
@@ -1359,8 +1397,9 @@ export function Lobby() {
   const tavernScene = currentLobby?.gamePhase === 'lobby' && (
     <div 
       ref={movementAreaRef}
-      className="fixed inset-0"
-      style={{ zIndex: 1 }}
+      // On a phone the scene fills its tab, and nothing in it leaves it.
+      className={phone ? 'absolute inset-0 overflow-hidden' : 'fixed inset-0'}
+      style={{ zIndex: 1, ...(phone && { animation: reducedAnimations ? 'none' : shakeAnimation }) }}
     >
       {/* Layer 1: Pixel Art Tavern Background (Furthest Back) */}
       <div className="absolute inset-0" style={{ zIndex: 1 }}>
@@ -1458,7 +1497,7 @@ export function Lobby() {
             browser/GPU, headless test runner) must not take down the
             whole lobby. */}
         <ErrorBoundary fallback={null}>
-          <TavernScene isMobile={isMobile} />
+          <TavernScene isMobile={isMobile} active={!phone || phoneTab === 'tavern'} />
         </ErrorBoundary>
       </div>
 
@@ -1665,7 +1704,8 @@ export function Lobby() {
       </div>
 
       {/* Layer 4: Pixel Art Foreground Elements */}
-      <div className="absolute inset-0" style={{ zIndex: 15 }}>
+      {/* On a phone it would swallow the tap that makes your own avatar jump. */}
+      <div className={phone ? 'absolute inset-0 pointer-events-none' : 'absolute inset-0'} style={{ zIndex: 15 }}>
         {/* Simple pixel art shadows and depth elements */}
         <div
           className="absolute bottom-8 left-1/4 w-16 h-8 opacity-30"
@@ -1800,15 +1840,6 @@ export function Lobby() {
       isOpen={showEmoteModal}
       onClose={() => setShowEmoteModal(false)}
       onSubmit={handleEmoteSubmit}
-    />
-  );
-
-  const controls = (
-    <MobileControls
-      onKeyDown={handleMobileKeyDown}
-      onKeyUp={handleMobileKeyUp}
-      isActive={isMobile && currentLobby?.gamePhase === 'lobby'}
-      actionButtons={[{ label: 'JUMP', code: 'Space' }]}
     />
   );
 
@@ -2087,6 +2118,24 @@ export function Lobby() {
       </>
     );
 
+    const tavern = (
+      <div className="phone-tavern">
+        <style>{spectatorStyles}</style>
+        <div className="phone-tavern-scene">{tavernScene}</div>
+        <div className="phone-tavern-dpad">
+          <Dpad gap={8} onKeyDown={handleMobileKeyDown} onKeyUp={handleMobileKeyUp} />
+        </div>
+        <div className="phone-tavern-jump">
+          <ActionPad
+            actionButtons={[{ label: 'JUMP', code: 'Space' }]}
+            labelClass="text-xs"
+            onKeyDown={handleMobileKeyDown}
+            onKeyUp={handleMobileKeyUp}
+          />
+        </div>
+      </div>
+    );
+
     return (
       <>
         <PhoneLobby
@@ -2097,6 +2146,7 @@ export function Lobby() {
           party={party}
           tickets={ticketsTab}
           invite={invite}
+          tavern={tavern}
           bar={bar}
           menu={<LobbyMenu onLobbySettings={() => setShowSettingsModal(true)} closeKey={currentLobby.gamePhase} />}
         />
@@ -2181,9 +2231,6 @@ export function Lobby() {
 
       {/* Emote Modal */}
       {emoteModal}
-
-      {/* Mobile D-pad for lobby movement */}
-      {controls}
     </div>
   );
 }

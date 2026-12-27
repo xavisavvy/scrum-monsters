@@ -93,7 +93,14 @@ export const MAX_CONTEXT_REMOUNTS = 2;
 // dpr is owned inside this component — never a controlled prop-receiver.
 // PerformanceMonitor adjusting dpr re-renders only TavernScene, not Lobby.
 // The WebGL context is NOT re-created because dpr is internal state, not a prop.
-export const TavernScene = React.memo(function TavernScene({ isMobile }: { isMobile: boolean }) {
+export const TavernScene = React.memo(function TavernScene({
+  isMobile,
+  active = true,
+}: {
+  isMobile: boolean;
+  /** False while the scene is out of sight (a phone lobby tab): nothing is drawn. */
+  active?: boolean;
+}) {
   const [dpr, setDpr] = useState<number>(Math.min(window.devicePixelRatio, 2));
   // Bumped when a lost context is never restored: a new key mounts a new
   // <canvas>, which gets a new WebGL context.
@@ -146,14 +153,14 @@ export const TavernScene = React.memo(function TavernScene({ isMobile }: { isMob
   return (
     <Canvas
       key={canvasGeneration}
-      frameloop={maxHz < 60 ? 'demand' : 'always'}
+      frameloop={!active ? 'never' : maxHz < 60 ? 'demand' : 'always'}
       camera={{ position: [0, 2, 8], fov: 120 }}
       style={{ width: '100%', height: '100%', touchAction: 'none' }}
       dpr={dpr}
       gl={{ antialias: !isMobile, alpha: true }}
       onCreated={handleCreated}
     >
-      <FrameCap hz={maxHz} />
+      {active && <FrameCap hz={maxHz} />}
       <PerformanceMonitor
         onDecline={() => setDpr((d) => Math.max(d - 0.5, 1))}
         onIncline={() => setDpr((d) => Math.min(d + 0.5, 2))}
