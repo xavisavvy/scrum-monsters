@@ -32,6 +32,11 @@ interface IncomingShotsOptions {
   fromWorldPercent: (x: number, y: number, ring?: 'start' | 'target') => Point;
   /** Where a hero is drawn on this screen, or null when this screen doesn't know. */
   heroCenter: (playerId: string) => Point | null;
+  /**
+   * Phones: a boss ring hurts you once at most. Their heroes stand in one short line
+   * and cannot dodge, so every shot of everyone's ring would land on each of them.
+   */
+  oneHitPerRing?: boolean;
 }
 
 /** Shots that come at you or past you: boss ring attacks and other players' shots. */
@@ -41,6 +46,7 @@ export function useIncomingShots(options: IncomingShotsOptions) {
   // Read by the listeners and callbacks, so they never re-register for a new callback.
   const latest = useRef(options);
   useLayoutEffect(() => { latest.current = options; });
+  const hitByRing = useRef(false);
 
   const { socket, playerId } = options;
 
@@ -50,6 +56,7 @@ export function useIncomingShots(options: IncomingShotsOptions) {
     // Create handler functions that can be properly removed.
     const handleBossRingAttack = ({ projectiles: ringProjectiles }: RingAttack) => {
       const { fromWorldPercent } = latest.current;
+      hitByRing.current = false;
       setBossProjectiles(ringProjectiles.map((proj: RingAttackProjectile) => {
         const target = fromWorldPercent(proj.targetX, proj.targetY, 'target');
         // Use projectile's startX/startY as boss position (server sends boss center as 50%, 40%)
@@ -120,12 +127,13 @@ export function useIncomingShots(options: IncomingShotsOptions) {
     // Remove the boss projectile
     setBossProjectiles(prev => prev.filter(p => p.id !== projectile.id));
 
-    const { playerId, ownCenter, playHit, addAttackAnimation, emit } = latest.current;
-    if (!playerId) return;
+    const { playerId, ownCenter, playHit, addAttackAnimation, emit, oneHitPerRing } = latest.current;
+    if (!playerId || (oneHitPerRing && hitByRing.current)) return;
 
     // Both points are in viewport pixels from the top left.
     const me = ownCenter();
     if (Math.hypot(me.x - projectile.targetX, me.y - projectile.targetY) >= BOSS_HIT_RADIUS) return;
+    hitByRing.current = true;
 
     const damage = Math.floor(Math.random() * 3) + 2; // 2-4 damage
 

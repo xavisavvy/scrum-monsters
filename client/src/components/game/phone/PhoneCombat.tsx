@@ -112,6 +112,7 @@ export function PhoneCombat() {
       playHit,
       addAttackAnimation,
       ownCenter: arena.getOwnCenter,
+      oneHitPerRing: true,
       fromWorldPercent: (x, y, ring) => {
         const box = arena.getSpriteRect();
         // The ring comes out of the boss and lands around where you stand in the line.

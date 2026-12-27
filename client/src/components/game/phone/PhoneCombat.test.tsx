@@ -173,6 +173,23 @@ describe('PhoneCombat incoming shots', () => {
     expect(sent('boss_damage_player')).toEqual([{ playerId: 'p1', damage: expect.any(Number) }]);
   });
 
+  it('lets one ring hurt you once, and the next ring once more', () => {
+    seed();
+    const { arena } = show();
+    const hero = document.createElement('div');
+    hero.getBoundingClientRect = () => rect(28, 270, 44, 64);
+    arena.registerHero('p1', hero);
+    const six = (name: string) => ({
+      projectiles: Array.from({ length: 6 }, (_, i) => ({ ...ring(36 + i, 18).projectiles[0], id: `${name}${i}` })),
+    });
+
+    for (const [name, total] of [['a', 1], ['b', 2]] as const) {
+      act(() => socket.fire('boss_ring_attack', six(name)));
+      for (const shot of layers.boss.projectiles) act(() => layers.boss.land(shot));
+      expect(sent('boss_damage_player')).toHaveLength(total);
+    }
+  });
+
   it('reports nothing for a shot that lands far from you', () => {
     seed();
     show();
