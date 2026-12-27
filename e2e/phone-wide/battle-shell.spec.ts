@@ -75,7 +75,7 @@ test("the boss area holds its size at every phone size and state", async ({ brow
     await openLobbyTab(page, "Party");
     await page.getByRole("button", { name: /^Developers/ }).click();
     await openLobbyTab(page, "Tickets");
-    await page.getByPlaceholder(/add tickets/i).fill("BOSS-1");
+    await page.getByLabel("Add tickets").fill("BOSS-1");
     await page.getByRole("button", { name: /^Add$/ }).click();
     await page.getByRole("button", { name: /begin battle/i }).click();
 
@@ -116,7 +116,10 @@ test("the boss area holds its size at every phone size and state", async ({ brow
       for (const size of SIZES) {
         await resizePhone(page, size);
         expect((await sprite.boundingBox())!.height, `${phase} ${size.name}`).toBeGreaterThanOrEqual(96);
-        expect(await checkLayout(page, { state: `${phase} ${size.name}` })).toEqual([]);
+        // The hero line measures itself, so it follows a turn one frame later.
+        await expect(async () => {
+          expect(await checkLayout(page, { state: `${phase} ${size.name}` })).toEqual([]);
+        }).toPass({ timeout: 1_000 });
       }
       expect(await sprite.evaluate((el) => el.tagName)).toBe("DIV");
     }
