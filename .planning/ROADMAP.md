@@ -721,7 +721,7 @@ Plans:
 - [x] 66-18-PLAN.md — round ability, item and special buttons (D-08)
 - [x] 66-19-PLAN.md — battle menu, bottom bar, celebrations, `Tap to skip` (D-10, D-12)
 - [x] 66-20-PLAN.md — Limit Break in the boss area, discussion panel (D-05, D-16, D-22)
-- [ ] 66-21-PLAN.md — Tavern tab, change dots, phone lobby switched on (D-18)
+- [x] 66-21-PLAN.md — Tavern tab, change dots, phone lobby switched on (D-18)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -781,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 20/28 | In Progress|  |
+| 66. Mobile Screens | 21/28 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
