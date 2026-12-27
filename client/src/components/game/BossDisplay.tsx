@@ -9,9 +9,10 @@ import { ExplosionAnimation } from './ExplosionAnimation';
 import { HealthBar } from '@/components/ui/HealthBar';
 import { getBossImage, getLairBackground, hasHeadAtTop } from '@/lib/bossAssets';
 import { BossStatusRow, usePhasedOutSeconds } from './BossStatusRow';
-import { BOSS_INTRO_TEXT } from '@shared/bossCopy';
+import { BOSS_INTRO_TEXT, BOSS_NAMES } from '@shared/bossCopy';
 import { bossTypeFromSprite } from '@shared/bossTypes';
 import { useQuality } from '@/lib/settings/qualitySettings';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 
 const CRIT_POPUP_MS = 1200;
 const SLOW_TICK_MS = 250;
@@ -145,6 +146,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   const [isDeathAnimationActive, setIsDeathAnimationActive] = useState(false);
   const [deathAnimationStarted, setDeathAnimationStarted] = useState(false);
   const { attackAnimations } = useGameState();
+  const isMobile = useIsMobile();
   const { playExplosion, fadeOutBossMusicSlowly } = useAudio();
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastProcessedAttackId = useRef<string | null>(null);
@@ -564,8 +566,11 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
     );
   };
 
+  const bossType = bossTypeFromSprite(boss.sprite);
+  // The server's name adds the ticket and player counts, which wrap to 4-5 lines on a phone.
+  const title = isMobile && bossType ? BOSS_NAMES[bossType] : boss.name;
+
   if (fullscreen) {
-    const bossType = bossTypeFromSprite(boss.sprite);
     const introText = bossType && BOSS_INTRO_TEXT[bossType];
     return (
       <>
@@ -575,7 +580,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
         <div ref={cardRef} className="fixed top-4 left-1/2 transform -translate-x-1/2 z-20">
           <div className="text-center bg-black bg-opacity-70 rounded-lg p-4 border-2 border-gray-600">
             <h2 className="text-2xl font-bold retro-text-glow mb-2">
-              {boss.name}
+              {title}
             </h2>
             {/* The intro card closes too soon for some screen readers, so its text stays here. */}
             {introText && <p className="sr-only">{introText}</p>}
@@ -616,7 +621,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
       {/* mb-1: the 32px status row is 12px taller than the text line it replaced. */}
       <div className="text-center mb-1">
         <h2 className="text-2xl font-bold retro-text-glow mb-2">
-          {boss.name}
+          {title}
         </h2>
         <BossStatusRow boss={boss} />
       </div>
