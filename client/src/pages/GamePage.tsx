@@ -21,6 +21,7 @@ import { SimpleReport } from '@/components/game/simple/SimpleReport';
 import { ThrowTitleCard } from '@/components/game/simple/ThrowTitleCard';
 import { useLobbyTheme } from '@/lib/hooks/useLobbyTheme';
 import { failGameModeRequest } from '@/lib/utils/gameModeRequest';
+import { claimReviveRefusal } from '@/lib/hooks/useReviveByTap';
 import {
   BattleTicketArt,
   BattleTicketHeadline,
@@ -321,7 +322,10 @@ export default function GamePage() {
       useGameState.getState().setError(message);
       // Coded errors (e.g. a downed player's rejected attacks) reuse one toast
       // per code, so repeats replace it instead of stacking.
-      toast.error(message, code ? { id: `game-error-${code}` } : undefined);
+      // A refused revive tap on a phone says it in its own words (D-09).
+      if (!claimReviveRefusal(message)) {
+        toast.error(message, code ? { id: `game-error-${code}` } : undefined);
+      }
       setTimeout(() => useGameState.getState().setError(null), 100);
 
       if (message.toLowerCase().includes('lobby not found')) {
