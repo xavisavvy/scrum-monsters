@@ -47,7 +47,7 @@ export async function submitCreateLobby(
 }
 
 /**
- * Click an avatar class card and confirm. Waits until the avatar
+ * Pick an avatar class and confirm. Waits until the avatar
  * selection UI is replaced by the lobby ready-up screen.
  */
 export async function confirmAvatar(
@@ -64,13 +64,16 @@ export async function confirmAvatar(
     | 'oathbreaker'
     | 'monk' = 'warrior'
 ): Promise<void> {
-  // Avatar selection panel renders 10 cards; each is a heading with the
-  // class name (capitalised). Click the heading's container.
+  // Phones show a radio group of portraits, named by class (with the tier for
+  // Expert and Master). Desktop shows cards with the class name as a heading.
+  const radio = page.getByRole('radio', { name: new RegExp(`^${avatarClass}(,|$)`, 'i') });
   const heading = page.getByRole('heading', {
     name: new RegExp(`^${avatarClass}$`, 'i'),
     level: 4,
   });
-  await heading.click();
+  await radio.or(heading).waitFor();
+  if (await radio.count()) await radio.click();
+  else await heading.click();
   await page.getByRole('button', { name: /^confirm avatar$/i }).click();
   // After confirm, avatar selection panel goes away. Wait for the
   // lobby UI to appear (Ready Up button is the post-avatar anchor).
