@@ -13,6 +13,8 @@ vi.mock('framer-motion', async importOriginal => ({
   ...(await importOriginal<object>()),
   useReducedMotion: () => motionPrefs.reduced,
 }));
+const device = vi.hoisted(() => ({ mobile: false }));
+vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => device.mobile }));
 vi.mock('./ExplosionAnimation', () => ({ ExplosionAnimation: () => null }));
 
 const boss = {
@@ -156,6 +158,33 @@ describe.each([
   it('shows no chip without attack_slow', () => {
     const { queryByTestId } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
     expect(queryByTestId('boss-slowed-chip')).toBeNull();
+  });
+});
+
+describe.each([
+  ['fullscreen', true],
+  ['non-fullscreen', false],
+])('BossDisplay title (%s)', (_name, fullscreen) => {
+  const long = 'Meeting Lich of 3 Challenges (2 Warriors)';
+  const lich = { ...boss, name: long, sprite: BOSS_SPRITES['meeting-lich'] };
+  const title = (b: typeof lich) =>
+    render(<BossDisplay boss={b} fullscreen={fullscreen} />).container.querySelector('h2')!.textContent;
+  afterEach(() => {
+    device.mobile = false;
+  });
+
+  it('is only the boss name on a phone', () => {
+    device.mobile = true;
+    expect(title(lich)).toBe('Meeting Lich');
+  });
+
+  it('keeps the ticket and player counts on larger screens', () => {
+    expect(title(lich)).toBe(long);
+  });
+
+  it('falls back to the sent name for an unknown sprite', () => {
+    device.mobile = true;
+    expect(title({ ...lich, sprite: 'nope.png' })).toBe(long);
   });
 });
 

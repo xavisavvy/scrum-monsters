@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
+import { useReducedMotion } from 'framer-motion';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useOrientation } from '@/hooks/useOrientation';
 import { useBossIntro } from '@/lib/stores/useBossIntro';
 import { useGameState } from '@/lib/stores/useGameState';
+import { useQuality } from '@/lib/settings/qualitySettings';
 
 const BATTLE_PHASES = new Set(['battle', 'scoring', 'reveal', 'discussion']);
 
@@ -15,6 +17,9 @@ const BATTLE_PHASES = new Set(['battle', 'scoring', 'reveal', 'discussion']);
 export function RotateDeviceOverlay() {
   const isMobile = useIsMobile();
   const isPortrait = useOrientation();
+  const prefersReduced = useReducedMotion();
+  const animations = useQuality((s) => s.animations);
+  const reduced = !!prefersReduced || animations === 'reduced';
   const { currentLobby } = useGameState();
   const [dismissed, setDismissed] = useState(false);
   // Both would open on the same phone at once; the boss intro card goes first.
@@ -47,7 +52,7 @@ export function RotateDeviceOverlay() {
       {/* Rotate icon */}
       <div
         className="text-7xl mb-6 select-none"
-        style={{ animation: 'spin 2s linear infinite' }}
+        style={reduced ? undefined : { animation: 'spin 2s linear infinite' }}
         aria-hidden="true"
       >
         &#10227;
