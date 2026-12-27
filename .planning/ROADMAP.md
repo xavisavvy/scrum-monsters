@@ -697,13 +697,13 @@ Plans:
 **Wave 2** *(blocked on Wave 1 completion)*
 
 - [ ] 66-02-PLAN.md — layout checks, phone helpers, CI spec with self-test, wide runner
-- [ ] 66-03-PLAN.md — combat state reset between tickets, `revivedBy` on the server, phone known on first render (D-09, D-13)
-- [ ] 66-04-PLAN.md — special attack, own shots and incoming shots out of PlayerController (D-07, D-09)
-- [ ] 66-05-PLAN.md — vote, discussion and timer rules as hooks (D-05, D-11)
-- [ ] 66-06-PLAN.md — boss effects and battle emotes as hooks (D-10)
-- [ ] 66-07-PLAN.md — safe areas, gold main button, shared menu (D-10, D-20, D-22)
-- [ ] 66-08-PLAN.md — lobby markup in named parts, D-pad parts that can be placed (D-18)
-- [ ] 66-09-PLAN.md — connection badge and toasts on phones
+- [x] 66-03-PLAN.md — combat state reset between tickets, `revivedBy` on the server, phone known on first render (D-09, D-13)
+- [x] 66-04-PLAN.md — special attack, own shots and incoming shots out of PlayerController (D-07, D-09)
+- [x] 66-05-PLAN.md — vote, discussion and timer rules as hooks (D-05, D-11)
+- [x] 66-06-PLAN.md — boss effects and battle emotes as hooks (D-10)
+- [x] 66-07-PLAN.md — safe areas, gold main button, shared menu (D-10, D-20, D-22)
+- [x] 66-08-PLAN.md — lobby markup in named parts, D-pad parts that can be placed (D-18)
+- [x] 66-09-PLAN.md — connection badge and toasts on phones
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -781,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 1/28 | In Progress|  |
+| 66. Mobile Screens | 8/28 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 

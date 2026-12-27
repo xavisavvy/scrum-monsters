@@ -7,6 +7,7 @@
  *   node scripts/e2e/run.mjs                      every spec except e2e/visual
  *
  * Arguments after `--` go to Playwright (chromium unless a --project is given).
+ * Three tests run at a time unless --workers is given.
  * The server takes the first free port from 5030, so BASE_URL is set, Playwright
  * starts no server of its own and no .env file is read.
  *
@@ -62,6 +63,9 @@ const given = (flag) => extraArgs.some((arg) => arg === flag || arg.startsWith(`
 
 const args = [playwrightCli(), 'test', ...specs, '--update-snapshots=none'];
 if (!given('--project')) args.push('--project=chromium');
+// With one browser per two cores (Playwright's default) the software-drawn lobby
+// takes longer to load than the 15s the specs allow.
+if (!given('--workers')) args.push('--workers=3');
 if (!given('--output')) args.push(`--output=test-results/run-${Date.now()}-${process.pid}`);
 if (!given('--reporter')) args.push('--reporter=list');
 
