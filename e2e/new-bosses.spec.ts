@@ -347,7 +347,9 @@ test.describe("intro card", () => {
           // Every timer text shown from here on.
           await page.evaluate(() => {
             const seen: [string, number][] = [];
-            (window as unknown as { __timer: [string, number][] }).__timer = seen;
+            const w = window as unknown as { __timer: [string, number][]; __began?: number };
+            w.__timer = seen;
+            window.addEventListener("click", () => (w.__began ??= performance.now()), { capture: true });
             setInterval(() => {
               const text = document.querySelector('[data-testid="voting-timer"]')?.textContent;
               const time = text && /\d\d:\d\d/.exec(text)?.[0];
@@ -426,13 +428,17 @@ test.describe("intro card", () => {
           await expect
             .poll(() => page.getByTestId("voting-timer").textContent(), { timeout: 8_000 })
             .not.toContain(TIMER_FULL);
-          const seen = await page.evaluate(() => (window as unknown as { __timer: [string, number][] }).__timer);
+          const { seen, began } = await page.evaluate(() => {
+            const w = window as unknown as { __timer: [string, number][]; __began: number };
+            return { seen: w.__timer, began: w.__began };
+          });
           const times = seen.map(([time]) => time);
           expect(times[0]).toBe(TIMER_FULL);
           expect(times.filter((t) => t > TIMER_FULL), "the timer never reads above its full time").toEqual([]);
-          // Elapsed time, not a sample count: a busy machine takes fewer samples.
-          const full = seen.filter(([time]) => time === TIMER_FULL);
-          expect(full[full.length - 1][1] - full[0][1], "held for the whole intro").toBeGreaterThan(BOSS_INTRO_MS * 0.75);
+          // From the click on Begin: on a busy machine the battle screen appears late, into the hold.
+          const counting = seen.find(([time]) => time !== TIMER_FULL)!;
+          console.log(`[${size.name}] timer shown ${Math.round(seen[0][1] - began)}ms after Begin, counting after ${Math.round(counting[1] - began)}ms`);
+          expect(counting[1] - began, "held for the whole intro").toBeGreaterThan(BOSS_INTRO_MS);
         } finally {
           await game.close();
         }
