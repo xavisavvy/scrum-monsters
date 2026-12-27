@@ -50,8 +50,16 @@ const ICON_PX = 24;
 const GLYPH_PX = 12;
 const EMPTY: ActiveEffectState[] = [];
 
-/** Small row of per-effect icons with a draining ring, shown under an avatar. */
-export function BuffIconRow({ targetKey }: { targetKey: string }) {
+/**
+ * Small row of per-effect icons with a draining ring, shown under an avatar.
+ * The phone hero line asks for at most `max` smaller ones and leaves out `hide`.
+ */
+export function BuffIconRow({ targetKey, size = ICON_PX, max, hide }: {
+  targetKey: string;
+  size?: number;
+  max?: number;
+  hide?: ActiveEffectState['effectType'];
+}) {
   const effects = useGameState(s => s.activeEffects[targetKey]) ?? EMPTY;
   const [now, setNow] = useState(() => Date.now());
 
@@ -68,9 +76,9 @@ export function BuffIconRow({ targetKey }: { targetKey: string }) {
   if (!hasLive) return null;
 
   const icons = ICON_ORDER.map(type => {
-    const entry = effects.find(e => e.effectType === type && e.expiresAt > now);
+    const entry = effects.find(e => e.effectType === type && e.effectType !== hide && e.expiresAt > now);
     return entry ? { type, entry } : null;
-  }).filter((x): x is { type: IconType; entry: ActiveEffectState } => x !== null);
+  }).filter((x): x is { type: IconType; entry: ActiveEffectState } => x !== null).slice(0, max);
 
   if (icons.length === 0) return null;
 
@@ -93,8 +101,8 @@ export function BuffIconRow({ targetKey }: { targetKey: string }) {
             className={`${isDebuff ? '' : 'rounded-full '}bg-black/70 flex items-center justify-center`}
             style={{
               borderRadius: isDebuff ? 4 : undefined,
-              width: ICON_PX,
-              height: ICON_PX,
+              width: size,
+              height: size,
               background: `conic-gradient(${color} ${remainingPct}%, transparent ${remainingPct}%), rgba(0,0,0,0.7)`,
               padding: 2,
             }}

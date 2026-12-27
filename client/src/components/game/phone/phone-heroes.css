@@ -1,0 +1,189 @@
+/* ============================================================
+ * The phone's hero line (HeroLine, HeroPlace, EveryoneList). The band is 64px
+ * tall, or 44px compact; phone-battle.css sizes it.
+ * ============================================================ */
+
+.ph-line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.ph-place {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+}
+
+/* Inside the place, so it adds no height. */
+.ph-own-mark {
+  outline: 2px solid #ffd700;
+  outline-offset: -2px;
+}
+
+.ph-spectator {
+  opacity: 0.7;
+}
+
+/* ---- sprite: 40px standing, 44px named, drawn from the 60px renderer ---- */
+
+.ph-sprite {
+  position: relative;
+  flex: none;
+  width: var(--ph-sprite);
+  height: var(--ph-sprite);
+}
+
+.ph-standing { --ph-sprite: 40px; --ph-scale: 0.6667; }
+.ph-named { --ph-sprite: 44px; --ph-scale: 0.7334; }
+
+.ph-clip {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ph-scale {
+  width: 60px;
+  height: 60px;
+  transform: scale(var(--ph-scale));
+  transform-origin: top left;
+}
+
+.ph-place[data-state='downed'] .ph-clip {
+  filter: grayscale(1);
+}
+
+.ph-place[data-state='out'] .ph-clip {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+.ph-icons {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.ph-icons [data-testid='buff-icon-row'] {
+  gap: 2px;
+}
+
+/* ---- under the sprite ---- */
+
+.ph-hp {
+  flex: none;
+  width: var(--ph-sprite);
+  height: 4px;
+  overflow: hidden;
+  background: #4b5563;
+}
+
+.ph-hp-fill {
+  height: 100%;
+  transition: width 0.3s;
+}
+
+.ph-name {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 100%;
+  height: 16px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  text-shadow: 1px 1px 2px #000;
+}
+
+.ph-own-name {
+  color: #ffd700;
+}
+
+.ph-tag {
+  flex: none;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.ph-tag-down { background: #b91c1c; }
+.ph-tag-out { background: #4b5563; }
+
+/* 4px for the revive channel bar. */
+.ph-place[data-state='downed'] .ph-tag {
+  margin-top: 4px;
+}
+
+/* The 44px band: the tag covers the whole place, over the dimmed sprite. */
+.ph-compact[data-state='downed'] .ph-sprite,
+.ph-compact[data-state='out'] .ph-sprite {
+  opacity: 0.6;
+}
+
+.ph-compact[data-state='downed'] .ph-tag,
+.ph-compact[data-state='out'] .ph-tag {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  margin: 0;
+  padding: 0;
+}
+
+.ph-compact[data-state='downed'] .ph-tag { background: rgba(185, 28, 28, 0.7); }
+.ph-compact[data-state='out'] .ph-tag { background: rgba(31, 41, 55, 0.5); }
+
+/* ---- popups: they start at the band and rise into the sprite box ---- */
+
+.ph-popups {
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.ph-popups .floating-damage {
+  font-size: 12px !important;
+}
+
+/* ---- +N and the list behind it ---- */
+
+.ph-more {
+  flex: none;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid #6b7280;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ph-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+}

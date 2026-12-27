@@ -4,6 +4,7 @@ import { useGameState, type PendingDamageEvent } from '@/lib/stores/useGameState
 import { useShallow } from 'zustand/react/shallow';
 import { SpriteRenderer } from './SpriteRenderer';
 import { FloatingDamage } from './FloatingDamage';
+import { AvatarDamageNumber } from './AvatarDamageNumber';
 import { BuffIconRow } from './BuffIconRow';
 import { avatarScreenBox } from './avatarPlacement';
 import { useQuality, QUALITY_BUDGETS } from '@/lib/settings/qualitySettings';
@@ -50,22 +51,6 @@ const NO_PENDING: PendingDamageEvent[] = [];
 /** Keeps only the newest `max` events (events arrive oldest first). */
 export function capDamageNumbers<T>(events: readonly T[], max: number): T[] {
   return events.length > max ? events.slice(events.length - max) : events.slice();
-}
-
-/** One damage or heal number over an avatar; clears its store entry when the float ends. */
-function AvatarDamageNumber({ evt, x }: { evt: PendingDamageEvent; x: number }) {
-  const clearPendingDamage = useGameState(s => s.clearPendingDamage);
-  // Stable per event: FloatingDamage restarts its timer when onComplete changes.
-  const handleDone = useCallback(() => clearPendingDamage(evt.id), [clearPendingDamage, evt.id]);
-  return (
-    <FloatingDamage
-      amount={evt.amount}
-      type={evt.type === 'heal' ? 'heal' : 'damage'}
-      centered
-      startPosition={{ x, y: -84 }}
-      onComplete={handleDone}
-    />
-  );
 }
 
 export const PlayerCharacter = memo(function PlayerCharacter({
