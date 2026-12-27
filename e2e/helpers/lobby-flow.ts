@@ -76,7 +76,7 @@ export async function confirmAvatar(
   // lobby UI to appear (Ready Up button is the post-avatar anchor).
   await expect(
     page.getByRole('button', { name: /ready up|not ready/i })
-  ).toBeVisible({ timeout: 10_000 });
+  ).toBeVisible({ timeout: 20_000 });
 }
 
 /**

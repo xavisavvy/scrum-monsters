@@ -2,6 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 import type { AvatarClass } from "../../shared/gameEvents";
 import type { ThrowableId } from "../../shared/throwableTypes";
+import { confirmAvatar } from "./lobby-flow";
+import { openLobbyTab } from "./phone";
 import { seedName, seedTutorialSeen } from "./solo-battle";
 
 export type BotTeam = "developers" | "qa" | "spectators";
@@ -46,8 +48,9 @@ export async function startSimpleTable(
   await page.waitForURL(/\/game\/[A-Z0-9]{6}/, { timeout: 15000 });
   const lobbyId = /\/game\/([A-Z0-9]{6})/.exec(page.url())![1];
 
-  await page.getByRole("button", { name: /confirm avatar/i }).click();
+  await confirmAvatar(page);
 
+  await openLobbyTab(page, "Party");
   const developersTeam = page.getByRole("button", { name: /^Developers/ });
   await expect(developersTeam).toBeVisible({ timeout: 15000 });
   await developersTeam.click();
@@ -61,7 +64,8 @@ export async function startSimpleTable(
   await page.mouse.move(0, 0);
   await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 20000 });
 
-  const ticketInput = page.getByPlaceholder(/add tickets/i);
+  await openLobbyTab(page, "Tickets");
+  const ticketInput = page.getByPlaceholder(/add tickets/i).or(page.getByLabel(/add tickets/i)).first();
   await expect(ticketInput).toBeVisible();
   for (const ticket of tickets) {
     await ticketInput.fill(ticket);
