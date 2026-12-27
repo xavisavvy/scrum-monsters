@@ -1,0 +1,50 @@
+/* The combat layers of the phone battle (PhoneCombat.tsx). They cover the whole
+   screen, above the grid and below the dialogs, and take no taps. */
+
+.pb-combat {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* ---- emote bubbles (EmoteBubbles.tsx) ---- */
+
+/* The layer is the screen inside the safe areas; bubbles are kept inside it. */
+.pb-emotes {
+  position: absolute;
+  top: var(--safe-top);
+  right: var(--safe-right);
+  bottom: var(--safe-bottom);
+  left: var(--safe-left);
+  z-index: 110; /* above the shots */
+}
+
+.pb-emote {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: 168px;
+  padding: 4px 8px;
+  border: 2px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #000;
+}
+
+.pb-emote-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.pb-emote-name {
+  color: #4b5563;
+}

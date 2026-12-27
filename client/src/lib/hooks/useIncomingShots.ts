@@ -25,8 +25,11 @@ interface IncomingShotsOptions {
   }) => void;
   /** Your centre in viewport pixels from the top left, for the hit check. */
   ownCenter: () => Point;
-  /** Maps a relayed point, in world percentages, to this screen. */
-  fromWorldPercent: (x: number, y: number) => Point;
+  /**
+   * Maps a relayed point, in world percentages, to this screen. `ring` says which
+   * end of a boss ring shot it is; other players' shots pass nothing.
+   */
+  fromWorldPercent: (x: number, y: number, ring?: 'start' | 'target') => Point;
   /** Where a hero is drawn on this screen, or null when this screen doesn't know. */
   heroCenter: (playerId: string) => Point | null;
 }
@@ -48,9 +51,9 @@ export function useIncomingShots(options: IncomingShotsOptions) {
     const handleBossRingAttack = ({ projectiles: ringProjectiles }: RingAttack) => {
       const { fromWorldPercent } = latest.current;
       setBossProjectiles(ringProjectiles.map((proj: RingAttackProjectile) => {
-        const target = fromWorldPercent(proj.targetX, proj.targetY);
+        const target = fromWorldPercent(proj.targetX, proj.targetY, 'target');
         // Use projectile's startX/startY as boss position (server sends boss center as 50%, 40%)
-        const boss = fromWorldPercent(proj.startX, proj.startY);
+        const boss = fromWorldPercent(proj.startX, proj.startY, 'start');
 
         return {
           id: proj.id,
