@@ -18,6 +18,9 @@
  * marked `long`. Names pick parts by file name; arguments after `--` go to
  * Playwright.
  *
+ * Keep the browsers of all parts together (--jobs times workers) at 3 or 4. With
+ * 8, lobbies take longer than the helpers wait and specs fail on old code too.
+ *
  * Ports start at E2E_PORT or 5020 and skip busy ones. Specs get BASE_URL,
  * E2E_FORCED_BOSS and, if you set it, E2E_SHOT_DIR (keep it outside the repo).
  * Snapshots are never written.
@@ -32,6 +35,7 @@ import { playwrightCli, portInUse, ROOT, startOnFreePort, stopProcess } from './
 
 const DIR = 'e2e/phone-wide';
 const FIRST_PORT = Number(process.env.E2E_PORT) || 5020;
+/** Parts run one worker each, so this is also the number of browsers. See the header. */
 const DEFAULT_JOBS = 4;
 const LONG_SECONDS = 90;
 const BOSSES = [
