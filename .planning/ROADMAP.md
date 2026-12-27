@@ -696,7 +696,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 66-02-PLAN.md — layout checks, phone helpers, CI spec with self-test, wide runner
+- [x] 66-02-PLAN.md — layout checks, phone helpers, CI spec with self-test, wide runner
 - [x] 66-03-PLAN.md — combat state reset between tickets, `revivedBy` on the server, phone known on first render (D-09, D-13)
 - [x] 66-04-PLAN.md — special attack, own shots and incoming shots out of PlayerController (D-07, D-09)
 - [x] 66-05-PLAN.md — vote, discussion and timer rules as hooks (D-05, D-11)
@@ -781,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 8/28 | In Progress|  |
+| 66. Mobile Screens | 9/28 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
