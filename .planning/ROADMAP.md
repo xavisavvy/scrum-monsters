@@ -709,7 +709,7 @@ Plans:
 
 - [x] 66-10-PLAN.md — phone battle contracts: grid, shared refs, slots, one place for the menu button (D-01, D-02)
 - [ ] 66-11-PLAN.md — phone lobby with Party, Tickets, Invite, bar and menu (D-17, D-18, D-22)
-- [ ] 66-12-PLAN.md — avatar grid (D-19, D-22)
+- [x] 66-12-PLAN.md — avatar grid (D-19, D-22)
 - [ ] 66-13-PLAN.md — end screens with one main button (D-20, D-22)
 
 **Wave 4** *(blocked on Wave 3 completion)*
@@ -781,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 10/28 | In Progress|  |
+| 66. Mobile Screens | 11/28 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
