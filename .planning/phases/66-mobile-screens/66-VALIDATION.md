@@ -37,6 +37,8 @@ created: 2026-12-27
 
 ## Per-Task Verification Map
 
+The status column was not updated during the build. Each plan's results are in its SUMMARY file, and the final run is in 66-28-SUMMARY.md.
+
 | Task | Plan | Wave | Requirement | Test type | Command | Status |
 |------|------|------|-------------|-----------|---------|--------|
 | 66-01-1 | 01 | 1 | MOBL-05 | browser | `node scripts/e2e/forced-boss.mjs bug-hydra && node scripts/e2e/run.mjs e2e/battle.spec.ts && npx eslint scripts/e2e` | pending |

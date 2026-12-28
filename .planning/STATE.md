@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 66 UI-SPEC approved
+stopped_at: Phase 66 complete, ready for a pull request
 last_updated: "2026-12-27T18:00:02.703Z"
-last_activity: 2026-12-27 -- Phase 66 planning complete
+last_activity: 2026-12-28 -- Phase 66 walkthrough accepted, final checks passed
 progress:
   total_phases: 16
-  completed_phases: 9
+  completed_phases: 10
   total_plans: 165
-  completed_plans: 137
+  completed_plans: 165
   percent: 60
 ---
 
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 66 — mobile-screens, planned, ready to build
+**Current focus:** Phase 66 — mobile-screens, built and accepted, not merged
 
 ## Current Position
 
 Phase: 66 (Mobile Screens)
-Plan: Not started
-Status: Ready to execute
+Plan: 28 of 28
+Status: Complete, not merged; iPhone check open (66-VERIFICATION.md)
 Progress: [██████████] 96%
-Last activity: 2026-12-27 -- Phase 66 planning complete
+Last activity: 2026-12-28 -- Phase 66 walkthrough accepted, final checks passed
 
 ## Performance Metrics
 

@@ -102,7 +102,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
 - [ ] **Phase 64: Kick Disconnected Players** - The host can remove an offline player from the lobby
 - [ ] **Phase 65: Link Previews** - Shared links, invites included, unfurl with an engaging image in chat and social apps
-- [ ] **Phase 66: Mobile Screens** - The game is usable on a phone, starting with the battle screen
+- [x] **Phase 66: Mobile Screens** - The game is usable on a phone, starting with the battle screen (completed 2026-12-28)
 - [ ] **Phase 67: Simple Table on Phones** - Voting at the Simple table needs no scrolling on a phone
 
 ### Phase Details
@@ -580,11 +580,11 @@ Plans:
 
 **Goal**: Earlier fixes are confirmed in live play and small debt is closed
 **Depends on**: Phases 53-61
-**Requirements**: FIX-06, FIX-07, FIX-08, FIX-09, FIX-10, FIX-11, DEBT-05, DEBT-06, DEBT-07, DEBT-08
+**Requirements**: FIX-06, FIX-07, FIX-08, FIX-10, FIX-11, DEBT-05, DEBT-06, DEBT-07, DEBT-08
 **Success Criteria** (what must be TRUE):
 
   1. In live play, downing every player ends the game, combat runs on the first ticket, and downed players can be revived
-  2. The D-pad shows on a phone in landscape, and other players see a remote avatar's jumps and movement in the lobby
+  2. Other players see a remote avatar's jumps and movement in the lobby
   3. The deferred Phase 33 and Phase 35 verification items are closed
   4. A full `npm test` prints no MaxListenersExceededWarning, and the downed banner no longer overlaps the boss title
   5. `matter-js` is gone, and PROJECT.md and `.planning/codebase/STACK.md` match the code
@@ -675,7 +675,7 @@ Plans:
 
 **Goal**: Players can comfortably play a whole game on a phone, upright and sideways
 **Depends on**: Phase 59
-**Requirements**: MOBL-01, MOBL-02, MOBL-03, MOBL-04, MOBL-05
+**Requirements**: MOBL-01, MOBL-02, MOBL-03, MOBL-04, MOBL-05, FIX-09 (moved from Phase 62)
 **Origin**: User feedback at Phase 59 walkthrough Stop 8, with a screenshot of the battle screen at 375x667 (2026-12-26): "at small sizes this is nonsense / not usable"
 **Success Criteria** (what must be TRUE):
 
@@ -747,7 +747,7 @@ Plans:
 
 **Wave 10** *(blocked on Wave 9 completion)*
 
-- [ ] 66-28-PLAN.md — walkthrough with the user in the browser and on a real phone; closes MOBL-01 to MOBL-05 and FIX-09
+- [x] 66-28-PLAN.md — walkthrough with the user in the browser and on a real phone; closes MOBL-01 to MOBL-05 and FIX-09
 **UI hint**: yes
 
 ### Phase 67: Simple Table on Phones
@@ -801,7 +801,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 27/28 | In Progress|  |
+| 66. Mobile Screens | 28/28 | Complete | 2026-12-28 |
 | 67. Simple Table on Phones | 0/TBD | Not started | - |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
