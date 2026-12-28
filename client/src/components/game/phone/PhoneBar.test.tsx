@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useProgression } from '@/lib/stores/useProgression';
@@ -10,7 +10,6 @@ const mounted = vi.hoisted(() => ({
   celebration: [] as unknown[],
   numbers: [] as unknown[],
   tracker: [] as unknown[],
-  levelUp: [] as unknown[],
 }));
 vi.mock('../TeamCelebration', () => ({
   TeamCelebration: (props: { contained?: boolean }) => {
@@ -26,9 +25,6 @@ vi.mock('../FloatingXPManager', () => ({
 }));
 vi.mock('../TeamPerformanceTracker', () => ({
   TeamPerformanceTracker: () => <i data-testid="tracker" />,
-}));
-vi.mock('../LevelUpCelebration', () => ({
-  LevelUpCelebration: () => <i data-testid="level-up" />,
 }));
 
 function seed({ role = 'player', phase = 'battle' } = {}) {
@@ -101,24 +97,19 @@ describe('BattleFloats', () => {
       </PhoneArenaContext.Provider>,
     );
   const count = (id: string) => screen.queryAllByTestId(id).length;
-  const levelUp = () => useProgression.setState({ levelUp: { active: true, oldLevel: 1, newLevel: 2, triggeredAt: 0 } });
 
   beforeEach(() => {
-    useProgression.setState({ levelUp: null });
     Object.values(mounted).forEach(list => (list.length = 0));
   });
 
   it('mounts each celebration once in battle, kept over the boss', () => {
     seed();
     show();
-    expect(count('level-up')).toBe(0);
-    act(levelUp);
-    for (const id of ['celebration', 'numbers', 'tracker', 'level-up']) expect(count(id), id).toBe(1);
+    for (const id of ['celebration', 'numbers', 'tracker']) expect(count(id), id).toBe(1);
     const area = screen.getByTestId('phone-floats');
     expect(area.hasAttribute('data-over-boss')).toBe(true);
     expect(area.contains(screen.getByTestId('celebration'))).toBe(true);
     expect(area.contains(screen.getByTestId('numbers'))).toBe(true);
-    expect(area.contains(screen.getByTestId('level-up'))).toBe(true);
     expect(mounted.celebration).toContain(true);
     expect(mounted.numbers).toContain(true);
   });
@@ -128,9 +119,8 @@ describe('BattleFloats', () => {
     ['reveal', []],
   ])('mounts in %s what desktop mounts', (phase, shown) => {
     seed({ phase });
-    levelUp();
     show();
-    for (const id of ['celebration', 'numbers', 'tracker', 'level-up']) {
+    for (const id of ['celebration', 'numbers', 'tracker']) {
       expect(count(id), id).toBe((shown as string[]).includes(id) ? 1 : 0);
     }
   });

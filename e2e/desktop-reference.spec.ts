@@ -322,10 +322,11 @@ async function pixelDifference(page: Page, before: Buffer, after: Buffer) {
 
 /** Capture writes the state into the reference; compare only reads it and writes into the run folder. */
 async function record(page: Page, state: string): Promise<void> {
-  // Added after the reference was taken, on purpose: the ready count and the nudge.
+  // Added after the reference was taken, on purpose: the ready count, the nudge
+  // and the line that tells screen readers about a level-up.
   // Taken out of the page, so the rest is still compared in its old place.
   await page.addStyleTag({
-    content: 'div:has(> [data-testid="ready-count"], > [data-testid="nudge-button"]:only-child), [data-testid="nudge-button"] { display: none !important; }',
+    content: 'div:has(> [data-testid="ready-count"], > [data-testid="nudge-button"]:only-child), [data-testid="nudge-button"], [data-testid="level-up-shade"] + .sr-only { display: none !important; }',
   });
   const items = await settled(page);
   const picture = await page.screenshot({

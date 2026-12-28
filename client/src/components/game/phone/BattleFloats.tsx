@@ -1,9 +1,7 @@
 import { memo, useLayoutEffect, useRef } from 'react';
 import { usePhoneToastArea } from '@/lib/hooks/usePhoneToastArea';
 import { useGameState } from '@/lib/stores/useGameState';
-import { useProgression } from '@/lib/stores/useProgression';
 import { FloatingXPManager } from '../FloatingXPManager';
-import { LevelUpCelebration } from '../LevelUpCelebration';
 import { TeamCelebration } from '../TeamCelebration';
 import { TeamPerformanceTracker } from '../TeamPerformanceTracker';
 import { usePhoneArena } from './phoneArena';
@@ -15,14 +13,12 @@ const MemoCelebration = memo(TeamCelebration);
 /**
  * Celebrations and trackers, mounted in the phases DesktopBattle mounts them in.
  * It sits in the battle root, not in the grid, so it lays a box over the boss
- * sprite: the celebrations, the experience numbers and toasts stay there.
+ * sprite: the team celebration, the experience numbers and toasts stay there.
  */
 export function BattleFloats() {
   const arena = usePhoneArena();
   const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
   const hasBoss = useGameState(s => !!s.currentLobby?.boss);
-  const avatar = useGameState(s => s.currentPlayer?.avatar);
-  const levelledUp = useProgression(s => !!s.levelUp?.active);
   const areaRef = useRef<HTMLDivElement>(null);
 
   // Styles are set on the element, so they are in place before anyone measures
@@ -62,7 +58,6 @@ export function BattleFloats() {
       <div ref={areaRef} className="pb-floats" data-testid="phone-floats" data-over-boss="">
         {inRound && <MemoCelebration contained />}
         {inBattle && <FloatingXPManager contained />}
-        {inBattle && levelledUp && avatar && <LevelUpCelebration playerClass={avatar} contained />}
       </div>
       {inRound && <MemoTracker />}
     </>

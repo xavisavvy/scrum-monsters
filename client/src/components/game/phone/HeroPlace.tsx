@@ -9,6 +9,7 @@ import { AvatarDamageNumber } from '../AvatarDamageNumber';
 import { BuffIconRow } from '../BuffIconRow';
 import { FloatingDamage } from '../FloatingDamage';
 import { capDamageNumbers } from '../PlayerCharacter';
+import { LevelUpTag } from '../LevelUp';
 import { PlayerChipName } from '../PlayerChipName';
 import { SpriteRenderer } from '../SpriteRenderer';
 import { SLOT_WIDTH, type HeroState } from './heroLineSlots';
@@ -198,6 +199,11 @@ export const HeroPlace = memo(function HeroPlace({
         </div>
       )}
       <HeroPopups playerId={playerId} x={width / 2 + nudge} />
+      {own && (
+        <div className="ph-popups" style={{ left: width / 2 + nudge }}>
+          <LevelUpTag />
+        </div>
+      )}
     </div>
   );
 });

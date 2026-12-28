@@ -21,8 +21,6 @@ import { useAudio } from '@/lib/stores/useAudio';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { useBattleEmotes } from '@/lib/hooks/useBattleEmotes';
 import { FloatingXPManager } from '@/components/game/FloatingXPManager';
-import { LevelUpCelebration } from '@/components/game/LevelUpCelebration';
-import { useProgression } from '@/lib/stores/useProgression';
 import { AbilityBar } from './AbilityBar';
 import { BossStatusStrip } from './BossStatusStrip';
 import { useAbilitySync } from '@/lib/stores/useAbilities';
@@ -120,8 +118,6 @@ function DesktopBattle() {
   const hasTeamCompetition = useGameState(s => !!s.currentLobby?.teamCompetition);
   const hasPlayer = useGameState(s => s.currentPlayer !== null);
   const playerTeam = useGameState(s => s.currentPlayer?.team);
-  const playerAvatar = useGameState(s => s.currentPlayer?.avatar);
-  const levelUp = useProgression(s => s.levelUp);
   const viewport = useViewport();
   // Collapsible sidebar state
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
@@ -266,11 +262,6 @@ function DesktopBattle() {
             {/* Damage and heal numbers float over each avatar (PlayerCharacter) */}
 
             {/* XP Bar is rendered inside PlayerHUD */}
-
-            {/* Level-up celebration - Fullscreen overlay */}
-            {levelUp?.active && hasPlayer && playerAvatar && (
-              <LevelUpCelebration playerClass={playerAvatar} />
-            )}
           </div>
         );
 

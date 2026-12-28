@@ -5,6 +5,7 @@ import { FloatingDamage } from './FloatingDamage';
 import { Boss } from '@/lib/gameTypes';
 import { ExplosionAnimation } from './ExplosionAnimation';
 import { HealthBar } from '@/components/ui/HealthBar';
+import { LevelUpShade } from './LevelUp';
 import { getBossImage, getLairBackground, hasHeadAtTop } from '@/lib/bossAssets';
 import { BossStatusRow } from './BossStatusRow';
 import { BOSS_INTRO_TEXT } from '@shared/bossCopy';
@@ -230,6 +231,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
           
           {/* Dimming overlay for better UI readability */}
           <div className="absolute inset-0 bg-black bg-opacity-20 pointer-events-none" />
+          <LevelUpShade />
           
           {/* Boss Sprite positioned in center */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">

@@ -289,8 +289,6 @@ test("a round of the battle keeps the layout rules", async ({ browser, baseURL }
     bots[0].revote(8);
     await page.getByRole("button", { name: "Advance Now" }).tap();
     await expect(page.getByTestId("ticket-complete-screen")).toBeVisible({ timeout: 20_000 });
-    // A level gained covers the screen for a few seconds.
-    await expect(page.locator(".level-up-overlay")).toHaveCount(0, { timeout: 10_000 });
     await measure("results", PHONE_SIZES);
   } finally {
     disconnectAll(bots);

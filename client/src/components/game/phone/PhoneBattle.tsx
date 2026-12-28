@@ -2,6 +2,7 @@ import { memo, useState, type CSSProperties } from 'react';
 import { getLairBackground } from '@/lib/bossAssets';
 import { useVoteSubmission } from '@/lib/hooks/useVoteSubmission';
 import { useGameState } from '@/lib/stores/useGameState';
+import { LevelUpShade } from '../LevelUp';
 import { ActionButtons } from './ActionButtons';
 import { BattleFloats } from './BattleFloats';
 import { BattleMenu } from './BattleMenu';
@@ -62,6 +63,7 @@ export function PhoneBattle() {
           <img className="phone-battle-lair" src={getLairBackground(sprite)} alt="" />
         )}
         <div className="phone-battle-shade" />
+        <LevelUpShade />
         <div className="phone-battle-box">
           <div className="phone-battle-grid">
             <MemoBossArea />

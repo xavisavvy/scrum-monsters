@@ -123,7 +123,6 @@ vi.mock('@/components/game/Discussion', () => ({ Discussion: () => null }));
 vi.mock('@/components/game/EmoteModal', () => ({ EmoteModal: () => null }));
 vi.mock('@/components/game/TeamCompetitionModal', () => ({ TeamCompetitionModal: () => null }));
 vi.mock('@/components/game/FloatingXPManager', () => ({ FloatingXPManager: () => null }));
-vi.mock('@/components/game/LevelUpCelebration', () => ({ LevelUpCelebration: () => null }));
 vi.mock('@/components/game/AbilityBar', async importOriginal => ({
   ...(await importOriginal<object>()),
   AbilityBar: () => null,

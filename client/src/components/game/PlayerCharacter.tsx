@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import { AvatarClass, AVATAR_CLASSES } from '@/lib/gameTypes';
 import { useGameState, type PendingDamageEvent } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
+import { LevelUpTag } from './LevelUp';
 import { SpriteRenderer } from './SpriteRenderer';
 import { FloatingDamage } from './FloatingDamage';
 import { AvatarDamageNumber } from './AvatarDamageNumber';
@@ -70,6 +71,7 @@ export const PlayerCharacter = memo(function PlayerCharacter({
   isDowned = false
 }: PlayerCharacterProps) {
   const [isDamaged, setIsDamaged] = useState(false);
+  const isOwn = useGameState(s => !!playerId && s.currentPlayer?.id === playerId);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastProcessedAttackId = useRef<string | null>(null);
   
@@ -321,6 +323,13 @@ export const PlayerCharacter = memo(function PlayerCharacter({
           style={{ filter: 'none' }}
         >
           {'\u{1F480}'} DOWN
+        </div>
+      )}
+
+      {/* Above the name label, and above the DOWN marker while it shows */}
+      {isOwn && (
+        <div className="absolute left-1/2 h-0 w-0" style={{ top: isDowned ? -60 : -36 }}>
+          <LevelUpTag />
         </div>
       )}
 

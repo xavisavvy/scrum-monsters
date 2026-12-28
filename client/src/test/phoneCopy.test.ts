@@ -39,11 +39,6 @@ const STARTS = [
  */
 const DESKTOP_ONLY: { file: string; text: string; phoneTest: { file: string; name: string } }[] = [
   {
-    file: 'components/game/LevelUpCelebration.tsx',
-    text: 'Click or press ESC to skip',
-    phoneTest: { file: 'components/game/LevelUpCelebration.test.tsx', name: 'says to tap on a phone, at the phone size' },
-  },
-  {
     file: 'components/game/LobbyReadyButton.tsx',
     text: 'click',
     phoneTest: { file: 'components/game/phone/PhoneLobby.test.tsx', name: 'asks for taps, never clicks' },
@@ -180,7 +175,7 @@ function bannedIn(file: string, text: string): string[] {
 describe('phone copy', () => {
   it('walks into the parts the phone screens mount', () => {
     for (const file of [
-      'components/game/LevelUpCelebration.tsx',
+      'components/game/LevelUp.tsx',
       'components/game/EmoteModal.tsx',
       'components/game/PlayerActionsMenu.tsx',
       'components/game/Nudge.tsx',

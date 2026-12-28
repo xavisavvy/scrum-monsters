@@ -316,7 +316,9 @@ test("level up and the connection badge", async ({ browser }) => {
     await beginBattle(page, ["MENU-2"]);
     await expect(page.getByTestId("vote-submit")).toBeVisible();
 
-    // A tap goes through to the button below, and closes the celebration.
+    // The lair darkens and the level floats over your hero, clear of the vote
+    // buttons, which still take a tap. It ends by itself.
+    const tag = page.getByTestId("level-up-tag");
     for (const [i, size] of [SIZES[0], SIZES[1], ...SHORT_SIZES].entries()) {
       await resizePhone(page, size);
       await noToasts(page);
@@ -325,27 +327,24 @@ test("level up and the connection badge", async ({ browser }) => {
         const { useProgression } = await import(/* @vite-ignore */ path);
         useProgression.getState().handleLevelUp({ oldLevel: 1, newLevel: 2 });
       });
-      await expect(page.getByText("Tap to skip")).toBeVisible();
-      // It stays over the boss, with every line inside the box.
-      await expect(async () => {
-        const outside = await page.evaluate(() => {
-          const box = document.querySelector('[data-testid="sprite-box"]')!.getBoundingClientRect();
-          return [".level-up-overlay", ".level-up-label", ".level-up-number", ".level-up-skip"].filter((selector) => {
-            const r = document.querySelector(selector)!.getBoundingClientRect();
-            return r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1 || r.right > box.right + 1;
-          });
-        });
-        expect(outside, `${size.name}: outside the boss area`).toEqual([]);
-      }).toPass({ timeout: 2_000 });
+      await expect(tag).toHaveText("LEVEL UP!Lv 2");
+      const [text, panel, hero] = await page.evaluate(() =>
+        ['[data-testid="level-up-tag"]', ".pb-panel", ".ph-own-mark, .ph-place:has(.ph-own-name)"].map((selector) => {
+          const { left, right, top, bottom } = document.querySelector(selector)!.getBoundingClientRect();
+          return { left, right, top, bottom };
+        }),
+      );
+      expect(text.left, `${size.name}: cut off`).toBeGreaterThanOrEqual(0);
+      expect(text.bottom, `${size.name}: over the hero`).toBeLessThanOrEqual(hero.top + 1);
+      expect(text.right <= panel.left || text.bottom <= panel.top, `${size.name}: covers the panel`).toBe(true);
       if (SHOTS.has(size.name)) {
-        // The celebration fades in.
-        await page.waitForTimeout(800);
+        await page.waitForTimeout(400);
         await shoot(page, `level-up-${size.name}`);
       }
       const value = page.getByRole("button", { name: i % 2 ? "8" : "5", exact: true });
       await value.tap();
       await expect(value).toHaveAttribute("aria-pressed", "true");
-      await expect(page.getByText("Tap to skip")).toHaveCount(0);
+      await expect(tag).toHaveCount(0, { timeout: 4_000 });
     }
 
     const badge = page.locator("[data-connection-state]");

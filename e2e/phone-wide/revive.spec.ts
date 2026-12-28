@@ -256,8 +256,8 @@ test("a tap revives through the real server, a refusal says so, and the next tic
     await expect(line.locator('[data-testid="hero-place"][data-state="standing"]')).toHaveCount(4);
     await expect(line.locator(".ph-tag")).toHaveCount(0);
     await expect(page.getByTestId("downed-overlay")).toHaveCount(0);
-    // Winning a ticket can level you up, and that celebration covers the screen.
-    await expect(page.getByText("LEVEL UP!")).toHaveCount(0, { timeout: 30_000 });
+    // Winning a ticket can level you up, and that text covers the boss.
+    await expect(page.getByTestId("level-up-tag")).toHaveCount(0, { timeout: 30_000 });
     await checkAt(page, SIZES[0], "next ticket");
     await shoot(page, "revive-real-next-ticket-375x667");
   } finally {

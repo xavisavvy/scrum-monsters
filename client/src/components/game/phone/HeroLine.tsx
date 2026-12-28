@@ -16,8 +16,8 @@ interface Hero {
   state: HeroState;
 }
 
-/** Half the widest popup word, "SILENCED" at 12px. */
-const POPUP_HALF = 48;
+/** Half the widest popup word, "LEVEL UP!" at 12px. */
+const POPUP_HALF = 56;
 /** The side padding .pb-heroes adds around the line. */
 const LINE_PADDING = 8;
 
