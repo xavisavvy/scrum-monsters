@@ -1,0 +1,38 @@
+# Phase 66 walkthrough: mobile screens
+
+- **Reviewed:** plans 66-01 to 66-27, the ready count and nudge, and the fixes from 66-REVIEW.md
+- **Date started:** 2026-12-27
+- **Pictures:** 375x667 upright and 667x375 sideways, from the last wide run on the finished branch
+
+## Dev-data setup
+
+In-memory server only. Nothing to undo.
+
+## Stops
+
+| # | Screen (decisions) | How to reach | To mention | Feedback | Outcome |
+|---|--------------------|--------------|------------|----------|---------|
+| 1 | Stop 1 of 20: Avatar selection (D-19, D-22) | `phone-wide.mjs avatar` pictures |  | | |
+| 2 | Stop 2 of 20: Lobby: Party, Tickets, Invite (D-17, D-18, D-22) | `lobby`, `nudge` | New: ready count and nudge. Begin Battle may take two lines. | | |
+| 3 | Stop 3 of 20: Lobby: Tavern (D-18) | `tavern` | Name tags can overlap when heroes stand together. The lobby tour now shows up. | | |
+| 4 | Stop 4 of 20: Voting (D-01, D-02, D-06, D-07, D-12, D-13) | `voting`, `bosses` | Technical Debt Golem's lair has a second golem and a red ring painted in. | | |
+| 5 | Stop 5 of 20: Intro card, warnings and the last 30 seconds (D-11, D-14, D-15) | `bosses`, `voting` | A ring attack hurts a phone player at most once. | | |
+| 6 | Stop 6 of 20: After voting: abilities (D-03, D-08) | `actions`, `voting` | Buttons stay enabled while you are down, as on desktop. A lost vote gives the cards back after 3 seconds. | | |
+| 7 | Stop 7 of 20: Menu and emote (D-04, D-10) | `menu` | Sideways, an emote from behind `+N` covers part of the vote panel for 3.5 seconds; taps pass through. | | |
+| 8 | Stop 8 of 20: Teammates down, and you (D-09) | `revive` | Clerics revive through their party heal and have no Revive button. | | |
+| 9 | Stop 9 of 20: Limit Break (D-16) | `discussion` | Level-up covers the cards for up to 4 seconds; any tap closes it. | | |
+| 10 | Stop 10 of 20: Discussion (D-05) | `discussion` | The hint now comes after the votes. | | |
+| 11 | Stop 11 of 20: Ticket complete and victory (D-20, D-22) | `end-screens` | "Bosses Slain 0" when the host moves on early (older). | | |
+| 12 | Stop 12 of 20: Simple table (D-21) | `simple`, `nudge` | Small phones: the host scrolls past the ticket and table to the cards; sideways the table is mostly hidden and names are cut short. | | |
+| 13 | Stop 13 of 20: Desktop (D-13) | `desktop-check.mjs --compare` | Intended changes: a second emote stays its full 3.5 seconds (66-06); heroes start each ticket standing with full health (66-03). New: ready count, nudge, lost vote, lobby tour. | | |
+| 14 | Stop 14 of 20: Real phone: browser bars (D-01, D-02) | ngrok | Nothing to scroll to reach Submit. | | |
+| 15 | Stop 15 of 20: Real phone: notch and turning mid-vote (D-01, D-02, D-04) | ngrok |  | | |
+| 16 | Stop 16 of 20: Real phone: on-screen keyboard (D-17) | ngrok | Ticket entry, lobby rename, emote. | | |
+| 17 | Stop 17 of 20: Real phone: thumb reach (D-08, D-09) | ngrok | Ability buttons and Revive, both ways up. | | |
+| 18 | Stop 18 of 20: Real phone: readability and icons (D-08, D-12) | ngrok |  | | |
+| 19 | Stop 19 of 20: Real phone: Tavern pad sideways (D-18) | ngrok | Hold and let go. Closes FIX-09 and MOBL-05. | | |
+| 20 | Stop 20 of 20: Real phone: locking during a vote, sound (D-03) | ngrok | Also the nudge's sound and vibration (Android), and the volume fix from PR 318. | | |
+
+## Phone used
+
+Model, system and browser: to fill in at stop 14.
