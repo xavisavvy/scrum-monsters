@@ -294,4 +294,32 @@ describe('HeroLine revive (D-09)', () => {
     expect(revives()).toEqual([['revive_start', { targetId: 'p29' }]]);
     expect(screen.getByRole('dialog')).toBeTruthy();
   });
+
+  it('revives from any place in the line, each tap for its own hero', () => {
+    const down = (id: string, name: string) => ({ id, name, isDowned: true, reviveEndsAt: Date.now() + 9000 });
+    seed([{ id: 'me', avatar: 'bard' }, down('mia', 'Mia'), { id: 'pal' }, down('ben', 'Ben'), down('zoe', 'Zoe')]);
+    // One channel at a time, so each place is pressed on a line of its own.
+    for (const name of ['Zoe', 'Ben', 'Mia']) {
+      const { unmount } = view();
+      fireEvent.click(within(screen.getByTestId('hero-line')).getByRole('button', { name: `Revive ${name}` }));
+      unmount();
+    }
+    expect(revives()).toEqual(['zoe', 'ben', 'mia'].map(targetId => ['revive_start', { targetId }]));
+  });
+
+  it('gives an Out hero no Revive button, in the line or in the list', () => {
+    const out = { isDowned: true, reviveEndsAt: 1 };
+    seed([{ id: 'me', avatar: 'bard' }, { id: 'mia', name: 'Mia', ...out }]);
+    const { unmount } = view();
+    expect(place('mia').dataset.state).toBe('out');
+    expect(screen.queryByRole('button', { name: /^Revive/ })).toBeNull();
+    unmount();
+
+    seed([{ id: 'me', avatar: 'bard' }, ...many(30).map(p => ({ ...p, ...out }))]);
+    view();
+    fireEvent.click(screen.getByTestId('hero-overflow'));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getAllByText('Out')).toHaveLength(30);
+    expect(dialog.queryByRole('button', { name: /^Revive/ })).toBeNull();
+  });
 });
