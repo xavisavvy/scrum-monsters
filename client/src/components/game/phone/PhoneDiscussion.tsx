@@ -138,6 +138,8 @@ export function PhoneDiscussion() {
     : allAgreed ? 'Every team agreed. The host can advance.'
     : noTeamTakesPart ? 'No team is taking part. Finalize the ticket to go on.'
     : 'Advance Now unlocks when every team agrees.';
+  // Sideways the list shows about three lines: the votes come before this hint.
+  const hintBelow = canFinalize && !noTeamTakesPart;
   const goldAdvance = canRunRound && allAgreed;
 
   return (
@@ -151,11 +153,12 @@ export function PhoneDiscussion() {
             Finalize ticket
           </button>
         )}
-        {sentence && <p className="pd-note">{sentence}</p>}
+        {sentence && !hintBelow && <p className="pd-note">{sentence}</p>}
         {nobody && <p className="pd-note">No votes submitted yet</p>}
         {CONSENSUS_TEAMS.map(team => (
           <Team key={team} team={team} discussion={discussion} />
         ))}
+        {sentence && hintBelow && <p className="pd-note">{sentence}</p>}
       </div>
 
       {canVote && (

@@ -81,7 +81,9 @@ describe('PhoneDiscussion actions', () => {
     expect(actionButtons()[1].disabled).toBe(true);
     expect(gold()).toEqual(['No Change']);
     expect(finalizeButton()).not.toBeNull();
-    expect(screen.getByText('Advance Now unlocks when every team agrees.')).toBeTruthy();
+    const hint = screen.getByText('Advance Now unlocks when every team agrees.');
+    const heading = document.querySelector('.pd-heading')!;
+    expect(heading.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING, 'the votes come first').toBeTruthy();
   });
 
   it('once all agree, Advance Now is gold, sends, and Finalize leaves', () => {

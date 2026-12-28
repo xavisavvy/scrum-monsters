@@ -27,6 +27,15 @@
   outline-offset: -2px;
 }
 
+/* Around the sprite only: the whole place would run through the tag. */
+.ph-own-mark:is([data-state='downed'], [data-state='out']) {
+  outline: none;
+}
+
+.ph-own-mark:is([data-state='downed'], [data-state='out']) .ph-sprite {
+  outline: 2px solid #ffd700;
+}
+
 .ph-spectator {
   opacity: 0.7;
 }

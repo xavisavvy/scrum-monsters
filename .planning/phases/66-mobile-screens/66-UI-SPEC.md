@@ -553,7 +553,7 @@ Upright, the boss keeps header plus sprite box, 222px. It gives way to the votes
 - The action row follows the permission, not the team, as today (`canRunRound`, Discussion.tsx:136-160).
 - `Advance Now` is disabled until all teams agree.
 - `Finalize ticket` is a full-width 44px button. It shows whenever `!allAgreed`, as today (Discussion.tsx:167-173): a split, a team that voted all `?`, or no team taking part. It opens the existing `TeamFinalizePanel` in a dialog.
-- **Order at the top of the list:** short-panel status text, `Finalize ticket`, host sentence, votes. All of it scrolls with the list.
+- **Order at the top of the list:** short-panel status text, `Finalize ticket`, host sentence, votes. All of it scrolls with the list. Exception (2026-12-27): `Advance Now unlocks when...` comes after the votes, because sideways it pushed them out of view.
 - Gold border: `Advance Now` when it is enabled; otherwise `Update Vote`.
 - Ticket title and description: tap the status row for Ticket details.
 
