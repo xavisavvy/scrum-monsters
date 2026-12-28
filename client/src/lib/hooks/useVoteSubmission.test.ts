@@ -2,7 +2,7 @@ import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { toast } from 'sonner';
 import { useGameState } from '@/lib/stores/useGameState';
-import { useVoteSubmission } from './useVoteSubmission';
+import { useVoteSubmission, VOTE_CONFIRM_TIMEOUT_MS } from './useVoteSubmission';
 
 const mockEmit = vi.fn();
 vi.mock('@/lib/stores/useWebSocket', () => ({
@@ -11,7 +11,7 @@ vi.mock('@/lib/stores/useWebSocket', () => ({
     return selector ? selector(state) : state;
   },
 }));
-vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const mk = (id: string, team: string, hasSubmittedScore = false) => ({
   id, name: id, team, avatar: 'wizard', hasSubmittedScore,
@@ -41,6 +41,35 @@ describe('useVoteSubmission', () => {
   beforeEach(() => {
     mockEmit.mockClear();
     vi.mocked(toast.success).mockClear();
+  });
+
+  it('gives the deck back when the lobby never gets the vote, and keeps the pick', () => {
+    vi.useFakeTimers();
+    try {
+      seed();
+      const { result } = renderHook(() => useVoteSubmission({ toast: false }));
+      act(() => result.current.select(5));
+      act(() => result.current.submit());
+      expect(result.current.submitted).toBe(true);
+      act(() => vi.advanceTimersByTime(VOTE_CONFIRM_TIMEOUT_MS));
+      expect(result.current.submitted).toBe(false);
+      expect(result.current.selected).toBe(5);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+
+      act(() => result.current.submit());
+      serverVoted(true);
+      act(() => vi.advanceTimersByTime(VOTE_CONFIRM_TIMEOUT_MS * 2));
+      expect(result.current.submitted).toBe(true);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not wait for offline players or spectators', () => {
+    seed([mk('p1', 'developers'), mk('p2', 'qa'), mk('p3', 'qa'), mk('p4', 'spectators')]);
+    useGameState.setState({ currentLobby: { ...useGameState.getState().currentLobby!, offlinePlayerIds: ['p3'] } as any });
+    expect(renderHook(() => useVoteSubmission()).result.current.waitingFor).toBe(2);
   });
 
   it('submits a Fibonacci value with a toast', () => {

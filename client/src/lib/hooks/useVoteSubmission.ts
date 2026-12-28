@@ -4,6 +4,9 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { getScoringOptions, getScoreDisplayText, toSubmittedScore } from '@/lib/estimationScale';
 
+/** How long an unconfirmed vote may show as cast before the deck comes back. */
+export const VOTE_CONFIRM_TIMEOUT_MS = 3000;
+
 /** A deck entry: a number, a T-shirt size or '?'. */
 export type VoteOption = number | string;
 
@@ -25,6 +28,7 @@ export function useVoteSubmission({ toast: withToast = true }: { toast?: boolean
   // slices referentially equal, so the caller does not re-render on it.
   const estimationSettings = useGameState(s => s.currentLobby?.estimationSettings);
   const players = useGameState(s => s.currentLobby?.players);
+  const offlineIds = useGameState(s => s.currentLobby?.offlinePlayerIds);
   const hasPlayer = useGameState(s => s.currentPlayer !== null);
   const playerHasSubmitted = useGameState(selectOwnHasSubmitted);
 
@@ -36,6 +40,17 @@ export function useVoteSubmission({ toast: withToast = true }: { toast?: boolean
     }
     // Only re-run when the submission flag flips, not on every currentPlayer change.
   }, [playerHasSubmitted]);
+
+  // A vote refused, or sent over a line nobody knows is dead yet, never reaches the lobby. Keep
+  // the picked value, so one tap sends it again.
+  useEffect(() => {
+    if (!hasSubmitted || playerHasSubmitted) return;
+    const timer = setTimeout(() => {
+      setHasSubmitted(false);
+      toast.error("Your vote didn't go through. Submit it again.", { id: 'score-submitted' });
+    }, VOTE_CONFIRM_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [hasSubmitted, playerHasSubmitted]);
 
   // The server's flag survives a reload; local state alone came back false and
   // re-showed the deck to a player who had already voted (walkthrough Stop 9).
@@ -82,6 +97,9 @@ export function useVoteSubmission({ toast: withToast = true }: { toast?: boolean
     // Null after a reload: votes stay secret until reveal, even from their owner.
     submittedLabel: submitted && selected !== null ? String(selected) : null,
     teams,
-    waitingFor: teams.all.total - teams.all.voted,
+    // Nobody waits for an offline player: the server reveals without them.
+    waitingFor: players?.filter(
+      p => p.team !== 'spectators' && !p.hasSubmittedScore && !offlineIds?.includes(p.id),
+    ).length ?? 0,
   };
 }

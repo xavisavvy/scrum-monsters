@@ -6,6 +6,7 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { useIsMobile } from '@/hooks/use-is-mobile';
+import { VOTE_CONFIRM_TIMEOUT_MS } from '@/lib/hooks/useVoteSubmission';
 import { useRevealCountdown } from '@/lib/hooks/useRevealCountdown';
 import type { Lobby } from '@shared/gameEvents';
 import { ESTIMATION_SCALES } from '@/lib/gameTypes';
@@ -15,8 +16,7 @@ import { BreakGlyph } from './BreakGlyph';
 
 type HandOption = number | string;
 
-/** How long an unconfirmed vote may show as cast before the hand reverts to server state (WR-04). */
-export const VOTE_CONFIRM_TIMEOUT_MS = 3000;
+export { VOTE_CONFIRM_TIMEOUT_MS };
 
 const JOINED_LATE_NOTE = 'You joined during this ticket. You can vote on the next one.';
 

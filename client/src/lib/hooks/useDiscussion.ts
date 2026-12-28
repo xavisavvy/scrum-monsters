@@ -52,7 +52,8 @@ export function useDiscussion() {
   const estimationSettings = useGameState((s) => s.currentLobby?.estimationSettings);
   const playerId = useGameState((s) => s.currentPlayer?.id);
   const team = useGameState((s) => s.currentPlayer?.team);
-  const ownVote = useGameState((s) => s.currentPlayer?.currentScore);
+  // From the lobby, which forgets votes at every new ticket; currentPlayer does not.
+  const ownVote = useGameState((s) => s.currentLobby?.players.find((p) => p.id === s.currentPlayer?.id)?.currentScore);
   const { emit, socket } = useWebSocket(useShallow((s) => ({ emit: s.emit, socket: s.socket })));
   const canRunRound = useCanPerform('run_round');
   const [selected, select] = useState<VoteValue | null>(ownVote ?? null);

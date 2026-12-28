@@ -64,6 +64,39 @@ async function measureDetails(page: Page, opener: string): Promise<void> {
   await expect(dialog).toBeVisible();
 }
 
+test("a vote that never arrives can be sent again", async ({ browser }) => {
+  const phone = await open(browser);
+  const { page } = phone;
+  let lost = 0;
+  let bot: Awaited<ReturnType<typeof joinRaider>> | undefined;
+  try {
+    // The first vote gets lost on the way, as on a line that has just died.
+    await page.routeWebSocket(/socket\.io/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((frame) => {
+        if (lost === 0 && String(frame).includes('"submit_score"')) lost++;
+        else server.send(frame);
+      });
+    });
+    bot = await joinRaider(await createPhoneLobby(page), "Quinn");
+    await beginBattle(page, ["LOST-1"]);
+    await page.getByTestId("vote-button").filter({ hasText: /^5$/ }).click();
+    const submit = page.getByTestId("vote-submit");
+    await submit.click();
+    await expect(page.getByTestId("voted-line")).toContainText("You voted 5");
+    await expect(page.getByText("Your vote didn't go through. Submit it again.")).toBeVisible();
+    expect(lost).toBe(1);
+    await expect(submit, "the pick is kept").toHaveText("Submit: 5");
+    await submit.click();
+    // Past the time an unconfirmed vote may stand, so the lobby has it.
+    await page.waitForTimeout(3_500);
+    await expect(page.getByTestId("voted-line")).toContainText("You voted 5, waiting for 1");
+  } finally {
+    bot?.socket.disconnect();
+    await phone.close();
+  }
+});
+
 test("fibonacci: voting, a turn of the phone, the voted line and unknown after a reload", async ({ browser }) => {
   test.setTimeout(180_000);
   const phone = await open(browser);

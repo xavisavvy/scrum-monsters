@@ -49,6 +49,14 @@ describe('useDiscussion', () => {
     expect(hook().current).toBeNull();
   });
 
+  it('does not show the vote of the previous ticket as yours', () => {
+    seed([mk('host', 'developers'), mk('q', 'qa', 3)], { me: mk('host', 'developers', 5) });
+    const result = hook();
+    expect(result.current!.ownVote).toBeUndefined();
+    act(() => result.current!.select(5));
+    expect(result.current!.hasChange).toBe(true);
+  });
+
   it('does not advance a split team', () => {
     seed([mk('host', 'developers', 8), mk('b', 'developers', 3), mk('q', 'qa', 5)]);
     const result = hook();

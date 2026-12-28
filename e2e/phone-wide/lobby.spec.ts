@@ -187,6 +187,12 @@ test("turning the phone, the dialogs, a failed copy and the start button", async
     await page.keyboard.press("ArrowRight");
     await expect(page.getByRole("tab", { name: "Invite" })).toBeFocused();
     expect(host.sent).not.toContain("lobby_player_pos");
+    // Space presses the focused control; the avatar does not jump.
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("Space");
+    await expect(page.getByRole("tab", { name: "Tickets" })).toHaveAttribute("aria-selected", "true");
+    expect(host.sent).not.toContain("lobby_player_jump");
+    await page.keyboard.press("ArrowRight");
 
     await expect(page.locator('.phone-lobby-invite svg[height="160"]')).toBeVisible();
     await page.evaluate(() => {

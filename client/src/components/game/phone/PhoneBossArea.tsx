@@ -199,6 +199,8 @@ function BossArea({ boss }: { boss: Boss }) {
           aria-label={`${spectator ? 'Heal' : 'Attack'} ${name}`}
           onPointerDown={handlePointerDown}
           onClick={handleClick}
+          // One press, one shot: a held Enter would click over and over.
+          onKeyDown={event => event.repeat && event.preventDefault()}
         >
           {sprite}
         </button>

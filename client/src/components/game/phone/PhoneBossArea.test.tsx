@@ -127,6 +127,9 @@ describe('PhoneBossArea', () => {
     button.getBoundingClientRect = () => new DOMRect(10, 100, 300, 200);
     fireEvent.click(button, { detail: 0 });
     expect(tap.mock.calls).toEqual([[{ x: 160, y: 200 }]]);
+    // fireEvent returns false when the key's own click is prevented.
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
   });
 
   it.each(['reveal', 'discussion'])('is not a button in %s, and a tap does nothing', phase => {

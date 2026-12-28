@@ -390,6 +390,10 @@ export function Lobby() {
         return;
       }
 
+      // Space presses the button that keyboard focus is on. After a mouse click
+      // focus stays on the button without showing, and Space still jumps.
+      if (event.code === 'Space' && target.closest?.('button:focus-visible, a[href]:focus-visible')) return;
+
       // Handle jump (Spacebar)
       if (event.code === 'Space') {
         event.preventDefault();
@@ -2190,7 +2194,7 @@ export function Lobby() {
 
   return (
     <div
-      className="retro-container relative overflow-x-hidden\"
+      className="retro-container relative"
       style={{ animation: shakeAnimation }}
     >
       <style>{spectatorStyles}</style>
