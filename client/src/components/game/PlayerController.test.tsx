@@ -390,6 +390,21 @@ describe('Other players\' shots', () => {
     unmount();
   });
 
+  it('a boss ring aimed at my place lands on me, y counted from the bottom', () => {
+    const { unmount } = render(<PlayerController />);
+    act(() => {
+      socketHandlers.get('boss_ring_attack')!({
+        projectiles: [{ id: 'ring-1', startX: 50, startY: 40, targetX: 31, targetY: 18, emoji: '💥' }],
+      });
+    });
+
+    const shot = relayed('ring-1');
+    expect(shot.startY).toBeCloseTo(0.4 * 1080);
+    expect(shot.targetX).toBeCloseTo(595.2 + 32);
+    expect(shot.targetY).toBeCloseTo(720 - 194.4 - 32);
+    unmount();
+  });
+
   it('aimed at me land on my avatar as drawn here', () => {
     const { unmount } = render(<PlayerController />);
 

@@ -336,12 +336,20 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     emit,
     playHit,
     addAttackAnimation,
-    ownCenter: () => ({
+    // Spectators have no health to lose.
+    ownCenter: () => currentPlayer?.team === 'spectators' ? null : {
       x: playerPosition.x + characterSize / 2,
       y: viewport.viewportHeight - (playerPosition.y + characterSize / 2), // Convert to top-based Y
-    }),
-    fromWorldPercent: (x, y) =>
-      viewport.worldToScreen((x / 100) * viewport.worldWidth, (y / 100) * viewport.worldHeight),
+    },
+    fromWorldPercent: (x, y, ring) => {
+      const world = percentToWorld(x, y, viewport.worldWidth, viewport.worldHeight);
+      if (ring !== 'target') return viewport.worldToScreen(world.x, world.y);
+      // A ring lands around a hero, and hero positions count y from the bottom.
+      return {
+        x: world.x * viewport.scale + characterSize / 2,
+        y: viewport.viewportHeight - (world.y * viewport.scale + characterSize / 2),
+      };
+    },
     heroCenter: (playerId) => {
       const pos = playerId === currentPlayer?.id
         ? playerPositionRef.current

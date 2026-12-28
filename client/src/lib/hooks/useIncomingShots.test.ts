@@ -11,7 +11,7 @@ const socket = {
   off: vi.fn((event: string) => { handlers.delete(event); }),
 };
 
-function mount() {
+function mount(center: { x: number; y: number } | null = { x: 100, y: 200 }) {
   return renderHook(() => useIncomingShots({
     socket: socket as never,
     playerId: 'p1',
@@ -19,7 +19,7 @@ function mount() {
     playHit,
     addAttackAnimation,
     // Inline on purpose: a new callback on every render must not re-register a listener.
-    ownCenter: () => ({ x: 100, y: 200 }),
+    ownCenter: () => center,
     fromWorldPercent: (x, y) => ({ x: x * 10, y: y * 10 }),
     heroCenter: id => (id === 'p2' ? { x: 7, y: 8 } : null),
   }));
@@ -65,6 +65,24 @@ describe('useIncomingShots', () => {
     expect(emit.mock.calls).toEqual(
       hits ? [['boss_damage_player', { playerId: 'p1', damage: expect.any(Number) }]] : [],
     );
+  });
+
+  it('one ring hurts at most once, the next ring again', () => {
+    const { result } = mount();
+    for (const ring of ['a', 'b']) {
+      receive('boss_ring_attack', { projectiles: [ringShot(`${ring}1`), ringShot(`${ring}2`)] });
+      const shots = result.current.bossProjectiles;
+      act(() => shots.forEach(result.current.handleBossComplete));
+    }
+    expect(emit).toHaveBeenCalledTimes(2);
+  });
+
+  it('never hits someone without a centre', () => {
+    const { result } = mount(null);
+    receive('boss_ring_attack', { projectiles: [ringShot('r1')] });
+    act(() => result.current.handleBossComplete(result.current.bossProjectiles[0]));
+    expect(result.current.bossProjectiles).toEqual([]);
+    expect(emit).not.toHaveBeenCalled();
   });
 
   it('ignores your own relayed shot', () => {
