@@ -6,7 +6,6 @@ import type { BossType } from "../../shared/bossTypes";
 import { checkLayout, PHONE_SIZES, SHORT_SIZES } from "../helpers/layout-checks";
 import { confirmAvatar } from "../helpers/lobby-flow";
 import { openLobbyTab, openPhonePage, resizePhone } from "../helpers/phone";
-import { startSoloBattle } from "../helpers/solo-battle";
 
 /**
  * The frame of the phone battle and its boss area (66-14). The hero line, panel,

@@ -5,6 +5,7 @@ import { openPhonePage, resizePhone, type PhonePage } from "../helpers/phone";
 import {
   beginBattle, checkAt, createPhoneLobby, emitFrom, joinRaider, shoot, type Raider,
 } from "../helpers/phone-battle";
+import { isGameSocket } from "../helpers/game-socket";
 
 /** Limit Break and the discussion in every role (66-24). scripts/e2e/phone-wide.mjs discussion. */
 test.skip(!process.env.E2E_PHONE_WIDE);
@@ -224,7 +225,7 @@ test("Limit Break counts inside the boss box", async ({ browser }) => {
   const host = await openPhonePage(browser, SIZES[0]);
   const { page } = host;
   // The count stays at its start: the server's ticks and end are held back.
-  await page.routeWebSocket(/socket\.io/, (ws) => {
+  await page.routeWebSocket(isGameSocket, (ws) => {
     const server = ws.connectToServer();
     server.onMessage((message) => {
       if (!/^42\["combat:countdown_(tick|complete)"/.test(String(message))) ws.send(message);

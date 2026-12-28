@@ -5,6 +5,7 @@ import { confirmAvatar } from "../helpers/lobby-flow";
 import { openLobbyTab, openPhonePage, resizePhone, type PhonePage } from "../helpers/phone";
 import { startRound, startSimpleTable } from "../helpers/simple-table";
 import { voteAndAdvance } from "../helpers/solo-battle";
+import { isGameSocket } from "../helpers/game-socket";
 
 /**
  * The three end screens on a phone, as the host and as a player without rights
@@ -28,7 +29,7 @@ async function openPhone(browser: Browser, name: string): Promise<Phone> {
   const phone = await openPhonePage(browser, SETUP, { name });
   await phone.context.grantPermissions(["clipboard-read", "clipboard-write"]);
   let send: (frame: string) => void = () => {};
-  await phone.page.routeWebSocket(/socket\.io/, (ws) => {
+  await phone.page.routeWebSocket(isGameSocket, (ws) => {
     ws.connectToServer();
     send = (frame) => ws.send(frame);
   });

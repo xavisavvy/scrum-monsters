@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { PHONE_SIZES, SHORT_SIZES, type PhoneSize } from "../helpers/layout-checks";
 import { openPhonePage, resizePhone, type PhonePage } from "../helpers/phone";
 import { beginBattle, checkAt, createPhoneLobby, emitFrom, joinRaider, shoot } from "../helpers/phone-battle";
+import { isGameSocket } from "../helpers/game-socket";
 
 /** Voting, the countdown and the voted line (66-22). scripts/e2e/phone-wide.mjs voting. */
 test.skip(!process.env.E2E_PHONE_WIDE);
@@ -71,7 +72,7 @@ test("a vote that never arrives can be sent again", async ({ browser }) => {
   let bot: Awaited<ReturnType<typeof joinRaider>> | undefined;
   try {
     // The first vote gets lost on the way, as on a line that has just died.
-    await page.routeWebSocket(/socket\.io/, (ws) => {
+    await page.routeWebSocket(isGameSocket, (ws) => {
       const server = ws.connectToServer();
       ws.onMessage((frame) => {
         if (lost === 0 && String(frame).includes('"submit_score"')) lost++;

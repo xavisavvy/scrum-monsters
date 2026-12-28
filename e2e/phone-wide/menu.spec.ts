@@ -5,6 +5,7 @@ import { openPhonePage, resizePhone } from "../helpers/phone";
 import {
   beginBattle, checkAt, createPhoneLobby, dropRingShots, emitFrom, joinRaider, shoot, type Raider,
 } from "../helpers/phone-battle";
+import { isGameSocket } from "../helpers/game-socket";
 
 /** The menu button, its dialogs, the bar, toasts and the badge (66-24). scripts/e2e/phone-wide.mjs menu. */
 test.skip(!process.env.E2E_PHONE_WIDE);
@@ -196,7 +197,7 @@ type Toast = (message: string) => void;
 /** Drops the boss's ring shots, and can hand the page a server error, which shows as a toast. */
 async function toastSockets(page: Page): Promise<Toast> {
   let send: (frame: string) => void = () => {};
-  await page.routeWebSocket(/socket\.io/, (ws) => {
+  await page.routeWebSocket(isGameSocket, (ws) => {
     const server = ws.connectToServer();
     server.onMessage((message) => {
       if (!String(message).startsWith('42["boss_ring_attack"')) ws.send(message);

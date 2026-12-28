@@ -4,6 +4,7 @@ import { io, type Socket } from "socket.io-client";
 import { checkLayout, type PhoneSize } from "./layout-checks";
 import { confirmAvatar } from "./lobby-flow";
 import { openLobbyTab, resizePhone } from "./phone";
+import { isGameSocket } from "./game-socket";
 
 /** Shared steps of the phone battle specs (66-22). They need the dev server. */
 
@@ -89,7 +90,7 @@ export interface Sent {
  */
 export async function dropRingShots(page: Page): Promise<() => Sent> {
   const names: string[] = [];
-  await page.routeWebSocket(/socket\.io/, (ws) => {
+  await page.routeWebSocket(isGameSocket, (ws) => {
     const server = ws.connectToServer();
     ws.onMessage((message) => {
       const event = /^42\["([^"]+)"/.exec(String(message))?.[1];

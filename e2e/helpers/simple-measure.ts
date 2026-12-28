@@ -7,6 +7,7 @@ import { openPhonePage, resizePhone } from "./phone";
 import {
   addBots, botSpecs, disconnectAll, startRound, startSimpleTable, withSettings, type Bot,
 } from "./simple-table";
+import { isGameSocket } from "./game-socket";
 
 /**
  * What simple.spec.ts (8 voters) and simple-16.spec.ts measure. Two files,
@@ -277,7 +278,7 @@ export function simpleTableTest(voters: 8 | 16): void {
       const { page } = phone;
       let seq = 0;
       let send: (frame: string) => void = () => {};
-      await page.routeWebSocket(/socket\.io/, (ws) => {
+      await page.routeWebSocket(isGameSocket, (ws) => {
         const server = ws.connectToServer();
         server.onMessage((message) => {
           const found = /"seq":(\d+)/.exec(String(message));

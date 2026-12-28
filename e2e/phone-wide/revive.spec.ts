@@ -5,6 +5,7 @@ import {
   beginBattle, checkAt, createPhoneLobby, emitFrom, joinRaider, shoot, type Raider,
 } from "../helpers/phone-battle";
 import { toastsGone } from "../helpers/simple-table";
+import { isGameSocket } from "../helpers/game-socket";
 
 /** Revive by tapping the fallen hero (66-25). scripts/e2e/phone-wide.mjs revive. */
 test.skip(!process.env.E2E_PHONE_WIDE);
@@ -143,7 +144,7 @@ async function holdable(page: Page): Promise<(hold: boolean) => void> {
   let holding = false;
   let held: (string | Buffer)[] = [];
   let deliver: (message: string | Buffer) => void = () => {};
-  await page.routeWebSocket(/socket\.io/, (ws) => {
+  await page.routeWebSocket(isGameSocket, (ws) => {
     const server = ws.connectToServer();
     deliver = (message) => ws.send(message);
     ws.onMessage((message) => server.send(message));

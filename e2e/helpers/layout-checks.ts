@@ -248,10 +248,9 @@ function measure(): string[] {
       });
       let across = true;
       let down = true;
-      let allowed = false;
-      for (let p: Element | null = el; p && p !== document.body && !allowed; p = p.parentElement) {
+      for (let p: Element | null = el; p && p !== document.body; p = p.parentElement) {
         const style = getComputedStyle(p);
-        allowed = style.textOverflow === "ellipsis" || !["", "none"].includes(style.getPropertyValue("-webkit-line-clamp"));
+        const allowed = style.textOverflow === "ellipsis" || !["", "none"].includes(style.getPropertyValue("-webkit-line-clamp"));
         if (allowed) break;
         across &&= !scrolls(style.overflowX);
         down &&= !scrolls(style.overflowY);
