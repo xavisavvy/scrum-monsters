@@ -401,8 +401,10 @@ describe('Other players\' shots', () => {
       });
     });
 
-    // Battle start puts me at x = 1280/2 - 32 = 608, 150px up: drawn centre (640, 538)
-    expect(relayed('relay-3')).toMatchObject({ targetX: 640, targetY: 538 });
+    // Battle start puts me on the left third, 150px up: drawn centre (1280/3, 538)
+    const shot = relayed('relay-3');
+    expect(shot.targetX).toBeCloseTo(1280 / 3);
+    expect(shot.targetY).toBe(538);
 
     unmount();
   });
@@ -642,9 +644,9 @@ describe('UAT bug #2: Tab opens the controls', () => {
 // against playerPosition (screen pixels), so a downed teammate was never "near" and a
 // spectator's shot flew at the raw percentage. They now compare drawn avatars on this screen.
 describe('Q and spectator targeting find players where they are drawn', () => {
-  // Battle start puts me at (608, 150): drawn centre (640, 538) in the 1280x720 mock viewport.
-  // A teammate at 33.33% / 13.89% sits at screen (640, 150): drawn centre (672, 538), 32px away.
-  const BESIDE_ME = { x: (640 / 1920) * 100, y: (150 / 1080) * 100 };
+  // Battle start puts me on the left third: drawn centre (427, 538) in the 1280x720 mock viewport.
+  // A teammate at screen (427, 150) has the drawn centre (459, 538), 32px away.
+  const BESIDE_ME = { x: (427 / 1920) * 100, y: (150 / 1080) * 100 };
   const FAR_AWAY = { x: 90, y: 80 };
 
   function setup(me: { team: string; avatar: string }, p2: { downed?: boolean; lobbyPos?: { x: number; y: number } } = {}) {
@@ -857,7 +859,7 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
         ...s.currentLobby,
         players: [...s.currentLobby.players, { id: 'p2', team: 'developers', avatar: 'rogue', name: 'Down' }],
         // Where the local avatar is placed on entering battle.
-        playerPositions: { ...s.currentLobby.playerPositions, p2: { x: (608 / 1920) * 100, y: (150 / 1080) * 100 } },
+        playerPositions: { ...s.currentLobby.playerPositions, p2: { x: (427 / 1920) * 100, y: (150 / 1080) * 100 } },
         playerCombatStates: { p2: { hp: 0, maxHp: 100, isDowned: true } },
       },
     }));

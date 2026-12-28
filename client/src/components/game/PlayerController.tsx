@@ -688,8 +688,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   // Reset player to visible position when entering battle
   useEffect(() => {
     if (currentLobby?.gamePhase === 'battle' && currentPlayer) {
-      // Always reset to center-bottom when entering battle to ensure visibility
-      const safeX = viewport.viewportWidth / 2 - characterSize / 2;
+      // Start every battle on the left third: beside the boss, clear of the vote panel
+      const safeX = viewport.viewportWidth / 3 - characterSize / 2;
       const safeY = 150; // 150px from bottom of screen
       setPlayerPosition({ x: safeX, y: safeY });
     }

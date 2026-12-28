@@ -237,7 +237,7 @@ export const PlayerCharacter = memo(function PlayerCharacter({
         top: box.top,
         width: characterSize,
         height: characterSize,
-        zIndex: 75
+        zIndex: 30 // under the ability buttons (40), the vote panel (50) and the HUD (100)
       }}
       onClick={handleClick}
     >
