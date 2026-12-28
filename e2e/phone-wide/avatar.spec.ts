@@ -87,3 +87,39 @@ for (const size of PHONE_SIZES.filter((s) => s.notch !== "none")) {
     }
   });
 }
+
+for (const size of [PHONE_SIZES[0], PHONE_SIZES.find((s) => s.width > s.height)!]) {
+  test(`changing character from the lobby menu at ${size.name}`, async ({ browser }) => {
+    const phone = await openPhonePage(browser, size);
+    const { page } = phone;
+    const open = async () => {
+      await page.getByRole("button", { name: "Menu" }).click();
+      await page.getByRole("button", { name: "Change character" }).click();
+      await expect(page.getByTestId("avatar-grid")).toBeVisible();
+    };
+    const mine = page.getByRole("radio", { checked: true });
+    try {
+      await openAvatarScreen(page, "Change");
+      await confirmAvatar(page, "bard");
+
+      await open();
+      await expect(mine).toHaveAccessibleName(/^Bard/);
+      expect(await checkLayout(page, { state: `change ${size.name}` })).toEqual([]);
+      const shots = process.env.E2E_SHOT_DIR;
+      if (shots) await page.screenshot({ path: `${shots}/change-${size.name}.png` });
+      await page.getByRole("radio", { name: "Monk" }).click();
+      await page.getByRole("button", { name: "Cancel" }).click();
+
+      await open();
+      await expect(mine).toHaveAccessibleName(/^Bard/);
+      await page.getByRole("radio", { name: "Paladin" }).click();
+      await page.getByRole("button", { name: "Confirm" }).click();
+
+      await open();
+      await expect(mine).toHaveAccessibleName(/^Paladin/);
+      expect(phone.sent.filter((event) => event === "select_avatar")).toHaveLength(2);
+    } finally {
+      await phone.close();
+    }
+  });
+}

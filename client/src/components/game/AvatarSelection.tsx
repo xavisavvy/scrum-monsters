@@ -15,8 +15,11 @@ import { PHONE_PILL_PADDING, usePillBar } from '@/lib/hooks/usePillBar';
 import { usePhoneToastArea } from '@/lib/hooks/usePhoneToastArea';
 import './phone/phone-avatar.css';
 
-export function AvatarSelection() {
-  const [selectedAvatar, setSelectedAvatar] = useState<AvatarClass>('warrior');
+/** `onDone` is for changing character from the lobby: it starts at your own, can be cancelled, and is told when you are finished. */
+export function AvatarSelection({ onDone }: { onDone?: () => void } = {}) {
+  const [selectedAvatar, setSelectedAvatar] = useState<AvatarClass>(
+    () => (onDone && useGameState.getState().currentPlayer?.avatar) || 'warrior',
+  );
   const { emit } = useWebSocket();
   const { currentPlayer } = useGameState();
   const { getMasteryForClass } = useClassMastery();
@@ -24,6 +27,7 @@ export function AvatarSelection() {
 
   const handleConfirmAvatar = () => {
     emit('select_avatar', { avatarClass: selectedAvatar });
+    onDone?.();
   };
 
   const renderAvatarSprite = (avatarClass: AvatarClass) => {
@@ -63,6 +67,7 @@ export function AvatarSelection() {
         selected={selectedAvatar}
         onSelect={setSelectedAvatar}
         onConfirm={handleConfirmAvatar}
+        onCancel={onDone}
       />
     );
   }
@@ -118,6 +123,11 @@ export function AvatarSelection() {
                 >
                   Confirm Avatar
                 </RetroButton>
+                {onDone && (
+                  <RetroButton variant="secondary" onClick={onDone} className="ml-3 px-8">
+                    Cancel
+                  </RetroButton>
+                )}
               </div>
             </div>
           </RetroCard>
@@ -146,10 +156,12 @@ interface PhoneAvatarSelectionProps {
   selected: AvatarClass;
   onSelect: (avatarClass: AvatarClass) => void;
   onConfirm: () => void;
+  /** Only when changing character: go back without a change. */
+  onCancel?: () => void;
 }
 
 /** Every class in view; only the picked class's details scroll. */
-function PhoneAvatarSelection({ playerName, selected, onSelect, onConfirm }: PhoneAvatarSelectionProps) {
+function PhoneAvatarSelection({ playerName, selected, onSelect, onConfirm, onCancel }: PhoneAvatarSelectionProps) {
   const { getMasteryForClass } = useClassMastery();
   const detailsRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -165,7 +177,7 @@ function PhoneAvatarSelection({ playerName, selected, onSelect, onConfirm }: Pho
 
   return (
     <div className="phone-avatar" data-phone-shell>
-      <p className="phone-avatar-welcome truncate">Welcome, {playerName}</p>
+      <p className="phone-avatar-welcome truncate">{onCancel ? 'Change character' : `Welcome, ${playerName}`}</p>
       <div className="phone-avatar-details" ref={detailsRef}>
         <div className="phone-avatar-scroll" ref={scrollRef} data-testid="avatar-details">
           <CharacterDetailsPanel selectedClass={selected} />
@@ -182,12 +194,17 @@ function PhoneAvatarSelection({ playerName, selected, onSelect, onConfirm }: Pho
       <div ref={barRef} className="phone-bar phone-avatar-bar" style={PHONE_PILL_PADDING}>
         {/* The marked box is the bar's content; its background also fills the safe areas. */}
         <div className="phone-avatar-bar-content" data-testid="phone-bar">
+          {onCancel && (
+            <RetroButton variant="secondary" onClick={onCancel} className="phone-focus phone-avatar-confirm">
+              Cancel
+            </RetroButton>
+          )}
           <RetroButton
             onClick={onConfirm}
             className="phone-primary phone-focus phone-avatar-confirm"
             data-hint-target="avatar-confirm"
           >
-            Confirm Avatar
+            {onCancel ? 'Confirm' : 'Confirm Avatar'}
           </RetroButton>
         </div>
       </div>

@@ -532,6 +532,12 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       const player = lobby.players.find(p => p.id === playerId);
       if (!player) return;
 
+      // The first pick may come at any time (late joiners). Changing it is for the lobby.
+      if (player.hasSelectedAvatar && lobby.gamePhase !== 'lobby') {
+        emitGameError(socket, 'You can only change character in the lobby', { event: 'select_avatar', reason: 'rejected' });
+        return;
+      }
+
       player.avatar = avatarClass;
       player.avatarClass = avatarClass;
       // Flip the per-player avatar gate. Client GamePage.renderGamePhase()

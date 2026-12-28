@@ -86,6 +86,7 @@ export default function GamePage() {
   const { lobbyId } = useParams<{ lobbyId: string }>();
   const navigate = useNavigate();
   const [isAttemptingJoin, setIsAttemptingJoin] = useState(false);
+  const [changingCharacter, setChangingCharacter] = useState(false);
 
   // Per-field selectors only: GamePage must not re-render on boss HP, attack
   // animations or any other high-frequency store slice (perf trace F1).
@@ -104,6 +105,10 @@ export default function GamePage() {
   const needsAvatarSelectionFlag = useGameState(
     s => !!s.currentPlayer && s.currentPlayer.hasSelectedAvatar === false,
   );
+  // A battle that starts while you are choosing keeps the character you had.
+  useEffect(() => {
+    if (lobbyPhase !== 'lobby') setChangingCharacter(false);
+  }, [lobbyPhase]);
   // Phase 42-02b Task 2: BattleScreen remount control lives in the store so
   // eventHandlers.ts (session:phase_changed + session:ticket_advanced) can
   // trigger the remount centrally.
@@ -447,7 +452,9 @@ export default function GamePage() {
     if (phase === 'lobby') {
       return (
         <Suspense fallback={<GameLoadingFallback />}>
-          <Lobby />
+          {changingCharacter
+            ? <AvatarSelection onDone={() => setChangingCharacter(false)} />
+            : <Lobby onChangeCharacter={() => setChangingCharacter(true)} />}
         </Suspense>
       );
     }

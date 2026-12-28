@@ -24,15 +24,15 @@ In-memory server only. Nothing to undo.
 | 10 | Stop 10 of 20: Discussion (D-05) | `discussion` | The hint now comes after the votes. | "Looks good". Offered a smaller Finalize button sideways; not wanted | accepted |
 | 11 | Stop 11 of 20: Ticket complete and victory (D-20, D-22) | `end-screens` | "Bosses Slain 0" when the host moves on early (older). | Offered a smaller boss on the sideways lost-battle screen: "Shrink it". Done; shown again: "Looks good" | fixed and accepted |
 | 12 | Stop 12 of 20: Simple table (D-21) | `simple`, `nudge` | Small phones: the host scrolls past the ticket and table to the cards; sideways the table is mostly hidden and names are cut short. | "Accept, add the phase": redesign for phones is Phase 67 | accepted |
-| 13 | Stop 13 of 20: Desktop (D-13) | `desktop-check.mjs --compare` | Intended changes: a second emote stays its full 3.5 seconds (66-06); heroes start each ticket standing with full health (66-03). New: ready count, nudge, lost vote, lobby tour, level-up over your hero, start on the left third and heroes behind the side panel. | "Move Nudge": in battle it is in the bottom bar instead of down the voting panel. Shown again | |
-| 14 | Stop 14 of 20: Real phone: browser bars (D-01, D-02) | ngrok | Nothing to scroll to reach Submit. | | |
-| 15 | Stop 15 of 20: Real phone: notch and turning mid-vote (D-01, D-02, D-04) | ngrok |  | | |
-| 16 | Stop 16 of 20: Real phone: on-screen keyboard (D-17) | ngrok | Ticket entry, lobby rename, emote. | | |
-| 17 | Stop 17 of 20: Real phone: thumb reach (D-08, D-09) | ngrok | Ability buttons and Revive, both ways up. | | |
+| 13 | Stop 13 of 20: Desktop (D-13) | `desktop-check.mjs --compare` | Intended changes: a second emote stays its full 3.5 seconds (66-06); heroes start each ticket standing with full health (66-03). New: ready count, nudge, lost vote, lobby tour, level-up over your hero, start on the left third and heroes behind the side panel. | "Move Nudge": in battle it is in the bottom bar instead of down the voting panel. Shown again, then "Open the link" | fixed and accepted |
+| 14 | Stop 14 of 20: Real phone: browser bars (D-01, D-02) | ngrok | Nothing to scroll to reach Submit. | "Looks good" | accepted |
+| 15 | Stop 15 of 20: Real phone: notch and turning mid-vote (D-01, D-02, D-04) | ngrok | The log shows no vote sent after turning (quest restarted instead); sending one sideways is checked at stop 17. | "Looks good" | accepted |
+| 16 | Stop 16 of 20: Real phone: on-screen keyboard (D-17) | ngrok | Ticket entry, lobby rename, emote. | "Looks good" | accepted |
+| 17 | Stop 17 of 20: Real phone: thumb reach (D-08, D-09) | ngrok | Ability buttons and Revive, both ways up. Also submit a vote sideways (from stop 15). User asked at stop 16 for a way to change character: "Change character" is in the phone lobby menu (phones only). A hit cancels a revive in progress; tapping again works. | | |
 | 18 | Stop 18 of 20: Real phone: readability and icons (D-08, D-12) | ngrok |  | | |
 | 19 | Stop 19 of 20: Real phone: Tavern pad sideways (D-18) | ngrok | Hold and let go. Closes FIX-09 and MOBL-05. | | |
 | 20 | Stop 20 of 20: Real phone: locking during a vote, sound (D-03) | ngrok | Also the nudge's sound and vibration (Android), and the volume fix from PR 318. | | |
 
 ## Phone used
 
-Model, system and browser: to fill in at stop 14.
+Android phone, Chrome 159 (from the connection; Chrome hides the model). No iPhone checked yet.

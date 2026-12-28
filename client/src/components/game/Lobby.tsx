@@ -148,7 +148,7 @@ const TEAM_DESCRIPTIONS: Record<TeamType, string> = {
   spectators: 'Observe the session without voting',
 };
 
-export function Lobby() {
+export function Lobby({ onChangeCharacter }: { onChangeCharacter?: () => void } = {}) {
   const phone = useIsMobile();
   // Above the choice of layout, so the open tab survives turning the phone.
   const [phoneTab, setPhoneTab] = useState<LobbyTabId>('party');
@@ -2184,7 +2184,7 @@ export function Lobby() {
           tavern={tavern}
           dots={tabDots}
           bar={bar}
-          menu={<LobbyMenu onLobbySettings={() => setShowSettingsModal(true)} closeKey={currentLobby.gamePhase} />}
+          menu={<LobbyMenu onLobbySettings={() => setShowSettingsModal(true)} onChangeCharacter={onChangeCharacter} closeKey={currentLobby.gamePhase} />}
         />
         {canEditSettings && renderSettingsDialog(true)}
         {emoteModal}

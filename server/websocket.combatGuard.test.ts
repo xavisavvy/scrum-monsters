@@ -81,6 +81,29 @@ async function flush(client: Client): Promise<void> {
   await new Promise((r) => setTimeout(r, 100));
 }
 
+describe('changing character', () => {
+  it('works in the lobby, not in a battle, and a late joiner still picks', async () => {
+    const { client, lobby } = await createLobby('Host');
+    const avatar = () => gameState.getLobby(lobby.id)!.players[0].avatar;
+    client.emit('select_avatar', { avatarClass: 'wizard' });
+    client.emit('select_avatar', { avatarClass: 'bard' });
+    await flush(client);
+    expect(avatar()).toBe('bard');
+
+    gameState.getLobby(lobby.id)!.gamePhase = 'battle';
+    const refused = next(client, 'game_error');
+    client.emit('select_avatar', { avatarClass: 'monk' });
+    expect((await refused).message).toMatch(/only change character in the lobby/);
+    expect(avatar()).toBe('bard');
+
+    const late = await connect();
+    const player = await join(late, lobby.id, 'Late');
+    const picked = next(client, 'session:avatar_selected');
+    late.emit('select_avatar', { avatarClass: 'monk' });
+    expect(await picked).toMatchObject({ playerId: player.id, avatar: 'monk' });
+  });
+});
+
 describe('combat-only event guard', () => {
   it('drops attack_boss in a Simple lobby', async () => {
     const spy = vi.spyOn(gameState, 'attackBoss');

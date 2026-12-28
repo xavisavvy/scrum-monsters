@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
@@ -41,8 +41,8 @@ vi.mock('@/components/seo/PageMeta', () => ({ PageMeta: () => null }));
 vi.mock('@/components/game/BattleScreen', () => ({ BattleScreen: () => <div data-testid="battle-screen" /> }));
 vi.mock('@/components/game/simple/SimpleScreen', () => ({ SimpleScreen: () => <div data-testid="simple-screen" /> }));
 vi.mock('@/components/game/simple/SimpleReport', () => ({ SimpleReport: () => <div data-testid="simple-report" /> }));
-vi.mock('@/components/game/Lobby', () => ({ Lobby: () => <div data-testid="lobby" /> }));
-vi.mock('@/components/game/AvatarSelection', () => ({ AvatarSelection: () => <div data-testid="avatar" /> }));
+vi.mock('@/components/game/Lobby', () => ({ Lobby: (p: any) => <button data-testid="lobby" onClick={p.onChangeCharacter} /> }));
+vi.mock('@/components/game/AvatarSelection', () => ({ AvatarSelection: (p: any) => <button data-testid="avatar" onClick={p.onDone} /> }));
 vi.mock('@/components/game/endScreens/battleSlots', () => ({
   BattleTicketArt: () => null,
   BattleTicketHeadline: () => null,
@@ -131,6 +131,20 @@ describe('GamePage Simple routing', () => {
     expect(el.getAttribute('data-has-art')).toBe('false');
     expect(el.getAttribute('data-has-report')).toBe('true');
     expect(el.textContent).toContain('The host ended the session');
+  });
+
+  it('changing character goes back to the lobby when done, and gives way to a battle', async () => {
+    renderPhase('simple', 'lobby');
+    fireEvent.click(await screen.findByTestId('lobby'));
+    fireEvent.click(await screen.findByTestId('avatar'));
+    fireEvent.click(await screen.findByTestId('lobby'));
+    await screen.findByTestId('avatar');
+    const phase = (gamePhase: string) => act(() => useGameState.setState(s => ({ currentLobby: { ...s.currentLobby!, gamePhase } as any })));
+    phase('battle');
+    expect(await screen.findByTestId('simple-screen')).toBeTruthy();
+    phase('lobby');
+    expect(await screen.findByTestId('lobby')).toBeTruthy();
+    expect(screen.queryByTestId('avatar')).toBeNull();
   });
 
   it('battle lobby keeps battle routing', async () => {

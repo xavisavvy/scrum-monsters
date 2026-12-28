@@ -254,6 +254,15 @@ describe('LobbyMenu', () => {
     expect(screen.getByText('Music stopped')).toBeTruthy();
   });
 
+  it('Change character is first, for everyone', async () => {
+    seed('p2');
+    const onChangeCharacter = vi.fn();
+    render(<LobbyMenu onLobbySettings={onLobbySettings} onChangeCharacter={onChangeCharacter} />);
+    expect(menuRows()).toEqual(['Change character', 'Sound on', 'Settings']);
+    fireEvent.click(screen.getByRole('button', { name: 'Change character' }));
+    await waitFor(() => expect(onChangeCharacter).toHaveBeenCalledTimes(1));
+  });
+
   it('Lobby settings closes the menu, then opens the settings', async () => {
     seed('host');
     render(<LobbyMenu onLobbySettings={onLobbySettings} />);
