@@ -121,11 +121,16 @@ test("Help and Abandon Quest are reachable on a phone", async ({ page }) => {
   await seedName(page, "HudHost");
   await startSoloBattle(page, "HudHost", "Hud Lobby");
   await page.setViewportSize(VIEWPORTS.phone);
-  const rotate = page.getByRole("button", { name: /Continue Anyway/ });
-  if (await rotate.waitFor({ timeout: 2000 }).then(() => true, () => false)) await rotate.click();
 
-  await expect(page.getByRole("button", { name: "Help menu" })).toBeInViewport({ ratio: 1 });
-  const abandon = page.getByRole("button", { name: "Abandon Quest" });
+  // On a phone both are rows of the one menu.
+  const menu = page.getByRole("button", { name: "Menu" });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await menu.click();
+  const rows = page.getByRole("dialog", { name: "Menu" });
+  for (const help of ["Replay tutorial", "Reset all hints"]) {
+    await expect(rows.getByRole("button", { name: help })).toBeInViewport({ ratio: 1 });
+  }
+  const abandon = rows.getByRole("button", { name: "Abandon Quest" });
   await expect(abandon).toBeInViewport({ ratio: 1 });
   await abandon.click();
   const confirm = page.getByRole("alertdialog", { name: /Abandon Quest/ });

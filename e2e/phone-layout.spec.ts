@@ -1,7 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { checkLayout, PHONE_SIZES } from "./helpers/layout-checks";
+import { checkLayout, PHONE_SIZES, SHORT_SIZES, type PhoneSize } from "./helpers/layout-checks";
 import { confirmAvatar } from "./helpers/lobby-flow";
 import { openLobbyTab, openPhonePage, resizePhone, type LobbyTab } from "./helpers/phone";
+import { beginBattle, checkAt, createPhoneLobby, dropRingShots } from "./helpers/phone-battle";
+import { addBots, disconnectAll, toastsGone, type Bot } from "./helpers/simple-table";
 
 /**
  * The one phone layout spec that runs in CI (Phase 66).
@@ -13,7 +15,7 @@ import { openLobbyTab, openPhonePage, resizePhone, type LobbyTab } from "./helpe
  * with scripts/e2e/phone-wide.mjs.
  *
  * The first tests open no app page: they prove the checks on made-up pages.
- * The last one is the session through the app.
+ * The other two go through the app: the lobby, then a whole round of battle.
  */
 
 test.skip(({ browserName }) => browserName !== "chromium", "the phone layout checks are Chromium only");
@@ -234,6 +236,64 @@ test("the avatar screen and the four lobby tabs keep the layout rules", async ({
     }
     expect(problems).toEqual([]);
   } finally {
+    await phone.close();
+  }
+});
+
+test("a round of the battle keeps the layout rules", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000);
+  const six = [...PHONE_SIZES, ...SHORT_SIZES];
+  const phone = await openPhonePage(browser, six[0], { baseURL });
+  const { page } = phone;
+  const bots: Bot[] = [];
+  const battle = page.getByTestId("phone-battle");
+  const measure = async (state: string, sizes: readonly PhoneSize[]) => {
+    await toastsGone(page);
+    for (const size of sizes) await checkAt(page, size, state);
+    await resizePhone(page, six[0]);
+  };
+  // D-06: the boss is attacked by tapping it, with no pad and no action buttons.
+  const noPad = () =>
+    expect(page.getByRole("button", { name: /^(shoot|jump|walk left|walk right|up|down)$/i })).toHaveCount(0);
+  try {
+    // The boss's ring shots are left out, so a knockdown cannot change a screen.
+    const sent = await dropRingShots(page);
+    const lobbyId = await createPhoneLobby(page);
+    bots.push(...(await addBots(baseURL!, lobbyId, [{ name: "Bot", team: "qa" }])));
+    await beginBattle(page, ["CI-1", "CI-2"]);
+    await expect(battle).toHaveAttribute("data-state", "voting");
+    // Some bosses open with an intro card, which closes by itself.
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: 15_000 });
+
+    const eight = page.getByTestId("vote-button").filter({ hasText: /^8$/ });
+    await eight.tap();
+    await measure("voting", six);
+    await expect(eight).toHaveAttribute("aria-pressed", "true");
+    await noPad();
+
+    await page.getByTestId("sprite-box").tap();
+    await expect.poll(() => sent().attack_boss).toBe(1);
+    expect(sent().player_projectile).toBe(1);
+
+    await page.getByTestId("vote-submit").tap();
+    await expect(battle).toHaveAttribute("data-state", "voted");
+    await measure("voted", six);
+    await noPad();
+
+    bots[0].vote(3);
+    await expect(battle).toHaveAttribute("data-state", "discussion", { timeout: 20_000 });
+    await measure("discussion", six);
+    await noPad();
+
+    // The bot comes round to 8, so the host can advance.
+    bots[0].revote(8);
+    await page.getByRole("button", { name: "Advance Now" }).tap();
+    await expect(page.getByTestId("ticket-complete-screen")).toBeVisible({ timeout: 20_000 });
+    // A level gained covers the screen for a few seconds.
+    await expect(page.locator(".level-up-overlay")).toHaveCount(0, { timeout: 10_000 });
+    await measure("results", PHONE_SIZES);
+  } finally {
+    disconnectAll(bots);
     await phone.close();
   }
 });
