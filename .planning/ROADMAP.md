@@ -742,7 +742,7 @@ Plans:
 
 **Wave 9** *(blocked on Wave 8 completion)*
 
-- [ ] 66-27-PLAN.md — old phone code removed, keyboard-hint scan, wide run over seven bosses (D-13)
+- [x] 66-27-PLAN.md — old phone code removed, keyboard-hint scan, wide run over seven bosses (D-13)
 
 **Wave 10** *(blocked on Wave 9 completion)*
 
@@ -781,7 +781,7 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 26/28 | In Progress|  |
+| 66. Mobile Screens | 27/28 | In Progress|  |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 
