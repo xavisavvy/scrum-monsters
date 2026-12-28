@@ -401,10 +401,10 @@ describe('Other players\' shots', () => {
       });
     });
 
-    // Battle start puts me on the left third, 150px up: drawn centre (1280/3, 538)
+    // My place in the line is 31% / 18% of the world, at scale 1 here: (595.2, 194.4)
     const shot = relayed('relay-3');
-    expect(shot.targetX).toBeCloseTo(1280 / 3);
-    expect(shot.targetY).toBe(538);
+    expect(shot.targetX).toBeCloseTo(595.2 + 32);
+    expect(shot.targetY).toBeCloseTo(720 - 194.4 - 32);
 
     unmount();
   });
@@ -464,6 +464,36 @@ describe('MAINT-14: startCooldown — countdown behavior', () => {
 
 // A timer that outlives the component fires after the test environment is gone and throws
 // "window is not defined", which failed CI with every test passing.
+describe('your place in the start line', () => {
+  beforeEach(() => {
+    mockEmit.mockClear();
+    setupSpectatorBattleState();
+  });
+
+  const sent = () => mockEmit.mock.calls.filter((c: any) => c[0] === 'player_pos').map((c: any) => c[1]);
+
+  it('is shared once when the battle starts, and nothing else is', () => {
+    const { unmount } = render(<PlayerController />);
+    expect(sent()).toEqual([{ x: 31, y: 18 }]);
+    unmount();
+  });
+
+  it('stays yours when someone before you leaves mid-battle', () => {
+    act(() => { useGameState.setState(s => ({ currentPlayer: { ...s.currentPlayer!, id: 'p2' } })); });
+    const { unmount } = render(<PlayerController />);
+    expect(sent()).toEqual([{ x: 25, y: 18 }]);
+
+    act(() => {
+      useGameState.setState(s => ({
+        currentLobby: { ...s.currentLobby!, players: s.currentLobby!.players.filter(p => p.id !== 'p1') },
+      }));
+    });
+
+    expect(sent()).toHaveLength(1);
+    unmount();
+  });
+});
+
 describe('timers stop on unmount', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -644,9 +674,8 @@ describe('UAT bug #2: Tab opens the controls', () => {
 // against playerPosition (screen pixels), so a downed teammate was never "near" and a
 // spectator's shot flew at the raw percentage. They now compare drawn avatars on this screen.
 describe('Q and spectator targeting find players where they are drawn', () => {
-  // Battle start puts me on the left third: drawn centre (427, 538) in the 1280x720 mock viewport.
-  // A teammate at screen (427, 150) has the drawn centre (459, 538), 32px away.
-  const BESIDE_ME = { x: (427 / 1920) * 100, y: (150 / 1080) * 100 };
+  // Battle start puts me at 31% / 18% of the world; the next place in the line is beside me.
+  const BESIDE_ME = { x: 37, y: 18 };
   const FAR_AWAY = { x: 90, y: 80 };
 
   function setup(me: { team: string; avatar: string }, p2: { downed?: boolean; lobbyPos?: { x: number; y: number } } = {}) {
@@ -859,7 +888,7 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
         ...s.currentLobby,
         players: [...s.currentLobby.players, { id: 'p2', team: 'developers', avatar: 'rogue', name: 'Down' }],
         // Where the local avatar is placed on entering battle.
-        playerPositions: { ...s.currentLobby.playerPositions, p2: { x: (427 / 1920) * 100, y: (150 / 1080) * 100 } },
+        playerPositions: { ...s.currentLobby.playerPositions, p2: { x: 37, y: 18 } },
         playerCombatStates: { p2: { hp: 0, maxHp: 100, isDowned: true } },
       },
     }));

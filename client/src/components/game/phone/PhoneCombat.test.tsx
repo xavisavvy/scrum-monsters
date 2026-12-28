@@ -114,8 +114,8 @@ describe('PhoneCombat taps', () => {
     seed();
     const { tap } = show(rect(0, 100, 200, 100));
     tap(50, 150);
-    // Second in the lobby: x = 36, and 18 from the bottom is 82 from the top.
-    expect(sent('player_projectile')[0]).toMatchObject({ startX: 36, startY: 82, targetX: 40, targetY: 50 });
+    // Second in the lobby: x = 25, and 18 from the bottom is 82 from the top.
+    expect(sent('player_projectile')[0]).toMatchObject({ startX: 25, startY: 82, targetX: 40, targetY: 50 });
   });
 
   it('still hits when the phone is turned during the flight', () => {
@@ -167,7 +167,7 @@ describe('PhoneCombat incoming shots', () => {
     hero.getBoundingClientRect = () => rect(28, 270, 44, 64);
     arena.registerHero('p1', hero);
 
-    act(() => socket.fire('boss_ring_attack', ring(36, 18)));
+    act(() => socket.fire('boss_ring_attack', ring(25, 18)));
     expect(layers.boss.projectiles[0]).toMatchObject({ startX: 166.5, startY: 175.5, targetX: 50, targetY: 302 });
     land('boss');
     expect(sent('boss_damage_player')).toEqual([{ playerId: 'p1', damage: expect.any(Number) }]);
@@ -180,7 +180,7 @@ describe('PhoneCombat incoming shots', () => {
     hero.getBoundingClientRect = () => rect(28, 270, 44, 64);
     arena.registerHero('p1', hero);
     const six = (name: string) => ({
-      projectiles: Array.from({ length: 6 }, (_, i) => ({ ...ring(36 + i, 18).projectiles[0], id: `${name}${i}` })),
+      projectiles: Array.from({ length: 6 }, (_, i) => ({ ...ring(25 + i, 18).projectiles[0], id: `${name}${i}` })),
     });
 
     for (const [name, total] of [['a', 1], ['b', 2]] as const) {

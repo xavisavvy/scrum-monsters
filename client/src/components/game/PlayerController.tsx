@@ -13,6 +13,7 @@ import {
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
+import { heroSpot } from '@/lib/utils/heroSpot';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
 import { DownedOverlay } from './DownedOverlay';
@@ -368,9 +369,9 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
         
         const worldX = ((serverPos as any).x / 100) * viewport.worldWidth;
         const worldY = ((serverPos as any).y / 100) * viewport.worldHeight;
-        const screenPos = viewport.worldToScreen(worldX, worldY);
-        
-        otherPositions[playerId] = { x: screenPos.x, y: screenPos.y };
+        // Not worldToScreen: early in a battle the camera is still easing, and heroes
+        // converted then stayed off their place. Settled, it comes down to this scale.
+        otherPositions[playerId] = { x: worldX * viewport.scale, y: worldY * viewport.scale };
       });
       
       setOtherPlayersPositions(prev => stabilizePositions(prev, otherPositions));
@@ -411,7 +412,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   }, [playerPosition, otherPlayersPositions, onPlayerPositionsUpdate, currentPlayer?.id, characterSize]);
 
   // Throttled network updates - more responsive
-  const lastNetworkUpdate = useRef({ x: 0, y: 0, time: 0 });
+  // Starts at playerPosition's placeholder, which must never be sent.
+  const lastNetworkUpdate = useRef({ x: 100, y: 100, time: 0 });
   const networkUpdateThrottle = 100; // 10 updates per second - balanced for performance
 
   const isMovingRef = useRef(false);
@@ -688,12 +690,16 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   // Reset player to visible position when entering battle
   useEffect(() => {
     if (currentLobby?.gamePhase === 'battle' && currentPlayer) {
-      // Start every battle on the left third: beside the boss, clear of the vote panel
-      const safeX = viewport.viewportWidth / 3 - characterSize / 2;
-      const safeY = 150; // 150px from bottom of screen
-      setPlayerPosition({ x: safeX, y: safeY });
+      // Start every battle at your place in the line, beside the boss and clear of the
+      // vote panel, and tell the others, so everyone sees the same line.
+      const spot = heroSpot(currentLobby.players.findIndex(p => p.id === currentPlayer.id));
+      const world = percentToWorld(spot.x, spot.y, viewport.worldWidth, viewport.worldHeight);
+      const start = { x: world.x * viewport.scale, y: world.y * viewport.scale };
+      setPlayerPosition(start);
+      lastNetworkUpdate.current = { ...start, time: Date.now() };
+      emit('player_pos', spot);
     }
-    // Position reset reads currentPlayer existence only — id change already triggers re-run.
+    // The player list is read once: someone leaving mid-battle must not move your hero.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentLobby?.gamePhase, currentPlayer?.id, viewport.viewportWidth, viewport.viewportHeight, characterSize]);
 

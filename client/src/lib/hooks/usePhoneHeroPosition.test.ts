@@ -34,7 +34,7 @@ beforeEach(() => {
 describe('usePhoneHeroPosition', () => {
   it('sends your fixed spot once on entering the battle', () => {
     renderHook(() => usePhoneHeroPosition());
-    expect(sent()).toEqual([['player_pos', { x: 40, y: 18 }]]);
+    expect(sent()).toEqual([['player_pos', { x: 37, y: 18 }]]);
   });
 
   it('sends nothing on a hit, a rename or a player joining behind you', () => {
@@ -53,7 +53,7 @@ describe('usePhoneHeroPosition', () => {
     renderHook(() => usePhoneHeroPosition());
     emit.mockClear();
     seed(['b', 'me']);
-    expect(sent()).toEqual([['player_pos', { x: 36, y: 18 }]]);
+    expect(sent()).toEqual([['player_pos', { x: 25, y: 18 }]]);
   });
 
   it('sends again after a reconnect, not after a refused one', () => {
@@ -62,7 +62,7 @@ describe('usePhoneHeroPosition', () => {
     reconnect('grace_expired');
     expect(sent()).toEqual([]);
     reconnect();
-    expect(sent()).toEqual([['player_pos', { x: 40, y: 18 }]]);
+    expect(sent()).toEqual([['player_pos', { x: 37, y: 18 }]]);
     unmount();
     expect(handlers.size).toBe(0);
   });

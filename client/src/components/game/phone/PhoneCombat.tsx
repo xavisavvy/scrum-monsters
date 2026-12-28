@@ -6,9 +6,10 @@ import { useShots } from '@/lib/hooks/useShots';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
+import { heroSpot } from '@/lib/utils/heroSpot';
 import { ProjectileSystem } from '../ProjectileSystem';
 import { EmoteBubbles } from './EmoteBubbles';
-import { phoneHeroSpot, usePhoneArena, type Point } from './phoneArena';
+import { usePhoneArena, type Point } from './phoneArena';
 import './phone-combat.css';
 
 /* Where the boss can be hit on a desktop screen, in percent of the window
@@ -26,7 +27,7 @@ const keyOf = (point: Point) => `${point.x},${point.y}`;
 function ownSpot(): Point {
   const { currentLobby, currentPlayer } = useGameState.getState();
   const index = currentLobby?.players.findIndex(p => p.id === currentPlayer?.id) ?? -1;
-  return phoneHeroSpot(Math.max(0, index));
+  return heroSpot(index);
 }
 
 /**

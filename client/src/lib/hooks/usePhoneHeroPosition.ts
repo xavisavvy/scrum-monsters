@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { phoneHeroSpot } from '@/components/game/phone/phoneArena';
+import { heroSpot } from '@/lib/utils/heroSpot';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 
@@ -17,13 +17,13 @@ export function usePhoneHeroPosition(): void {
 
   useEffect(() => {
     if (!inBattle || index < 0) return;
-    emit('player_pos', phoneHeroSpot(index));
+    emit('player_pos', heroSpot(index));
   }, [emit, inBattle, index]);
 
   useEffect(() => {
     if (!socket || !inBattle || index < 0) return;
     const resend = ({ result }: { result: string }) => {
-      if (result === 'success') emit('player_pos', phoneHeroSpot(index));
+      if (result === 'success') emit('player_pos', heroSpot(index));
     };
     socket.on('reconnect_response', resend);
     return () => {

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { PhoneBattle } from './PhoneBattle';
-import { createPhoneArena, phoneHeroSpot, type PhoneVote } from './phoneArena';
+import { createPhoneArena, type PhoneVote } from './phoneArena';
 
 const renders = vi.hoisted(() => ({ panel: 0, boss: 0, heroes: 0, bar: 0 }));
 
@@ -159,11 +159,5 @@ describe('phone arena', () => {
     expect(arena.getOwnCenter()).toEqual({ x: 122, y: 342 });
     arena.registerHero('p1', null);
     expect(arena.getOwnCenter()).toEqual({ x: 150, y: 300 });
-  });
-
-  it('places the tenth phone hero after the ninth and starts over', () => {
-    expect(phoneHeroSpot(0)).toEqual({ x: 32, y: 18 });
-    expect(phoneHeroSpot(9)).toEqual({ x: 68, y: 18 });
-    expect(phoneHeroSpot(10)).toEqual({ x: 32, y: 18 });
   });
 });

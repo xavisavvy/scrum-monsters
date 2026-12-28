@@ -83,13 +83,3 @@ export function usePhoneArena(): PhoneArena {
   if (!arena) throw new Error('usePhoneArena must be used inside PhoneBattle');
   return arena;
 }
-
-/* The fixed place desktop screens draw a phone hero at, in world percent. */
-export const PHONE_HERO_LEFT = 32;
-export const PHONE_HERO_SPACING = 4;
-export const PHONE_HERO_BOTTOM = 18;
-
-/** `index` is the player's place in lobby.players. */
-export function phoneHeroSpot(index: number): Point {
-  return { x: PHONE_HERO_LEFT + PHONE_HERO_SPACING * (index % 10), y: PHONE_HERO_BOTTOM };
-}

@@ -459,7 +459,7 @@ The widest result is S x 44, which is never more than W.
 
 Positions are shared as world percentages (PlayerController.tsx:494-498, server/gameState.ts:540-550). A phone screen maps badly onto that space.
 
-**[P]** A phone does not convert its screen position. On entering battle it sends one fixed spot: `x = 32 + 4 x (your index in lobby.players mod 10)`, `y = 18`. Desktop players then see phone heroes standing in a low line near the middle. Phones lay out their own line and ignore received positions. Shots and bubbles start at the hero as drawn on that screen. Your own boss-hit check uses your place in the line.
+**[P]** A phone does not convert its screen position. On entering battle it sends one fixed spot: your place in the shared start line (`heroSpot`, by your index in lobby.players; `y = 18`). Desktop heroes start in the same line, which begins on the left third and stays left of the vote panel. Phones lay out their own line and ignore received positions. Shots and bubbles start at the hero as drawn on that screen. Your own boss-hit check uses your place in the line.
 
 Required check: at 1280x720 and 1920x1080, a phone hero is drawn 60 to 260px above the bottom and within the middle 60% of the width. Tune the two constants if not.
 
