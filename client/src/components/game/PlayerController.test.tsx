@@ -29,16 +29,6 @@ vi.mock('./ProjectileSystem', () => ({
   },
 }));
 
-// Latest MobileControls props, and whether the phone layout is on (off by default).
-let mobileProps: any = null;
-let mockIsMobile = false;
-vi.mock('./MobileControls', () => ({
-  MobileControls: (props: any) => {
-    mobileProps = props;
-    return <div data-testid="mobile-controls" />;
-  },
-}));
-
 const mockEmit = vi.fn();
 // null by default; relay tests swap in a fake socket that records its handlers.
 let mockSocket: any = null;
@@ -80,10 +70,6 @@ vi.mock('@/lib/hooks/useViewport', () => ({
     x: (px / 100) * ww,
     y: (py / 100) * wh,
   }),
-}));
-
-vi.mock('@/hooks/use-is-mobile', () => ({
-  useIsMobile: () => mockIsMobile,
 }));
 
 // ── Import after mocks ────────────────────────────────────────────────────────
@@ -837,13 +823,11 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
     vi.useFakeTimers();
     mockEmit.mockClear();
     mockPlayHit.mockClear();
-    mobileProps = null;
     setupBattleState();
     useGameState.setState({ activeEffects: {} });
   });
 
   afterEach(() => {
-    mockIsMobile = false;
     useGameState.setState({ activeEffects: {} });
     vi.useRealTimers();
   });
@@ -867,15 +851,6 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
     });
   }
 
-  function tapSpecial() {
-    act(() => {
-      mobileProps.onKeyDown('KeyQ');
-    });
-    act(() => {
-      mobileProps.onKeyUp('KeyQ');
-    });
-  }
-
   function downedTeammateBeside() {
     useGameState.setState((s: any) => ({
       currentLobby: {
@@ -888,17 +863,13 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
     }));
   }
 
-  it.each([
-    ['Q', false, pressQ],
-    ['SPECIAL', true, tapSpecial],
-  ])('a silenced Cleric\'s %s does nothing and starts no cooldown', (_name, mobile, press) => {
-    mockIsMobile = mobile;
+  it('a silenced Cleric\'s Q does nothing and starts no cooldown', () => {
     setAvatar('cleric');
     const { queryByText } = render(<PlayerController />);
     expect(queryByText('Special Attack Ready')).not.toBeNull();
     silence();
 
-    press();
+    pressQ();
 
     expect(mockEmit).not.toHaveBeenCalledWith('heal_party');
     expect(mockPlayHit).not.toHaveBeenCalled();
@@ -915,27 +886,10 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
       vi.advanceTimersByTime(3000);
     });
     expect(queryByText('Special Attack Ready')).not.toBeNull();
-    press();
+    pressQ();
     expect(mockEmit).toHaveBeenCalledWith('heal_party');
     expect(mockPlayHit).toHaveBeenCalledTimes(1);
     expect(queryByText('SPECIAL ATTACK')).not.toBeNull();
-  });
-
-  it('gives the phone\'s SPECIAL button the disabled look for a silenced Cleric only', () => {
-    mockIsMobile = true;
-    setAvatar('cleric');
-    render(<PlayerController />);
-    expect(mobileProps.disabledCodes).toBeUndefined();
-    silence();
-    expect(mobileProps.disabledCodes).toEqual(['KeyQ']);
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-    expect(mobileProps.disabledCodes).toBeUndefined();
-
-    act(() => setAvatar('warrior'));
-    silence();
-    expect(mobileProps.disabledCodes).toBeUndefined();
   });
 
   it('a silenced warrior\'s Q still attacks, and the hint is unchanged', () => {
@@ -953,27 +907,5 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
     silence();
     pressQ();
     expect(mockEmit).toHaveBeenCalledWith('revive_start', { targetId: 'p2' });
-  });
-
-  it('a disabled mobile button is marked and does nothing', async () => {
-    const { MobileControls } = await vi.importActual<typeof import('./MobileControls')>('./MobileControls');
-    const onKeyDown = vi.fn();
-    const onKeyUp = vi.fn();
-    const { getByText } = render(
-      <MobileControls onKeyDown={onKeyDown} onKeyUp={onKeyUp} isActive disabledCodes={['KeyQ']} />,
-    );
-    const special = getByText('SPECIAL');
-    expect(special.getAttribute('aria-disabled')).toBe('true');
-    expect(special.className).toContain('opacity-50');
-    fireEvent.pointerDown(special);
-    expect(onKeyDown).not.toHaveBeenCalled();
-    // A release still gets through, so a button held when the silence landed isn't stuck.
-    fireEvent.pointerUp(special);
-    expect(onKeyUp).toHaveBeenCalledWith('KeyQ');
-
-    const shoot = getByText('SHOOT');
-    expect(shoot.getAttribute('aria-disabled')).toBeNull();
-    fireEvent.pointerDown(shoot);
-    expect(onKeyDown).toHaveBeenCalledWith('ControlLeft');
   });
 });

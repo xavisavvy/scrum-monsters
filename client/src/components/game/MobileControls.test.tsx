@@ -72,6 +72,24 @@ describe('MobileControls', () => {
     expect(button('JUMP').getAttribute('aria-disabled')).toBe('true');
   });
 
+  it('marks only the locked button, and still lets a held one go', () => {
+    const h = handlers();
+    render(<MobileControls {...h} isActive disabledCodes={['KeyQ']} />);
+    const special = button('SPECIAL');
+    expect(special.getAttribute('aria-disabled')).toBe('true');
+    expect(special.className).toContain('opacity-50');
+    fireEvent.pointerDown(special);
+    expect(h.onKeyDown).not.toHaveBeenCalled();
+    // A release still gets through, so a button held when the lock landed isn't stuck.
+    fireEvent.pointerUp(special);
+    expect(h.onKeyUp).toHaveBeenCalledWith('KeyQ');
+
+    const shoot = button('SHOOT');
+    expect(shoot.getAttribute('aria-disabled')).toBeNull();
+    fireEvent.pointerDown(shoot);
+    expect(h.onKeyDown).toHaveBeenCalledWith('ControlLeft');
+  });
+
   it.each([
     [undefined, 'gap-1'],
     [4, 'gap-1'],

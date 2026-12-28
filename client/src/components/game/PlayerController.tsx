@@ -1,7 +1,6 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { PlayerCharacter, PlayerPosition, Projectile } from './PlayerCharacter';
 import { ProjectileSystem } from './ProjectileSystem';
-import { MobileControls } from './MobileControls';
 import { isOverlayKeyEvent } from '@/lib/utils/overlayKeys';
 import {
   Dialog,
@@ -19,7 +18,6 @@ import { useAudio } from '@/lib/stores/useAudio';
 import { DownedOverlay } from './DownedOverlay';
 import { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import { useViewport, worldToPercent, percentToWorld } from '@/lib/hooks/useViewport';
-import { useIsMobile } from '@/hooks/use-is-mobile';
 import { avatarScreenCenter } from './avatarPlacement';
 import { useOwnEffect } from '@/lib/hooks/useOwnEffect';
 import { isSpecialSilenced, useSpecialAttack } from '@/lib/hooks/useSpecialAttack';
@@ -110,7 +108,6 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
   useEffect(() => { currentDirectionRef.current = currentDirection; }, [currentDirection]);
   const [isMoving, setIsMoving] = useState(false);
 
-  const isMobile = useIsMobile();
   // For what is drawn. The key handlers read the live value through isSpecialSilenced.
   const silenced = useOwnEffect('silenced');
   const healSilenced = silenced.active && currentPlayer?.avatar === 'cleric';
@@ -248,7 +245,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
         // Trigger special attack based on character class
         handleSpecialAttack(currentPlayer.avatar);
 
-        // MAINT-14: startCooldown replaces inline 5000ms ticker (Site 1 of 2)
+        // MAINT-14: startCooldown replaces inline 5000ms ticker
         startCooldown();
       }
     };
@@ -674,7 +671,7 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     return nearestPlayer;
   }, [currentLobby, currentPlayer, playerPosition, viewport, drawnCenterOf]);
 
-  // MAINT-14: unified Ctrl-shoot helper for the keyboard and mobile Ctrl paths.
+  // MAINT-14: the Ctrl-shoot helper.
   // The shot's landing deals the boss damage, and shoot() relays it to the other players.
   const handleShootAtTarget = useCallback((
     targetX: number,
@@ -687,72 +684,6 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     const start = avatarScreenCenter(playerPosition, viewport.viewportWidth, viewport.viewportHeight, characterSize);
     shoot({ start, target: { x: targetX, y: targetY }, targetPlayerId });
   }, [playerPosition, characterSize, viewport, currentPlayer, shoot]);
-
-  // Mobile touch input handlers — update the same keys Set as keyboard input
-  const handleMobileKeyDown = useCallback((code: string) => {
-    setKeys(prev => new Set(prev).add(code));
-
-    // Handle jump (same logic as keyboard Space handler)
-    if (code === 'Space' && !isJumping) {
-      setIsJumping(true);
-      emit('player_jump', { isJumping: true });
-      scheduleLanding();
-    }
-
-    // Handle special attack (same logic as keyboard Q handler)
-    // MAINT-14: startCooldown replaces inline 5000ms ticker (Site 2 of 2)
-    if (code === 'KeyQ' && !qHeldRef.current && cooldownRef.current <= 0) {
-      qHeldRef.current = true;
-      if (currentPlayer && !isSpecialSilenced(currentPlayer.avatar)) {
-        handleSpecialAttack(currentPlayer.avatar);
-        startCooldown();
-      }
-    }
-
-    // Handle shoot (same logic as keyboard Ctrl handler)
-    // MAINT-14 Site 2: target resolution preserved; shoot body replaced by handleShootAtTarget
-    if (code === 'ControlLeft' && currentPlayer && !ctrlHeldRef.current) {
-      ctrlHeldRef.current = true;
-
-      let targetX: number, targetY: number, targetPlayerId: string | null = null;
-
-      if (currentPlayer.team === 'spectators') {
-        const nearestPlayer = findNearestTargetPlayer();
-        if (nearestPlayer) {
-          targetX = nearestPlayer.x;
-          targetY = nearestPlayer.y;
-          targetPlayerId = nearestPlayer.id;
-        } else {
-          const centerWorld = viewport.worldToScreen(viewport.worldWidth * 0.5, viewport.worldHeight * 0.4);
-          targetX = centerWorld.x;
-          targetY = centerWorld.y;
-        }
-      } else {
-        const bossWorld = viewport.worldToScreen(viewport.worldWidth * 0.5, viewport.worldHeight * 0.4);
-        targetX = bossWorld.x;
-        targetY = bossWorld.y;
-      }
-
-      handleShootAtTarget(targetX!, targetY!, targetPlayerId);
-    }
-  }, [isJumping, scheduleLanding, emit, currentPlayer,
-      viewport, findNearestTargetPlayer, handleSpecialAttack,
-      handleShootAtTarget, startCooldown]);
-
-  const handleMobileKeyUp = useCallback((code: string) => {
-    setKeys(prev => {
-      const next = new Set(prev);
-      next.delete(code);
-      return next;
-    });
-
-    if (code === 'KeyQ') {
-      qHeldRef.current = false;
-    }
-    if (code === 'ControlLeft') {
-      ctrlHeldRef.current = false;
-    }
-  }, []);
 
   // Reset player to visible position when entering battle
   useEffect(() => {
@@ -938,17 +869,6 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
         </div>
       </div>
-
-      {/* Movement Instructions */}
-      {/* Mobile virtual controls */}
-      {isMobile && (
-        <MobileControls
-          onKeyDown={handleMobileKeyDown}
-          onKeyUp={handleMobileKeyUp}
-          isActive={!!isActive}
-          disabledCodes={healSilenced ? ['KeyQ'] : undefined}
-        />
-      )}
     </div>
 
       {/* Controls and debug window, toggled with Tab. Outside the game area above: React

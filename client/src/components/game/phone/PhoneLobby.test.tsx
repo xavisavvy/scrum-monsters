@@ -173,6 +173,23 @@ describe('the phone lobby in the Lobby', () => {
     expect(await sends()).toBeGreaterThan(0);
   }
 
+  it('asks for taps, never clicks', () => {
+    const { unmount } = render(<Lobby />);
+    expect(screen.getByRole('button', { name: 'Not ready - tap to ready up' })).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/click/i);
+    unmount();
+
+    // The host may rename the lobby: the desktop heading says to click it.
+    seed('host');
+    useGameState.setState((s: any) => ({
+      currentLobby: { ...s.currentLobby, name: 'Phone check', tickets: [], teams: { developers: [], qa: [], spectators: [] } },
+    }));
+    render(<Lobby />);
+    expect(screen.getByTitle('Tap to edit lobby name')).toBeTruthy();
+    expect(document.querySelector('[title*="lick"]')).toBeNull();
+    expect(document.body.textContent).not.toMatch(/click/i);
+  });
+
   it('draws the scene only while the Tavern is open', () => {
     render(<Lobby />);
     expect(scene.active.at(-1)).toBe(false);

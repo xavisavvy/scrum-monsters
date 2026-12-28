@@ -53,8 +53,8 @@ describe('BossStatusStrip', () => {
   });
 
   it.each([
-    ['375x667', 375, 667],
-    ['667x375', 667, 375],
+    ['844x390', 844, 390],
+    ['1000x500', 1000, 500],
   ])('shows the short line, then the phased-out countdown, at %s', (_label, width, height) => {
     resize(width, height);
     const { queryByTestId } = view();
@@ -69,8 +69,14 @@ describe('BossStatusStrip', () => {
     expect(queryByTestId('boss-status-strip')).toBeNull();
   });
 
-  it('stays hidden at 1280x720', () => {
-    resize(1280, 720);
+  // Phones never mount it (they draw WarningLine), so only window shape counts.
+  it.each([
+    ['1280x720', 1280, 720],
+    ['800x1000', 800, 1000],
+    ['1000x501', 1000, 501],
+    ['a square 500x500', 500, 500],
+  ])('stays hidden at %s', (_label, width, height) => {
+    resize(width, height);
     const { queryByTestId } = view();
     warn();
     phase();
@@ -82,54 +88,32 @@ describe('BossStatusStrip', () => {
     const { queryByTestId } = view();
     warn();
     act(() => {
-      resize(375, 667);
+      resize(844, 390);
       window.dispatchEvent(new Event('resize'));
     });
     expect(queryByTestId('boss-status-strip')).toBeTruthy();
   });
 
-  it('is hidden on a portrait phone until the player has voted', () => {
-    resize(375, 667);
+  it('shows before voting', () => {
+    resize(844, 390);
     seed({ voted: false });
     const { queryByTestId } = view();
     warn();
-    expect(queryByTestId('boss-status-strip')).toBeNull();
-    act(() => {
-      const lobby = useGameState.getState().currentLobby!;
-      useGameState.setState({
-        currentLobby: {
-          ...lobby,
-          players: lobby.players.map(p => ({ ...p, hasSubmittedScore: true })),
-        },
-      });
-    });
     expect(queryByTestId('boss-status-strip')).toBeTruthy();
   });
 
   it.each([
-    ['a spectator on a portrait phone', 375, 667, { voted: false, team: 'spectators' }],
-    ['a landscape phone before voting', 667, 375, { voted: false }],
-  ])('shows for %s', (_label, width, height, player) => {
-    resize(width, height);
-    seed(player);
-    const { queryByTestId } = view();
-    warn();
-    expect(queryByTestId('boss-status-strip')).toBeTruthy();
-  });
-
-  it.each([
-    ['portrait, panel open', 375, 667, true, '8px'],
-    ['landscape, panel open', 667, 375, true, 'calc(50vw + 8px)'],
-    ['landscape, panel collapsed', 667, 375, false, '8px'],
-  ])('sits clear of the voting panel in %s', (_label, width, height, open, right) => {
-    resize(width, height);
+    ['open', true, 'calc(50vw + 8px)'],
+    ['collapsed', false, '8px'],
+  ])('sits clear of the voting panel when it is %s', (_label, open, right) => {
+    resize(844, 390);
     const { getByTestId } = view(open);
     warn();
     expect(getByTestId('boss-status-strip').style.right).toBe(right);
   });
 
   it('is decorative: hidden from screen readers, with no controls', () => {
-    resize(375, 667);
+    resize(844, 390);
     const { getByTestId } = view();
     warn();
     const strip = getByTestId('boss-status-strip');
@@ -139,7 +123,7 @@ describe('BossStatusStrip', () => {
   });
 
   it('renders a name with markup as text', () => {
-    resize(375, 667);
+    resize(844, 390);
     seed({ name: '<b>x</b>' });
     const { getByTestId } = view();
     warn();
@@ -148,7 +132,7 @@ describe('BossStatusStrip', () => {
   });
 
   it('removes its timers and resize listener on unmount', () => {
-    resize(375, 667);
+    resize(844, 390);
     const removed = vi.spyOn(window, 'removeEventListener');
     const { unmount } = view();
     phase();

@@ -15,7 +15,7 @@ import { TeamPerformanceTracker } from './TeamPerformanceTracker';
 import { TeamCelebration } from './TeamCelebration';
 import { TeamCompetitionModal } from './TeamCompetitionModal';
 import { TimerDisplay } from './TimerDisplay';
-import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
+import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useViewport } from '@/lib/hooks/useViewport';
@@ -121,18 +121,13 @@ function DesktopBattle() {
   const hasPlayer = useGameState(s => s.currentPlayer !== null);
   const playerTeam = useGameState(s => s.currentPlayer?.team);
   const playerAvatar = useGameState(s => s.currentPlayer?.avatar);
-  const hasSubmittedScore = useGameState(selectOwnHasSubmitted);
   const levelUp = useProgression(s => s.levelUp);
   const viewport = useViewport();
   // Collapsible sidebar state
   const [sidebarExpanded, setSidebarExpanded] = useState(true);
   
   // Helper function to render collapsible sidebar
-  const renderCollapsibleSidebar = (content: React.ReactNode, fullscreenUntilVoted = false) => {
-    const hasVoted = hasSubmittedScore;
-    const isSmallScreen = viewport.viewportWidth < 768;
-    const showFullscreen = fullscreenUntilVoted && !hasVoted && isSmallScreen;
-
+  const renderCollapsibleSidebar = (content: React.ReactNode) => {
     return (
     // Vertical placement is owned by .battle-sidebar-frame in mobile.css: it starts
     // below the boss card (55.1 UAT test 2, option (a)).
@@ -141,7 +136,7 @@ function DesktopBattle() {
       <div
         className={`battle-sidebar bg-black bg-opacity-95 border-l-2 border-retro-border border-t-2 border-b-2 h-full transition-all duration-300 ease-in-out overflow-hidden shadow-2xl ${
           sidebarExpanded ? 'w-[50vw]' : 'w-0'
-        } ${showFullscreen ? 'sidebar-fullscreen' : ''}`}
+        }`}
         data-no-shoot
       >
         <div className="game-scroll h-full overflow-y-auto p-4 text-white">
@@ -169,13 +164,6 @@ function DesktopBattle() {
     </div>
   );
   };
-
-  // Auto-expand sidebar on battle start (small screens get fullscreen overlay)
-  useEffect(() => {
-    if (gamePhase === 'battle' && viewport.viewportWidth < 768) {
-      setSidebarExpanded(true);
-    }
-  }, [gamePhase, viewport.viewportWidth]);
 
   // Emote system state
   const [showEmoteModal, setShowEmoteModal] = useState(false);
@@ -242,7 +230,7 @@ function DesktopBattle() {
             <BattleBossDisplay onAttack={handleBossAttack} />
             
             {/* Collapsible Sidebar */}
-            {renderCollapsibleSidebar(<MemoScoreSubmission />, true)}
+            {renderCollapsibleSidebar(<MemoScoreSubmission />)}
 
             {/* Timer Display - Top Left */}
             <MemoTimerDisplay />
@@ -423,16 +411,12 @@ function DesktopBattle() {
         </div>
       )}
 
-      {/* Phone copy of the boss warnings, right of the ability buttons. The panel
-          width mirrors .battle-sidebar (w-[50vw], and mobile.css in short landscape). */}
+      {/* Short-window copy of the boss warnings, right of the ability buttons. The
+          panel width mirrors .battle-sidebar in mobile.css for short windows. */}
       {gamePhase === 'battle' && hasPlayer && (
         <BossStatusStrip
           panelOpen={sidebarExpanded}
-          panelWidth={
-            viewport.viewportWidth > viewport.viewportHeight && viewport.viewportHeight <= 500
-              ? 'max(35vw, 320px)'
-              : '50vw'
-          }
+          panelWidth="max(35vw, 320px)"
         />
       )}
 

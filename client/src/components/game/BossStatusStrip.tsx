@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 import { EFFECT_UI } from '@/lib/bossMechanicsUi';
-import { useHasVoted, usePhasedOutSeconds, useSpecialWarningText } from './BossStatusRow';
+import { usePhasedOutSeconds, useSpecialWarningText } from './BossStatusRow';
 
 function useScreenSize() {
   const [size, setSize] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
@@ -16,32 +16,29 @@ function useScreenSize() {
 interface BossStatusStripProps {
   /** Whether the voting panel is open. */
   panelOpen: boolean;
-  /** CSS width of the open panel where it sits on the right (landscape). */
+  /** CSS width of the open panel on the right. */
   panelWidth: string;
 }
 
 /**
- * Phase 59: on phones the timer, buttons or voting panel can cover the boss
- * card's status row, so a short copy shows beside the ability buttons. The row
- * carries the accessible text; this is hidden from screen readers.
+ * Phase 59: in a short desktop window the timer, buttons or voting panel can
+ * cover the boss card's status row, so a short copy shows beside the ability
+ * buttons. The row carries the accessible text; this is hidden from screen
+ * readers. Phones draw WarningLine instead, never this.
  */
 export function BossStatusStrip({ panelOpen, panelWidth }: BossStatusStripProps) {
   const warning = useSpecialWarningText();
   const phasedSeconds = usePhasedOutSeconds();
   const defeated = useGameState(s => !!s.currentLobby?.boss?.defeated);
-  const hasVoted = useHasVoted();
   const { width, height } = useScreenSize();
 
-  const portrait = height >= width;
-  const phone = width < 768 || (!portrait && height <= 500);
-  // Before voting, a portrait phone shows only the vote cards.
-  const covered = portrait && width < 768 && !hasVoted;
-  if (!phone || covered) return null;
+  const short = width > height && height <= 500;
+  if (!short) return null;
 
   const chipSeconds = defeated ? null : phasedSeconds;
   if (!warning && chipSeconds === null) return null;
 
-  // Above the bottom HUD (z-index 100, retro.css): on a short landscape phone the boss
+  // Above the bottom HUD (z-index 100, retro.css): in a short window the boss
   // card reaches down into it, so that is where the strip lands.
   return (
     <div
@@ -55,9 +52,9 @@ export function BossStatusStrip({ panelOpen, panelWidth }: BossStatusStripProps)
         // to push the strip down beside the item bar (288px down, 208px across), so it
         // then starts past that too. 220px = 288 - the 60px strip - the 8px gap.
         left: 'calc(168px + env(safe-area-inset-left) + clamp(0px, (var(--boss-card-bottom, 0px) - 220px) * 48, 48px))',
-        // Never past the bottom edge: at 667x375 three lines would end 1px below it.
+        // Never past the bottom edge: at 375px high three lines would end 1px below it.
         top: 'min(max(208px, calc(var(--boss-card-bottom, 0px) + 8px)), calc(100dvh - 60px))',
-        right: !portrait && panelOpen ? `calc(${panelWidth} + 8px)` : '8px',
+        right: panelOpen ? `calc(${panelWidth} + 8px)` : '8px',
         maxHeight: 60,
         ...(warning && { borderColor: '#f5f5f5', color: '#f5f5f5' }),
       }}

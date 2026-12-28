@@ -7,11 +7,10 @@ import { ExplosionAnimation } from './ExplosionAnimation';
 import { HealthBar } from '@/components/ui/HealthBar';
 import { getBossImage, getLairBackground, hasHeadAtTop } from '@/lib/bossAssets';
 import { BossStatusRow } from './BossStatusRow';
-import { BOSS_INTRO_TEXT, BOSS_NAMES } from '@shared/bossCopy';
+import { BOSS_INTRO_TEXT } from '@shared/bossCopy';
 import { bossTypeFromSprite } from '@shared/bossTypes';
 import { useBossEffects } from '@/lib/hooks/useBossEffects';
 import { usePhaseLook } from '@/lib/hooks/usePhaseLook';
-import { useIsMobile } from '@/hooks/use-is-mobile';
 
 const CRIT_POPUP_MS = 1200;
 const SLOW_TICK_MS = 250;
@@ -24,7 +23,7 @@ const MISS_ROOM = 60;
 
 /**
  * Where MISS starts: the middle of the boss, or lower when the boss card is tall, so it
- * rises clear of the HP bar. With no such spot on the boss (a phone held sideways, where
+ * rises clear of the HP bar. With no such spot on the boss (a short window, where
  * the card covers it) MISS starts at the top like the damage numbers.
  */
 function missTop(sprite: DOMRect, cardBottom: number, top: number): number {
@@ -81,7 +80,6 @@ interface BossDisplayProps {
 
 export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayProps) {
   const [imageError, setImageError] = useState(false);
-  const isMobile = useIsMobile();
   const {
     isDamaged, flash, isDeathAnimationActive, isBossDead, activeCrit, clearCrit, hitNumbers, misses,
   } = useBossEffects(boss);
@@ -393,9 +391,6 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
   };
 
   const bossType = bossTypeFromSprite(boss.sprite);
-  // The server's name adds the ticket and player counts, which wrap to 4-5 lines on a phone.
-  const title = isMobile && bossType ? BOSS_NAMES[bossType] : boss.name;
-
   if (fullscreen) {
     const introText = bossType && BOSS_INTRO_TEXT[bossType];
     return (
@@ -406,7 +401,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
         <div ref={cardRef} className="fixed top-4 left-1/2 transform -translate-x-1/2 z-20">
           <div className="text-center bg-black bg-opacity-70 rounded-lg p-4 border-2 border-gray-600">
             <h2 className="text-2xl font-bold retro-text-glow mb-2">
-              {title}
+              {boss.name}
             </h2>
             {/* The intro card closes too soon for some screen readers, so its text stays here. */}
             {introText && <p className="sr-only">{introText}</p>}
@@ -447,7 +442,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
       {/* mb-1: the 32px status row is 12px taller than the text line it replaced. */}
       <div className="text-center mb-1">
         <h2 className="text-2xl font-bold retro-text-glow mb-2">
-          {title}
+          {boss.name}
         </h2>
         <BossStatusRow boss={boss} />
       </div>
