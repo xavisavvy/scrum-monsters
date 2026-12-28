@@ -271,7 +271,7 @@ async function expectPrimary(page: Page, name: RegExp): Promise<void> {
 for (const voters of [8, 16]) {
   test(`simple table with ${voters} voters`, async ({ browser }) => {
     test.setTimeout(600_000);
-    const phone = await openPhonePage(browser, DESKTOP, { name: "Host", preview: false });
+    const phone = await openPhonePage(browser, DESKTOP, { name: "Host" });
     const bots: Bot[] = [];
     try {
       const { page } = phone;

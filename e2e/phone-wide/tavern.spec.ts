@@ -20,14 +20,14 @@ async function createLobby(page: Page): Promise<string> {
 }
 
 async function hostLobby(browser: Browser): Promise<PhonePage & { lobbyId: string }> {
-  const phone = await openPhonePage(browser, UPRIGHT, { name: "Host", preview: false });
+  const phone = await openPhonePage(browser, UPRIGHT, { name: "Host" });
   const lobbyId = await createLobby(phone.page);
   await confirmAvatar(phone.page);
   return { ...phone, lobbyId };
 }
 
 async function joinLobby(browser: Browser, lobbyId: string): Promise<PhonePage> {
-  const phone = await openPhonePage(browser, UPRIGHT, { name: "Guest", preview: false });
+  const phone = await openPhonePage(browser, UPRIGHT, { name: "Guest" });
   await phone.page.goto(`/join/${lobbyId}`);
   const join = phone.page.getByRole("button", { name: /join/i }).first();
   const card = phone.page.getByRole("button", { name: /^confirm avatar$/i });
@@ -207,7 +207,7 @@ test("another player's changes set dots, and both emotes show in the Tavern", as
 });
 
 async function tutorialAt(browser: Browser, size: PhoneSize) {
-  const phone = await openPhonePage(browser, size, { name: "Host", preview: false });
+  const phone = await openPhonePage(browser, size, { name: "Host" });
   const { page } = phone;
   // Runs after the helper's seed: the lobby walkthrough is still to be seen.
   await page.addInitScript(() => {

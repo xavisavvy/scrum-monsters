@@ -196,8 +196,7 @@ test("dialogs, ignored lines and screens that lack marked elements", async ({ pa
 test("the avatar screen and the four lobby tabs keep the layout rules", async ({ browser, baseURL }) => {
   test.setTimeout(60_000);
   const [upright, sideways] = PHONE_SIZES;
-  // No preview flag: this is what every phone gets.
-  const phone = await openPhonePage(browser, upright, { preview: false, baseURL });
+  const phone = await openPhonePage(browser, upright, { baseURL });
   const { page } = phone;
   const problems: string[] = [];
   const sweep = async (state: string) => {

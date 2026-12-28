@@ -23,7 +23,6 @@ import { useBattleEmotes } from '@/lib/hooks/useBattleEmotes';
 import { FloatingXPManager } from '@/components/game/FloatingXPManager';
 import { LevelUpCelebration } from '@/components/game/LevelUpCelebration';
 import { useProgression } from '@/lib/stores/useProgression';
-import { RotateDeviceOverlay } from './RotateDeviceOverlay';
 import { AbilityBar } from './AbilityBar';
 import { BossStatusStrip } from './BossStatusStrip';
 import { useAbilitySync } from '@/lib/stores/useAbilities';
@@ -31,7 +30,7 @@ import { CountdownOverlay } from './CountdownOverlay';
 import { ComboNotification } from './ComboNotification';
 import { ItemBar } from './combat/ItemBar';
 import { PhoneBattle } from './phone/PhoneBattle';
-import { usePhoneLayout } from './phone/phoneLayout';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 
 // The HUD children take no props, so memo keeps them out of BattleScreen's own
 // re-renders (viewport changes, emotes, sidebar toggle).
@@ -67,7 +66,7 @@ function handleBossAttack() {
  * desktop one. Only one is ever mounted, so nothing sounds or sends twice.
  */
 export function BattleScreen() {
-  const phoneLayout = usePhoneLayout();
+  const isMobile = useIsMobile();
   const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
   const fadeInBossMusic = useAudio(s => s.fadeInBossMusic);
   const stopBossMusic = useAudio(s => s.stopBossMusic);
@@ -110,7 +109,7 @@ export function BattleScreen() {
     // currentLobby?.boss deliberately excluded — including it re-runs the music effect on any boss state change (HP, etc.).
   }, [gamePhase, fadeInBossMusic, stopBossMusic]);
 
-  return phoneLayout ? <PhoneBattle /> : <DesktopBattle />;
+  return isMobile ? <PhoneBattle /> : <DesktopBattle />;
 }
 
 function DesktopBattle() {
@@ -336,8 +335,6 @@ function DesktopBattle() {
   };
 
   return (
-    <>
-      <RotateDeviceOverlay />
     <div className="battle-screen relative">
       {renderGamePhase()}
       <div className="relative z-45">
@@ -462,6 +459,5 @@ function DesktopBattle() {
       />
 
     </div>
-    </>
   );
 }

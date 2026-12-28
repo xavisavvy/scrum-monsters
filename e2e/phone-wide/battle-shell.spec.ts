@@ -9,8 +9,8 @@ import { openLobbyTab, openPhonePage, resizePhone } from "../helpers/phone";
 import { startSoloBattle } from "../helpers/solo-battle";
 
 /**
- * The frame of the phone battle and its boss area (66-14), with the preview
- * flag. The hero line, panel, menu and bar have their own specs.
+ * The frame of the phone battle and its boss area (66-14). The hero line, panel,
+ * menu and bar have their own specs.
  */
 test.skip(!process.env.E2E_PHONE_WIDE);
 
@@ -124,17 +124,6 @@ test("the boss area holds its size at every phone size and state", async ({ brow
       expect(await sprite.evaluate((el) => el.tagName)).toBe("DIV");
     }
     expect(phone.sent.filter((name) => /attack|projectile/.test(name))).toEqual([]);
-  } finally {
-    await phone.close();
-  }
-});
-
-test("without the preview flag a phone still shows today's battle", async ({ browser }) => {
-  const phone = await openPhonePage(browser, SIZES[0], { preview: false });
-  try {
-    await startSoloBattle(phone.page, "Host", "Old battle");
-    await expect(phone.page.locator(".battle-screen")).toBeVisible();
-    await expect(phone.page.getByTestId("phone-battle")).toHaveCount(0);
   } finally {
     await phone.close();
   }

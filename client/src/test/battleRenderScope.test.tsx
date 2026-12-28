@@ -31,6 +31,9 @@ import '@/components/game/BattleScreen';
 const counts = vi.hoisted(() => ({ page: 0, score: 0, hud: 0, boss: 0 }));
 const net = vi.hoisted(() => ({ socket: null as any }));
 const avatarRenders = vi.hoisted(() => ({} as Record<string, number>));
+const device = vi.hoisted(() => ({ phone: false }));
+/** The phone battle's own counters: React commits inside each part. */
+const phoneRenders = vi.hoisted(() => ({} as Record<string, number>));
 
 vi.mock('@/lib/stores/useWebSocket', () => {
   const api = {
@@ -77,9 +80,11 @@ vi.mock('@/components/game/BossDisplay', () => ({
   },
 }));
 vi.mock('@/components/game/PlayerController', () => ({ PlayerController: () => null }));
-vi.mock('@/components/game/PlayerCharacter', async () => {
+vi.mock('@/components/game/PlayerCharacter', async importOriginal => {
   const { memo } = await import('react');
   return {
+    // The phone's hero places use it.
+    capDamageNumbers: (await importOriginal<typeof import('@/components/game/PlayerCharacter')>()).capDamageNumbers,
     PlayerCharacter: memo(function PlayerCharacter(props: { playerId: string }) {
       avatarRenders[props.playerId] = (avatarRenders[props.playerId] ?? 0) + 1;
       return null;
@@ -87,18 +92,45 @@ vi.mock('@/components/game/PlayerCharacter', async () => {
   };
 });
 vi.mock('@/components/game/ProjectileSystem', () => ({ ProjectileSystem: () => null }));
-vi.mock('@/components/game/MobileControls', () => ({ MobileControls: () => null }));
-vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => false }));
+vi.mock('@/components/game/MobileControls', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  MobileControls: () => <div data-testid="mobile-controls" />,
+}));
+vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => device.phone }));
+// The phone parts are the real ones, each inside a Profiler. The memo keeps a
+// wrapper from counting a render of the battle around it.
+vi.mock('@/components/game/phone/PhoneBossArea', async importOriginal => {
+  const { counted } = await import('./countedRender');
+  const real = await importOriginal<typeof import('@/components/game/phone/PhoneBossArea')>();
+  return { PhoneBossArea: counted(phoneRenders, real.PhoneBossArea, () => 'boss') };
+});
+vi.mock('@/components/game/phone/PhoneBar', async importOriginal => {
+  const { counted } = await import('./countedRender');
+  const real = await importOriginal<typeof import('@/components/game/phone/PhoneBar')>();
+  return { PhoneBar: counted(phoneRenders, real.PhoneBar, () => 'bar') };
+});
+vi.mock('@/components/game/phone/VotePanel', async importOriginal => {
+  const { counted } = await import('./countedRender');
+  const real = await importOriginal<typeof import('@/components/game/phone/VotePanel')>();
+  return { VotePanel: counted(phoneRenders, real.VotePanel, () => 'panel') };
+});
+vi.mock('@/components/game/phone/HeroPlace', async importOriginal => {
+  const { counted } = await import('./countedRender');
+  const real = await importOriginal<typeof import('@/components/game/phone/HeroPlace')>();
+  return { HeroPlace: counted(phoneRenders, real.HeroPlace, props => `place ${props.playerId}`) };
+});
 vi.mock('@/components/game/Discussion', () => ({ Discussion: () => null }));
 vi.mock('@/components/game/EmoteModal', () => ({ EmoteModal: () => null }));
 vi.mock('@/components/game/TeamCompetitionModal', () => ({ TeamCompetitionModal: () => null }));
 vi.mock('@/components/game/FloatingXPManager', () => ({ FloatingXPManager: () => null }));
 vi.mock('@/components/game/LevelUpCelebration', () => ({ LevelUpCelebration: () => null }));
-vi.mock('@/components/game/AbilityBar', () => ({ AbilityBar: () => null }));
+vi.mock('@/components/game/AbilityBar', async importOriginal => ({
+  ...(await importOriginal<object>()),
+  AbilityBar: () => null,
+}));
 vi.mock('@/components/game/combat/ItemBar', () => ({ ItemBar: () => null }));
 vi.mock('@/components/game/CountdownOverlay', () => ({ CountdownOverlay: () => null }));
 vi.mock('@/components/game/ComboNotification', () => ({ ComboNotification: () => null }));
-vi.mock('@/components/game/RotateDeviceOverlay', () => ({ RotateDeviceOverlay: () => null }));
 vi.mock('@/components/game/AbandonQuestModal', () => ({ AbandonQuestModal: () => null }));
 vi.mock('@/components/tutorial/HelpMenu', () => ({ HelpMenu: () => null }));
 vi.mock('@/components/ui/MusicControls', () => ({ MusicControls: () => null }));
@@ -209,6 +241,91 @@ describe('battle render scope (perf trace F1/F2)', () => {
     expect(counts.page).toBe(before.page);
     expect(counts.score).toBe(before.score);
     expect(counts.hud).toBe(before.hud);
+  });
+});
+
+describe('the phone battle', () => {
+  const mate = { ...me, id: 'p2', name: 'Mate', avatar: 'warrior', isHost: false };
+  const combat = (hp: number) => ({ hp, maxHp: 100, isDowned: false });
+
+  function seedPhone(over: { phase?: string; team?: string; voted?: boolean } = {}) {
+    seed();
+    const lobby = useGameState.getState().currentLobby!;
+    const self = { ...me, team: over.team ?? 'developers', hasSubmittedScore: !!over.voted };
+    useGameState.setState({
+      currentPlayer: self as any,
+      currentLobby: {
+        ...lobby,
+        gamePhase: over.phase ?? 'battle',
+        players: [self, mate],
+        teams: { developers: [self, mate], qa: [] },
+        playerCombatStates: { p1: combat(100), p2: combat(100) },
+      } as any,
+    });
+  }
+
+  function mountPhone() {
+    const view = mount();
+    view.getByTestId('phone-battle');
+    for (const key of Object.keys(phoneRenders)) delete phoneRenders[key];
+    return view;
+  }
+
+  function patch(change: (lobby: any) => object) {
+    act(() => {
+      const lobby = useGameState.getState().currentLobby!;
+      useGameState.getState().setLobby({ ...lobby, ...change(lobby) });
+    });
+  }
+
+  beforeEach(() => {
+    device.phone = true;
+    // happy-dom lays nothing out, and the hero line needs room to draw its places.
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(359);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(64);
+  });
+  afterEach(() => {
+    device.phone = false;
+    vi.restoreAllMocks();
+  });
+
+  it('a boss HP change renders the boss area only', () => {
+    seedPhone();
+    mountPhone();
+    patch(lobby => ({ boss: { ...lobby.boss, currentHealth: 60 } }));
+    expect(screen.getByRole('progressbar', { name: 'Boss HP' }).textContent).toBe('60/100 HP');
+    expect(Object.keys(phoneRenders)).toEqual(['boss']);
+  });
+
+  it.each([
+    ['a teammate', 'p2', ['place p2']],
+    ['yourself', 'p1', ['bar', 'place p1']],
+  ])('an HP change of %s renders that place, and the bar only for yourself', (_who, id, parts) => {
+    seedPhone();
+    mountPhone();
+    patch(lobby => ({ playerCombatStates: { ...lobby.playerCombatStates, [id]: combat(40) } }));
+    expect(Object.keys(phoneRenders).sort()).toEqual(parts);
+  });
+
+  it('picking a value renders the panel only', () => {
+    seedPhone();
+    mountPhone();
+    act(() => screen.getByRole('button', { name: '5' }).click());
+    expect(Object.keys(phoneRenders)).toEqual(['panel']);
+  });
+
+  it.each([
+    ['voting', {}],
+    ['voted', { voted: true }],
+    ['spectator', { team: 'spectators' }],
+    ['reveal', { phase: 'reveal' }],
+    ['discussion', { phase: 'discussion' }],
+  ])('has no walking pad and no SHOOT or JUMP button in %s (D-06)', (state, over) => {
+    seedPhone(over);
+    mountPhone();
+    expect(screen.getByTestId('phone-battle').getAttribute('data-state')).toBe(state);
+    expect(screen.queryByRole('button', { name: /^(shoot|jump|walk left|walk right|up|down)$/i })).toBeNull();
+    expect(screen.queryByTestId('mobile-controls')).toBeNull();
   });
 });
 

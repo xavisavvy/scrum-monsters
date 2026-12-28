@@ -56,8 +56,6 @@ export async function resizePhone(page: Page, size: PhoneSize): Promise<void> {
 export interface PhoneOptions {
   /** Saved player name. */
   name?: string;
-  /** Set false to leave out the phone preview flag. */
-  preview?: boolean;
   reducedMotion?: "reduce" | "no-preference";
   baseURL?: string;
 }
@@ -89,10 +87,6 @@ export async function openPhonePage(browser: Browser, size: PhoneSize, options: 
   );
   await seedTutorialSeen(page);
   await seedName(page, options.name ?? "Host");
-  if (options.preview ?? true) {
-    // Read in development builds only, until the phone battle and lobby are switched on.
-    await page.addInitScript(() => window.localStorage.setItem("scrum-monsters-phone-preview", "1"));
-  }
   // A reload drops the style tag, so every load puts back the notch last set.
   await page.addInitScript(
     `(${writeNotch.toString()})(window.sessionStorage.getItem("e2e-notch") ?? ${JSON.stringify(notchCss(size.notch))});`,

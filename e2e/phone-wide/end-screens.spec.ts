@@ -27,9 +27,6 @@ interface Phone extends PhonePage {
 async function openPhone(browser: Browser, name: string): Promise<Phone> {
   const phone = await openPhonePage(browser, SETUP, { name });
   await phone.context.grantPermissions(["clipboard-read", "clipboard-write"]);
-  // Today's upright battle asks to turn the phone, over the vote buttons.
-  const carryOn = phone.page.getByRole("button", { name: "Continue Anyway" });
-  await phone.page.addLocatorHandler(carryOn, () => carryOn.click());
   let send: (frame: string) => void = () => {};
   await phone.page.routeWebSocket(/socket\.io/, (ws) => {
     ws.connectToServer();

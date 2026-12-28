@@ -242,7 +242,7 @@ describe('SimpleScreen', () => {
     const src = fs.readFileSync(path.resolve(__dirname, 'SimpleScreen.tsx'), 'utf8');
     for (const name of [
       'BossDisplay', 'AbilityBar', 'ItemBar', 'PlayerHUD', 'PlayerController', 'useLobbyMovement',
-      'DownedOverlay', 'CountdownOverlay', 'ComboNotification', 'RotateDeviceOverlay', 'TavernScene',
+      'DownedOverlay', 'CountdownOverlay', 'ComboNotification', 'TavernScene',
       '@react-three', 'battle-mode-no-scroll',
     ]) {
       expect(src).not.toContain(name);
