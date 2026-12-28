@@ -33,6 +33,7 @@ import { useRemoteAvatarMotion } from '@/lib/lobby/useRemoteAvatarMotion';
 import { useQuality } from '@/lib/settings/qualitySettings';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { toast } from 'sonner';
+import { AvatarSelection } from './AvatarSelection';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PlayerListSkeleton } from '@/components/ui/LoadingSkeleton';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
@@ -148,10 +149,13 @@ const TEAM_DESCRIPTIONS: Record<TeamType, string> = {
   spectators: 'Observe the session without voting',
 };
 
-export function Lobby({ onChangeCharacter }: { onChangeCharacter?: () => void } = {}) {
+export function Lobby() {
   const phone = useIsMobile();
   // Above the choice of layout, so the open tab survives turning the phone.
   const [phoneTab, setPhoneTab] = useState<LobbyTabId>('party');
+  // The picker shows in the lobby's place, but the lobby stays mounted: half-typed
+  // tickets, the open tab and your spot in the Tavern are still there afterwards.
+  const [changingCharacter, setChangingCharacter] = useState(false);
   const [uncopiedLink, setUncopiedLink] = useState<string | null>(null);
   const [newTicketTitle, setNewTicketTitle] = useState('');
   const [showQRCode, setShowQRCode] = useState(false);
@@ -368,7 +372,7 @@ export function Lobby({ onChangeCharacter }: { onChangeCharacter?: () => void } 
 
   // Handle keyboard input for lobby movement
   useEffect(() => {
-    if (currentLobby?.gamePhase !== 'lobby') return;
+    if (currentLobby?.gamePhase !== 'lobby' || changingCharacter) return;
     
     const handleKeyDown = (event: KeyboardEvent) => {
       // Ignore input if user is typing in an input field
@@ -450,7 +454,7 @@ export function Lobby({ onChangeCharacter }: { onChangeCharacter?: () => void } 
     };
     // Keyboard listeners register once per phase change; emit/jumpState read latest values via closure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentLobby?.gamePhase]);
+  }, [currentLobby?.gamePhase, changingCharacter]);
 
   // Mobile touch input handlers — feed the same keys Set as keyboard input
   const handleMobileKeyDown = useCallback((code: string) => {
@@ -1876,6 +1880,8 @@ export function Lobby({ onChangeCharacter }: { onChangeCharacter?: () => void } 
     />
   );
 
+  if (changingCharacter) return <AvatarSelection onDone={() => setChangingCharacter(false)} />;
+
   if (phone) {
     const playerTotal = currentLobby.players.length;
     // The server sends its invite link once, to a page that is often not
@@ -2184,7 +2190,7 @@ export function Lobby({ onChangeCharacter }: { onChangeCharacter?: () => void } 
           tavern={tavern}
           dots={tabDots}
           bar={bar}
-          menu={<LobbyMenu onLobbySettings={() => setShowSettingsModal(true)} onChangeCharacter={onChangeCharacter} closeKey={currentLobby.gamePhase} />}
+          menu={<LobbyMenu onLobbySettings={() => setShowSettingsModal(true)} onChangeCharacter={() => { releaseKeys(); setChangingCharacter(true); }} closeKey={currentLobby.gamePhase} />}
         />
         {canEditSettings && renderSettingsDialog(true)}
         {emoteModal}

@@ -4,8 +4,14 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 const emit = vi.fn();
 const tiers: Record<string, string> = {};
 
-vi.mock('@/lib/stores/useWebSocket', () => ({ useWebSocket: () => ({ emit }) }));
-vi.mock('@/lib/stores/useGameState', () => ({ useGameState: () => ({ currentPlayer: { name: 'Host' } }) }));
+let isConnected = true;
+vi.mock('@/lib/stores/useWebSocket', () => ({
+  useWebSocket: Object.assign(() => ({ emit }), { getState: () => ({ isConnected }) }),
+}));
+vi.mock('@/lib/stores/useGameState', () => {
+  const game = { currentPlayer: { name: 'Host', avatar: 'bard' } };
+  return { useGameState: Object.assign(() => game, { getState: () => game }) };
+});
 vi.mock('@/lib/stores/useClassMastery', () => ({
   useClassMastery: () => ({
     getMasteryForClass: (c: string) => (tiers[c] ? { currentTier: tiers[c] } : null),
@@ -42,6 +48,21 @@ afterEach(() => vi.unstubAllGlobals());
 const radio = (name: string) => screen.getByRole('radio', { name });
 
 describe('AvatarSelection on a phone', () => {
+  it('stays open when a change cannot be sent, and closes once it can', () => {
+    const onDone = vi.fn();
+    render(<AvatarSelection onDone={onDone} />);
+    fireEvent.click(radio('Monk'));
+    isConnected = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(emit).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+    expect(radio('Monk')).toBeChecked();
+    isConnected = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(emit).toHaveBeenCalledWith('select_avatar', { avatarClass: 'monk' });
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
+
   it('shows all ten classes in a named radio group with Warrior picked', () => {
     render(<AvatarSelection />);
     const group = screen.getByRole('radiogroup', { name: 'Choose your class' });

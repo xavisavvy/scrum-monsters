@@ -45,6 +45,18 @@ describe('level up', () => {
     expect(LEVEL_UP_MS).toBe(2000);
   });
 
+  it('gives a level gained during another its own sound and full time', () => {
+    show();
+    act(levelUp);
+    act(() => void vi.advanceTimersByTime(1800));
+    act(() => useProgression.getState().handleLevelUp({ playerId: 'p1', oldLevel: 2, newLevel: 3, timestamp: 0 }));
+    act(() => void vi.advanceTimersByTime(LEVEL_UP_MS - 1));
+    expect(tag()!.textContent).toBe('LEVEL UP!Lv 3');
+    expect(playLevelUp).toHaveBeenCalledTimes(2);
+    act(() => void vi.advanceTimersByTime(1));
+    expect(tag()).toBeNull();
+  });
+
   it('waits for the next battle, and for its intro card to close', () => {
     lobby({ gamePhase: 'discussion' });
     show();

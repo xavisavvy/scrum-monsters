@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
@@ -26,6 +27,11 @@ export function AvatarSelection({ onDone }: { onDone?: () => void } = {}) {
   const isMobile = useIsMobile();
 
   const handleConfirmAvatar = () => {
+    // Offline the change would be lost without a word, so stay here.
+    if (onDone && !useWebSocket.getState().isConnected) {
+      toast.error("You're offline. Try again once you're reconnected.");
+      return;
+    }
     emit('select_avatar', { avatarClass: selectedAvatar });
     onDone?.();
   };

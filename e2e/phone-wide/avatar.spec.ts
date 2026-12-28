@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { checkLayout, PHONE_SIZES, SHORT_SIZES, type PhoneSize } from "../helpers/layout-checks";
 import { openCreateLobbyForm, openPlayScreen, submitCreateLobby, confirmAvatar } from "../helpers/lobby-flow";
-import { openPhonePage, resizePhone } from "../helpers/phone";
+import { openLobbyTab, openPhonePage, resizePhone } from "../helpers/phone";
 
 // The phone avatar screen (66-12). Local only: node scripts/e2e/phone-wide.mjs avatar
 test.skip(!process.env.E2E_PHONE_WIDE);
@@ -101,6 +101,9 @@ for (const size of [PHONE_SIZES[0], PHONE_SIZES.find((s) => s.width > s.height)!
     try {
       await openAvatarScreen(page, "Change");
       await confirmAvatar(page, "bard");
+      await openLobbyTab(page, "Tickets");
+      const tickets = page.getByPlaceholder("JIRA-1, JIRA-2");
+      await tickets.fill("T-1, T-2");
 
       await open();
       await expect(mine).toHaveAccessibleName(/^Bard/);
@@ -109,6 +112,7 @@ for (const size of [PHONE_SIZES[0], PHONE_SIZES.find((s) => s.width > s.height)!
       if (shots) await page.screenshot({ path: `${shots}/change-${size.name}.png` });
       await page.getByRole("radio", { name: "Monk" }).click();
       await page.getByRole("button", { name: "Cancel" }).click();
+      await expect(tickets, "half-typed tickets are still there").toHaveValue("T-1, T-2");
 
       await open();
       await expect(mine).toHaveAccessibleName(/^Bard/);

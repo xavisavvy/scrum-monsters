@@ -1,3 +1,4 @@
+/* global CSSRuleList, CSSGroupingRule, CSSStyleRule */
 import { expect, test, type Page } from "@playwright/test";
 import { PHONE_SIZES } from "../helpers/layout-checks";
 import { openPhonePage } from "../helpers/phone";

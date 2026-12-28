@@ -33,11 +33,11 @@ export function LevelUpShade() {
   const showing = level !== null;
 
   useEffect(() => {
-    if (!showing) return;
+    if (level === null) return;
     useAudio.getState().playLevelUp();
     const timer = setTimeout(() => useProgression.getState().clearLevelUp(), LEVEL_UP_MS);
     return () => clearTimeout(timer);
-  }, [showing]);
+  }, [level]); // a second level gets its own sound and full time
 
   return (
     <>
