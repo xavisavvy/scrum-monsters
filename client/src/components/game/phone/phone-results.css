@@ -10,3 +10,11 @@
   -webkit-text-stroke: 0;
   text-shadow: none;
 }
+
+/* Sideways the full-size boss filled the screen and hid "Total Party Kill". */
+@media (orientation: landscape) {
+  .phone-results .defeat-art {
+    width: 80px;
+    height: 80px;
+  }
+}

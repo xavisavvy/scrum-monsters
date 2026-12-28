@@ -300,6 +300,13 @@ test("battle: session ended", async ({ browser }) => {
     await expect(player.page.getByTestId("game-over-screen")).toBeVisible({ timeout: 20000 });
     await expect(bar(page).getByRole("button", { name: "Back to Lobby" })).toBeVisible();
     await expect(bar(player.page).getByRole("button", { name: "Leave Game" })).toBeVisible();
+    // The bad news is on screen before any scrolling, sideways too.
+    for (const size of SIZES) {
+      await turnPhone(page, size);
+      await scroller(page).evaluate((el) => (el.scrollTop = 0));
+      const text = (await page.getByText("All Team Members Down!").boundingBox())!;
+      expect(text.y + text.height, `lost battle ${size.name}`).toBeLessThanOrEqual((await bar(page).boundingBox())!.y);
+    }
     await measure(page, "session ended host");
     await measure(player.page, "session ended player");
     await checkMenu(page, "session ended host", null);

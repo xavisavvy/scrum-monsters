@@ -122,7 +122,7 @@ export function BattleDefeatArt() {
       <img
         src={getDefeatImage(sprite)}
         alt="Boss"
-        className={`w-64 h-64 pixelated${reduceMotion ? '' : ' animate-pulse'}`}
+        className={`defeat-art w-64 h-64 pixelated${reduceMotion ? '' : ' animate-pulse'}`}
         style={{ imageRendering: 'pixelated' }}
         onError={(e) => {
           e.currentTarget.style.display = 'none';
