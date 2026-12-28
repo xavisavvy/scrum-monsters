@@ -317,7 +317,7 @@ test("level up and the connection badge", async ({ browser }) => {
     await expect(page.getByTestId("vote-submit")).toBeVisible();
 
     // A tap goes through to the button below, and closes the celebration.
-    for (const [i, size] of [SIZES[0], SIZES[1]].entries()) {
+    for (const [i, size] of [SIZES[0], SIZES[1], ...SHORT_SIZES].entries()) {
       await resizePhone(page, size);
       await noToasts(page);
       await page.evaluate(async () => {
@@ -326,12 +326,23 @@ test("level up and the connection badge", async ({ browser }) => {
         useProgression.getState().handleLevelUp({ oldLevel: 1, newLevel: 2 });
       });
       await expect(page.getByText("Tap to skip")).toBeVisible();
+      // It stays over the boss, with every line inside the box.
+      await expect(async () => {
+        const outside = await page.evaluate(() => {
+          const box = document.querySelector('[data-testid="sprite-box"]')!.getBoundingClientRect();
+          return [".level-up-overlay", ".level-up-label", ".level-up-number", ".level-up-skip"].filter((selector) => {
+            const r = document.querySelector(selector)!.getBoundingClientRect();
+            return r.top < box.top - 1 || r.bottom > box.bottom + 1 || r.left < box.left - 1 || r.right > box.right + 1;
+          });
+        });
+        expect(outside, `${size.name}: outside the boss area`).toEqual([]);
+      }).toPass({ timeout: 2_000 });
       if (SHOTS.has(size.name)) {
         // The celebration fades in.
         await page.waitForTimeout(800);
         await shoot(page, `level-up-${size.name}`);
       }
-      const value = page.getByRole("button", { name: i ? "8" : "5", exact: true });
+      const value = page.getByRole("button", { name: i % 2 ? "8" : "5", exact: true });
       await value.tap();
       await expect(value).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByText("Tap to skip")).toHaveCount(0);

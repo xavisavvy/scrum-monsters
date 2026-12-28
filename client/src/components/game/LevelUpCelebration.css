@@ -132,6 +132,29 @@
   text-shadow: 1px 1px 2px #000, 0 0 4px #000;
 }
 
+/* Phones: over the boss only. Its lines fit the 96px that the box may shrink to. */
+.level-up-overlay--contained {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.level-up-overlay--contained .level-up-label {
+  margin-bottom: 0;
+  font-size: 16px;
+  line-height: 20px;
+  letter-spacing: 2px;
+}
+
+.level-up-overlay--contained .level-up-number {
+  font-size: 48px;
+  line-height: 52px;
+}
+
+.level-up-overlay--contained .level-up-skip {
+  position: relative;
+  bottom: auto;
+  line-height: 16px;
+}
+
 @keyframes skip-fade-in {
   to { opacity: 1; }
 }

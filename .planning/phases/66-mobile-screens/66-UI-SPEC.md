@@ -703,9 +703,9 @@ Keep `EndScreenShell`. Its content scrolls. The bar is one 44px main button (60p
 
 **Toasts [P].** Today they sit top right (sonner.tsx:19) and would cover the HP bar or menu. On phones: top centre, just below the header, over the boss or content. In a sideways battle they are centred over the boss column and never cover the right column. Do not show the "Estimate Submitted!" toast in phone battle; the voted line says it.
 
-**Other floating pieces** (`TeamCelebration` top right, `TierUpToast` bottom right): on phones keep them inside the sprite box or content area, with no pointer events. `LevelUpCelebration` stays full screen, never blocks taps, and ends by itself.
+**Other floating pieces** (`TeamCelebration` top right, `TierUpToast` bottom right): on phones keep them inside the sprite box or content area, with no pointer events. `LevelUpCelebration` plays inside the sprite box too (user request at walkthrough stop 9), never blocks taps, and ends by itself or on any tap.
 
-**Over the boss.** Only these may cover the sprite box: damage, heal, DODGE, SILENCED and DRAINED popups; emote bubbles; toasts (including `TeamCelebration` and `TierUpToast`); the "You're down" banner; Limit Break. None blocks a tap outside itself. Full-screen layers (boss intro card, `LevelUpCelebration`, open dialogs) are a separate case.
+**Over the boss.** Only these may cover the sprite box: damage, heal, DODGE, SILENCED and DRAINED popups; emote bubbles; toasts (including `TeamCelebration` and `TierUpToast`); the "You're down" banner; Limit Break; `LevelUpCelebration`. None blocks a tap outside itself. Full-screen layers (boss intro card, open dialogs) are a separate case.
 
 **Tutorial targets.** Keep every existing `data-hint-target` on the element that replaces it. A step whose target is hidden already skips itself (TutorialOverlay.tsx:60-80).
 

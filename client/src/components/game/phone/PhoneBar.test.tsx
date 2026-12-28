@@ -118,7 +118,7 @@ describe('BattleFloats', () => {
     expect(area.hasAttribute('data-over-boss')).toBe(true);
     expect(area.contains(screen.getByTestId('celebration'))).toBe(true);
     expect(area.contains(screen.getByTestId('numbers'))).toBe(true);
-    expect(area.contains(screen.getByTestId('level-up'))).toBe(false);
+    expect(area.contains(screen.getByTestId('level-up'))).toBe(true);
     expect(mounted.celebration).toContain(true);
     expect(mounted.numbers).toContain(true);
   });

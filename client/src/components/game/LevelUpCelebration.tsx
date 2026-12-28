@@ -8,6 +8,8 @@ import './LevelUpCelebration.css';
 interface LevelUpCelebrationProps {
   playerClass: AvatarClass;
   onComplete?: () => void;
+  /** Stay inside the parent box instead of covering the window (phones). */
+  contained?: boolean;
 }
 
 // Class-specific particle colors
@@ -24,7 +26,7 @@ const CLASS_EFFECTS: Record<AvatarClass, { color: string; secondary: string }> =
   monk: { color: '#8B4513', secondary: '#DEB887' },     // Earth tones
 };
 
-export function LevelUpCelebration({ playerClass, onComplete }: LevelUpCelebrationProps) {
+export function LevelUpCelebration({ playerClass, onComplete, contained = false }: LevelUpCelebrationProps) {
   const { levelUp, clearLevelUp } = useProgression();
   const { playLevelUp } = useAudio();
   const isMobile = useIsMobile();
@@ -84,8 +86,8 @@ export function LevelUpCelebration({ playerClass, onComplete }: LevelUpCelebrati
 
   return (
     <div
-      className="level-up-overlay"
-      style={{ position: 'fixed', inset: 0, zIndex: 100, pointerEvents: 'none' }}
+      className={contained ? 'level-up-overlay level-up-overlay--contained' : 'level-up-overlay'}
+      style={{ position: contained ? 'absolute' : 'fixed', inset: 0, zIndex: 100, pointerEvents: 'none' }}
     >
       {/* Full-screen flash */}
       <div className="level-up-flash" />

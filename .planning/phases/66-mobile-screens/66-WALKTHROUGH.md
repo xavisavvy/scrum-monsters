@@ -17,10 +17,10 @@ In-memory server only. Nothing to undo.
 | 3 | Stop 3 of 20: Lobby: Tavern (D-18) | `tavern` | Name tags can overlap when heroes stand together. The lobby tour now shows up. | "Looks good" | accepted |
 | 4 | Stop 4 of 20: Voting (D-01, D-02, D-06, D-07, D-12, D-13) | `voting`, `bosses` | Technical Debt Golem's lair has a second golem and a red ring painted in. | "Looks good". The question about a new Golem background got no separate answer, so it stays a suggestion | accepted |
 | 5 | Stop 5 of 20: Intro card, warnings and the last 30 seconds (D-11, D-14, D-15) | `bosses`, `voting` | A ring attack hurts a phone player at most once. | "Looks good" | accepted |
-| 6 | Stop 6 of 20: After voting: abilities (D-03, D-08) | `actions`, `voting` | Buttons stay enabled while you are down, as on desktop. A lost vote gives the cards back after 3 seconds. | Wanted the button descriptions in a tooltip on press and hold. Added; shown again. Found while preparing: "3.2s" ran past the button. Fixed | |
-| 7 | Stop 7 of 20: Menu and emote (D-04, D-10) | `menu` | Sideways, an emote from behind `+N` covers part of the vote panel for 3.5 seconds; taps pass through. | | |
-| 8 | Stop 8 of 20: Teammates down, and you (D-09) | `revive` | Clerics revive through their party heal and have no Revive button. | | |
-| 9 | Stop 9 of 20: Limit Break (D-16) | `discussion` | Level-up covers the cards for up to 4 seconds; any tap closes it. | | |
+| 6 | Stop 6 of 20: After voting: abilities (D-03, D-08) | `actions`, `voting` | Buttons stay enabled while you are down, as on desktop. A lost vote gives the cards back after 3 seconds. | Wanted the button descriptions in a tooltip on press and hold. Added; shown again; "proceed, keep the list". Found while preparing: "3.2s" ran past the button. Fixed | fixed and accepted |
+| 7 | Stop 7 of 20: Menu and emote (D-04, D-10) | `menu` | Sideways, an emote from behind `+N` covers part of the vote panel for 3.5 seconds; taps pass through. | "Looks good" | accepted |
+| 8 | Stop 8 of 20: Teammates down, and you (D-09) | `revive` | Clerics revive through their party heal and have no Revive button. | "Looks good" | accepted |
+| 9 | Stop 9 of 20: Limit Break (D-16) | `discussion` | Level-up covered the cards for up to 4 seconds. | "Move the level-up". Moved over the boss on phones; shown again | |
 | 10 | Stop 10 of 20: Discussion (D-05) | `discussion` | The hint now comes after the votes. | | |
 | 11 | Stop 11 of 20: Ticket complete and victory (D-20, D-22) | `end-screens` | "Bosses Slain 0" when the host moves on early (older). | | |
 | 12 | Stop 12 of 20: Simple table (D-21) | `simple`, `nudge` | Small phones: the host scrolls past the ticket and table to the cards; sideways the table is mostly hidden and names are cut short. | | |

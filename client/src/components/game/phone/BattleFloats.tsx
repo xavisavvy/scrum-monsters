@@ -15,8 +15,7 @@ const MemoCelebration = memo(TeamCelebration);
 /**
  * Celebrations and trackers, mounted in the phases DesktopBattle mounts them in.
  * It sits in the battle root, not in the grid, so it lays a box over the boss
- * sprite: the team celebration, the experience numbers and toasts stay there.
- * The level-up celebration stays full screen.
+ * sprite: the celebrations, the experience numbers and toasts stay there.
  */
 export function BattleFloats() {
   const arena = usePhoneArena();
@@ -63,9 +62,9 @@ export function BattleFloats() {
       <div ref={areaRef} className="pb-floats" data-testid="phone-floats" data-over-boss="">
         {inRound && <MemoCelebration contained />}
         {inBattle && <FloatingXPManager contained />}
+        {inBattle && levelledUp && avatar && <LevelUpCelebration playerClass={avatar} contained />}
       </div>
       {inRound && <MemoTracker />}
-      {inBattle && levelledUp && avatar && <LevelUpCelebration playerClass={avatar} />}
     </>
   );
 }
