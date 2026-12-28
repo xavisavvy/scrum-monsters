@@ -95,7 +95,8 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat (completed 2026-12-18)
 - [x] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready (completed 2026-12-20)
 - [x] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats (completed 2026-12-25)
-- [x] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art (completed 2026-12-27)
+- [x] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art
+ (completed 2026-12-27)
 - [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
@@ -103,6 +104,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [ ] **Phase 64: Kick Disconnected Players** - The host can remove an offline player from the lobby
 - [ ] **Phase 65: Link Previews** - Shared links, invites included, unfurl with an engaging image in chat and social apps
 - [ ] **Phase 66: Mobile Screens** - The game is usable on a phone, starting with the battle screen
+- [ ] **Phase 67: Simple Table on Phones** - Voting at the Simple table needs no scrolling on a phone
 
 ### Phase Details
 
@@ -749,6 +751,25 @@ Plans:
 - [ ] 66-28-PLAN.md — walkthrough with the user in the browser and on a real phone; closes MOBL-01 to MOBL-05 and FIX-09
 **UI hint**: yes
 
+### Phase 67: Simple Table on Phones
+
+**Goal**: Voting at the Simple table on a phone needs no scrolling, upright or sideways
+**Depends on**: Phase 66
+**Requirements**: TBD
+**Origin**: Phase 66 walkthrough Stop 12 (2026-12-27). Phase 66 fixed only overlaps there (D-21); the user accepted that and asked for this phase
+**Success Criteria** (what must be TRUE):
+
+  1. At 375x667 and 667x375 the vote cards and Cast Vote are on screen without scrolling, for the host too
+  2. The table with everyone at it is visible while you vote and after the reveal, with 8 and with 16 voters
+  3. The ticket takes little room and opens in full with one tap
+  4. Names are readable, and every player that opens a menu is at least 44px to tap
+  5. Desktop looks the same as before, and the user accepts the screens on a real phone
+
+**Known problems**: the cards sit below the ticket and the table; sideways the host bar hides most of the table; names are cut to a few letters; nameplates are 18px tall
+**To settle in discuss-phase**: what shows when there are more voters than fit around the table, and whether the host's buttons move into the menu as in battle
+**Plans**: TBD
+**UI hint**: yes
+
 ## Progress
 
 | Phases | Milestone | Plans Complete | Status | Completed |
@@ -782,6 +803,7 @@ Plans:
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
 | 66. Mobile Screens | 27/28 | In Progress|  |
+| 67. Simple Table on Phones | 0/TBD | Not started | - |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 

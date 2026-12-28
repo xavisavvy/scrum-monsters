@@ -7,7 +7,7 @@ stopped_at: Phase 66 UI-SPEC approved
 last_updated: "2026-12-27T18:00:02.703Z"
 last_activity: 2026-12-27 -- Phase 66 planning complete
 progress:
-  total_phases: 15
+  total_phases: 16
   completed_phases: 9
   total_plans: 165
   completed_plans: 137
@@ -85,6 +85,7 @@ None. All 11 todos from the 2026-12-14 playtest were completed in Phases 55.1 an
 
 ### Roadmap Evolution
 
+- Phase 67 added (2026-12-27): Simple Table on Phones. Voting needs scrolling and the table is mostly hidden sideways; from Phase 66 walkthrough Stop 12.
 - Phase 66 added (2026-12-26): Mobile Screens. The battle screen is not usable on a phone; from Phase 59 walkthrough Stop 8.
 - Phase 65 added (2026-12-26): Link Previews. Shared links and invites unfurl with an engaging image; from a user request.
 - Phase 64 added (2026-12-25): Kick Disconnected Players. The host can remove an offline player from the lobby; from a user request with a screenshot of the Simple table's player menu.
