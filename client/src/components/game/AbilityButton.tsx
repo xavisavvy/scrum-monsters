@@ -6,6 +6,7 @@ import { MasteryTier } from '@shared/classMasteryTypes';
 import { useAbilities, formatCooldown } from '@/lib/stores/useAbilities';
 import { EFFECT_UI } from '@/lib/bossMechanicsUi';
 import { ABILITY_ICONS, type AbilityId } from './phone/abilityIcons';
+import { useHold } from './phone/useHold';
 
 interface AbilityButtonProps {
   ability: AbilityDefinition;
@@ -19,6 +20,8 @@ interface AbilityButtonProps {
   variant?: 'square' | 'round';
   /** A press, also one that does nothing (locked, silenced, cooling). */
   onPress?: () => void;
+  /** Round only: a press and hold, true when it starts and false on release. */
+  onHold?: (held: boolean) => void;
 }
 
 /** Border color by what the ability does. */
@@ -59,6 +62,7 @@ interface RoundButtonProps {
   silencedSeconds?: number;
   cooldown?: { progress: number; remainingMs: number } | null;
   locked?: boolean;
+  onHold?: (held: boolean) => void;
 }
 
 /**
@@ -75,7 +79,9 @@ export function RoundButton({
   silencedSeconds = 0,
   cooldown = null,
   locked = false,
+  onHold,
 }: RoundButtonProps) {
+  const press = useHold(onHold, onClick);
   const silenced = silencedSeconds > 0;
   // A countdown takes the icon's place: on 48px they can't both be read.
   const counting = silenced || (cooldown?.remainingMs ?? 0) > 0;
@@ -84,7 +90,7 @@ export function RoundButton({
       type="button"
       data-testid="action-button"
       className={`pa-button phone-focus phone-tap relative flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-full border-2 bg-black/80 p-0 text-white ${borderColor} ${disabled && !silenced ? 'opacity-50' : ''}`}
-      onClick={onClick}
+      {...press}
       aria-disabled={disabled || undefined}
       aria-label={label}
     >
@@ -123,6 +129,7 @@ export function AbilityButton({
   silencedSeconds = 0,
   variant = 'square',
   onPress,
+  onHold,
 }: AbilityButtonProps) {
   const { isOnCooldown, getCooldownProgress, getRemainingMs } = useAbilities();
   const prefersReducedMotion = useReducedMotion();
@@ -191,6 +198,7 @@ export function AbilityButton({
         borderColor={borderColor}
         disabled={isDisabled}
         onClick={handleClick}
+        onHold={onHold}
         silencedSeconds={isSilenced ? silencedSeconds : 0}
         cooldown={isCooling ? { progress, remainingMs } : null}
         locked={!isUnlocked}

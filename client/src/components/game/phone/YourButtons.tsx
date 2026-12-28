@@ -29,6 +29,7 @@ export function YourButtons() {
   return (
     <section>
       <h3 className="pa-heading">Your buttons</h3>
+      <p className="pa-hold-hint">You can also hold a button in battle to see this.</p>
       <ul className="pa-list">
         {abilities.map(({ ability, unlocked }) => {
           const Icon = ABILITY_ICONS[ability.id as AbilityId];

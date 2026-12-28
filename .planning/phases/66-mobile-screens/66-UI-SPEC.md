@@ -370,7 +370,8 @@ Spectators get the same column without the grid and caption: menu button on top,
 
 - Overflow: never wrap, never scroll. Upright, under 344px of width, buttons shrink to 44px (6 x 44 + 5 x 8 = 304px). A seventh button is a new decision.
 - Caption: a pressed button's name for 1.5s, otherwise empty. It never says "Silenced" (the warning line does). Upright it is one line. Sideways it holds 15 characters a line; a longer name ("Divine Intervention", "Ballad of Heroes") takes a second 16px line in the gap and spare below, and nothing moves. Under 325px of usable height, use one line with an ellipsis.
-- Cooldown, lock, silence and pending states keep today's rules (AbilityButton.tsx:81-103). A silenced button keeps its dimmed overlay with the seconds left. Special shows its 5s cooldown the same way. The "Special Attack" card and Q hint (PlayerController.tsx:1164-1196) do not show on phones.
+- Press and hold (400ms, user request at walkthrough stop 6): a tooltip with the button's name, what it does and its lock, above the row upright and left of the grid sideways. Releasing hides it; a hold never uses the button.
+- Cooldown, lock, silence and pending states keep today's rules (AbilityButton.tsx:81-103). A silenced button keeps its dimmed overlay with the seconds left. Special shows its 5s cooldown the same way. A countdown shows whole seconds in the icon's place. The "Special Attack" card and Q hint (PlayerController.tsx:1164-1196) do not show on phones.
 - Special is labelled "Special attack". For a Cleric it is "Heal party" (`HeartPulse`), locked while silenced. On phones, Special never revives by distance for Bard or Paladin. **[P]**
 - Items keep their emoji (16px) with the count under it (`x2`, 12px).
 - Do not show the DEV XP grant in the phone layout.

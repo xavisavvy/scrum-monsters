@@ -144,6 +144,46 @@ describe('ActionButtons', () => {
     expect(caption()).toBe('');
   });
 
+  it('says what a held button does, without using it', () => {
+    useItemStore.setState({ inventory: new Map([['shield', 2]]) });
+    seed();
+    render(<ActionButtons />);
+    const shield = button(/^Shield Charm, 2 left$/);
+    fireEvent.pointerDown(shield, { button: 0 });
+    advance(399);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    advance(1);
+    expect(screen.getByRole('tooltip').textContent).toMatch(/^Shield Charm./);
+    fireEvent.pointerUp(shield);
+    fireEvent.click(shield, { detail: 1 });
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(socketEmit).not.toHaveBeenCalled();
+
+    // The next tap and the keyboard work as usual.
+    fireEvent.click(shield, { detail: 0 });
+    expect(socketEmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('says when a held ability unlocks, and shows nothing on a quick tap', () => {
+    seed();
+    render(<ActionButtons />);
+    const bash = button(/^Shield Bash/);
+    fireEvent.pointerDown(bash, { button: 0 });
+    advance(400);
+    expect(screen.getByRole('tooltip').textContent).toContain('Locked until Expert');
+    fireEvent.pointerCancel(bash);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+
+    const special = button(/^Special attack$/);
+    fireEvent.pointerDown(special, { button: 0 });
+    advance(100);
+    fireEvent.pointerUp(special);
+    fireEvent.click(special, { detail: 1 });
+    advance(1000);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+    expect(emit).toHaveBeenCalledTimes(1);
+  });
+
   it('cools the special for 5 seconds', () => {
     seed();
     render(<ActionButtons />);

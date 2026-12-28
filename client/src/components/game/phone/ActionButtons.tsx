@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { HeartPulse, Star } from 'lucide-react';
+import { HeartPulse, Lock, Star } from 'lucide-react';
 import { CLASS_ABILITY_CONFIGS, type AbilityDefinition } from '@shared/abilityTypes';
 import type { MasteryTier } from '@shared/classMasteryTypes';
 import type { ItemType } from '@shared/itemTypes';
@@ -40,7 +40,19 @@ export function specialOf(avatar: AvatarClass) {
     : { name: 'Special attack', Icon: Star, description: 'Hits the boss. 5 second cooldown.' };
 }
 
-function SpecialButton({ avatar, onPress }: { avatar: AvatarClass; onPress: (name: string) => void }) {
+/** What a held button's tooltip says. */
+interface Tip {
+  name: string;
+  description: string;
+  lockedUntil?: MasteryTier;
+}
+
+interface ButtonProps {
+  onPress: (name: string) => void;
+  onTip: (tip: Tip | null) => void;
+}
+
+function SpecialButton({ avatar, onPress, onTip }: ButtonProps & { avatar: AvatarClass }) {
   const emit = useWebSocket(s => s.emit);
   const playHit = useAudio(s => s.playHit);
   // No findReviveTarget: phones revive from the hero line, never by distance.
@@ -49,7 +61,7 @@ function SpecialButton({ avatar, onPress }: { avatar: AvatarClass; onPress: (nam
   // Silence blocks the Cleric's heal only (Phase 59 D-08).
   const silencedSeconds = avatar === 'cleric' ? silenced.secondsLeft : 0;
   const cooling = cooldownMs > 0;
-  const { name, Icon } = specialOf(avatar);
+  const { name, Icon, description } = specialOf(avatar);
   const disabled = cooling || silencedSeconds > 0;
 
   return (
@@ -61,6 +73,7 @@ function SpecialButton({ avatar, onPress }: { avatar: AvatarClass; onPress: (nam
         onPress(name);
         if (!disabled) use();
       }}
+      onHold={held => onTip(held ? { name, description } : null)}
       silencedSeconds={silencedSeconds}
       cooldown={cooling
         ? { progress: 100 - (cooldownMs / SPECIAL_COOLDOWN_MS) * 100, remainingMs: cooldownMs }
@@ -71,14 +84,14 @@ function SpecialButton({ avatar, onPress }: { avatar: AvatarClass; onPress: (nam
   );
 }
 
-function ItemButtons({ onPress }: { onPress: (name: string) => void }) {
+function ItemButtons({ onPress, onTip }: ButtonProps) {
   const inventory = useItemStore(s => s.inventory);
   const pendingItem = useItemStore(s => s.pendingItem);
   const sendItem = useItemStore(s => s.useItem);
 
   return ITEM_TYPES.map(itemType => {
     const count = inventory.get(itemType) ?? 0;
-    const { name, icon } = getItemDisplayInfo(itemType);
+    const { name, icon, description } = getItemDisplayInfo(itemType);
     const disabled = count === 0 || pendingItem === itemType;
     return (
       <RoundButton
@@ -90,6 +103,7 @@ function ItemButtons({ onPress }: { onPress: (name: string) => void }) {
           onPress(name);
           if (!disabled) sendItem(itemType);
         }}
+        onHold={held => onTip(held ? { name, description } : null)}
       >
         <span className="pa-item-icon" aria-hidden="true">{icon}</span>
         <span className="pa-item-count" aria-hidden="true">x{count}</span>
@@ -121,7 +135,7 @@ function useCaption(): [string, (name: string) => void] {
 /**
  * Abilities, Special and items. Shown only once you have voted. Always six
  * buttons in the same places: a row upright, a 3 by 2 grid sideways. Its box
- * already has the 8px side padding.
+ * already has the 8px side padding. Holding a button shows what it does.
  */
 export function ActionButtons() {
   const avatar = useGameState(s => s.currentPlayer?.avatar);
@@ -141,6 +155,7 @@ export function ActionButtons() {
     `You are drained. ${drained.percent}% less damage for ${drained.secondsLeft} seconds.`,
   );
   const [caption, showCaption] = useCaption();
+  const [tip, setTip] = useState<Tip | null>(null);
 
   if (!avatar || team === 'spectators' || gamePhase !== 'battle') return null;
 
@@ -151,6 +166,18 @@ export function ActionButtons() {
   return (
     <>
       <div className="pa-actions">
+        {tip && (
+          <div role="tooltip" className="pa-tip">
+            <p className="pa-row-name">{tip.name}</p>
+            <p>{tip.description}</p>
+            {tip.lockedUntil && (
+              <p className="pa-row-lock">
+                <Lock className="h-4 w-4 shrink-0" aria-hidden="true" />
+                Locked until {tip.lockedUntil}
+              </p>
+            )}
+          </div>
+        )}
         <p className="pa-caption" data-testid="ability-caption">{caption}</p>
         <div className="pa-buttons">
           {group('ability-bar', (
@@ -164,14 +191,19 @@ export function ActionButtons() {
                   requiredTier={ability.tier}
                   onActivate={activateAbility}
                   onPress={() => showCaption(ability.name)}
+                  onHold={held => setTip(held ? {
+                    name: ability.name,
+                    description: ability.description,
+                    lockedUntil: unlocked ? undefined : ability.tier,
+                  } : null)}
                   disabled={pendingAbility !== null}
                   silencedSeconds={silenced.secondsLeft}
                 />
               ))}
-              <SpecialButton avatar={avatar} onPress={showCaption} />
+              <SpecialButton avatar={avatar} onPress={showCaption} onTip={setTip} />
             </>
           ))}
-          {group('item-bar', <ItemButtons onPress={showCaption} />)}
+          {group('item-bar', <ItemButtons onPress={showCaption} onTip={setTip} />)}
         </div>
       </div>
       <span role="status" className="sr-only">{silencedMessage}</span>

@@ -86,6 +86,32 @@ async function pressAll(page: Page, state: string): Promise<void> {
   }
 }
 
+/** Holds each button; its tooltip fits on the screen, clear of the buttons, and nothing is used. */
+async function holdAll(page: Page, at: PhoneSize): Promise<void> {
+  const tip = page.getByRole("tooltip");
+  const buttons = page.getByTestId("action-button");
+  const before = await boxes(page);
+  const screenSize = page.viewportSize()!;
+  for (let i = 0; i < 6; i++) {
+    const label = (await buttons.nth(i).getAttribute("aria-label"))!;
+    const [x, y, w, h] = before.buttons[i];
+    await page.mouse.move(x + w / 2, y + h / 2);
+    await page.mouse.down();
+    await expect(tip, `${at.name}: button ${i}`).toContainText(label.split(/[.,]/)[0]);
+    const box = (await tip.boundingBox())!;
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= screenSize.width, `${at.name}: ${label} tooltip on screen`).toBe(true);
+    const covered = before.buttons.some((b) => box.x < b[0] + b[2] && box.x + box.width > b[0] && box.y < b[1] + b[3] && box.y + box.height > b[1]);
+    expect(covered, `${at.name}: ${label} tooltip covers a button`).toBe(false);
+    const status = (await page.getByTestId("warning-line").boundingBox())!;
+    expect(box.y, `${at.name}: ${label} tooltip covers the warning line`).toBeGreaterThanOrEqual(status.y + status.height);
+    expect(await boxes(page), `${at.name}: holding ${label} moved something`).toEqual(before);
+    if (i === 0 && SHOTS.has(at.name)) await shoot(page, `actions-hold-${at.name}`);
+    await page.mouse.up();
+    await expect(tip).toHaveCount(0);
+    expect(await buttons.nth(i).getAttribute("aria-label"), "a hold used the button").toBe(label);
+  }
+}
+
 test("six buttons after voting, at every phone size", async ({ browser }) => {
   test.setTimeout(150_000);
   const phone = await openPhonePage(browser, SIZES[0]);
@@ -109,9 +135,10 @@ test("six buttons after voting, at every phone size", async ({ browser }) => {
       if (SHOTS.has(at.name)) await shoot(page, `actions-${BOSS}-${at.name}`);
     }
 
-    for (const at of [size("375x667"), size("667x325")]) {
+    for (const at of [size("375x667"), size("667x375"), size("667x325")]) {
       await resizePhone(page, at);
       await measureButtons(page, at, "before pressing");
+      await holdAll(page, at);
       await pressAll(page, at.name);
       await noToasts(page);
       await checkAt(page, at, "pressed");

@@ -6,8 +6,28 @@
 
 /* Upright: the caption over one row. */
 .pa-actions {
+  position: relative;
   display: flex;
   flex-direction: column;
+}
+
+/* A held button's description: above the row, clear of the finger. */
+.pa-tip {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 120; /* above the shots and floats of phone-combat.css */
+  max-width: 344px;
+  margin: 0 auto 4px;
+  padding: 8px 12px;
+  border: 2px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
 }
 
 .pa-caption {
@@ -61,6 +81,16 @@
     gap: 12px;
   }
 
+  /* Left of the grid, over the boss, under the warning line. */
+  .pa-tip {
+    top: 32px;
+    right: 100%;
+    bottom: auto;
+    left: auto;
+    width: 220px;
+    margin: 0 8px 0 0;
+  }
+
   /* A long name takes a second line in the spare room below; nothing moves. */
   .pa-caption {
     order: 1;
@@ -82,6 +112,11 @@
   margin: 0 0 8px;
   font-size: 14px;
   font-weight: 700;
+}
+
+.pa-hold-hint {
+  margin: 0 0 12px;
+  opacity: 0.8;
 }
 
 .pa-list {
