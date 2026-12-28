@@ -63,7 +63,7 @@ export function NudgeButton({ compact = false, className }: { compact?: boolean;
     >
       <span className={cn('flex items-center justify-center', compact ? 'gap-1' : 'gap-1.5')}>
         <BellRing className={cn('shrink-0', compact ? 'h-4 w-4' : 'h-5 w-5')} aria-hidden="true" />
-        {sent ? (compact ? '✓' : 'Nudged') : compact ? count : `Nudge ${count}`}
+        {sent ? (compact ? '✓' : 'Nudged') : compact ? count : <><span className="nudge-word">Nudge</span> {count}</>}
       </span>
     </RetroButton>
   );

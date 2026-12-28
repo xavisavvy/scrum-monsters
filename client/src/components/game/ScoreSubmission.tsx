@@ -8,7 +8,6 @@ import { useCanPerform } from '@/lib/permissions';
 import { useVoteSubmission } from '@/lib/hooks/useVoteSubmission';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 import { SimpleHand } from './simple/SimpleHand';
-import { NudgeButton } from './Nudge';
 
 const voteCardSpring = { type: 'spring' as const, stiffness: 300, damping: 20 };
 const selectedGlow = { scale: 1.05, boxShadow: '0 0 20px rgba(234, 179, 8, 0.6)' };
@@ -227,8 +226,6 @@ export function ScoreSubmission(
               ✓ Your estimate has been submitted!
             </p>
           )}
-
-          <div className="text-center empty:hidden"><NudgeButton /></div>
 
           {/* Host Force Reveal Button */}
           {canRunRound && all.voted > 0 && gamePhase === 'battle' && (

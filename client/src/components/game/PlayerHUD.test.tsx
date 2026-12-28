@@ -59,6 +59,23 @@ describe('PlayerHUD host buttons', () => {
     expect(screen.queryByText('Abandon Quest')).toBeNull();
   });
 
+  it('offers Nudge while someone else still has to vote, in battle only', () => {
+    const others = () => useGameState.setState(s => ({
+      currentLobby: { ...s.currentLobby!, players: [...s.currentLobby!.players, { id: 'p2', name: 'Ada', avatar: 'wizard', team: 'developers' } as any] },
+    }));
+    seed('battle', true);
+    others();
+    const { unmount } = render(<PlayerHUD />);
+    fireEvent.click(screen.getByRole('button', { name: "Nudge 1 player who hasn't voted" }));
+    expect(mockEmit).toHaveBeenCalledWith('nudge_players');
+    unmount();
+
+    seed('discussion', true);
+    others();
+    render(<PlayerHUD />);
+    expect(screen.queryByTestId('nudge-button')).toBeNull();
+  });
+
   it('confirming abandon emits abandon_quest', () => {
     seed('battle', true);
     render(<PlayerHUD />);
