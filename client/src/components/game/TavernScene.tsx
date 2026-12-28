@@ -5,34 +5,27 @@ import { toast } from 'sonner';
 import { attachWebglResilience, getSessionContextLossCount, type WebglResilienceHandle } from '@/lib/utils/webglResilience';
 import { QUALITY_BUDGETS, useQuality } from '@/lib/settings/qualitySettings';
 import { classifyRenderer, readRendererFromContext } from '@/lib/settings/gpuProbe';
+import { makeFireflies, placeFireflies } from '@/lib/utils/fireflies';
 import { useGameState } from '@/lib/stores/useGameState';
 import * as THREE from 'three';
+
+const PARTICLES = 50;
 
 // TavernLighting co-located here — zero props, no external deps; only used inside this scene.
 function TavernLighting() {
   const particlesRef = React.useRef<THREE.Points>(null);
+  const [flies] = useState(() => makeFireflies(PARTICLES));
+  const [particles] = useState(() => new Float32Array(PARTICLES * 3));
 
-  const particles = React.useMemo(() => {
-    const particleCount = 50;
-    const positions = new Float32Array(particleCount * 3);
-
-    for (let i = 0; i < particleCount; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 20; // X
-      positions[i * 3 + 1] = Math.random() * 8; // Y
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 10; // Z
-    }
-
-    return positions;
-  }, []);
-
-  useFrame((state) => {
-    const posAttr = particlesRef.current?.geometry?.attributes?.position;
-    if (!posAttr) return;
-    const positions = posAttr.array as Float32Array;
-    const t = state.clock.elapsedTime;
-    for (let i = 0; i < positions.length; i += 3) {
-      positions[i + 1] += Math.sin(t + positions[i]) * 0.01;
-    }
+  useFrame(({ camera, clock }) => {
+    const points = particlesRef.current;
+    const posAttr = points?.geometry?.attributes?.position;
+    if (!posAttr || !(camera instanceof THREE.PerspectiveCamera)) return;
+    // The lights are placed in the camera's own space, so they follow its tilt.
+    points.frustumCulled = false; // they always fill the view
+    points.position.copy(camera.position);
+    points.quaternion.copy(camera.quaternion);
+    placeFireflies(flies, posAttr.array as Float32Array, camera, clock.elapsedTime);
     posAttr.needsUpdate = true;
   });
 
