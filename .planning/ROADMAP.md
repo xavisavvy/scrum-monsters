@@ -95,8 +95,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat (completed 2026-12-18)
 - [x] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready (completed 2026-12-20)
 - [x] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats (completed 2026-12-25)
-- [x] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art
- (completed 2026-12-27)
+- [x] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art (completed 2026-12-27)
 - [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
