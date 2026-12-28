@@ -97,6 +97,8 @@ interface OpenOptions {
   botNames?: string[];
   art?: "stand-in" | "missing";
   touch?: boolean;
+  /** Voting time. The round reveals when it runs out, and the boss stops attacking. */
+  minutes?: number;
   /** Runs before the page loads. */
   before?: (page: Page) => Promise<void>;
 }
@@ -132,7 +134,7 @@ async function openLobby(browser: Browser, size: Size, opts: OpenOptions = {}): 
         JSON.stringify({ timerSettings: { enabled: true, durationMinutes: minutes } }),
       );
     },
-    { motion, minutes: TIMER_MINUTES },
+    { motion, minutes: opts.minutes ?? TIMER_MINUTES },
   );
   if (NEW_BOSS) {
     if (opts.art === "missing") await noArt(page, NEW_BOSS);
@@ -711,7 +713,11 @@ test.describe("Meeting Lich silence and drain", () => {
     test(`silence locks the abilities and leaves basic attacks at ${size.name}, ${motion} motion`, async ({ browser }) => {
       // Which attack comes and who it picks is random; a minute is typical.
       test.setTimeout(480_000);
-      const game = await openLobby(browser, size, { motion, botNames: [LONG_NAME] });
+      // The round has to outlast the whole wait below. The host has voted, so a 3 minute
+      // round reveals on time and no silence can come after it: with one silence picking
+      // one of two fighters, about 1 run in 60 never reached the host. Over 7 minutes of
+      // attacks it is about 1 in 19,000.
+      const game = await openLobby(browser, size, { motion, botNames: [LONG_NAME], minutes: 10 });
       const { page } = game;
       try {
         await enterBattle(game);
