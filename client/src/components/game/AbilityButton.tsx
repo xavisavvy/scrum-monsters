@@ -77,6 +77,8 @@ export function RoundButton({
   locked = false,
 }: RoundButtonProps) {
   const silenced = silencedSeconds > 0;
+  // A countdown takes the icon's place: on 48px they can't both be read.
+  const counting = silenced || (cooldown?.remainingMs ?? 0) > 0;
   return (
     <button
       type="button"
@@ -86,13 +88,13 @@ export function RoundButton({
       aria-disabled={disabled || undefined}
       aria-label={label}
     >
-      {children}
+      {!counting && children}
       {cooldown && !silenced && (
         <>
           <CooldownSweep progress={cooldown.progress} shape="rounded-full" />
           {cooldown.remainingMs > 0 && (
-            <span className="absolute inset-0 flex items-center justify-center text-xs font-bold drop-shadow-[0_0_4px_rgba(0,0,0,1)]">
-              {formatCooldown(cooldown.remainingMs)}
+            <span className="absolute inset-0 flex items-center justify-center text-base font-bold drop-shadow-[0_0_4px_rgba(0,0,0,1)]">
+              {Math.ceil(cooldown.remainingMs / 1000)}
             </span>
           )}
         </>

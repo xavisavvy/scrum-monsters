@@ -12,11 +12,11 @@ In-memory server only. Nothing to undo.
 
 | # | Screen (decisions) | How to reach | To mention | Feedback | Outcome |
 |---|--------------------|--------------|------------|----------|---------|
-| 1 | Stop 1 of 20: Avatar selection (D-19, D-22) | `phone-wide.mjs avatar` pictures |  | | |
-| 2 | Stop 2 of 20: Lobby: Party, Tickets, Invite (D-17, D-18, D-22) | `lobby`, `nudge` | New: ready count and nudge. Begin Battle may take two lines. | | |
-| 3 | Stop 3 of 20: Lobby: Tavern (D-18) | `tavern` | Name tags can overlap when heroes stand together. The lobby tour now shows up. | | |
-| 4 | Stop 4 of 20: Voting (D-01, D-02, D-06, D-07, D-12, D-13) | `voting`, `bosses` | Technical Debt Golem's lair has a second golem and a red ring painted in. | | |
-| 5 | Stop 5 of 20: Intro card, warnings and the last 30 seconds (D-11, D-14, D-15) | `bosses`, `voting` | A ring attack hurts a phone player at most once. | | |
+| 1 | Stop 1 of 20: Avatar selection (D-19, D-22) | `phone-wide.mjs avatar` pictures |  | "Looks good" | accepted |
+| 2 | Stop 2 of 20: Lobby: Party, Tickets, Invite (D-17, D-18, D-22) | `lobby`, `nudge` | New: ready count and nudge. Begin Battle may take two lines. | "Looks good" | accepted |
+| 3 | Stop 3 of 20: Lobby: Tavern (D-18) | `tavern` | Name tags can overlap when heroes stand together. The lobby tour now shows up. | "Looks good" | accepted |
+| 4 | Stop 4 of 20: Voting (D-01, D-02, D-06, D-07, D-12, D-13) | `voting`, `bosses` | Technical Debt Golem's lair has a second golem and a red ring painted in. | "Looks good". The question about a new Golem background got no separate answer, so it stays a suggestion | accepted |
+| 5 | Stop 5 of 20: Intro card, warnings and the last 30 seconds (D-11, D-14, D-15) | `bosses`, `voting` | A ring attack hurts a phone player at most once. | "Looks good" | accepted |
 | 6 | Stop 6 of 20: After voting: abilities (D-03, D-08) | `actions`, `voting` | Buttons stay enabled while you are down, as on desktop. A lost vote gives the cards back after 3 seconds. | | |
 | 7 | Stop 7 of 20: Menu and emote (D-04, D-10) | `menu` | Sideways, an emote from behind `+N` covers part of the vote panel for 3.5 seconds; taps pass through. | | |
 | 8 | Stop 8 of 20: Teammates down, and you (D-09) | `revive` | Clerics revive through their party heal and have no Revive button. | | |

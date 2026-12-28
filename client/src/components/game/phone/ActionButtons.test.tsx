@@ -152,9 +152,12 @@ describe('ActionButtons', () => {
     fireEvent.click(special);
     expect(emit.mock.calls).toEqual([['attack_boss', { damage: 32 }]]);
     expect(off(special)).toBe(true);
-    expect(special.textContent).toContain('5.0s');
+    // Whole seconds in the icon's place: both don't fit on the button.
+    expect(special.textContent).toBe('5');
+    expect(special.querySelector('svg')).toBeNull();
     advance(5000);
     expect(off(special)).toBe(false);
+    expect(special.querySelector('svg')).not.toBeNull();
   });
 
   it('locks a silenced Cleric out of Heal party and the abilities', () => {
