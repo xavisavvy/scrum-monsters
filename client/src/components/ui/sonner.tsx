@@ -55,7 +55,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           content: "min-w-0 !flex-[1_1_calc(100%-28px)]",
           title: "leading-snug",
           description: "!text-gray-400 font-jrpg text-xs leading-relaxed",
-          actionButton: "!ml-auto !h-11 !px-3 !bg-amber-600 !text-white font-jrpg",
+          actionButton: "!ml-auto !h-11 !px-3 !bg-amber-700 !text-white font-jrpg",
           cancelButton: "!h-11 !px-3 !bg-gray-700 !text-gray-300 font-jrpg",
         },
       }}
