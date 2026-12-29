@@ -67,7 +67,10 @@ export function getClientEventEmitter(): ClientEventEmitter {
 }
 
 // Create domain manager instances with shared eventBus
-const sessionManager = new SessionManager({ eventBus });
+const sessionManager = new SessionManager({
+  eventBus,
+  getUserId: (playerId) => playerUserIdMap.get(playerId),
+});
 /**
  * Players on a voting team with a vote on the current ticket ('?' included).
  * Read when a ticket closes, before the next level clears the votes.
