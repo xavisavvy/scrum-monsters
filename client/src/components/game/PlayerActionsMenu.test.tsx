@@ -12,6 +12,9 @@ vi.mock('@/lib/stores/useWebSocket', () => ({
 const toastInfo = vi.hoisted(() => vi.fn());
 vi.mock('sonner', () => ({ toast: { info: toastInfo } }));
 
+const ignoreTapsBriefly = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/utils/ignoreTaps', () => ({ ignoreTapsBriefly }));
+
 let mockIsMobile = false;
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => mockIsMobile }));
 
@@ -56,6 +59,23 @@ describe('PlayerActionsMenu', () => {
     fireEvent.click(screen.getByText('Remove co-host'));
     const confirm = screen.getByRole('button', { name: 'Remove co-host' });
     expect(confirm.classList.contains('bg-jrpg-btn-danger')).toBe(red);
+  });
+
+  it.each([
+    { button: 'Remove player', mobile: true, times: 1 },
+    { button: 'Cancel', mobile: true, times: 1 },
+    { button: 'Remove player', mobile: false, times: 0 },
+    { button: 'Cancel', mobile: false, times: 0 },
+  ])('$button guards against a double tap on phones only (phone: $mobile)', ({ button, mobile, times }) => {
+    ignoreTapsBriefly.mockClear();
+    mockIsMobile = mobile;
+    seed('host', { offlinePlayerIds: ['bea'], players: [bea], gamePhase: 'lobby' });
+    render(<PlayerActionsMenu player={bea} />);
+    openMenu();
+    fireEvent.click(screen.getByText('Remove from game'));
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(ignoreTapsBriefly).toHaveBeenCalledTimes(times);
   });
 
   it('host sees the trigger and both items', () => {

@@ -13,6 +13,7 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
 import { useIsMobile } from '@/hooks/use-is-mobile';
+import { ignoreTapsBriefly } from '@/lib/utils/ignoreTaps';
 import { canRemovePlayer, isCoHost, removalAllowedNow } from '@shared/permissions';
 import type { Player } from '@shared/gameEvents';
 import {
@@ -165,6 +166,11 @@ export function PlayerActionsMenu({ player, className, onRemoveConfirmChange }: 
   const send = (event: 'transfer_host' | 'add_co_host' | 'remove_co_host' | 'remove_player') =>
     emit(event, { targetPlayerId: player.id });
 
+  // On a phone these buttons lie over the host's Reveal cards and End session.
+  const guardDoubleTap = () => {
+    if (isMobile) ignoreTapsBriefly();
+  };
+
   const isHostConfirm = shown === 'transfer_host';
 
   // The menu and its confirm dialog render in portals, but React still bubbles
@@ -270,13 +276,14 @@ export function PlayerActionsMenu({ player, className, onRemoveConfirmChange }: 
           </AlertDialogBody>
           <AlertDialogFooter>
             <AlertDialogCancel asChild>
-              <RetroButton variant="secondary" className="min-h-[44px]">Cancel</RetroButton>
+              <RetroButton variant="secondary" className="min-h-[44px]" onClick={guardDoubleTap}>Cancel</RetroButton>
             </AlertDialogCancel>
             <RetroButton
               // Red is kept for ending the game on phones (D-22).
               variant={isHostConfirm ? 'primary' : isMobile ? 'secondary' : 'accent'}
               className="min-h-[44px]"
               onClick={() => {
+                guardDoubleTap();
                 if (confirm) send(confirm);
                 setConfirm(null);
               }}
