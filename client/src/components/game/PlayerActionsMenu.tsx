@@ -130,6 +130,10 @@ export function PlayerActionsMenu({ player, className, onRemoveConfirmChange }: 
   );
   const { emit } = useWebSocket();
   const [confirm, setConfirm] = useState<Confirm>(null);
+  // The dialog still renders while it fades out, so it keeps the last question.
+  const lastConfirm = useRef<NonNullable<Confirm>>('remove_co_host');
+  if (confirm) lastConfirm.current = confirm;
+  const shown = confirm ?? lastConfirm.current;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -161,7 +165,7 @@ export function PlayerActionsMenu({ player, className, onRemoveConfirmChange }: 
   const send = (event: 'transfer_host' | 'add_co_host' | 'remove_co_host' | 'remove_player') =>
     emit(event, { targetPlayerId: player.id });
 
-  const isHostConfirm = confirm === 'transfer_host';
+  const isHostConfirm = shown === 'transfer_host';
 
   // The menu and its confirm dialog render in portals, but React still bubbles
   // their events to this component's parents. On a lobby chip that parent
@@ -185,7 +189,7 @@ export function PlayerActionsMenu({ player, className, onRemoveConfirmChange }: 
       body: 'They can rejoin with the invite link or code. Their votes and any co-host role are not kept.',
       action: 'Remove player',
     },
-  }[confirm ?? 'remove_co_host'];
+  }[shown];
 
   return (
     <MenuRoot portals={[menuRef, dialogRef]} listsRef={listsRef} onEvent={stop}>
