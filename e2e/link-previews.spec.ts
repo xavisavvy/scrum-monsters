@@ -46,6 +46,8 @@ for (const [link, end] of [
   ["/join/ABC123.", "/?error=invalid-invite"],
   ["/join/toolong1", "/?error=invalid-invite"],
   ["/join/AB-123", "/?error=invalid-invite"],
+  ["/game/ABC123.", "/?error=invalid-room-id"],
+  ["/game/DAILY-STANDUP", "/room/daily-standup"],
   ["/room/daily-standup", "/room/daily-standup"],
   ["/room/Daily-Standup", "/room/daily-standup"],
   ["/?room=daily-standup", "/room/daily-standup"],
@@ -149,4 +151,13 @@ test("an invite copied inside a recurring room leads into that room", async ({ p
   await expect(guest.getByRole("button", { name: /confirm avatar/i })).toBeVisible();
   await expect(guest).toHaveTitle("Standup - Scrum Monsters Battle");
   await guestContext.close();
+
+  // Everybody has left, so the next meeting can open the room again.
+  await page.goto("/api/health");
+  await expect(async () => {
+    await page.goto(`/room/${room}`);
+    await page.getByLabel(/meeting name/i).fill("Tomorrow");
+    await page.getByRole("button", { name: /create recurring room/i }).click();
+    await expect(page).toHaveTitle("Tomorrow - Scrum Monsters Battle", { timeout: 4000 });
+  }).toPass({ timeout: 20_000 });
 });

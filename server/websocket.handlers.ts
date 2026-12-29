@@ -79,7 +79,7 @@ export async function handleCreateLobby(
     const host = process.env.NODE_ENV === 'production'
       ? 'https://scrummonsters.com'
       : `http://localhost:${process.env.PORT || '5001'}`;
-    const inviteLink = `${host}${invitePath(lobby.id)}`;
+    const inviteLink = `${host}${invitePath(lobby)}`;
 
     // Store player-socket mapping
     socket.data.playerId = lobby.hostId;

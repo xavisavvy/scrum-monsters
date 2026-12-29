@@ -148,9 +148,18 @@ export class SessionManager {
     const lobbyId =
       options?.customLobbyId?.toUpperCase() ||
       generateSecureLobbyCode();
-    if (this.lobbies.has(lobbyId)) {
-      // Creating it again would replace the lobby under the people in it.
-      throw new SessionError('ROOM_ALREADY_OPEN', 'This room is already open. Choose "Join Existing" to enter it.');
+    const open = this.lobbies.get(lobbyId);
+    if (open) {
+      if (open.players.some((p) => !this.disconnectedPlayers.has(p.id))) {
+        // Creating it again would replace the lobby under the people in it.
+        throw new SessionError('ROOM_ALREADY_OPEN', 'This room is already open. Choose "Join Existing" to enter it.');
+      }
+      // Everybody has left, for example after yesterday's meeting: start afresh
+      // instead of keeping the room shut until their grace periods are over.
+      for (const { id } of [...open.players]) {
+        this.disconnectedPlayers.delete(id);
+        this.removePlayer(id);
+      }
     }
 
     // Create host player
@@ -172,6 +181,7 @@ export class SessionManager {
     // Initialize lobby
     const lobby: Lobby = {
       id: lobbyId,
+      ...(options?.customLobbyId && { isRecurringRoom: true }),
       name: lobbyName,
       hostId: hostId,
       coHostIds: [],

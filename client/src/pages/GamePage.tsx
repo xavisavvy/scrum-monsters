@@ -212,8 +212,13 @@ export default function GamePage() {
       // enters their name once and joins. Without the query param, fresh
       // users hitting /join/CODE links would be stranded on /play with
       // no way back into the lobby they came for.
+      // The form only takes codes. Any other id is a recurring room's name.
+      const isCode = /^[A-Z0-9]{6}$/i.test(lobbyId);
       // Replaced, so Back doesn't return here and get forwarded again.
-      navigate(`/play?join=${encodeURIComponent(lobbyId.toUpperCase())}`, { replace: true });
+      navigate(
+        isCode ? `/play?join=${lobbyId.toUpperCase()}` : `/room/${encodeURIComponent(lobbyId.toLowerCase())}`,
+        { replace: true },
+      );
     }
     // Rejoin logic depends on URL lobbyId + socket presence; setters/handlers read latest via closure.
     // eslint-disable-next-line react-hooks/exhaustive-deps

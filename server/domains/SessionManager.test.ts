@@ -127,6 +127,24 @@ describe('SessionManager - Lobby Lifecycle', () => {
       expect(lobby.players.map((p) => p.name)).toEqual(['Ann']);
     });
 
+    it('starts a recurring room afresh once nobody in it is connected', () => {
+      const old = sessionManager.createLobby('Ann', 'Standup', { customLobbyId: 'sprint' });
+      const { player: bob } = sessionManager.joinLobby('SPRINT', 'Bob');
+      const token = sessionManager.generateReconnectToken(old.hostId, old.id, 'Ann');
+      sessionManager.handlePlayerDisconnect(old.hostId);
+      expect(() => sessionManager.createLobby('Ann', 'Standup', { customLobbyId: 'sprint' })).toThrow(/already open/);
+      sessionManager.handlePlayerDisconnect(bob.id);
+
+      const fresh = sessionManager.createLobby('Ann', 'Standup', { customLobbyId: 'sprint' });
+
+      expect(fresh).not.toBe(old);
+      expect(fresh.isRecurringRoom).toBe(true);
+      expect(fresh.players).toEqual([expect.objectContaining({ name: 'Ann', isHost: true })]);
+      expect(sessionManager.getPlayerLobby(bob.id)).toBeNull();
+      expect(sessionManager.attemptPlayerReconnect(token).result).not.toBe('success');
+      expect(sessionManager.getLobby('SPRINT')).toBe(fresh);
+    });
+
     it('should emit session:player_joined event', () => {
       const emitSpy = vi.spyOn(eventBus, 'emit');
 

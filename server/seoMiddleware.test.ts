@@ -82,6 +82,17 @@ describe("page cards", () => {
   });
 });
 
+it.each(["/", "/about", "/join/ABC123"])("repeats the title, description and picture of %s in every tag", (requestPath) => {
+  const tags = tagsFor(requestPath);
+  expect(tags.description).not.toBe("");
+  for (const kind of ["og", "twitter"]) {
+    expect(tags[`${kind}:title`]).toBe(tags.title);
+    expect(tags[`${kind}:description`]).toBe(tags.description);
+    expect(tags[`${kind}:image`]).toBe(tags["og:image"]);
+    expect(tags[`${kind}:image:alt`]).toBe(tags["og:image:alt"]);
+  }
+});
+
 describe("invite cards", () => {
   it("says only that the party needs you", () => {
     expect(tagsFor("/join/ABC123")).toMatchObject({

@@ -101,7 +101,7 @@ export function serveStatic(app: Express, distPath = path.resolve(__dirname, "pu
   // but an invite pasted at the end of a sentence can bring its period along.
   // That proxy ignores Cache-Control; `Vary: *` is what stops it saving the 404.
   app.use((req, res, next) => {
-    if (!path.extname(req.path) || /^\/(join|room)\//i.test(req.path)) return next();
+    if (!path.extname(req.path) || /^\/(join|game|room)\//i.test(req.path)) return next();
     res.status(404).set({ "Cache-Control": "no-store", Vary: "*" }).type("text/plain").send("Not found");
   });
 

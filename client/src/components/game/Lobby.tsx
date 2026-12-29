@@ -931,7 +931,7 @@ export function Lobby() {
       // is what users actually want when they click "copy" — a link they
       // can paste into chat. The server-issued inviteLink is host-only;
       // this gives every player a working share URL.
-      copyText(`${window.location.origin}${invitePath(currentLobby.id)}`);
+      copyText(`${window.location.origin}${invitePath(currentLobby)}`);
     }
   };
 
@@ -1887,7 +1887,7 @@ export function Lobby() {
     const playerTotal = currentLobby.players.length;
     // The server sends its invite link once, to a page that is often not
     // listening yet; this is the same address, so the tab is never without it.
-    const joinLink = inviteLink || `${window.location.origin}${invitePath(currentLobby.id)}`;
+    const joinLink = inviteLink || `${window.location.origin}${invitePath(currentLobby)}`;
     const countsLine = `${playerTotal}/32 players, ${tickets.length} ticket${tickets.length !== 1 ? 's' : ''}`;
     const iconButton =
       'phone-focus phone-tap flex h-11 w-11 shrink-0 items-center justify-center rounded border-2 border-[#333366] bg-[#16213e] text-gray-100';
