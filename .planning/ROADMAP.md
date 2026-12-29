@@ -101,7 +101,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
 - [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
 - [ ] **Phase 64: Kick Disconnected Players** - The host can remove an offline player from the lobby
-- [ ] **Phase 65: Link Previews** - Shared links, invites included, unfurl with an engaging image in chat and social apps
+- [x] **Phase 65: Link Previews** - Shared links, invites included, unfurl with an engaging image in chat and social apps (completed 2026-12-29)
 - [x] **Phase 66: Mobile Screens** - The game is usable on a phone, starting with the battle screen (completed 2026-12-28)
 - [ ] **Phase 67: Simple Table on Phones** - Voting at the Simple table needs no scrolling on a phone
 
@@ -685,7 +685,7 @@ Plans:
 
 **Wave 4** *(after the user has merged and the release is live)*
 
-- [ ] 65-04-PLAN.md — Check the cards in Facebook, Google Chat and iMessage
+- [x] 65-04-PLAN.md — Check the cards in Facebook, Google Chat and iMessage
 
 **UI hint**: yes
 
@@ -818,11 +818,11 @@ Plans:
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
-| 65. Link Previews | 3/4 | In Progress | - |
+| 65. Link Previews | 4/4 | Complete | 2026-12-29 |
 | 66. Mobile Screens | 28/28 | Complete | 2026-12-28 |
 | 67. Simple Table on Phones | 0/TBD | Not started | - |
 
-**Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
+**Total: 10 milestones shipped, 53 phases complete, 182 plans (1 deferred)**
 
 ---
 *Roadmap created: 2026-02-11*

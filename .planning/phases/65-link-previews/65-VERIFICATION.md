@@ -1,8 +1,8 @@
 ---
 phase: 65-link-previews
 verified: 2026-12-29T08:45:00Z
-status: gaps_found
-score: 13/15 must-haves verified
+status: passed
+score: 15/15 must-haves verified
 overrides_applied: 0
 gaps:
   - truth: "D-11: the invite link and QR code shown inside a recurring room use the room's own /room/<name> link"
@@ -29,6 +29,8 @@ human_verification:
 # Phase 65: Link Previews Verification Report
 
 > **Update, 2026-12-29:** findings 1 to 6 are fixed after this report, each code change with a test. A room can be created again once everybody has been gone for two minutes (a lobby with a random code never), rooms are marked with `isRecurringRoom` instead of being recognized by their name, a shared `/game/<ROOM>` address leads to the room page, `/game/<code>.` gets the invite card, all text tags are tested, and the room docs are corrected.
+>
+> **Closed, 2026-12-29:** the user accepted all four walkthrough stops and the cards work in Messenger, Google Chat and iMessage (`65-APP-CHECK.md`), so SC1 and D-11 are met. The status and score at the top were updated; the report below is as first written.
 
 **Phase Goal:** A shared ScrumMonsters link unfurls with a pretty, informative and engaging image wherever people paste it
 **Verified:** 2026-12-29
