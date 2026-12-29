@@ -95,6 +95,9 @@ export class SessionManager {
   // heartbeat every ~25s, so active lobbies never hit this. (Security: H-5)
   private readonly LOBBY_IDLE_TTL = 30 * 60 * 1000; // 30 minutes
   private readonly DISCONNECT_GRACE_PERIOD = 10 * 60 * 1000; // 10 minutes
+  // How long a recurring room must be empty before somebody may start it afresh.
+  // Long enough that a dropped connection or a locked phone costs nobody their room.
+  private readonly EMPTY_ROOM_HOLD = 2 * 60 * 1000;
   // Written into each token's `expiresAt` for clients that read it. The server
   // does NOT reject a token on it: a token is good while its player is still in
   // the lobby, and DISCONNECT_GRACE_PERIOD bounds it once they disconnect.
@@ -150,11 +153,17 @@ export class SessionManager {
       generateSecureLobbyCode();
     const open = this.lobbies.get(lobbyId);
     if (open) {
-      if (open.players.some((p) => !this.disconnectedPlayers.has(p.id))) {
-        // Creating it again would replace the lobby under the people in it.
+      const heldSince = Date.now() - this.EMPTY_ROOM_HOLD;
+      const abandoned = open.isRecurringRoom && open.players.every((p) => {
+        const gone = this.disconnectedPlayers.get(p.id);
+        return gone !== undefined && gone.disconnectedAt <= heldSince;
+      });
+      if (!abandoned) {
+        // Creating it again would replace the lobby under the people in it. A lobby
+        // with a random code is never replaced, whatever room name is asked for.
         throw new SessionError('ROOM_ALREADY_OPEN', 'This room is already open. Choose "Join Existing" to enter it.');
       }
-      // Everybody has left, for example after yesterday's meeting: start afresh
+      // Everybody has been gone for a while, so the meeting is over: start afresh
       // instead of keeping the room shut until their grace periods are over.
       for (const { id } of [...open.players]) {
         this.disconnectedPlayers.delete(id);
