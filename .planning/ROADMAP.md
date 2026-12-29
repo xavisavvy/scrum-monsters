@@ -641,7 +641,7 @@ Plans:
 
 **Goal**: The host can remove a disconnected player from the lobby instead of waiting for the 10-minute grace period to end
 **Depends on**: Nothing (independent of Phases 59-62)
-**Requirements**: TBD
+**Requirements**: SC1, SC2, SC3, SC4 (the four success criteria below)
 **Origin**: User request with a screenshot (2026-12-25): on the Simple table, the menu of an offline player shows only a disabled "Make host" and "Make co-host"
 **Success Criteria** (what must be TRUE):
 
