@@ -673,15 +673,15 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 65-01-PLAN.md — The two approved pictures, and the preview texts and tags on server and client
+- [x] 65-01-PLAN.md — The two approved pictures, and the preview texts and tags on server and client
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 65-02-PLAN.md — Invite and room links answer with the page; the browser forwards people and Back works
+- [x] 65-02-PLAN.md — Invite and room links answer with the page; the browser forwards people and Back works
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 65-03-PLAN.md — Walkthrough with the user, then the pull request
+- [x] 65-03-PLAN.md — Walkthrough with the user, then the pull request
 
 **Wave 4** *(after the user has merged and the release is live)*
 
@@ -818,7 +818,7 @@ Plans:
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
-| 65. Link Previews | 0/4 | Not started | - |
+| 65. Link Previews | 3/4 | In Progress | - |
 | 66. Mobile Screens | 28/28 | Complete | 2026-12-28 |
 | 67. Simple Table on Phones | 0/TBD | Not started | - |
 

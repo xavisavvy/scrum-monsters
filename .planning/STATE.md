@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 65 planned
+stopped_at: Phase 65 built and accepted; the real apps are checked after release (65-04)
 last_updated: "2026-12-29T08:15:31.487Z"
-last_activity: 2026-12-29 -- Phase 65 planning complete
+last_activity: 2026-12-29 -- Phase 65 built and accepted
 progress:
   total_phases: 16
   completed_phases: 10
   total_plans: 169
-  completed_plans: 165
+  completed_plans: 168
   percent: 63
 ---
 
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 66 — mobile-screens, built and accepted, not merged
+**Current focus:** Phase 65 — link previews, built and accepted, not merged
 
 ## Current Position
 
 Phase: 65 (Link Previews)
-Plan: 0 of 4
-Status: Ready to execute
+Plan: 3 of 4
+Status: Waiting for the release
 Progress: [██████████] 96%
-Last activity: 2026-12-29 -- Phase 65 planning complete
+Last activity: 2026-12-29 -- Phase 65 built and accepted
 
 ## Performance Metrics
 
