@@ -552,6 +552,9 @@ describe('Discussion offline players (Phase 64)', () => {
     for (const name of ['quiet', 'silent']) {
       const label = within(row(name)!).getByText(name);
       expect(label.className).toContain('[overflow-wrap:anywhere]');
+      // The badge keeps its own shape and drops under the name when there is no room.
+      expect(label.className).toContain('flex-wrap');
+      expect(label.className).toContain('[&>*]:[overflow-wrap:normal]');
       expect(label.parentElement!.parentElement!.className).toContain('min-w-0');
     }
   });
