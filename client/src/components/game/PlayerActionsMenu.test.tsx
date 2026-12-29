@@ -265,6 +265,43 @@ describe('PlayerActionsMenu: Remove from game (Phase 64)', () => {
   });
 
   describe('the question', () => {
+    it.each([
+      { item: 'Remove from game', offline: ['bea'], coHosts: [], title: 'Remove Bea?', action: 'Remove player' },
+      { item: 'Make host', offline: [], coHosts: [], title: 'Make Bea the host?', action: 'Make host' },
+      { item: 'Remove co-host', offline: [], coHosts: ['bea'], title: 'Remove Bea as co-host?', action: 'Remove co-host' },
+    ])('$item: the question reads the same while it closes', ({ item, offline, coHosts, title, action }) => {
+      // happy-dom runs no animations. Give the dialog one, so it stays while closing.
+      const real = window.getComputedStyle.bind(window);
+      const styles = vi.spyOn(window, 'getComputedStyle').mockImplementation((el, pseudo) => {
+        const style = real(el, pseudo);
+        // Read live: Radix keeps the object and asks again when it closes.
+        return el.hasAttribute('data-state')
+          ? new Proxy(style, {
+              get: (target, key) =>
+                key === 'animationName' ? el.getAttribute('data-state') : Reflect.get(target, key),
+            })
+          : style;
+      });
+      try {
+        for (const press of [action, 'Cancel']) {
+          state('host', { offline, coHosts });
+          const view = render(<PlayerActionsMenu player={bea} />);
+          openMenu();
+          fireEvent.click(screen.getByRole('menuitem', { name: item }));
+          const dialog = screen.getByRole('alertdialog');
+          const asked = dialog.innerHTML.replaceAll('data-state="open"', 'data-state="closed"');
+          fireEvent.click(screen.getByRole('button', { name: press }));
+          expect(dialog.getAttribute('data-state')).toBe('closed');
+          expect(dialog.isConnected).toBe(true);
+          expect(dialog.textContent).toContain(title);
+          expect(dialog.innerHTML.replaceAll('data-state="open"', 'data-state="closed"')).toBe(asked);
+          view.unmount();
+        }
+      } finally {
+        styles.mockRestore();
+      }
+    });
+
     it('choosing the item asks and sends nothing', () => {
       state('c1');
       render(<PlayerActionsMenu player={bea} />);
