@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
+import { useGameState } from '@/lib/stores/useGameState';
 import { PENDING_REQUEST_TIMEOUT_MS } from '@/lib/hooks/usePendingRequestRecovery';
 
 interface RemovedScreenProps {
@@ -25,6 +26,7 @@ const SAFE_AREA_PADDING = {
 export function RemovedScreen({ lobbyId, playerName }: Readonly<RemovedScreenProps>) {
   const socket = useWebSocket(s => s.socket);
   const emit = useWebSocket(s => s.emit);
+  const abandonJoin = useWebSocket(s => s.abandonJoin);
   const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -60,6 +62,16 @@ export function RemovedScreen({ lobbyId, playerName }: Readonly<RemovedScreenPro
     emit('join_lobby', { lobbyId, playerName });
   };
 
+  const backToMenu = () => {
+    // A join that is unanswered, or given up on after the timeout, may still
+    // get through. Leave as Leave Game does; GamePage then clears the store.
+    if (pending || failed) {
+      useGameState.getState().setLeavingLobby(true);
+      abandonJoin();
+    }
+    navigate('/play');
+  };
+
   return (
     <div className="h-[100dvh] overflow-y-auto" style={{ backgroundColor: '#1a1a2e' }}>
       <div className="flex min-h-full items-center justify-center" style={SAFE_AREA_PADDING}>
@@ -84,7 +96,7 @@ export function RemovedScreen({ lobbyId, playerName }: Readonly<RemovedScreenPro
           <RetroButton
             variant="secondary"
             className="phone-focus mt-2 h-12 w-full"
-            onClick={() => navigate('/play')}
+            onClick={backToMenu}
           >
             Back to menu
           </RetroButton>

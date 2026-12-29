@@ -30,7 +30,7 @@ const server = vi.hoisted(() => {
       },
       emit: vi.fn(),
       removeAllListeners: () => listeners.clear(),
-      disconnect: () => {},
+      disconnect: vi.fn(),
     };
     sockets.push(socket);
     return socket;
@@ -299,7 +299,98 @@ describe('GamePage: a removed player', () => {
 
     expect(page.at()).toBe('/play');
     expect(sent('join_lobby')).toEqual([]);
+    expect(sent('leave_lobby')).toEqual([]);
+    expect(server.sockets).toHaveLength(1);
     expect(useWebSocket.getState().removal).not.toBeNull();
+  });
+
+  describe('Back to menu after Rejoin was pressed', () => {
+    const backToMenu = () => tap(screen.getByRole('button', { name: 'Back to menu' }));
+    const emitted = (s: any) => s.emit.mock.calls.map((c: unknown[]) => c[0]);
+    /** The server's answer to the join, arriving on the socket that asked. */
+    const answerLate = (asked: any) =>
+      act(async () => {
+        const answer = [
+          ['lobby_joined', { lobby: lobbyIn('lobby'), player: me }],
+          ['lobby_sync', { lobby: lobbyIn('lobby'), yourPlayer: me, reconnectToken: token('Sam (2)') }],
+        ] as const;
+        for (const [event, data] of answer) {
+          [...(asked.listeners.get(event) ?? [])].forEach((fn: any) => fn(data));
+        }
+      });
+    const expectStayedOut = () => {
+      expect(useWebSocket.getState().boundLobbyId).toBeNull();
+      expect(useGameState.getState().currentLobby).toBeNull();
+      expect(useGameState.getState().currentPlayer).toBeNull();
+      expect(useGameState.getState().isLeavingLobby).toBe(false);
+      for (const key of ['reconnect-token', 'lobby-snapshot', 'last-lobby']) {
+        expect(localStorage.getItem(`scrum-monsters-${key}`)).toBeNull();
+      }
+    };
+
+    it('takes the join back, and the late answer changes nothing', async () => {
+      vi.useFakeTimers();
+      const page = openRemoved();
+      const asked = socket();
+      await tap(rejoinButton());
+
+      await backToMenu();
+      await answerLate(asked);
+
+      expect(page.at()).toBe('/play');
+      expect(emitted(asked)).toEqual(['join_lobby', 'leave_lobby']);
+      expect(socket()).not.toBe(asked);
+      expectStayedOut();
+      // Closed only later: the server drops what arrives together with a close.
+      expect(asked.disconnect).not.toHaveBeenCalled();
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(asked.disconnect).toHaveBeenCalled();
+    });
+
+    it('takes it back when lobby_joined has already arrived', async () => {
+      openRemoved();
+      const asked = socket();
+      await tap(rejoinButton());
+      await receive('lobby_joined', { lobby: lobbyIn('lobby'), player: me });
+
+      await backToMenu();
+
+      expect(emitted(asked)).toEqual(['join_lobby', 'leave_lobby']);
+      expect(useWebSocket.getState().boundLobbyId).toBeNull();
+      expect(useGameState.getState().currentLobby).toBeNull();
+    });
+
+    it('takes it back after the 10 seconds are over too', async () => {
+      vi.useFakeTimers();
+      openRemoved();
+      const asked = socket();
+      await tap(rejoinButton());
+      await act(() => vi.advanceTimersByTimeAsync(10_000));
+
+      await backToMenu();
+      await answerLate(asked);
+
+      expect(emitted(asked)).toEqual(['join_lobby', 'leave_lobby']);
+      expectStayedOut();
+    });
+
+    it('lets a later join go through as usual', async () => {
+      const page = openRemoved();
+      const asked = socket();
+      await tap(rejoinButton());
+      await backToMenu();
+      await receive('connect');
+
+      await act(() => page.router.navigate('/join'));
+      await tap(screen.getByRole('button', { name: 'Join Battle' }));
+      await receive('lobby_joined', { lobby: lobbyIn('lobby'), player: me });
+      await receive('lobby_sync', { lobby: lobbyIn('lobby'), yourPlayer: me, reconnectToken: token('Sam') });
+
+      expect(await screen.findByTestId('lobby')).toBeInTheDocument();
+      expect(emitted(asked)).toEqual(['join_lobby', 'leave_lobby']);
+      expect(useWebSocket.getState().boundLobbyId).toBe('ABC123');
+      expect(useWebSocket.getState().removal).toBeNull();
+    });
   });
 
   describe('the note for everyone', () => {

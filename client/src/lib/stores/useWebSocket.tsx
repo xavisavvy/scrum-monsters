@@ -20,6 +20,9 @@ import { clearRejoinName, rememberRejoinName } from '@/lib/utils/rejoinNameStora
 // them off useWebSocket.tsx continues to work without modification.
 export { RECONNECT_TOKEN_KEY, LOBBY_SNAPSHOT_KEY };
 
+/** How long an abandoned socket stays open so that its leave_lobby gets handled. */
+const ABANDONED_SOCKET_CLOSE_MS = 30_000;
+
 type ConnectionStatus = 'connected' | 'disconnected' | 'reconnecting' | 'failed';
 
 interface ReconnectionState {
@@ -59,6 +62,8 @@ interface WebSocketState {
    */
   disconnect: (options?: { keepSession?: boolean }) => void;
   emit: (event: string, data?: unknown) => void;
+  /** Take back a join that may still be unanswered, and move to a new socket. */
+  abandonJoin: () => void;
 
   // Reconnection methods
   attemptReconnection: () => void;
@@ -643,6 +648,20 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
         console.warn(`Cannot emit ${String(event)}: socket not connected (socket: ${!!socket}, connected: ${socket?.connected})`);
       }
     }
+  },
+
+  abandonJoin: () => {
+    const { socket } = get();
+    if (!socket) return;
+    // The server answers the join before it reads the leave. Nothing listens
+    // here any more, so the late answer cannot bring the player back.
+    socket.removeAllListeners();
+    socket.emit('leave_lobby');
+    // Not closed at once: the server drops what arrives together with a close.
+    setTimeout(() => socket.disconnect(), ABANDONED_SOCKET_CLOSE_MS);
+    // Taken out of the store first, so connect() does not close it.
+    set({ socket: null, isConnected: false });
+    get().connect();
   },
 
   getReconnectToken: () => {
