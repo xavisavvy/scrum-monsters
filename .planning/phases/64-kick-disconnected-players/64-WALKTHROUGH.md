@@ -53,7 +53,7 @@ Answer: "Yes, show me Stop 5" (2026-12-29)
 - **To mention:** on the desktop a long name without spaces breaks over several lines, and the `Co-host` badge drops below it (scroll to see it).
 - **Pictures:** `stop5-desktop.png`, `stop5-phone.png`
 
-Answer: "Shorten long names tapping or long pressing to show the full one like tooltips" (2026-12-29). Done in the lobby and the discussion, on desktop and phone (`ListedName`). New pictures shown.
+Answer: "Shorten long names tapping or long pressing to show the full one like tooltips" (2026-12-29). Done in the lobby and the discussion, on desktop and phone (`ListedName`). New pictures shown. Second answer: "Yes, show me Stop 6".
 
 ## Stop 6 of 7: The removed player's screen
 
@@ -62,7 +62,7 @@ Answer: "Shorten long names tapping or long pressing to show the full one like t
 - **To mention:** it says "the host" also when a co-host did it. It also fits a phone held sideways.
 - **Pictures:** `stop6-desktop.png`, `stop6-phone.png`
 
-Answer:
+Answer: "Yes, show me Stop 7" (2026-12-29)
 
 ## Stop 7 of 7: Back in the game after Rejoin
 
@@ -70,4 +70,6 @@ Answer:
 - **Look at:** the same hero (wizard) on the same team (QA), with no name form and no hero choice.
 - **Pictures:** `stop7-desktop.png`, `stop7-phone.png`
 
-Answer:
+Answer: "Yes, run the final checks and open the PR" (2026-12-29)
+
+**Found here, not from this phase:** on the desktop lobby, the player count and the waiting text overlap the hero names and the Ready Up button. To be fixed separately.

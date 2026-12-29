@@ -100,7 +100,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
 - [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
-- [ ] **Phase 64: Kick Disconnected Players** - The host can remove an offline player from the lobby
+- [x] **Phase 64: Kick Disconnected Players** - The host can remove an offline player from the lobby (completed 2026-12-29)
 - [x] **Phase 65: Link Previews** - Shared links, invites included, unfurl with an engaging image in chat and social apps (completed 2026-12-29)
 - [x] **Phase 66: Mobile Screens** - The game is usable on a phone, starting with the battle screen (completed 2026-12-28)
 - [ ] **Phase 67: Simple Table on Phones** - Voting at the Simple table needs no scrolling on a phone
@@ -673,7 +673,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 64-05-PLAN.md: browser spec and visual walkthrough
+- [x] 64-05-PLAN.md: browser spec and visual walkthrough
 
 **UI hint**: yes
 
@@ -841,7 +841,7 @@ Plans:
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
-| 64. Kick Disconnected Players | 4/5 | In Progress|  |
+| 64. Kick Disconnected Players | 5/5 | Complete    | 2026-12-29 |
 | 65. Link Previews | 4/4 | Complete | 2026-12-29 |
 | 66. Mobile Screens | 28/28 | Complete | 2026-12-28 |
 | 67. Simple Table on Phones | 0/TBD | Not started | - |
