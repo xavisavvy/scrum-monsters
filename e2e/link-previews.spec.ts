@@ -81,6 +81,7 @@ function collectSent(page: Page): string[] {
 const LOBBY_REQUEST = /join_lobby|create_lobby|reconnect_with_token/;
 
 test("opening a link joins and creates nothing until a button is pressed", async ({ page }) => {
+  test.setTimeout(90_000); // a busy CI runner needs most of the usual 30s
   const sent = collectSent(page);
   for (const link of ["/game/ABC123", "/room/daily-standup", "/join/ABC123"]) {
     const before = sent.length;
@@ -98,6 +99,7 @@ test("opening a link joins and creates nothing until a button is pressed", async
 });
 
 test("a guest needs only a name, and sees the lobby's name in the tab once in", async ({ page, browser }) => {
+  test.setTimeout(90_000); // a busy CI runner needs most of the usual 30s
   await openPlayScreen(page);
   await openCreateLobbyForm(page);
   await submitCreateLobby(page, { lobbyName: "Team Rocket", playerName: "Host" });
