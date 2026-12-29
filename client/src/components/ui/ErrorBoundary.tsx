@@ -97,8 +97,8 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public render() {
     if (this.state.hasError) {
-      // Return custom fallback, provided fallback, or JRPG-themed error UI
-      if (this.props.fallback) {
+      // Return the given fallback (null shows nothing), or the JRPG-themed error UI
+      if (this.props.fallback !== undefined) {
         return this.props.fallback;
       }
 
