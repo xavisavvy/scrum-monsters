@@ -342,6 +342,19 @@ describe('useWebSocket: a removed player', () => {
     },
   );
 
+  // A join form navigates on lobby_joined, so the game page can render before lobby_sync.
+  it('lobby_joined ends the removal at once and keeps the name until lobby_sync', async () => {
+    seed('AAAAAA', utfToken('AAAAAA', 'Sam (2)'));
+    const { state, receive, rejoin } = await start();
+    receive('reconnect_response', { result: 'removed' });
+
+    receive('lobby_joined', { lobby: { id: 'AAAAAA' } });
+
+    expect(state().removal).toBeNull();
+    expect(state().boundLobbyId).toBe('AAAAAA');
+    expect(rejoin.nameForJoin('AAAAAA', 'Sam')).toBe('Sam (2)');
+  });
+
   it('keeps the removal through a new connect, a dropped socket and a rebuild; lobby_sync clears it', async () => {
     vi.useFakeTimers();
     seed('AAAAAA', utfToken('AAAAAA', 'Sam (2)'));
