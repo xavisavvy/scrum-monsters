@@ -38,8 +38,9 @@ interface WebSocketState {
   lastLobbySnapshot: LobbySnapshot | null;
   heartbeatInterval: NodeJS.Timeout | null; // Keeps connection alive against infrastructure timeouts
   /**
-   * Set when the server says this player was removed while offline. Only
-   * lobby_sync clears it: until then nothing may join that lobby again on its own.
+   * Set when the server says this player was removed while offline. Only a
+   * join (lobby_joined, lobby_sync) clears it: until then nothing may join that
+   * lobby again on its own.
    */
   removal: { lobbyId: string; playerName: string } | null;
   /**
@@ -248,7 +249,9 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
     // These run before the pages' own listeners. LobbyJoin navigates on
     // lobby_joined, so GamePage can mount before lobby_sync arrives.
     socket.on('lobby_created', ({ lobby }) => set({ boundLobbyId: lobby.id }));
-    socket.on('lobby_joined', ({ lobby }) => set({ boundLobbyId: lobby.id }));
+    // A joined socket is in a lobby again, so a removal is over. Waiting for
+    // lobby_sync would show the removed screen on a game page opened by a join form.
+    socket.on('lobby_joined', ({ lobby }) => set({ boundLobbyId: lobby.id, removal: null }));
 
     // Reconnection event handlers
     socket.on('lobby_sync', (lobbySync: LobbySync) => {

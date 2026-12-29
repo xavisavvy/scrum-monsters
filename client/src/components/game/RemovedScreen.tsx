@@ -19,8 +19,8 @@ const SAFE_AREA_PADDING = {
 
 /**
  * What a player removed while offline sees in place of the game (D-05, D-06).
- * Nothing joins the lobby again until Rejoin is pressed; lobby_sync then takes
- * the screen away.
+ * Nothing joins the lobby again until Rejoin is pressed; the server's answer
+ * then takes the screen away.
  */
 export function RemovedScreen({ lobbyId, playerName }: Readonly<RemovedScreenProps>) {
   const socket = useWebSocket(s => s.socket);
