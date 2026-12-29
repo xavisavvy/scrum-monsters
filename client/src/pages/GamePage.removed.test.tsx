@@ -162,6 +162,32 @@ describe('GamePage: a removed player', () => {
     expect(sent('join_lobby')).toEqual([]);
   });
 
+  it('stays quiet when the old answer arrives after another tab has rejoined', async () => {
+    const save = (value: string) =>
+      saveSession({
+        lobbyId: 'ABC123',
+        lobbyName: 'Sprint',
+        playerName: 'Sam',
+        snapshot: { lobby: lobbyIn('lobby'), player: me } as any,
+        token: value,
+      });
+    save(token('Sam'));
+    const page = openPage('/game/ABC123');
+    const newer = token('Sam (2)');
+    save(newer);
+
+    await receive('reconnect_response', { result: 'removed' });
+
+    expect(toasts()).toEqual([]);
+    expect(page.at()).toBe('/game/ABC123');
+    expect(screen.queryByText('You were removed')).not.toBeInTheDocument();
+    expect(sent('reconnect_with_token')).toHaveLength(2);
+    expect(sent('join_lobby')).toEqual([]);
+
+    await receive('lobby_sync', { lobby: lobbyIn('lobby'), yourPlayer: me, reconnectToken: newer });
+    expect(await screen.findByTestId('lobby')).toBeInTheDocument();
+  });
+
   it('joins nothing after the connection drops and comes back', async () => {
     const page = openRemoved();
     // App shows "Connecting to Server..." instead of the page meanwhile.

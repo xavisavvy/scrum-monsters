@@ -280,10 +280,15 @@ export default function GamePage() {
     socket.on('lobby_sync', onLobbySync);
 
     const onReconnectResponse: ServerToClientEvents['reconnect_response'] = ({ result, message, newHost }) => {
-      // RemovedScreen says what happened; nothing else may.
-      if (result === 'removed' && useWebSocket.getState().removal) {
-        setIsAttemptingJoin(false);
-        return;
+      if (result === 'removed') {
+        const { removal: removed, boundLobbyId } = useWebSocket.getState();
+        // RemovedScreen says what happened; nothing else may.
+        if (removed) {
+          setIsAttemptingJoin(false);
+          return;
+        }
+        // useWebSocket has asked again with another tab's newer session.
+        if (boundLobbyId) return;
       }
       if (result !== 'success') {
         // isAttemptingJoin stays set: the page is leaving, and clearing it
