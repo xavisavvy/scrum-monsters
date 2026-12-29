@@ -185,7 +185,12 @@ export function clearSession(): void {
 export function decodeReconnectToken(token: string): DecodedReconnectToken | null {
   if (!token || typeof token !== 'string') return null;
   try {
-    const json = typeof atob !== 'undefined' ? atob(token) : Buffer.from(token, 'base64').toString('utf-8');
+    // The server encodes the UTF-8 bytes; atob alone gives one character per
+    // byte and breaks every name outside ASCII.
+    const json =
+      typeof atob !== 'undefined'
+        ? new TextDecoder().decode(Uint8Array.from(atob(token), (c) => c.charCodeAt(0)))
+        : Buffer.from(token, 'base64').toString('utf-8');
     const parsed = JSON.parse(json);
     if (
       !parsed ||

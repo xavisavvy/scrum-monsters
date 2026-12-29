@@ -166,3 +166,21 @@ describe('sessionStorage helper', () => {
     expect(result.coherent).toBe(false);
   });
 });
+
+describe('decodeReconnectToken and names outside ASCII', () => {
+  // As the server builds it: base64 of the UTF-8 bytes of the JSON.
+  const serverToken = (playerName: string) =>
+    Buffer.from(
+      JSON.stringify({ playerId: 'p1', lobbyId: 'ABCDEF', playerName, expiresAt: 1, signature: 's' }),
+    ).toString('base64');
+
+  it.each(['José 🐉', 'Sam (2)', 'Zoë'])('returns %s unchanged', (name) => {
+    expect(decodeReconnectToken(serverToken(name))?.playerName).toBe(name);
+  });
+
+  it('still returns null for rubbish', () => {
+    expect(decodeReconnectToken('not base64 !!')).toBeNull();
+    expect(decodeReconnectToken(btoa('not json'))).toBeNull();
+    expect(decodeReconnectToken(btoa('{"lobbyId":1}'))).toBeNull();
+  });
+});
