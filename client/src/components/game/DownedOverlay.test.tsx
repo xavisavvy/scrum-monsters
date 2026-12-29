@@ -42,4 +42,20 @@ describe('DownedOverlay', () => {
     expect(container.textContent).toContain('A healer can revive you');
     expect(queryByTestId('downed-countdown')).toBeNull();
   });
+
+  it('compact sits at the top of its box, marked as over the boss, with no text under 12px', () => {
+    const { getByTestId } = render(<DownedOverlay reviveEndsAt={T + 10000} compact />);
+    const banner = getByTestId('downed-overlay');
+    expect(banner.getAttribute('data-over-boss')).toBe('');
+    expect(banner.className).toContain('top-1');
+    expect(banner.className).toContain('pointer-events-none');
+    expect(banner.textContent).toContain('A healer can revive you');
+    expect(banner.innerHTML).not.toMatch(/text-(lg|xl|\[)/);
+  });
+
+  it('is not marked as over the boss on desktop', () => {
+    const { getByTestId } = render(<DownedOverlay />);
+    expect(getByTestId('downed-overlay').hasAttribute('data-over-boss')).toBe(false);
+    expect(getByTestId('downed-overlay').className).toContain('top-6');
+  });
 });

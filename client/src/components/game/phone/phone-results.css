@@ -1,0 +1,20 @@
+/* The result screens on a phone (EndScreenShell adds .phone-results there only).
+   Headings, the boss lines and "Total Party Kill" all drop to 16px. */
+.phone-results :is(h2, .jrpg-panel-title, .text-xl, .text-2xl, .text-5xl) {
+  font-size: 16px;
+  line-height: 20px;
+}
+
+/* The glow draws a 1px black stroke that eats the letters at phone sizes. */
+.phone-results :is(.retro-text-glow, .retro-text-glow-light) {
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+
+/* Sideways the full-size boss filled the screen and hid "Total Party Kill". */
+@media (orientation: landscape) {
+  .phone-results .defeat-art {
+    width: 80px;
+    height: 80px;
+  }
+}

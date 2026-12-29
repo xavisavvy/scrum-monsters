@@ -130,6 +130,8 @@ interface LobbySettingsDialogProps {
   onEstimationUpdate: (settings: EstimationSettings) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The phone lobby opens it from its menu. */
+  hideTrigger?: boolean;
 }
 
 export function LobbySettingsDialog({
@@ -140,6 +142,7 @@ export function LobbySettingsDialog({
   onEstimationUpdate,
   open,
   onOpenChange,
+  hideTrigger = false,
 }: LobbySettingsDialogProps) {
   // Host and co-host may edit settings; render nothing for everyone else
   const canEdit = useCanPerform('lobby_settings');
@@ -154,11 +157,13 @@ export function LobbySettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <RetroButton size="sm" variant="secondary">
-          ⚙️ Lobby Settings
-        </RetroButton>
-      </DialogTrigger>
+      {!hideTrigger && (
+        <DialogTrigger asChild>
+          <RetroButton size="sm" variant="secondary">
+            ⚙️ Lobby Settings
+          </RetroButton>
+        </DialogTrigger>
+      )}
       <DialogContent size="xl">
         <DialogHeader>
           <DialogTitle>⚙️ Lobby Settings</DialogTitle>

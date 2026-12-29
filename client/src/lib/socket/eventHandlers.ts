@@ -10,6 +10,7 @@ import { getGameMode } from '@shared/gameMode';
 import { deliverSpellSnapshot } from '../lobby/spellSnapshotBuffer';
 import { useThrowStore } from '@/components/game/simple/table/throwStore';
 import { preloadBossArt } from '../bossAssets';
+import { showNudge } from '../nudgeAlert';
 
 // Phase 45-05: typed socket so payload shapes are inferred from the
 // ServerToClientEvents map; removes the per-file no-explicit-any override.
@@ -951,6 +952,8 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     useThrowStore.getState().receiveMissed(data);
   });
 
+  socket.on('player_nudged', showNudge);
+
   // NON-STANDARD: handleMissedEventsReplay
   socket.on('system:missed_events', (data) => {
     const { handleMissedEventsReplay } = useEventSync.getState();
@@ -1014,6 +1017,7 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('lobby:spell_snapshot');
   socket.off('simple:item_thrown');
   socket.off('simple:throw_missed');
+  socket.off('player_nudged');
   socket.off('system:missed_events');
   if (lobbyCreatedSeqReset) {
     socket.off('lobby_created', lobbyCreatedSeqReset);

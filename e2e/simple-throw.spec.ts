@@ -10,6 +10,7 @@ import {
   startSimpleTable,
   type Bot,
   type BotSpec,
+  toastsGone,
 } from "./helpers/simple-table";
 import type { AvatarClass } from "../shared/gameEvents";
 import type { ThrowableId } from "../shared/throwableTypes";
@@ -66,6 +67,7 @@ async function expectGreyed(dialog: Locator, why: string): Promise<void> {
 /** Cast the host's own vote from the hand. */
 async function hostVotes(page: Page, option = "5"): Promise<void> {
   await page.locator(`.score-hand-card[data-option="${option}"]`).click();
+  await toastsGone(page);
   await page.getByRole("button", { name: "Cast vote" }).click();
   await expect(page.getByText("Pick a card to vote.")).toHaveCount(0);
 }

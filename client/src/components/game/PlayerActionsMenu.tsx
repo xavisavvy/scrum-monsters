@@ -2,6 +2,7 @@ import { useRef, useState, type SyntheticEvent } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
+import { useIsMobile } from '@/hooks/use-is-mobile';
 import { isCoHost } from '@shared/permissions';
 import type { Player } from '@shared/gameEvents';
 import {
@@ -38,6 +39,7 @@ export function PlayerActionsMenu({ player, className }: PlayerActionsMenuProps)
   const { emit } = useWebSocket();
   const [confirm, setConfirm] = useState<Confirm>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const isMobile = useIsMobile();
 
   if (!canManage || !viewerId || player.id === viewerId) return null;
 
@@ -122,7 +124,8 @@ export function PlayerActionsMenu({ player, className }: PlayerActionsMenuProps)
               <RetroButton variant="secondary" className="min-h-[44px]">Cancel</RetroButton>
             </AlertDialogCancel>
             <RetroButton
-              variant={isHostConfirm ? 'primary' : 'accent'}
+              // Red is kept for ending the game on phones (D-22).
+              variant={isHostConfirm ? 'primary' : isMobile ? 'secondary' : 'accent'}
               className="min-h-[44px]"
               onClick={() => {
                 send(isHostConfirm ? 'transfer_host' : 'remove_co_host');

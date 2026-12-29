@@ -43,8 +43,23 @@ export function TutorialOverlay() {
     if (!TUTORIAL_STEPS[tutorialId]) return;
     if (completedTutorials[tutorialId]) return;
     if (lastStartedPhaseRef.current === currentPhase) return;
-    lastStartedPhaseRef.current = currentPhase;
-    startTutorial(tutorialId);
+    const start = () => {
+      lastStartedPhaseRef.current = currentPhase;
+      startTutorial(tutorialId);
+    };
+    if (currentPhase !== 'lobby') {
+      start();
+      return;
+    }
+    // The phase is already 'lobby' while you pick an avatar. Started then, every
+    // step finds its target missing and the walkthrough counts as seen.
+    const target = `[data-hint-target="${TUTORIAL_STEPS[tutorialId][0].targetId}"]`;
+    const timer = setInterval(() => {
+      if (!document.querySelector(target)) return;
+      clearInterval(timer);
+      start();
+    }, 250);
+    return () => clearInterval(timer);
   }, [
     currentPhase,
     isHydrated,

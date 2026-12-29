@@ -1,8 +1,9 @@
 import React from 'react';
 import { render, screen, fireEvent, act, within } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { useGameState } from '@/lib/stores/useGameState';
+import { MOBILE_QUERY } from '@/hooks/use-is-mobile';
 import { GameOverScreen } from './GameOverScreen';
 
 const { mockEmit } = vi.hoisted(() => ({ mockEmit: vi.fn() }));
@@ -167,5 +168,52 @@ describe('GameOverScreen action bar', () => {
     });
     expect(within(nav).getByText('Back to Lobby')).toBeTruthy();
     expect(within(nav).queryByText('Leave Game')).toBeNull();
+  });
+});
+
+/** Makes useIsMobile() true, as on a phone. Returns the undo. */
+function onPhone(): () => void {
+  const real = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: query === MOBILE_QUERY,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  return () => {
+    window.matchMedia = real;
+  };
+}
+
+/** The buttons of the bottom bar. */
+const barButtons = () =>
+  within(screen.getByRole('navigation', { name: 'Actions' }))
+    .queryAllByRole('button')
+    .map((b) => b.textContent);
+
+describe('GameOverScreen on a phone', () => {
+  let restore: () => void;
+  beforeEach(() => {
+    mockEmit.mockClear();
+    restore = onPhone();
+  });
+  afterEach(() => restore());
+
+  it('the host has one button in the bar, Back to Lobby', () => {
+    setLobby({}, true);
+    renderScreen();
+    expect(barButtons()).toEqual(['Back to Lobby']);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Lobby' }));
+    expect(mockEmit).toHaveBeenCalledWith('return_to_lobby');
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
+  });
+
+  it('without the right the one button is Leave Game', () => {
+    setLobby();
+    renderScreen();
+    expect(barButtons()).toEqual(['Leave Game']);
+    expect(screen.getByRole('button', { name: 'Leave Game' }).className).toContain('phone-primary');
   });
 });

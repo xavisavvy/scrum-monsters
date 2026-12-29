@@ -7,6 +7,8 @@ import { useCanPerform } from '@/lib/permissions';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useViewport } from '@/lib/hooks/useViewport';
+import { useIsMobile } from '@/hooks/use-is-mobile';
+import { ResultsMenu } from '../phone/ResultsMenu';
 import { EndScreenShell, type EndScreenSlotProps } from './EndScreenShell';
 import { TicketResultRow } from './TicketResultRow';
 import { asTicketList, formatAllResults, sumStoryPoints, sumTeamStoryPoints } from './formatResults';
@@ -24,6 +26,7 @@ export function VictoryScreen(props: EndScreenSlotProps) {
   const { copied, failed, copy } = useCopyFeedback();
   const { leave, leaving } = useLeaveGame();
   const reduced = useReducedMotion() ?? false;
+  const isMobile = useIsMobile();
   const listId = useId();
   const [expanded, setExpanded] = useState(false);
 
@@ -73,8 +76,24 @@ export function VictoryScreen(props: EndScreenSlotProps) {
     </RetroButton>
   );
 
+  const phoneAction = isHost ? (
+    <RetroButton variant="primary" className="phone-primary h-11 w-full" onClick={() => emit('return_to_lobby')}>
+      Back to Lobby
+    </RetroButton>
+  ) : (
+    <RetroButton variant="primary" className="phone-primary h-11 w-full" onClick={leave} disabled={leaving}>
+      Leave Game
+    </RetroButton>
+  );
+
   return (
-    <EndScreenShell title="Victory!" testId="victory-screen" actions={actions}>
+    <EndScreenShell
+      title="Victory!"
+      testId="victory-screen"
+      actions={actions}
+      phoneAction={phoneAction}
+      phoneMenu={<ResultsMenu />}
+    >
       <RetroCard title="Victory!">
         <div className="text-center space-y-4">
           {props.art}
@@ -113,6 +132,23 @@ export function VictoryScreen(props: EndScreenSlotProps) {
         </div>
       ) : (
         <>
+          {isMobile && isHost && (
+            <div className="space-y-2 text-center">
+              <RetroButton
+                variant="secondary"
+                size="sm"
+                className="w-full"
+                onClick={() => copy(formatAllResults(completed))}
+              >
+                <span aria-live="polite">{copied ? '✅ Copied!' : '📋 Copy All Results'}</span>
+              </RetroButton>
+              {failed && (
+                <p role="alert" className="text-xs text-red-400">
+                  {COPY_FAILED_MESSAGE}
+                </p>
+              )}
+            </div>
+          )}
           <RetroButton
             variant="secondary"
             className="w-full"

@@ -79,6 +79,16 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 - [ ] **REAN-03**: Reanimation never stops the host from moving on, does nothing without spectators and is unavailable in Simple mode
 - [ ] **REAN-04**: Combat XP and item drops for a kill pay out only once the boss stays dead, and each boss defeat is counted once per ticket
 
+### Mobile Screens
+
+Added 2026-12-27 from the user's Phase 59 walkthrough feedback.
+
+- [x] **MOBL-01**: On a phone, upright and sideways, no control, label or character covers another control, the boss's name, the HP bar, the ticket or the vote buttons
+- [x] **MOBL-02**: The boss is visible during battle on a phone, both ways up
+- [x] **MOBL-03**: Each boss warning shows once on a phone, clear of the buttons
+- [x] **MOBL-04**: Phones show no keyboard hints
+- [x] **MOBL-05**: The lobby, avatar selection, voting, reveal, discussion and end screens can be used comfortably on a phone, accepted by the user on a real phone
+
 ### Balance
 
 - [x] **BAL-02**: A seeded fight simulator runs deterministic fights at 2, 5 and 8 players for every boss and reports balance, and is used to tune the new effects, bosses and class
@@ -88,7 +98,7 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 - [ ] **FIX-06**: When boss attacks down every player, the game ends (verified in live play)
 - [ ] **FIX-07**: Combat runs on the first ticket of a battle (verified in live play)
 - [ ] **FIX-08**: Downed players can be revived in live play, closing the deferred dual-boss-hp revive item
-- [ ] **FIX-09**: The D-pad shows on a phone in landscape (verified on a device)
+- [x] **FIX-09**: The D-pad shows on a phone in landscape (verified on a device, 2026-12-28, Phase 66: in the Tavern tab, because battle on phones has no walking pad)
 - [ ] **FIX-10**: Other players see a remote avatar's jumps and movement in the lobby
 - [ ] **FIX-11**: The deferred Phase 33 and Phase 35 verification items are closed
 
@@ -179,19 +189,24 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | FIX-06 | Phase 62 | Pending |
 | FIX-07 | Phase 62 | Pending |
 | FIX-08 | Phase 62 | Pending |
-| FIX-09 | Phase 62 | Pending |
+| FIX-09 | Phase 66 | Complete |
 | FIX-10 | Phase 62 | Pending |
 | FIX-11 | Phase 62 | Pending |
 | DEBT-05 | Phase 62 | Pending |
 | DEBT-06 | Phase 62 | Pending |
 | DEBT-07 | Phase 62 | Pending |
 | DEBT-08 | Phase 62 | Pending |
+| MOBL-01 | Phase 66 | Complete |
+| MOBL-02 | Phase 66 | Complete |
+| MOBL-03 | Phase 66 | Complete |
+| MOBL-04 | Phase 66 | Complete |
+| MOBL-05 | Phase 66 | Complete |
 
 **Coverage:**
-- v6.1 requirements: 56 total
-- Mapped to phases: 56
+- v6.1 requirements: 61 total
+- Mapped to phases: 61
 - Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-11*
-*Last updated: 2026-12-24: THROW-01 to THROW-08 complete, accepted at the Phase 58 walkthrough*
+*Last updated: 2026-12-28: MOBL-01 to MOBL-05 and FIX-09 done in Phase 66*

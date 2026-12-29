@@ -5,11 +5,16 @@ import { BOSS_INTRO_MS } from '@shared/bossTypes';
 import { useBossIntro } from '@/lib/stores/useBossIntro';
 import { useGameState } from '@/lib/stores/useGameState';
 import { BossIntroCard } from './BossIntroCard';
-import { RotateDeviceOverlay } from './RotateDeviceOverlay';
+import { PhoneBattle } from './phone/PhoneBattle';
 
-// A phone held upright, for the rotate prompt.
-vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => true }));
-vi.mock('@/hooks/useOrientation', () => ({ useOrientation: () => true }));
+// For the phone battle under the card: what a tap on the boss would send.
+const emit = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/stores/useWebSocket', () => {
+  const state = { emit, socket: null };
+  const useWebSocket = (select?: (s: typeof state) => unknown) => (select ? select(state) : state);
+  useWebSocket.getState = () => state;
+  return { useWebSocket };
+});
 
 const TEXT = BOSS_INTRO_TEXT.heisenbug!;
 const INTRO = { bossId: 'boss-1', sprite: 'heisenbug.png' };
@@ -268,34 +273,38 @@ describe('BossIntroCard', () => {
   });
 });
 
-describe('rotate prompt while the card is up', () => {
-  const prompt = () => screen.queryByText('Rotate Your Device');
+describe('the card over the phone battle (D-15)', () => {
+  const shots = () => emit.mock.calls.filter(([event]) => event === 'player_projectile');
+  const attack = () => screen.queryByRole('button', { name: 'Attack Heisenbug' });
 
-  it('waits until the card closes', () => {
-    seed();
+  it('covers the whole battle and closes on a tap that does not also attack', () => {
+    emit.mockClear();
+    const me = { id: 'p1', name: 'Me', team: 'developers', avatar: 'wizard' };
+    seed(
+      {
+        players: [me],
+        boss: { id: 'boss-1', name: 'Heisenbug', sprite: 'heisenbug.png', currentHealth: 100, maxHealth: 100 },
+      },
+      me,
+    );
     render(
       <>
-        <RotateDeviceOverlay />
+        <PhoneBattle />
         <BossIntroCard />
       </>,
     );
     expect(card()).not.toBeNull();
-    expect(prompt()).toBeNull();
-    wait(BOSS_INTRO_MS);
-    expect(prompt()).not.toBeNull();
-  });
+    // A modal dialog with a backdrop over the window: the battle is out of reach.
+    expect(backdrop().className).toMatch(/\bfixed\b.*\binset-0\b/);
+    expect(attack()).toBeNull();
 
-  it('stays dismissed after a card has come and gone', () => {
-    seed({ bossIntro: undefined });
-    render(
-      <>
-        <RotateDeviceOverlay />
-        <BossIntroCard />
-      </>,
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Continue Anyway' }));
-    seed();
-    wait(BOSS_INTRO_MS);
-    expect(prompt()).toBeNull();
+    wait(400);
+    act(() => tap(backdrop()));
+    expect(card()).toBeNull();
+    expect(shots()).toEqual([]);
+
+    // The same tap on the boss, now that it can be reached, is one shot.
+    act(() => void fireEvent.pointerDown(attack()!, { button: 0, clientX: 0, clientY: 0 }));
+    expect(shots()).toHaveLength(1);
   });
 });

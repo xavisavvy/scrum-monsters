@@ -1,6 +1,8 @@
 import React from 'react';
 import { Wifi, WifiOff, RotateCcw, AlertTriangle } from 'lucide-react';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
+import { useIsMobile } from '@/hooks/use-is-mobile';
+import { usePublishPillProblem } from '@/lib/hooks/usePillBar';
 
 export function ConnectionIndicator() {
   const { isConnected, reconnection } = useWebSocket();
@@ -13,6 +15,9 @@ export function ConnectionIndicator() {
         : reconnection.status === 'failed'
           ? 'failed'
           : 'issues';
+
+  const isMobile = useIsMobile();
+  usePublishPillProblem(isMobile && connectionState !== 'connected');
 
   const getIndicatorProps = () => {
     // Phase 45 follow-up: bumped backgrounds from -600 to -700 so the
@@ -56,6 +61,28 @@ export function ConnectionIndicator() {
   };
 
   const { icon, title, className, pulse } = getIndicatorProps();
+
+  // Phones: nothing while all is well, else only the icon at the bar's right end.
+  if (isMobile) {
+    if (connectionState === 'connected') return null;
+    return (
+      <div
+        role="status"
+        aria-label={title}
+        title={title}
+        data-connection-state={connectionState}
+        className={`fixed z-40 flex h-11 w-11 items-center justify-center rounded-md border shadow-lg [&>svg]:h-5 [&>svg]:w-5 ${className} ${pulse ? 'animate-pulse' : ''}`}
+        style={{
+          right: 'calc(var(--safe-right, 0px) + 4px)',
+          // Centred in the bar above the bottom inset, when a bar publishes its height.
+          bottom: 'calc((var(--end-screen-bar-h, 2rem) + var(--safe-bottom, 0px)) / 2)',
+          transform: 'translateY(var(--end-screen-pill-shift, 0px))',
+        }}
+      >
+        {icon}
+      </div>
+    );
+  }
 
   return (
     <div

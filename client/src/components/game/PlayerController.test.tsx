@@ -29,16 +29,6 @@ vi.mock('./ProjectileSystem', () => ({
   },
 }));
 
-// Latest MobileControls props, and whether the phone layout is on (off by default).
-let mobileProps: any = null;
-let mockIsMobile = false;
-vi.mock('./MobileControls', () => ({
-  MobileControls: (props: any) => {
-    mobileProps = props;
-    return <div data-testid="mobile-controls" />;
-  },
-}));
-
 const mockEmit = vi.fn();
 // null by default; relay tests swap in a fake socket that records its handlers.
 let mockSocket: any = null;
@@ -80,10 +70,6 @@ vi.mock('@/lib/hooks/useViewport', () => ({
     x: (px / 100) * ww,
     y: (py / 100) * wh,
   }),
-}));
-
-vi.mock('@/hooks/use-is-mobile', () => ({
-  useIsMobile: () => mockIsMobile,
 }));
 
 // ── Import after mocks ────────────────────────────────────────────────────────
@@ -404,6 +390,21 @@ describe('Other players\' shots', () => {
     unmount();
   });
 
+  it('a boss ring aimed at my place lands on me, y counted from the bottom', () => {
+    const { unmount } = render(<PlayerController />);
+    act(() => {
+      socketHandlers.get('boss_ring_attack')!({
+        projectiles: [{ id: 'ring-1', startX: 50, startY: 40, targetX: 31, targetY: 18, emoji: '💥' }],
+      });
+    });
+
+    const shot = relayed('ring-1');
+    expect(shot.startY).toBeCloseTo(0.4 * 1080);
+    expect(shot.targetX).toBeCloseTo(595.2 + 32);
+    expect(shot.targetY).toBeCloseTo(720 - 194.4 - 32);
+    unmount();
+  });
+
   it('aimed at me land on my avatar as drawn here', () => {
     const { unmount } = render(<PlayerController />);
 
@@ -415,8 +416,10 @@ describe('Other players\' shots', () => {
       });
     });
 
-    // Battle start puts me at x = 1280/2 - 32 = 608, 150px up: drawn centre (640, 538)
-    expect(relayed('relay-3')).toMatchObject({ targetX: 640, targetY: 538 });
+    // My place in the line is 31% / 18% of the world, at scale 1 here: (595.2, 194.4)
+    const shot = relayed('relay-3');
+    expect(shot.targetX).toBeCloseTo(595.2 + 32);
+    expect(shot.targetY).toBeCloseTo(720 - 194.4 - 32);
 
     unmount();
   });
@@ -476,6 +479,36 @@ describe('MAINT-14: startCooldown — countdown behavior', () => {
 
 // A timer that outlives the component fires after the test environment is gone and throws
 // "window is not defined", which failed CI with every test passing.
+describe('your place in the start line', () => {
+  beforeEach(() => {
+    mockEmit.mockClear();
+    setupSpectatorBattleState();
+  });
+
+  const sent = () => mockEmit.mock.calls.filter((c: any) => c[0] === 'player_pos').map((c: any) => c[1]);
+
+  it('is shared once when the battle starts, and nothing else is', () => {
+    const { unmount } = render(<PlayerController />);
+    expect(sent()).toEqual([{ x: 31, y: 18 }]);
+    unmount();
+  });
+
+  it('stays yours when someone before you leaves mid-battle', () => {
+    act(() => { useGameState.setState(s => ({ currentPlayer: { ...s.currentPlayer!, id: 'p2' } })); });
+    const { unmount } = render(<PlayerController />);
+    expect(sent()).toEqual([{ x: 25, y: 18 }]);
+
+    act(() => {
+      useGameState.setState(s => ({
+        currentLobby: { ...s.currentLobby!, players: s.currentLobby!.players.filter(p => p.id !== 'p1') },
+      }));
+    });
+
+    expect(sent()).toHaveLength(1);
+    unmount();
+  });
+});
+
 describe('timers stop on unmount', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -656,9 +689,8 @@ describe('UAT bug #2: Tab opens the controls', () => {
 // against playerPosition (screen pixels), so a downed teammate was never "near" and a
 // spectator's shot flew at the raw percentage. They now compare drawn avatars on this screen.
 describe('Q and spectator targeting find players where they are drawn', () => {
-  // Battle start puts me at (608, 150): drawn centre (640, 538) in the 1280x720 mock viewport.
-  // A teammate at 33.33% / 13.89% sits at screen (640, 150): drawn centre (672, 538), 32px away.
-  const BESIDE_ME = { x: (640 / 1920) * 100, y: (150 / 1080) * 100 };
+  // Battle start puts me at 31% / 18% of the world; the next place in the line is beside me.
+  const BESIDE_ME = { x: 37, y: 18 };
   const FAR_AWAY = { x: 90, y: 80 };
 
   function setup(me: { team: string; avatar: string }, p2: { downed?: boolean; lobbyPos?: { x: number; y: number } } = {}) {
@@ -837,13 +869,11 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
     vi.useFakeTimers();
     mockEmit.mockClear();
     mockPlayHit.mockClear();
-    mobileProps = null;
     setupBattleState();
     useGameState.setState({ activeEffects: {} });
   });
 
   afterEach(() => {
-    mockIsMobile = false;
     useGameState.setState({ activeEffects: {} });
     vi.useRealTimers();
   });
@@ -867,38 +897,25 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
     });
   }
 
-  function tapSpecial() {
-    act(() => {
-      mobileProps.onKeyDown('KeyQ');
-    });
-    act(() => {
-      mobileProps.onKeyUp('KeyQ');
-    });
-  }
-
   function downedTeammateBeside() {
     useGameState.setState((s: any) => ({
       currentLobby: {
         ...s.currentLobby,
         players: [...s.currentLobby.players, { id: 'p2', team: 'developers', avatar: 'rogue', name: 'Down' }],
         // Where the local avatar is placed on entering battle.
-        playerPositions: { ...s.currentLobby.playerPositions, p2: { x: (608 / 1920) * 100, y: (150 / 1080) * 100 } },
+        playerPositions: { ...s.currentLobby.playerPositions, p2: { x: 37, y: 18 } },
         playerCombatStates: { p2: { hp: 0, maxHp: 100, isDowned: true } },
       },
     }));
   }
 
-  it.each([
-    ['Q', false, pressQ],
-    ['SPECIAL', true, tapSpecial],
-  ])('a silenced Cleric\'s %s does nothing and starts no cooldown', (_name, mobile, press) => {
-    mockIsMobile = mobile;
+  it('a silenced Cleric\'s Q does nothing and starts no cooldown', () => {
     setAvatar('cleric');
     const { queryByText } = render(<PlayerController />);
     expect(queryByText('Special Attack Ready')).not.toBeNull();
     silence();
 
-    press();
+    pressQ();
 
     expect(mockEmit).not.toHaveBeenCalledWith('heal_party');
     expect(mockPlayHit).not.toHaveBeenCalled();
@@ -915,27 +932,10 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
       vi.advanceTimersByTime(3000);
     });
     expect(queryByText('Special Attack Ready')).not.toBeNull();
-    press();
+    pressQ();
     expect(mockEmit).toHaveBeenCalledWith('heal_party');
     expect(mockPlayHit).toHaveBeenCalledTimes(1);
     expect(queryByText('SPECIAL ATTACK')).not.toBeNull();
-  });
-
-  it('gives the phone\'s SPECIAL button the disabled look for a silenced Cleric only', () => {
-    mockIsMobile = true;
-    setAvatar('cleric');
-    render(<PlayerController />);
-    expect(mobileProps.disabledCodes).toBeUndefined();
-    silence();
-    expect(mobileProps.disabledCodes).toEqual(['KeyQ']);
-    act(() => {
-      vi.advanceTimersByTime(5000);
-    });
-    expect(mobileProps.disabledCodes).toBeUndefined();
-
-    act(() => setAvatar('warrior'));
-    silence();
-    expect(mobileProps.disabledCodes).toBeUndefined();
   });
 
   it('a silenced warrior\'s Q still attacks, and the hint is unchanged', () => {
@@ -953,27 +953,5 @@ describe('silence blocks only the Cleric\'s heal (Phase 59 D-08)', () => {
     silence();
     pressQ();
     expect(mockEmit).toHaveBeenCalledWith('revive_start', { targetId: 'p2' });
-  });
-
-  it('a disabled mobile button is marked and does nothing', async () => {
-    const { MobileControls } = await vi.importActual<typeof import('./MobileControls')>('./MobileControls');
-    const onKeyDown = vi.fn();
-    const onKeyUp = vi.fn();
-    const { getByText } = render(
-      <MobileControls onKeyDown={onKeyDown} onKeyUp={onKeyUp} isActive disabledCodes={['KeyQ']} />,
-    );
-    const special = getByText('SPECIAL');
-    expect(special.getAttribute('aria-disabled')).toBe('true');
-    expect(special.className).toContain('opacity-50');
-    fireEvent.pointerDown(special);
-    expect(onKeyDown).not.toHaveBeenCalled();
-    // A release still gets through, so a button held when the silence landed isn't stuck.
-    fireEvent.pointerUp(special);
-    expect(onKeyUp).toHaveBeenCalledWith('KeyQ');
-
-    const shoot = getByText('SHOOT');
-    expect(shoot.getAttribute('aria-disabled')).toBeNull();
-    fireEvent.pointerDown(shoot);
-    expect(onKeyDown).toHaveBeenCalledWith('ControlLeft');
   });
 });

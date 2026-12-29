@@ -1,0 +1,289 @@
+/* The phone lobby's frame (PhoneLobby.tsx). The bar is a grid row, so it
+   covers nothing. Only .phone-lobby-content scrolls. */
+.phone-lobby {
+  container: phone-lobby / size;
+  height: 100dvh;
+  width: 100%;
+  overflow: hidden;
+  background: #1a1a2e;
+  color: #f5f5f5;
+  font-family: 'Press Start 2P', 'Courier New', monospace;
+}
+
+.phone-lobby-grid {
+  display: grid;
+  height: 100%;
+  padding-top: var(--safe-top);
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 56px 48px minmax(0, 1fr) auto;
+  grid-template-areas:
+    'header menu'
+    'tabs tabs'
+    'content content'
+    'bar bar';
+}
+
+.phone-lobby-header {
+  grid-area: header;
+  min-width: 0;
+  padding-left: calc(8px + var(--safe-left));
+}
+
+.phone-lobby-name {
+  min-width: 0;
+  height: 44px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.phone-lobby-name-input.phone-lobby-name-input {
+  height: 44px;
+  padding: 0 8px;
+  font-size: 16px;
+}
+
+/* Sits in the empty foot of the 44px name button; taps pass through to it. */
+.phone-lobby-counts {
+  position: relative;
+  margin-top: -4px;
+  pointer-events: none;
+}
+
+.phone-lobby-counts,
+.phone-lobby-party-counts {
+  font-size: 12px;
+  line-height: 16px;
+  color: #b0b0b0;
+  white-space: nowrap;
+}
+
+.phone-lobby-party-counts {
+  display: none;
+  margin-bottom: 8px;
+}
+
+.phone-lobby-menu {
+  grid-area: menu;
+  align-self: center;
+  padding: 0 calc(8px + var(--safe-right)) 0 8px;
+}
+
+.phone-lobby .phone-lobby-tabs {
+  grid-area: tabs;
+  display: flex;
+  height: 48px;
+  gap: 8px;
+  padding: 2px calc(8px + var(--safe-right)) 2px calc(8px + var(--safe-left));
+  border-radius: 0;
+  background: transparent;
+}
+
+.phone-lobby .phone-lobby-tab {
+  height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  /* The underline moves at once: a fade leaves two tabs looking open. */
+  transition: none;
+  color: #b0b0b0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.phone-lobby .phone-lobby-tab[data-state='active'] {
+  border-bottom-color: #ffd700;
+  color: #fff;
+}
+
+.phone-lobby-content {
+  grid-area: content;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px calc(16px + var(--safe-right)) 16px calc(16px + var(--safe-left));
+}
+
+/* The change dot, in the tab's corner. */
+.phone-lobby-dot {
+  position: absolute;
+  top: 6px;
+  right: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd700;
+}
+
+/* The Tavern shares the content area and is not padded. */
+.phone-lobby-tavern {
+  grid-area: content;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The empty content area must not sit over the Tavern. */
+.phone-lobby-tavern[data-state='active'] ~ .phone-lobby-content {
+  visibility: hidden;
+}
+
+/* Upright: the scene, then a strip under its floor with the controls. */
+.phone-tavern {
+  display: grid;
+  height: 100%;
+  grid-template-columns: auto auto;
+  grid-template-rows: minmax(0, 1fr) 112px;
+  grid-template-areas:
+    'scene scene'
+    'dpad jump';
+  justify-content: space-between;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.phone-tavern-scene {
+  grid-area: scene;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.phone-tavern-dpad {
+  grid-area: dpad;
+  align-self: center;
+  padding-left: calc(8px + var(--safe-left));
+}
+
+.phone-tavern-jump {
+  grid-area: jump;
+  align-self: center;
+  padding-right: calc(8px + var(--safe-right));
+}
+
+/* The spell banners are sized for a desktop; in the small scene they were cut off. */
+.phone-tavern-scene .text-4xl {
+  font-size: 20px;
+  line-height: 28px;
+}
+
+.phone-tavern-scene .bottom-32 {
+  bottom: 72px;
+  width: 100%;
+}
+
+/* Right padding comes from PHONE_PILL_PADDING. */
+.phone-lobby-bar {
+  grid-area: bar;
+  height: calc(60px + var(--safe-bottom));
+  padding-left: calc(8px + var(--safe-left));
+}
+
+.phone-lobby-ready {
+  flex: none;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  color: #d1d5db;
+}
+
+/* Upright the ready count is a line of its own over the buttons. */
+@container phone-lobby (orientation: portrait) {
+  .phone-lobby-bar:has(.phone-lobby-ready) {
+    height: calc(86px + var(--safe-bottom));
+  }
+
+  .phone-lobby-ready {
+    flex: 0 0 100%;
+  }
+
+  .phone-lobby-bar-row {
+    flex-wrap: wrap;
+  }
+}
+
+.phone-lobby-bar-row {
+  display: flex;
+  align-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  height: 100%;
+}
+
+/* Upright the QR code is under the buttons; sideways it is beside them. */
+.phone-lobby-invite {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+/* The retro glow's black stroke hides letters at phone sizes. */
+.phone-lobby .retro-text-glow,
+.phone-lobby .retro-text-glow-light {
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+}
+
+@container phone-lobby (orientation: landscape) {
+  /* The name, the tabs and the menu button share one row. */
+  .phone-lobby-grid {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 48px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'header tabs menu'
+      'content content content'
+      'bar bar bar';
+  }
+
+  .phone-lobby-header {
+    align-self: center;
+  }
+
+  .phone-lobby-counts {
+    display: none;
+  }
+
+  .phone-lobby-party-counts {
+    display: block;
+  }
+
+  .phone-lobby .phone-lobby-tabs {
+    padding-left: 8px;
+    padding-right: 0;
+  }
+
+  .phone-lobby-bar {
+    height: calc(56px + var(--safe-bottom));
+  }
+
+  /* Sideways: the controls move into gutters beside the scene. */
+  .phone-tavern {
+    grid-template-columns: calc(164px + var(--safe-left)) minmax(0, 1fr) calc(72px + var(--safe-right));
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-areas: 'dpad scene jump';
+  }
+
+  .phone-tavern-dpad {
+    align-self: end;
+    padding: 0 0 4px var(--safe-left);
+    justify-self: center;
+  }
+
+  .phone-tavern-jump {
+    align-self: end;
+    justify-self: center;
+    padding: 0 var(--safe-right) 4px 0;
+  }
+
+  .phone-lobby-invite {
+    flex-direction: row-reverse;
+    align-items: flex-start;
+    justify-content: center;
+  }
+}

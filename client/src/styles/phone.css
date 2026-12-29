@@ -1,0 +1,66 @@
+/* ============================================================
+ * phone.css: values and classes shared by the phone screens.
+ *
+ * Imported last in App.tsx. Every rule is limited to elements that carry one
+ * of the classes below, so desktop screens are not affected.
+ * Screens keep their own CSS files next to their components.
+ * ============================================================ */
+
+/* The only place the device insets are read. Tests override these four. */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* The one main button of a screen. The class is doubled so that it beats
+   .retro-button (including its hover background) and Tailwind size utilities
+   whatever order the style sheets load in. */
+.phone-primary.phone-primary,
+.phone-primary.phone-primary:hover,
+.phone-primary.phone-primary:active {
+  background: #16213e;
+  border: 2px solid #ffd700;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.phone-primary.phone-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Bottom bar. */
+.phone-bar {
+  background: #16213e;
+  border-top: 2px solid #333366;
+  padding-bottom: var(--safe-bottom);
+}
+
+/* Menu row. */
+.phone-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  flex-shrink: 0;
+  padding: 0 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.phone-focus:focus-visible {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+}
+
+/* A held finger selects no text and opens no callout. */
+.phone-tap {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}

@@ -52,6 +52,8 @@
     overflow-y: auto; /* Only show scrollbar when needed */
     width: 100vw;
     min-height: 100vh;
+    /* What is visible under a phone's address bar. Taller than that, and phone screens slide up under it. */
+    min-height: 100dvh;
     font-family: 'Press Start 2P', 'Courier New', monospace;
     line-height: 1.6;
   }

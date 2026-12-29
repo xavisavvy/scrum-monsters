@@ -1,4 +1,4 @@
-import { useGameState } from '@/lib/stores/useGameState';
+import { useLimitBreak } from '@/lib/hooks/useLimitBreak';
 import { useEffect, useRef } from 'react';
 import gsap from 'gsap';
 
@@ -8,7 +8,7 @@ import gsap from 'gsap';
  * and damage multiplier display.
  */
 export function CountdownOverlay() {
-  const countdown = useGameState((state) => state.countdown);
+  const countdown = useLimitBreak();
   const overlayRef = useRef<HTMLDivElement>(null);
   const numberRef = useRef<HTMLDivElement>(null);
 
@@ -23,13 +23,8 @@ export function CountdownOverlay() {
     }
   }, [countdown?.remainingSeconds, countdown?.active]);
 
-  // Don't render if no countdown
+  // Don't render without a countdown
   if (!countdown) {
-    return null;
-  }
-
-  // Don't render during the gap between active and complete (shouldn't happen but safety check)
-  if (!countdown.active && countdown.remainingSeconds > 0) {
     return null;
   }
 
@@ -56,7 +51,7 @@ export function CountdownOverlay() {
           textShadow: '0 0 40px rgba(255,215,0,0.8), 0 0 80px rgba(255,100,0,0.6)',
         }}
       >
-        {countdown.active ? countdown.remainingSeconds : 'STRIKE!'}
+        {countdown.count}
       </div>
 
       {/* Multiplier Display */}
@@ -68,12 +63,12 @@ export function CountdownOverlay() {
             textShadow: '0 0 20px rgba(255,215,0,0.8)',
           }}
         >
-          {countdown.multiplier.toFixed(1)}x
+          {countdown.multiplier}
         </span>
       </div>
 
       {/* Urgency message when multiplier is dropping fast */}
-      {countdown.active && countdown.remainingSeconds <= 3 && (
+      {countdown.dropping && (
         <div className="mt-4 text-red-400 text-xl font-bold animate-bounce">
           Multiplier dropping!
         </div>

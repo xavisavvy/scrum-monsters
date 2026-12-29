@@ -1,4 +1,6 @@
 import { expect, Page } from "@playwright/test";
+import { confirmAvatar } from "./lobby-flow";
+import { openLobbyTab } from "./phone";
 
 /** Seed a saved player name so the create form prefills and storage is clean. */
 export async function seedName(page: Page, name: string): Promise<void> {
@@ -38,7 +40,8 @@ export async function seedTutorialSeen(page: Page): Promise<void> {
 
 /**
  * Create a lobby, confirm an avatar, add a ticket and begin the battle.
- * Returns once the BattleScreen voting UI is visible.
+ * Returns once the BattleScreen voting UI is visible. Works at desktop and phone
+ * sizes.
  */
 export async function startSoloBattle(
   page: Page,
@@ -57,17 +60,19 @@ export async function startSoloBattle(
   await page.waitForURL(/\/game\/[A-Z0-9]{6}/, { timeout: 15000 });
 
   // Avatar selection → confirm.
-  await page.getByRole("button", { name: /confirm avatar/i }).click();
+  await confirmAvatar(page);
 
   // Lobby waiting room. Ensure the host is on a voting team (Developers) —
   // the server rejects start_battle with zero active voters, and the default
   // team placement is not guaranteed, so click Developers explicitly.
+  await openLobbyTab(page, "Party");
   const developersTeam = page.getByRole("button", { name: /^Developers/ });
   await expect(developersTeam).toBeVisible({ timeout: 15000 });
   await developersTeam.click();
 
   // Add the tickets in order.
-  const ticketInput = page.getByPlaceholder(/add tickets/i);
+  await openLobbyTab(page, "Tickets");
+  const ticketInput = page.getByPlaceholder(/add tickets/i).or(page.getByLabel(/add tickets/i)).first();
   await expect(ticketInput).toBeVisible();
   for (const ticket of tickets) {
     await ticketInput.fill(ticket);
@@ -79,10 +84,10 @@ export async function startSoloBattle(
   await expect(beginButton).toBeVisible();
   await beginButton.click();
 
-  // BattleScreen voting interface.
-  await expect(
-    page.getByRole("heading", { name: /submit your estimate/i })
-  ).toBeVisible({ timeout: 20000 });
+  // BattleScreen voting interface. Phones have no panel heading, so wait for Submit.
+  await expect(page.locator('[data-hint-target="vote-submit"]').first()).toBeVisible({
+    timeout: 20000,
+  });
 }
 
 /**
@@ -92,9 +97,9 @@ export async function startSoloBattle(
 export async function voteAndAdvance(page: Page, value = "5"): Promise<void> {
   await page.getByRole("button", { name: value, exact: true }).click();
   await page
-    .getByRole("button", { name: new RegExp(`^Submit Score: ${value}`) })
+    .getByRole("button", { name: new RegExp(`^Submit(?: Score)?: ${value}`) })
     .click();
-  const advance = page.getByRole("button", { name: "Advance Now (Host)" });
+  const advance = page.getByRole("button", { name: /^Advance Now( \(Host\))?$/ });
   await expect(advance).toBeVisible({ timeout: 20000 });
   await advance.click();
 }

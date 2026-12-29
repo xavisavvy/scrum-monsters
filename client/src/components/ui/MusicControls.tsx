@@ -1,7 +1,6 @@
-import { useAudio } from '@/lib/stores/useAudio';
 import { SettingsPopover } from '@/components/ui/SettingsPopover';
 import { MuteButton } from '@/components/ui/MuteButton';
-import { useCanPerform } from '@/lib/permissions';
+import { useMusicStatus } from '@/lib/hooks/useMusicStatus';
 
 /**
  * Header audio controls: a music status line, the single mute button and the
@@ -10,18 +9,13 @@ import { useCanPerform } from '@/lib/permissions';
  * button any more (walkthrough feedback 2026-12-15).
  */
 export function MusicControls({ showStatus = true }: { showStatus?: boolean } = {}) {
-  const isYoutubeAudioActive = useAudio(s => s.isYoutubeAudioActive);
-  const isHost = useCanPerform('youtube');
+  const status = useMusicStatus();
 
   return (
     <div className="flex items-center gap-2">
-      {/* The status line is about the host's custom boss music (YouTube). */}
-      {!showStatus ? null : isHost ? (
-        isYoutubeAudioActive && <span className="text-sm text-gray-300">🎵 Music playing</span>
-      ) : (
-        /* Non-host: read-only status indicator */
+      {showStatus && status && (
         <span className="text-sm text-gray-300">
-          {isYoutubeAudioActive ? '🎵 Music playing' : 'Music stopped'}
+          {status === 'Music playing' ? `🎵 ${status}` : status}
         </span>
       )}
 

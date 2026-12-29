@@ -160,6 +160,7 @@ html[data-animations="reduced"] .retro-text-glow-light {
 .retro-container {
   background: linear-gradient(135deg, var(--retro-bg) 0%, var(--retro-primary) 100%);
   min-height: 100vh;
+  min-height: 100dvh; /* as body, in index.css */
   color: var(--retro-text);
   font-family: 'Press Start 2P', 'Courier New', monospace;
 }

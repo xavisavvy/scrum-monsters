@@ -1,44 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { useGameState } from '@/lib/stores/useGameState';
+import React from 'react';
+import { useVotingTimeLeft } from '@/lib/hooks/useVotingTimeLeft';
 
 /**
  * `inline`: render in the page flow (Simple screen) instead of pinned to the
  * top-left corner, where it covered the ticket card on narrow screens.
  */
 export function TimerDisplay({ inline = false }: { inline?: boolean } = {}) {
-  const currentTimer = useGameState(s => s.currentLobby?.currentTimer);
-  const gamePhase = useGameState(s => s.currentLobby?.gamePhase);
-  const timerEnabled = useGameState(s => s.currentLobby?.timerSettings?.enabled);
-  const [remainingTime, setRemainingTime] = useState<number | null>(null);
-  
-  useEffect(() => {
-    if (!currentTimer?.isActive || gamePhase !== 'battle') {
-      setRemainingTime(null);
-      return;
-    }
-    
-    const updateTimer = () => {
-      if (!currentTimer) {
-        setRemainingTime(null);
-        return;
-      }
-      
-      const elapsed = Date.now() - currentTimer.startedAt;
-      const remaining = currentTimer.durationMs - elapsed;
-      // startedAt is in the future while a new boss is introduced (D-15).
-      setRemainingTime(Math.min(currentTimer.durationMs, Math.max(0, remaining)));
-    };
-    
-    // Update immediately
-    updateTimer();
-    
-    // Update every second
-    const interval = setInterval(updateTimer, 1000);
-    
-    return () => clearInterval(interval);
-  }, [currentTimer, gamePhase]);
-  
-  if (!timerEnabled || gamePhase !== 'battle' || remainingTime === null) {
+  const remainingTime = useVotingTimeLeft();
+
+  if (remainingTime === null) {
     return null;
   }
   

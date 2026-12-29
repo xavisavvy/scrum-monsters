@@ -13,7 +13,8 @@ interface CelebrationEvent {
   timestamp: number;
 }
 
-export function TeamCelebration() {
+/** `contained`: stay inside the parent box, small and still (phones). */
+export function TeamCelebration({ contained = false }: { contained?: boolean }) {
   const teamCompetition = useGameState(s => s.currentLobby?.teamCompetition);
   const [celebrations, setCelebrations] = useState<CelebrationEvent[]>([]);
   const announcedAchievements = useRef(new Set<string>());
@@ -151,14 +152,18 @@ export function TeamCelebration() {
   if (celebrations.length === 0) return null;
 
   return (
-    <div className="fixed top-4 right-4 z-50 space-y-2 pointer-events-none">
+    <div
+      className={contained
+        ? 'absolute left-1 right-1 top-1 z-50 flex flex-col items-end space-y-1 pointer-events-none'
+        : 'fixed top-4 right-4 z-50 space-y-2 pointer-events-none'}
+    >
       {celebrations.map((celebration) => (
         <div
           key={celebration.id}
           className={`
             ${getTeamBgColor(celebration.team)} 
-            border-2 rounded-lg p-4 shadow-lg
-            animate-bounce transform transition-all duration-500
+            border-2 rounded-lg shadow-lg
+            ${contained ? 'relative !bg-[#16213e] p-2' : 'p-4 animate-bounce'} transform transition-all duration-500
             max-w-xs
           `}
         >
@@ -178,18 +183,20 @@ export function TeamCelebration() {
               )}
             </div>
             <div>
-              <div className={`font-bold text-sm ${getTeamColor(celebration.team)}`}>
+              <div className={`font-bold ${contained ? 'text-xs' : 'text-sm'} ${getTeamColor(celebration.team)}`}>
                 {celebration.team === 'developers' ? '👨‍💻 Developers' : '🧪 QA Team'}
               </div>
-              <div className="text-white text-sm">
+              <div className={contained ? 'text-white text-xs' : 'text-white text-sm'}>
                 {celebration.message}
               </div>
             </div>
           </div>
           
           {/* Animated background effect */}
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent 
-                          animate-ping opacity-50 rounded-lg"></div>
+          {!contained && (
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent 
+                            animate-ping opacity-50 rounded-lg"></div>
+          )}
         </div>
       ))}
     </div>

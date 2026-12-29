@@ -7,6 +7,7 @@ import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
 import { SettingsSection } from '@/components/ui/SettingsSection';
 import { overlayBodyClass, overlayCloseClass } from '@/components/ui/overlay-shell';
+import { useReturnFocus } from '@/components/ui/useReturnFocus';
 import { BossMusicSection } from '@/components/ui/BossMusicSection';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useGameState } from '@/lib/stores/useGameState';
@@ -65,7 +66,14 @@ function ThrowOptOutSection() {
   );
 }
 
-export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volumeOnly' }) {
+export function SettingsPopover({
+  variant = 'full',
+  trigger = 'button',
+}: {
+  variant?: 'full' | 'volumeOnly';
+  /** 'hidden': no visible button; open it with useQuality.setSettingsOpen (phone menu). */
+  trigger?: 'button' | 'hidden';
+}) {
   const settingsOpen = useQuality((s) => s.settingsOpen);
   const setSettingsOpen = useQuality((s) => s.setSettingsOpen);
   const choice = useQuality((s) => s.choice);
@@ -80,6 +88,17 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
   const inSimpleLobby = useGameState((s) => !!s.currentLobby && isSimpleMode(s.currentLobby));
 
   const volumeOnly = variant === 'volumeOnly';
+  const hidden = trigger === 'hidden';
+  // Focus the panel, not the first control: with the volume slider focused on
+  // open, a stray arrow key (the game's movement keys) changed the saved volume.
+  // Tab still reaches the slider, where the arrows adjust it as before.
+  const focusPanel = (e: Event) => {
+    e.preventDefault();
+    (e.currentTarget as HTMLElement | null)?.focus();
+  };
+  // Opened from state there is no button to go back to, so go back to whatever
+  // had focus when the panel opened, never to the invisible placement element.
+  const returnFocus = useReturnFocus({ onOpenAutoFocus: focusPanel });
   const volumePercent = Math.round(masterVolume * 100);
 
   const volume = (
@@ -109,7 +128,17 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
       onOpenChange={volumeOnly ? setSoundOpen : setSettingsOpen}
     >
       <PopoverTrigger asChild>
-        {volumeOnly ? (
+        {hidden ? (
+          // Radix places the panel from its trigger, so one stays in the page.
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-hidden="true"
+            data-testid="settings-anchor"
+            className="pointer-events-none fixed m-0 h-px w-px border-0 p-0 opacity-0"
+            style={{ top: 'var(--safe-top, 0px)', right: 'var(--safe-right, 0px)' }}
+          />
+        ) : volumeOnly ? (
           <RetroButton variant="secondary" size="sm" aria-label="Sound settings">
             {silent ? '🔇' : '🔊'}
           </RetroButton>
@@ -124,13 +153,15 @@ export function SettingsPopover({ variant = 'full' }: { variant?: 'full' | 'volu
         side="bottom"
         sideOffset={8}
         collisionPadding={16}
-        // Focus the panel, not the first control: with the volume slider focused on
-        // open, a stray arrow key (the game's movement keys) changed the saved volume.
-        // Tab still reaches the slider, where the arrows adjust it as before.
-        onOpenAutoFocus={(e) => {
-          e.preventDefault();
-          (e.currentTarget as HTMLElement | null)?.focus();
-        }}
+        onOpenAutoFocus={hidden ? returnFocus.onOpenAutoFocus : focusPanel}
+        onCloseAutoFocus={
+          hidden
+            ? (e) => {
+                returnFocus.onCloseAutoFocus(e);
+                e.preventDefault();
+              }
+            : undefined
+        }
         tabIndex={-1}
         className={`flex flex-col overflow-hidden bg-[--jrpg-panel-bg] border-2 border-[--jrpg-panel-border] text-white rounded-md p-0 z-[110] outline-none ${
           volumeOnly ? 'w-64' : 'game-popover-sheet w-[640px] max-w-[calc(100vw-2rem)]'

@@ -1,0 +1,85 @@
+/* The phone battle's bottom bar, its details popover and the floating layer. */
+
+.pb-hud {
+  height: 100%;
+}
+
+.pb-hud-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+}
+
+.pb-hud-portrait {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+}
+
+.pb-hud-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #9ca3af;
+  border-radius: 4px;
+  object-fit: cover;
+  image-rendering: pixelated;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pb-hud-hp {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  height: 44px;
+}
+
+.pb-hud-tickets {
+  flex-shrink: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pb-hud-name {
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+.pb-hud-line {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #d1d5db;
+}
+
+.pb-hud-role {
+  color: #ffd700;
+}
+
+/* BattleFloats puts this over the sprite box, so nothing in it leaves the box. */
+.pb-floats {
+  position: absolute;
+  top: calc(var(--safe-top) + 88px);
+  right: var(--safe-right);
+  left: var(--safe-left);
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The experience numbers start at the middle of the box. */
+.pb-floats .floating-xp {
+  translate: -50% 0;
+  /* A hard outline: the glow alone is lost over a bright boss. */
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 2px 2px 0 #000 !important;
+}

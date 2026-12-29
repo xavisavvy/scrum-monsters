@@ -10,6 +10,8 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
+import { useIsMobile } from '@/hooks/use-is-mobile';
+import { everyOnlineVoterVoted } from './SimpleHand';
 import { PILL_BAR_CLASS, PILL_BAR_PADDING, usePillBar } from '@/lib/hooks/usePillBar';
 import { RetroButton } from '@/components/ui/retro-button';
 import { AbandonQuestModal } from '../AbandonQuestModal';
@@ -22,6 +24,7 @@ import {
   useFinalizePicks,
 } from './table/finalizePicksStore';
 import { ThrowSwitch } from './ThrowSwitch';
+import { NudgeButton } from '../Nudge';
 
 /**
  * Sticky host/co-host controls for the Simple screen (Phase 56 D-09).
@@ -36,6 +39,7 @@ export function SimpleHostBar() {
   const { emit } = useWebSocket();
   const currentPlayerId = useGameState((s) => s.currentPlayer?.id);
   const { viewportHeight } = useViewport();
+  const isMobile = useIsMobile();
   const [showModal, setShowModal] = useState(false);
   const endRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -56,9 +60,7 @@ export function SimpleHostBar() {
   const size = viewportHeight < 500 ? 'sm' : 'md';
   const voters = (lobby.players ?? []).filter((p) => p.team !== 'spectators');
   const submitted = voters.filter((p) => p.hasSubmittedScore).length;
-  const offline = lobby.offlinePlayerIds ?? [];
-  const onlineVoters = voters.filter((p) => !offline.includes(p.id));
-  const allVoted = onlineVoters.length > 0 && onlineVoters.every((p) => p.hasSubmittedScore);
+  const allVoted = everyOnlineVoterVoted(lobby);
   const autoReveal = !!lobby.estimationSettings?.autoReveal;
   // D-22: pulse only when the host must act; with autoReveal on the countdown takes over.
   const pulse = allVoted && !autoReveal;
@@ -78,24 +80,39 @@ export function SimpleHostBar() {
     : 'Advance Now unlocks when every team agrees.';
 
   const btn = 'min-h-[44px] flex-1 sm:flex-none';
+  // D-22: one gold-bordered button on a phone. Before everyone has voted it is
+  // the hand's, unless this host has no hand.
+  const spectating = lobby.players.find((p) => p.id === currentPlayerId)?.team === 'spectators';
+  const revealGold = isMobile && (allVoted || spectating) ? 'phone-primary' : '';
+  const advanceGold = isMobile ? 'phone-primary' : '';
 
   return (
     <>
     <nav
       ref={navRef}
       aria-label="Host controls"
-      className={`sticky bottom-0 z-30 w-full border-t-2 border-[#333366] ${PILL_BAR_CLASS}`}
+      className={`sticky bottom-0 z-30 w-full border-t-2 border-[#333366] ${PILL_BAR_CLASS} [--left-tools:52px] sm:[--left-tools:104px] max-sm:has-[[data-testid=nudge-button]]:min-h-[118px]`}
       style={{
         backgroundColor: '#16213e',
         paddingTop: '8px',
-        paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+        paddingBottom: 'max(8px, var(--safe-bottom, 0px))',
         ...PILL_BAR_PADDING,
+        paddingRight: 'max(16px, var(--safe-right, 0px), var(--pill-room))',
         // Phase 58: keep a notch from pushing the throwing switch onto a button.
-        paddingLeft: 'max(16px, var(--pill-room), calc(env(safe-area-inset-left) + 52px))',
+        paddingLeft: 'max(16px, var(--pill-room), calc(var(--safe-left, 0px) + var(--left-tools)))',
       }}
     >
       <ThrowSwitch />
+      {/* On a phone it takes the free corner by the switch: under it upright,
+          beside it sideways. In the row it would push End Session down. */}
+      {showReveal && countdown === null && isMobile && (
+        <NudgeButton
+          compact
+          className="!absolute left-[max(8px,var(--safe-left,0px))] top-[64px] h-11 w-11 !p-0 sm:left-[calc(max(8px,var(--safe-left,0px))+52px)] sm:top-2 [&_span]:flex-col [&_span]:!gap-0"
+        />
+      )}
       <div className="max-w-3xl mx-auto flex flex-wrap justify-center gap-2">
+        {showReveal && countdown === null && !isMobile && <NudgeButton />}
         {showReveal && countdown === null && (
           <div className="flex flex-col items-center flex-1 sm:flex-none">
             <motion.div
@@ -106,7 +123,7 @@ export function SimpleHostBar() {
               <RetroButton
                 variant="primary"
                 size={size}
-                className={`${btn} w-full ${pulse ? 'ring-2 ring-green-400' : ''}`}
+                className={`${btn} w-full ${revealGold} ${pulse ? 'ring-2 ring-green-400' : ''}`}
                 data-pulse={pulse}
                 disabled={submitted === 0}
                 onClick={() => emit('force_reveal')}
@@ -122,7 +139,7 @@ export function SimpleHostBar() {
             <RetroButton
               variant="primary"
               size={size}
-              className={`${btn} w-full`}
+              className={`${btn} w-full ${advanceGold}`}
               disabled={!allAgreed}
               onClick={() => {
                 if (!allAgreed || phase !== 'discussion' || !currentPlayerId) return;

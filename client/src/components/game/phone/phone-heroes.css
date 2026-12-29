@@ -1,0 +1,290 @@
+/* ============================================================
+ * The phone's hero line (HeroLine, HeroPlace, EveryoneList). The band is 64px
+ * tall, or 44px compact; phone-battle.css sizes it.
+ * ============================================================ */
+
+.ph-line {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.ph-place {
+  position: relative;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  height: 100%;
+}
+
+/* Inside the place, so it adds no height. */
+.ph-own-mark {
+  outline: 2px solid #ffd700;
+  outline-offset: -2px;
+}
+
+/* Around the sprite only: the whole place would run through the tag. */
+.ph-own-mark:is([data-state='downed'], [data-state='out']) {
+  outline: none;
+}
+
+.ph-own-mark:is([data-state='downed'], [data-state='out']) .ph-sprite {
+  outline: 2px solid #ffd700;
+}
+
+.ph-spectator {
+  opacity: 0.7;
+}
+
+/* ---- sprite: 40px standing, 44px named, drawn from the 60px renderer ---- */
+
+.ph-sprite {
+  position: relative;
+  flex: none;
+  width: var(--ph-sprite);
+  height: var(--ph-sprite);
+}
+
+.ph-standing { --ph-sprite: 40px; --ph-scale: 0.6667; }
+.ph-named { --ph-sprite: 44px; --ph-scale: 0.7334; }
+
+.ph-clip {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ph-scale {
+  width: 60px;
+  height: 60px;
+  transform: scale(var(--ph-scale));
+  transform-origin: top left;
+}
+
+.ph-place[data-state='downed'] .ph-clip {
+  filter: grayscale(1);
+}
+
+.ph-place[data-state='out'] .ph-clip {
+  filter: grayscale(1);
+  opacity: 0.4;
+}
+
+.ph-icons {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.ph-icons [data-testid='buff-icon-row'] {
+  gap: 2px;
+}
+
+/* ---- under the sprite ---- */
+
+.ph-hp {
+  flex: none;
+  width: var(--ph-sprite);
+  height: 4px;
+  overflow: hidden;
+  background: #4b5563;
+}
+
+.ph-hp-fill {
+  height: 100%;
+  transition: width 0.3s;
+}
+
+.ph-name {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 100%;
+  height: 16px;
+  padding: 0 2px;
+  box-sizing: border-box;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  text-shadow: 1px 1px 2px #000;
+}
+
+.ph-own-name {
+  color: #ffd700;
+}
+
+.ph-tag {
+  flex: none;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 4px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.ph-tag-down { background: #b91c1c; }
+.ph-tag-out { background: #4b5563; }
+
+/* 4px above the tag for the revive channel bar. */
+.ph-place[data-state='downed'] .ph-tag {
+  margin-top: 4px;
+}
+
+.ph-channel {
+  flex: none;
+  width: var(--ph-sprite);
+  height: 4px;
+  overflow: hidden;
+  background: #4b5563;
+}
+
+.ph-channel > div {
+  height: 100%;
+  background: #ffd700;
+  transition: width 0.2s linear;
+}
+
+.ph-channel + .ph-tag {
+  margin-top: 0 !important;
+}
+
+/* ---- the Revive button ---- */
+
+.ph-tappable {
+  cursor: pointer;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.ph-pulse {
+  animation: ph-pulse 1s ease-in-out infinite alternate;
+}
+
+@keyframes ph-pulse {
+  from { box-shadow: 0 0 0 0 #ffd700; }
+  to { box-shadow: 0 0 0 2px #ffd700; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-channel > div { transition: none; }
+}
+
+/* The 44px band: the tag covers the whole place, over the dimmed sprite. */
+.ph-compact[data-state='downed'] .ph-sprite,
+.ph-compact[data-state='out'] .ph-sprite {
+  opacity: 0.6;
+}
+
+.ph-compact[data-state='downed'] .ph-tag,
+.ph-compact[data-state='out'] .ph-tag {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  margin: 0;
+  padding: 0;
+}
+
+.ph-compact[data-state='downed'] .ph-tag { background: rgba(185, 28, 28, 0.7); }
+
+/* The bar lies over the bottom of the tag, which fills the place. */
+.ph-compact .ph-channel {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+}
+
+/* The pulse stays inside, where the line's edge cannot cut it. */
+.ph-compact .ph-pulse {
+  animation-name: ph-pulse-in;
+}
+
+@keyframes ph-pulse-in {
+  from { box-shadow: inset 0 0 0 0 #ffd700; }
+  to { box-shadow: inset 0 0 0 2px #ffd700; }
+}
+.ph-compact[data-state='out'] .ph-tag { background: rgba(31, 41, 55, 0.5); }
+
+/* ---- popups: they start at the band and rise into the sprite box ---- */
+
+.ph-popups {
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.ph-popups .floating-damage {
+  font-size: 12px !important;
+}
+
+/* ---- +N and the list behind it ---- */
+
+.ph-more {
+  flex: none;
+  align-self: center;
+  width: 44px;
+  height: 44px;
+  border: 2px solid #6b7280;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.ph-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
+}
+
+/* One line, small enough to leave a name its number. */
+.ph-list-hp {
+  flex: none;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* 44px to touch, and 8px between the buttons of neighbouring rows. */
+.ph-list-revive {
+  flex: none;
+  min-width: 88px;
+  height: 44px;
+  padding: 0 12px;
+  margin: 4px 0;
+  border: 0;
+  border-radius: 8px;
+  background: #b91c1c;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* ---- your own knockdown, at the top of the sprite box ---- */
+
+.pb-downed {
+  grid-area: boss;
+  position: relative;
+  align-self: start;
+  height: 0;
+  pointer-events: none;
+}

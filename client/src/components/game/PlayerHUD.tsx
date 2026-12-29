@@ -7,6 +7,7 @@ import { RetroButton } from '@/components/ui/retro-button';
 import { AVATAR_CLASSES } from '@/lib/gameTypes';
 import { getAvatarImage } from '@/lib/avatarImages';
 import { AbandonQuestModal } from './AbandonQuestModal';
+import { NudgeButton } from './Nudge';
 import { XPBar } from './XPBar';
 import { HealthBar } from '@/components/ui/HealthBar';
 import { HelpMenu } from '@/components/tutorial/HelpMenu';
@@ -90,7 +91,7 @@ export function PlayerHUD() {
               </div>
             )}
             {gamePhase === 'battle' && combatState && (
-              <div className="mt-1 w-full max-w-48 sm:w-48">
+              <div className="mt-1 w-full max-w-48 lg:w-48">
                 <HealthBar value={hp} max={maxHp} size="sm" showValue label="Player HP" />
               </div>
             )}
@@ -108,6 +109,8 @@ export function PlayerHUD() {
         {/* Host Controls */}
         <div className="flex shrink-0 items-center gap-2">
           <HelpMenu />
+          {/* Below 1024px only the bell and the number fit. */}
+          {gamePhase === 'battle' && <NudgeButton className="max-lg:[&_.nudge-word]:hidden" />}
           {showAbandonButton && (
             <RetroButton
               onClick={handleAbandonQuest}

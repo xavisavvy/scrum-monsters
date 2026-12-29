@@ -95,14 +95,15 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 56: Game Mode Flag & Profile** - Host picks Battle or Simple pre-game; Simple lobbies never run combat (completed 2026-12-18)
 - [x] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready (completed 2026-12-20)
 - [x] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats (completed 2026-12-25)
-- [x] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art (completed 2026-12-27)
+- [x] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art (completed 2026-12-27)
 - [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
 - [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
 - [ ] **Phase 64: Kick Disconnected Players** - The host can remove an offline player from the lobby
 - [ ] **Phase 65: Link Previews** - Shared links, invites included, unfurl with an engaging image in chat and social apps
-- [ ] **Phase 66: Mobile Screens** - The game is usable on a phone, starting with the battle screen
+- [x] **Phase 66: Mobile Screens** - The game is usable on a phone, starting with the battle screen (completed 2026-12-28)
+- [ ] **Phase 67: Simple Table on Phones** - Voting at the Simple table needs no scrolling on a phone
 
 ### Phase Details
 
@@ -579,11 +580,11 @@ Plans:
 
 **Goal**: Earlier fixes are confirmed in live play and small debt is closed
 **Depends on**: Phases 53-61
-**Requirements**: FIX-06, FIX-07, FIX-08, FIX-09, FIX-10, FIX-11, DEBT-05, DEBT-06, DEBT-07, DEBT-08
+**Requirements**: FIX-06, FIX-07, FIX-08, FIX-10, FIX-11, DEBT-05, DEBT-06, DEBT-07, DEBT-08
 **Success Criteria** (what must be TRUE):
 
   1. In live play, downing every player ends the game, combat runs on the first ticket, and downed players can be revived
-  2. The D-pad shows on a phone in landscape, and other players see a remote avatar's jumps and movement in the lobby
+  2. Other players see a remote avatar's jumps and movement in the lobby
   3. The deferred Phase 33 and Phase 35 verification items are closed
   4. A full `npm test` prints no MaxListenersExceededWarning, and the downed banner no longer overlaps the boss title
   5. `matter-js` is gone, and PROJECT.md and `.planning/codebase/STACK.md` match the code
@@ -674,7 +675,7 @@ Plans:
 
 **Goal**: Players can comfortably play a whole game on a phone, upright and sideways
 **Depends on**: Phase 59
-**Requirements**: TBD
+**Requirements**: MOBL-01, MOBL-02, MOBL-03, MOBL-04, MOBL-05, FIX-09 (moved from Phase 62)
 **Origin**: User feedback at Phase 59 walkthrough Stop 8, with a screenshot of the battle screen at 375x667 (2026-12-26): "at small sizes this is nonsense / not usable"
 **Success Criteria** (what must be TRUE):
 
@@ -686,6 +687,85 @@ Plans:
 
 **Known problems** (all bosses, older than Phase 59): Settings and mute cover the boss's title; Emote and Team Stats cover the HP bar; the hero stands on the ticket text and vote buttons; sideways the boss card covers the boss and the warning strip covers part of the bottom bar
 **To settle in discuss-phase**: which buttons move into a menu, whether the hero walks over the panel at all on a phone, and whether to keep the rotate prompt
+**Plans**: 28 plans in 10 waves
+
+Plans:
+
+**Wave 1**
+
+- [x] 66-01-PLAN.md — shared local server, one-command spec runner, desktop reference pictures and compare command (D-13)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [x] 66-02-PLAN.md — layout checks, phone helpers, CI spec with self-test, wide runner
+- [x] 66-03-PLAN.md — combat state reset between tickets, `revivedBy` on the server, phone known on first render (D-09, D-13)
+- [x] 66-04-PLAN.md — special attack, own shots and incoming shots out of PlayerController (D-07, D-09)
+- [x] 66-05-PLAN.md — vote, discussion and timer rules as hooks (D-05, D-11)
+- [x] 66-06-PLAN.md — boss effects and battle emotes as hooks (D-10)
+- [x] 66-07-PLAN.md — safe areas, gold main button, shared menu (D-10, D-20, D-22)
+- [x] 66-08-PLAN.md — lobby markup in named parts, D-pad parts that can be placed (D-18)
+- [x] 66-09-PLAN.md — connection badge and toasts on phones
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [x] 66-10-PLAN.md — phone battle contracts: grid, shared refs, slots, one place for the menu button (D-01, D-02)
+- [x] 66-11-PLAN.md — phone lobby with Party, Tickets, Invite, bar and menu (D-17, D-18, D-22)
+- [x] 66-12-PLAN.md — avatar grid (D-19, D-22)
+- [x] 66-13-PLAN.md — end screens with one main button (D-20, D-22)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [x] 66-14-PLAN.md — boss area, warning line, battle behind the preview flag (D-07, D-14)
+- [x] 66-15-PLAN.md — vote panel, voted line, countdown, ticket details (D-01, D-02, D-03, D-11, D-22)
+- [x] 66-16-PLAN.md — hero line, everyone list, fixed position for desktop screens (D-06)
+- [x] 66-17-PLAN.md — tap to attack, projectiles, emote bubbles (D-07)
+- [x] 66-18-PLAN.md — round ability, item and special buttons (D-08)
+- [x] 66-19-PLAN.md — battle menu, bottom bar, celebrations, `Tap to skip` (D-10, D-12)
+- [x] 66-20-PLAN.md — Limit Break in the boss area, discussion panel (D-05, D-16, D-22)
+- [x] 66-21-PLAN.md — Tavern tab, change dots, phone lobby switched on (D-18)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [x] 66-22-PLAN.md — browser checks of voting, heroes and attacking, all parts together (D-01, D-02, D-03, D-06, D-07)
+- [x] 66-23-PLAN.md — Simple mode phone checks and spacing fixes (D-21, D-22)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [x] 66-24-PLAN.md — browser checks of abilities, menu and discussion (D-05, D-08, D-10, D-12, D-16)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [x] 66-25-PLAN.md — revive by tap with refusal copy, compact downed banner (D-09)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [x] 66-26-PLAN.md — phone battle switched on, rotate prompt deleted, CI round (D-04, D-06, D-13, D-15)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+
+- [x] 66-27-PLAN.md — old phone code removed, keyboard-hint scan, wide run over seven bosses (D-13)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+
+- [x] 66-28-PLAN.md — walkthrough with the user in the browser and on a real phone; closes MOBL-01 to MOBL-05 and FIX-09
+**UI hint**: yes
+
+### Phase 67: Simple Table on Phones
+
+**Goal**: Voting at the Simple table on a phone needs no scrolling, upright or sideways
+**Depends on**: Phase 66
+**Requirements**: TBD
+**Origin**: Phase 66 walkthrough Stop 12 (2026-12-27). Phase 66 fixed only overlaps there (D-21); the user accepted that and asked for this phase
+**Success Criteria** (what must be TRUE):
+
+  1. At 375x667 and 667x375 the vote cards and Cast Vote are on screen without scrolling, for the host too
+  2. The table with everyone at it is visible while you vote and after the reveal, with 8 and with 16 voters
+  3. The ticket takes little room and opens in full with one tap
+  4. Names are readable, and every player that opens a menu is at least 44px to tap
+  5. Desktop looks the same as before, and the user accepts the screens on a real phone
+
+**Known problems**: the cards sit below the ticket and the table; sideways the host bar hides most of the table; names are cut to a few letters; nameplates are 18px tall
+**To settle in discuss-phase**: what shows when there are more voters than fit around the table, and whether the host's buttons move into the menu as in battle
 **Plans**: TBD
 **UI hint**: yes
 
@@ -721,7 +801,8 @@ Plans:
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
 | 65. Link Previews | 0/TBD | Not started | - |
-| 66. Mobile Screens | 0/TBD | Not started | - |
+| 66. Mobile Screens | 28/28 | Complete | 2026-12-28 |
+| 67. Simple Table on Phones | 0/TBD | Not started | - |
 
 **Total: 10 milestones shipped, 52 phases complete, 181 plans (1 deferred)**
 

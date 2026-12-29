@@ -1,0 +1,228 @@
+/* ============================================================
+ * The phone avatar screen (AvatarSelection.tsx). Every rule is
+ * under a .phone-avatar class, so desktop is not affected.
+ * ============================================================ */
+
+.phone-avatar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "welcome" "details" "grid" "bar";
+  row-gap: 8px;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  padding-top: var(--safe-top);
+  background: #1a1a2e;
+  color: var(--jrpg-text-primary);
+}
+
+.phone-avatar-welcome {
+  grid-area: welcome;
+  padding: 8px max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+  text-align: center;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+}
+
+/* The only part that scrolls. */
+.phone-avatar-details {
+  grid-area: details;
+  position: relative;
+  min-height: 0;
+}
+
+.phone-avatar-scroll {
+  height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* The bottom space lets the last line scroll clear of the fade. */
+  padding: 0 max(8px, var(--safe-right)) 24px max(8px, var(--safe-left));
+}
+
+.phone-avatar-details::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 24px;
+  background: linear-gradient(transparent, #1a1a2e);
+  pointer-events: none;
+}
+
+/* CharacterDetailsPanel, restyled for a phone: no box, smaller headings. */
+.phone-avatar-scroll > div:first-child {
+  max-width: none;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+/* Its portrait. */
+.phone-avatar-scroll > div:first-child > div:first-child > div:first-child {
+  width: 160px;
+  height: 160px;
+  margin-bottom: 8px;
+}
+
+.phone-avatar-scroll > div:first-child > div {
+  margin-bottom: 12px;
+}
+
+.phone-avatar .phone-avatar-scroll h2,
+.phone-avatar .phone-avatar-scroll h3 {
+  margin-bottom: 4px;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.phone-avatar .phone-avatar-scroll h2 {
+  color: var(--jrpg-text-primary) !important; /* the panel sets the class colour inline */
+  text-shadow: none; /* the glow blurs it at this size */
+  -webkit-text-stroke: 0; /* the glow's black outline covers letters this thin */
+}
+
+.phone-avatar-scroll p {
+  margin-bottom: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.phone-avatar .phone-avatar-scroll .text-gray-500,
+.phone-avatar .phone-avatar-scroll .text-gray-400 {
+  color: var(--jrpg-text-secondary);
+}
+
+.phone-avatar .phone-avatar-scroll .space-y-2 > div {
+  color: var(--jrpg-text-primary) !important;
+}
+
+.phone-avatar-grid-area {
+  grid-area: grid;
+  padding: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
+}
+
+.phone-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(56px, 1fr));
+  gap: 8px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.phone-avatar-cell {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid #333366;
+  border-radius: 8px;
+  background: #16213e;
+}
+
+.phone-avatar-cell[data-state="checked"] {
+  border-color: #ffd700;
+}
+
+.phone-avatar-cell:focus-visible {
+  outline-offset: 1px;
+}
+
+.phone-avatar-cell img,
+.phone-avatar-letter {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+}
+
+.phone-avatar-letter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: #fff;
+}
+
+.phone-avatar-check,
+.phone-avatar-star {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  color: #ffd700;
+  background: #16213e;
+  border-radius: 4px;
+}
+
+.phone-avatar-check {
+  right: 0;
+  bottom: 0;
+}
+
+.phone-avatar-check svg {
+  display: block;
+  width: 16px;
+  height: 16px;
+}
+
+.phone-avatar-star {
+  top: 0;
+  left: 0;
+  padding: 2px;
+}
+
+.phone-avatar-bar {
+  grid-area: bar;
+  padding-left: max(8px, var(--safe-left));
+}
+
+.phone-avatar-bar-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 60px;
+}
+
+.phone-avatar-confirm {
+  width: 100%;
+  min-height: 44px;
+}
+
+/* Sideways: details on the left, the grid on the right, the bar under both. */
+@media (orientation: landscape) {
+  .phone-avatar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "details grid" "bar bar";
+  }
+
+  .phone-avatar-welcome {
+    display: none;
+  }
+
+  .phone-avatar-scroll {
+    padding-top: 8px;
+    padding-right: 0;
+  }
+
+  .phone-avatar-scroll > div:first-child > div:first-child > div:first-child {
+    width: 96px;
+    height: 96px;
+  }
+
+  .phone-avatar-grid-area {
+    align-self: center;
+    padding-left: 8px;
+  }
+
+  .phone-avatar-grid {
+    width: clamp(312px, 46vw, 376px);
+  }
+}

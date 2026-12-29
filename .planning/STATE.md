@@ -2,15 +2,15 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: ready_to_plan
-stopped_at: Phase 59 complete (18/18) — not shipped yet; next up is the user's choice of Phase 60, 65 or 66
-last_updated: 2026-12-27T03:31:16.913Z
-last_activity: 2026-12-26 -- Phase 59 complete, not shipped yet
+status: executing
+stopped_at: Phase 66 complete, ready for a pull request
+last_updated: "2026-12-27T18:00:02.703Z"
+last_activity: 2026-12-28 -- Phase 66 walkthrough accepted, final checks passed
 progress:
-  total_phases: 15
-  completed_phases: 9
-  total_plans: 137
-  completed_plans: 137
+  total_phases: 16
+  completed_phases: 10
+  total_plans: 165
+  completed_plans: 165
   percent: 60
 ---
 
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 59 — new-bosses, complete and waiting for the user to ship it
+**Current focus:** Phase 66 — mobile-screens, built and accepted, not merged
 
 ## Current Position
 
-Phase: next one not chosen (60, 65 or 66)
-Plan: Not started
-Status: Ready to plan
+Phase: 66 (Mobile Screens)
+Plan: 28 of 28
+Status: Complete, not merged; iPhone check open (66-VERIFICATION.md)
 Progress: [██████████] 96%
-Last activity: 2026-12-27
+Last activity: 2026-12-28 -- Phase 66 walkthrough accepted, final checks passed
 
 ## Performance Metrics
 
@@ -85,6 +85,7 @@ None. All 11 todos from the 2026-12-14 playtest were completed in Phases 55.1 an
 
 ### Roadmap Evolution
 
+- Phase 67 added (2026-12-27): Simple Table on Phones. Voting needs scrolling and the table is mostly hidden sideways; from Phase 66 walkthrough Stop 12.
 - Phase 66 added (2026-12-26): Mobile Screens. The battle screen is not usable on a phone; from Phase 59 walkthrough Stop 8.
 - Phase 65 added (2026-12-26): Link Previews. Shared links and invites unfurl with an engaging image; from a user request.
 - Phase 64 added (2026-12-25): Kick Disconnected Players. The host can remove an offline player from the lobby; from a user request with a screenshot of the Simple table's player menu.
@@ -105,10 +106,10 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-25T09:15:46.645Z
-Stopped at: Phase 59 context gathered
-Resume file: .planning/phases/59-new-bosses/59-CONTEXT.md
-Next action: Plan Phase 59 (New Bosses)
+Last session: 2026-12-27T17:07:38.756Z
+Stopped at: Phase 66 UI-SPEC approved
+Resume file: .planning/phases/66-mobile-screens/66-UI-SPEC.md
+Next action: Execute Phase 66 (Mobile Screens)
 
 ---
 *State initialized: 2026-02-11*

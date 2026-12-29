@@ -77,7 +77,15 @@ describe('TutorialOverlay', () => {
     useTutorial.setState({ startTutorial: spy });
 
     render(<TutorialOverlay />);
+    // Picking an avatar: the phase is 'lobby', the lobby is not on screen.
+    vi.advanceTimersByTime(5000);
+    expect(spy).not.toHaveBeenCalled();
 
+    const welcome = document.createElement('div');
+    welcome.dataset.hintTarget = 'lobby-welcome';
+    document.body.append(welcome);
+    vi.advanceTimersByTime(250);
+    welcome.remove();
     expect(spy).toHaveBeenCalledWith('walkthrough:lobby');
     startSpy.mockRestore();
   });

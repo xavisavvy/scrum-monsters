@@ -1,8 +1,9 @@
 import React from 'react';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, within } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { MemoryRouter } from 'react-router';
 import { useGameState } from '@/lib/stores/useGameState';
+import { MOBILE_QUERY } from '@/hooks/use-is-mobile';
 import { COPY_FAILED_MESSAGE } from './useCopyFeedback';
 import { formatAllResults } from './formatResults';
 import { VictoryScreen } from './VictoryScreen';
@@ -266,5 +267,59 @@ describe('VictoryScreen actions', () => {
     expect(last.tagName).toBe('NAV');
     expect(last.getAttribute('aria-label')).toBe('Actions');
     expect(last.textContent).toContain('Back to Lobby');
+  });
+});
+
+/** Makes useIsMobile() true, as on a phone. Returns the undo. */
+function onPhone(): () => void {
+  const real = window.matchMedia;
+  window.matchMedia = ((query: string) => ({
+    matches: query === MOBILE_QUERY,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+  })) as unknown as typeof window.matchMedia;
+  return () => {
+    window.matchMedia = real;
+  };
+}
+
+/** The buttons of the bottom bar. */
+const barButtons = () =>
+  within(screen.getByRole('navigation', { name: 'Actions' }))
+    .queryAllByRole('button')
+    .map((b) => b.textContent);
+
+describe('VictoryScreen on a phone', () => {
+  let restore: () => void;
+  beforeEach(() => {
+    mockEmit.mockClear();
+    restore = onPhone();
+  });
+  afterEach(() => {
+    restore();
+    useGameState.setState({ currentLobby: null, currentPlayer: null } as any);
+  });
+
+  it('the host has one button in the bar and Copy All Results above the list', () => {
+    seed(three);
+    renderScreen();
+    expect(barButtons()).toEqual(['Back to Lobby']);
+    const copy = screen.getByRole('button', { name: /Copy All Results/ });
+    expect(screen.getByRole('navigation', { name: 'Actions' }).contains(copy)).toBe(false);
+    const list = screen.getByRole('button', { name: 'Show all 3 tickets' });
+    expect(copy.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Lobby' }));
+    expect(mockEmit).toHaveBeenCalledWith('return_to_lobby');
+    expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
+  });
+
+  it('without the right the one button is Leave Game, with no Copy', () => {
+    seed(three, false);
+    renderScreen();
+    expect(barButtons()).toEqual(['Leave Game']);
+    expect(screen.queryByRole('button', { name: /Copy All Results/ })).toBeNull();
   });
 });

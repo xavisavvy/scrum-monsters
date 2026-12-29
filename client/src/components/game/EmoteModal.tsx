@@ -8,6 +8,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { RetroButton } from '@/components/ui/retro-button';
+import { useIsMobile } from '@/hooks/use-is-mobile';
+import { cn } from '@/lib/utils';
 
 interface EmoteModalProps {
   isOpen: boolean;
@@ -101,6 +103,7 @@ const SPELLS: ReadonlyArray<{ label: string; words: ReadonlyArray<[string, strin
 /** Mounted only while the dialog is open, so each open starts with an empty message. */
 function EmoteForm({ onClose, onSubmit }: Pick<EmoteModalProps, 'onClose' | 'onSubmit'>) {
   const [message, setMessage] = useState('');
+  const isMobile = useIsMobile();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -132,7 +135,11 @@ function EmoteForm({ onClose, onSubmit }: Pick<EmoteModalProps, 'onClose' | 'onS
           maxLength={100}
           autoComplete="off"
           aria-describedby="emote-count"
-          className="min-h-[44px] min-w-0 flex-[1_1_100%] rounded border border-gray-600 bg-gray-800 px-3 text-white placeholder-gray-400 focus:border-cyan-400 focus:outline-none sm:flex-1"
+          // 16px on phones: iOS zooms in on a smaller input.
+          className={cn(
+            'min-h-[44px] min-w-0 flex-[1_1_100%] rounded border border-gray-600 bg-gray-800 px-3 text-white placeholder-gray-400 focus:border-cyan-400 focus:outline-none sm:flex-1',
+            isMobile && 'text-base',
+          )}
         />
         <RetroButton type="button" size="sm" onClick={onClose} variant="secondary" className="flex-1 sm:flex-none">
           Cancel

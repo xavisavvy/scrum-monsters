@@ -46,16 +46,26 @@ test("lobby settings and the settings panel fit every screen size", async ({ pag
 
   for (const [name, size] of Object.entries(VIEWPORTS)) {
     await page.setViewportSize(size);
+    // Below 768px wide the lobby is the phone one, where both sit in the menu.
+    const phone = size.width < 768;
+    const menu = page.getByRole("button", { name: "Menu" });
+    const openFromMenu = async (row: string) => {
+      await menu.click();
+      await page.getByRole("button", { name: row, exact: true }).click();
+      await expect(page.getByRole("dialog", { name: "Menu" })).toHaveCount(0);
+    };
 
     const lobbySettings = page.getByRole("button", { name: /Lobby Settings/ });
-    await lobbySettings.click();
+    if (phone) await openFromMenu("Lobby settings");
+    else await lobbySettings.click();
     const dialog = page.getByRole("dialog", { name: /Lobby Settings/ });
     await expectFits(page, dialog, `lobby settings, ${name}`);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await expect(lobbySettings).toBeFocused();
+    await expect(phone ? menu : lobbySettings).toBeFocused();
 
-    await page.getByRole("button", { name: "⚙️ Settings", exact: true }).click();
+    if (phone) await openFromMenu("Settings");
+    else await page.getByRole("button", { name: "⚙️ Settings", exact: true }).click();
     const settings = page.getByRole("dialog");
     await expectFits(page, settings, `settings, ${name}`);
     await page.keyboard.press("Escape");
@@ -111,11 +121,16 @@ test("Help and Abandon Quest are reachable on a phone", async ({ page }) => {
   await seedName(page, "HudHost");
   await startSoloBattle(page, "HudHost", "Hud Lobby");
   await page.setViewportSize(VIEWPORTS.phone);
-  const rotate = page.getByRole("button", { name: /Continue Anyway/ });
-  if (await rotate.waitFor({ timeout: 2000 }).then(() => true, () => false)) await rotate.click();
 
-  await expect(page.getByRole("button", { name: "Help menu" })).toBeInViewport({ ratio: 1 });
-  const abandon = page.getByRole("button", { name: "Abandon Quest" });
+  // On a phone both are rows of the one menu.
+  const menu = page.getByRole("button", { name: "Menu" });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await menu.click();
+  const rows = page.getByRole("dialog", { name: "Menu" });
+  for (const help of ["Replay tutorial", "Reset all hints"]) {
+    await expect(rows.getByRole("button", { name: help })).toBeInViewport({ ratio: 1 });
+  }
+  const abandon = rows.getByRole("button", { name: "Abandon Quest" });
   await expect(abandon).toBeInViewport({ ratio: 1 });
   await abandon.click();
   const confirm = page.getByRole("alertdialog", { name: /Abandon Quest/ });

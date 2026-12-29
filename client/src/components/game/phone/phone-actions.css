@@ -1,0 +1,154 @@
+/* ============================================================
+ * The round buttons of the phone battle (ActionButtons) and their list in
+ * the ticket details (YourButtons). Sizes follow the battle's size
+ * container, phone-battle.
+ * ============================================================ */
+
+/* Upright: the caption over one row. */
+.pa-actions {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* A held button's description: above the row, clear of the finger. */
+.pa-tip {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 120; /* above the shots and floats of phone-combat.css */
+  max-width: 344px;
+  margin: 0 auto 4px;
+  padding: 8px 12px;
+  border: 2px solid hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.pa-caption {
+  height: 16px;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  text-shadow: 1px 1px 2px #000;
+}
+
+.pa-buttons,
+.pa-group {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.pa-item-icon {
+  font-size: 16px;
+  line-height: 16px;
+}
+
+.pa-item-count {
+  font-size: 12px;
+  line-height: 12px;
+}
+
+@container phone-battle (max-width: 343.98px) {
+  .pa-actions .pa-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Sideways: abilities and Special over the items, 3 by 2, the caption below. */
+@container phone-battle (orientation: landscape) {
+  .pa-actions {
+    gap: 8px;
+  }
+
+  .pa-buttons {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .pa-group {
+    gap: 12px;
+  }
+
+  /* Left of the grid, over the boss, under the warning line. */
+  .pa-tip {
+    top: 32px;
+    right: 100%;
+    bottom: auto;
+    left: auto;
+    width: 220px;
+    margin: 0 8px 0 0;
+  }
+
+  /* A long name takes a second line in the spare room below; nothing moves. */
+  .pa-caption {
+    order: 1;
+    overflow: visible;
+    white-space: normal;
+  }
+}
+
+@container phone-battle (orientation: landscape) and (max-height: 324.98px) {
+  .pa-actions .pa-caption {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
+/* ---- Your buttons, in the ticket details ---- */
+
+.pa-heading {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pa-hold-hint {
+  margin: 0 0 12px;
+  opacity: 0.8;
+}
+
+.pa-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pa-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.pa-row-icon {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  width: 24px;
+}
+
+.pa-row-name {
+  font-weight: 700;
+}
+
+.pa-row-lock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 16px;
+}

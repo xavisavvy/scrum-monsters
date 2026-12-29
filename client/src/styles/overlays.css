@@ -32,9 +32,10 @@
 @media (max-width: 639px) {
   .game-overlay {
     max-height: calc(100vh - 24px);
-    max-height: calc(100dvh - 24px);
+    /* A tall sheet stops below the notch, so its close button stays tappable. */
+    max-height: calc(100dvh - 24px - var(--safe-top, 0px));
     border-width: var(--jrpg-border-width) 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom));
   }
 
   /* A large popover becomes a bottom sheet too. Radix places the wrapper with
@@ -50,10 +51,10 @@
     width: 100% !important;
     max-width: none !important;
     max-height: calc(100vh - 24px) !important;
-    max-height: calc(100dvh - 24px) !important;
+    max-height: calc(100dvh - 24px - var(--safe-top, 0px)) !important;
     border-width: var(--jrpg-border-width) 0 0 !important;
     border-radius: 12px 12px 0 0 !important;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom));
   }
 }
 
@@ -71,9 +72,22 @@
 }
 
 @media (max-height: 500px) and (min-width: 640px) {
+  /* Centred, so room for the home bar is kept on both sides of it. */
+  .game-overlay {
+    max-height: calc(100vh - 16px);
+    max-height: calc(100dvh - 16px - 2 * var(--safe-bottom, 0px));
+  }
+
+  /* Centred between the notch and the far side, not across them. */
+  .game-overlay.fixed {
+    left: var(--safe-left, 0px);
+    right: var(--safe-right, 0px);
+    width: calc(100vw - 2rem - var(--safe-left, 0px) - var(--safe-right, 0px));
+  }
+
   /* Use the full height rather than what is left under the trigger. */
   [data-radix-popper-content-wrapper]:has(> .game-popover-sheet) {
-    inset: 8px max(8px, env(safe-area-inset-right)) auto auto !important;
+    inset: 8px max(8px, var(--safe-right, env(safe-area-inset-right))) auto auto !important;
     transform: none !important;
   }
 

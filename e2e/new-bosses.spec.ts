@@ -2,6 +2,8 @@ import path from "node:path";
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { BOSS_INTRO_TEXT, BOSS_NAMES, BOSS_VICTORY_LINES } from "../shared/bossCopy";
 import { BOSS_INTRO_MS } from "../shared/bossTypes";
+import { openLobbyTab } from "./helpers/phone";
+import { emitFrom } from "./helpers/phone-battle";
 import { addBots, disconnectAll, type Bot } from "./helpers/simple-table";
 import { seedName, seedTutorialSeen } from "./helpers/solo-battle";
 
@@ -30,9 +32,10 @@ const SIZES = [
 type Size = (typeof SIZES)[number];
 type Motion = "full" | "reduced";
 
-/** Under 768px wide, or landscape at 500px high or less: the status strip shows (UI-SPEC Surface 2). */
-const isPhone = (s: Size) => s.width < 768 || (s.width > s.height && s.height <= 500);
-const isPortraitPhone = (s: Size) => s.width < 768 && s.height > s.width;
+/** Who gets the phone battle (useIsMobile): a narrow window, or a short one that is touched. */
+const isPhoneScreen = (s: Size, touch = false) => s.width < 768 || (touch && s.height <= 600);
+/** A short desktop window shows the status strip (UI-SPEC Surface 2). Phones have the warning line. */
+const showsStrip = (s: Size) => !isPhoneScreen(s) && s.width > s.height && s.height <= 500;
 const isShort = (s: Size) => s.height <= 500;
 
 /** The longest name the server takes (UI-SPEC "Checks that must pass"). */
@@ -80,6 +83,8 @@ async function noArt(page: Page, boss: string) {
 interface Game {
   page: Page;
   bots: Bot[];
+  /** It gets the phone battle. */
+  phone: boolean;
   /** Names of the socket events the browser sent, in order. */
   sent: string[];
   close: () => Promise<void>;
@@ -88,10 +93,12 @@ interface Game {
 interface OpenOptions {
   motion?: Motion;
   tickets?: string[];
-  /** A second voter, so the round stays open after the host votes. */
-  botName?: string;
+  /** Other voters, so the round stays open after the host votes. */
+  botNames?: string[];
   art?: "stand-in" | "missing";
   touch?: boolean;
+  /** Voting time. The round reveals when it runs out, and the boss stops attacking. */
+  minutes?: number;
   /** Runs before the page loads. */
   before?: (page: Page) => Promise<void>;
 }
@@ -127,7 +134,7 @@ async function openLobby(browser: Browser, size: Size, opts: OpenOptions = {}): 
         JSON.stringify({ timerSettings: { enabled: true, durationMinutes: minutes } }),
       );
     },
-    { motion, minutes: TIMER_MINUTES },
+    { motion, minutes: opts.minutes ?? TIMER_MINUTES },
   );
   if (NEW_BOSS) {
     if (opts.art === "missing") await noArt(page, NEW_BOSS);
@@ -143,16 +150,19 @@ async function openLobby(browser: Browser, size: Size, opts: OpenOptions = {}): 
   await page.waitForURL(/\/game\/[A-Z0-9]{6}/, { timeout: 30_000 });
   const lobbyId = /\/game\/([A-Z0-9]{6})/.exec(page.url())![1];
   await page.getByRole("button", { name: /confirm avatar/i }).click();
+  await openLobbyTab(page, "Party");
   await page.getByRole("button", { name: /^Developers/ }).click();
-  const input = page.getByPlaceholder(/add tickets/i);
+  await openLobbyTab(page, "Tickets");
+  const input = page.getByPlaceholder(/add tickets/i).or(page.getByLabel(/add tickets/i)).first();
   for (const ticket of opts.tickets ?? ["BOSS-1"]) {
     await input.fill(ticket);
     await page.getByRole("button", { name: /^Add$/ }).click();
   }
-  const bots = opts.botName ? await addBots(BASE, lobbyId, [{ name: opts.botName, team: "developers" }]) : [];
+  const bots = await addBots(BASE, lobbyId, (opts.botNames ?? []).map((name) => ({ name, team: "developers" as const })));
   return {
     page,
     bots,
+    phone: isPhoneScreen(size, opts.touch),
     sent,
     close: async () => {
       disconnectAll(bots);
@@ -163,36 +173,20 @@ async function openLobby(browser: Browser, size: Size, opts: OpenOptions = {}): 
 
 const beginButton = (page: Page) => page.getByRole("button", { name: /begin battle/i });
 const introCard = (page: Page) => page.getByRole("dialog", { name: BOSS_NAMES[NEW_BOSS!] });
-const rotatePrompt = (page: Page) => page.getByRole("dialog", { name: "Rotate Your Device" });
 const bossHp = (page: Page) => page.getByRole("progressbar", { name: /HP$/ }).first();
 const statusRow = (page: Page) => page.getByTestId("boss-status-row");
 const strip = (page: Page) => page.getByTestId("boss-status-strip");
 
-/** Portrait phones ask to rotate once per phase. */
-async function continueInPortrait(page: Page, size: Size) {
-  if (!isPortraitPhone(size)) return;
-  await rotatePrompt(page).getByRole("button", { name: /continue anyway/i }).click();
-  await expect(rotatePrompt(page)).toBeHidden();
-}
-
-/** Wait for a control that the rotate prompt may or may not be covering, and uncover it. */
-async function uncover(page: Page, size: Size, control: Locator) {
-  await expect(rotatePrompt(page).or(control).first()).toBeVisible({ timeout: 20_000 });
-  if (await rotatePrompt(page).isVisible()) await continueInPortrait(page, size);
-  await expect(control).toBeVisible({ timeout: 20_000 });
-}
-
 /** Start the battle and let the intro card close itself. */
-async function enterBattle(game: Game, size: Size) {
+async function enterBattle(game: Game) {
   await beginButton(game.page).click();
   await expect(introCard(game.page)).toBeVisible({ timeout: 20_000 });
   await expect(introCard(game.page)).toBeHidden({ timeout: 8_000 });
-  await continueInPortrait(game.page, size);
 }
 
 async function vote(page: Page, value = "5") {
   await page.getByRole("button", { name: value, exact: true }).click();
-  await page.getByRole("button", { name: new RegExp(`^Submit Score: ${value}`) }).click();
+  await page.getByRole("button", { name: new RegExp(`^Submit(?: Score)?: ${value}`) }).click();
 }
 
 // ---------------------------------------------------------------------------
@@ -296,11 +290,31 @@ async function expectRowFits(page: Page, size: Size) {
   expectInViewport(await box(bossCard(page)), size, "boss card");
 }
 
+const warningLine = (page: Page) => page.getByTestId("warning-line");
+/** The sentence screen readers get, beside the warning line. */
+const spoken = (page: Page) => warningLine(page).locator("xpath=following-sibling::span[@role='status']");
+
+/** A phone's one warning line: these words, all of them on screen, and no strip or two-line row. */
+async function expectWarningLine(page: Page, size: Size, text: string | RegExp, timeout = 5_000) {
+  await expect(warningLine(page)).toHaveText(text, { timeout });
+  const found = await box(warningLine(page));
+  expectInViewport(found, size, "warning line");
+  expect(found.height, "warning line height").toBe(16);
+  const clipped = await warningLine(page).evaluate((p) =>
+    Math.max(p.scrollHeight - p.clientHeight, p.scrollWidth - p.clientWidth),
+  );
+  expect(clipped, "warning line: text cut off").toBeLessThanOrEqual(1);
+  await expect(strip(page)).toHaveCount(0);
+  await expect(statusRow(page)).toHaveCount(0);
+}
+
 /**
  * One basic attack: a click on the boss, or the shoot key where the card and the
  * voting panel cover all of the sprite (short landscape phones).
  */
-async function basicAttack(page: Page) {
+async function basicAttack(game: Game) {
+  const { page } = game;
+  if (game.phone) return page.getByTestId("sprite-box").click();
   const point = await bossPoint(page);
   if (point) await page.mouse.click(point.x, point.y);
   else await page.keyboard.press("Control");
@@ -336,7 +350,7 @@ test.describe("intro card", () => {
     for (const motion of ["full", "reduced"] as const) {
       test(`fits, holds the timer and ignores an early press at ${size.name}, ${motion} motion`, async ({ browser }) => {
         const boss = NEW_BOSS!;
-        const touch = isPhone(size);
+        const touch = isPhoneScreen(size, true);
         const game = await openLobby(browser, size, { motion, art: "missing", touch });
         const { page } = game;
         try {
@@ -351,8 +365,10 @@ test.describe("intro card", () => {
             w.__timer = seen;
             window.addEventListener("click", () => (w.__began ??= performance.now()), { capture: true });
             setInterval(() => {
-              const text = document.querySelector('[data-testid="voting-timer"]')?.textContent;
-              const time = text && /\d\d:\d\d/.exec(text)?.[0];
+              // A phone has the full time left in its menu, not on the battle.
+              const row = [...document.querySelectorAll("p.phone-row")].find((p) => p.textContent?.includes("Voting time left"));
+              const text = (document.querySelector('[data-testid="voting-timer"]') ?? row)?.textContent;
+              const time = text && /\d+:\d\d/.exec(text)?.[0];
               if (time) seen.push([time, performance.now()]);
             }, 50);
           });
@@ -372,7 +388,6 @@ test.describe("intro card", () => {
           await expect(card.getByRole("button", { name: "Close" })).toBeFocused();
           await page.keyboard.press("Tab");
           expect(await card.evaluate((el) => el.contains(document.activeElement)), "focus stays in the card").toBe(true);
-          await expect(rotatePrompt(page)).toHaveCount(0);
           await expect(card, "the early press did not close it").toBeVisible();
 
           // Fits without scrolling, once any entrance animation has finished.
@@ -414,29 +429,26 @@ test.describe("intro card", () => {
             await expect(card).toBeHidden({ timeout: 1500 });
           }
           expect(Date.now() - opened, "closed by the tap, not by its own clock").toBeLessThan(BOSS_INTRO_MS - 100);
-          if (isPortraitPhone(size)) {
-            await expect(rotatePrompt(page)).toBeVisible();
-            await shot(page, size, `rotate-after-intro-${motion}`);
-            await continueInPortrait(page, size);
-          }
           const acted = game.sent.slice(sentBefore).filter((n) => /jump|attack|projectile|score|ability|item|revive|emote/.test(n));
           expect(acted, "the closing press reached the game").toEqual([]);
           expect(game.sent.filter((n) => n === "start_battle"), "a double click starts the battle once").toHaveLength(1);
           await expect(page.getByText("can only be started")).toHaveCount(0);
 
           // The timer holds at full time for the whole hold, then counts down.
-          await expect
-            .poll(() => page.getByTestId("voting-timer").textContent(), { timeout: 8_000 })
-            .not.toContain(TIMER_FULL);
+          // The phone menu writes it without the leading zero.
+          const full = game.phone ? TIMER_FULL.replace(/^0/, "") : TIMER_FULL;
+          if (game.phone) await page.getByRole("button", { name: "Menu" }).click();
+          const timer = game.phone ? page.getByText("Voting time left") : page.getByTestId("voting-timer");
+          await expect.poll(() => timer.textContent(), { timeout: 8_000 }).not.toContain(full);
           const { seen, began } = await page.evaluate(() => {
             const w = window as unknown as { __timer: [string, number][]; __began: number };
             return { seen: w.__timer, began: w.__began };
           });
           const times = seen.map(([time]) => time);
-          expect(times[0]).toBe(TIMER_FULL);
-          expect(times.filter((t) => t > TIMER_FULL), "the timer never reads above its full time").toEqual([]);
+          expect(times[0]).toBe(full);
+          expect(times.filter((t) => t > full), "the timer never reads above its full time").toEqual([]);
           // From the click on Begin: on a busy machine the battle screen appears late, into the hold.
-          const counting = seen.find(([time]) => time !== TIMER_FULL)!;
+          const counting = seen.find(([time]) => time !== full)!;
           console.log(`[${size.name}] timer shown ${Math.round(seen[0][1] - began)}ms after Begin, counting after ${Math.round(counting[1] - began)}ms`);
           expect(counting[1] - began, "held for the whole intro").toBeGreaterThan(BOSS_INTRO_MS);
         } finally {
@@ -510,6 +522,7 @@ interface Sample {
   card: string;
   bar: string;
   panel: string;
+  rest: string;
   wrapperClass: string;
   slices: number;
 }
@@ -528,9 +541,13 @@ async function startSampling(page: Page) {
       const wrapper = document.querySelector('[data-testid="boss-phase-wrapper"]');
       samples.push({
         state: wrapper?.getAttribute("data-phase-state") ?? null,
-        card: rect(hp?.closest("div.fixed")),
+        card: rect(hp?.closest("div.fixed, div.pb-header")),
         bar: rect(hp),
-        panel: rect(document.querySelector(".battle-sidebar")),
+        panel: rect(document.querySelector('.battle-sidebar, [data-testid="sprite-box"]')),
+        // The phone's other parts; a desktop screen has none of them.
+        rest: ['[data-testid="warning-line"]', '[data-testid="hero-line"]', '[data-testid="phone-bar"]']
+          .map((part) => rect(document.querySelector(part)))
+          .join(", "),
         wrapperClass: wrapper?.className ?? "",
         slices: wrapper?.querySelectorAll(".boss-glitch-slice").length ?? 0,
       });
@@ -562,16 +579,27 @@ test.describe("Heisenbug phase-out", () => {
   for (const { size, motion } of RUNS) {
     test(`warns, fades, misses and returns without moving anything at ${size.name}, ${motion} motion`, async ({ browser }) => {
       test.setTimeout(150_000);
-      const game = await openLobby(browser, size, { motion, botName: "Sam" });
+      // A phone also shows a warning before you vote: Sam's vote starts the clock, Alex keeps the round open.
+      const botNames = isPhoneScreen(size) ? ["Sam", "Alex"] : ["Sam"];
+      const game = await openLobby(browser, size, { motion, botNames });
       const { page } = game;
       const tag = motion === "full" ? "" : "-reduced";
       try {
-        await enterBattle(game, size);
+        await enterBattle(game);
         await shot(page, size, `voting${tag}`);
-        expectInViewport(await box(bossCard(page)), size, "boss card");
-        await expect(statusRow(page)).toHaveText(/^Phase 1 of \d+/);
+        if (game.phone) {
+          await expectWarningLine(page, size, /^Phase 1 of \d+$/);
+          game.bots[0].vote(5);
+          await expectWarningLine(page, size, "About to phase out", 25_000);
+          await expect(spoken(page), "quiet until you have voted").toHaveText("");
+          await shot(page, size, `warning-before-voting${tag}`);
+          await expect(phase(page)).toHaveAttribute("data-phase-state", "solid", { timeout: 10_000 });
+        } else {
+          expectInViewport(await box(bossCard(page)), size, "boss card");
+          await expect(statusRow(page)).toHaveText(/^Phase 1 of \d+/);
+        }
 
-        // The host's vote starts the boss's clock; Sam hasn't voted, so the round stays open.
+        // The first vote starts the boss's clock; someone still hasn't voted, so the round stays open.
         await vote(page);
         await page.waitForTimeout(1000);
         await startSampling(page);
@@ -579,14 +607,19 @@ test.describe("Heisenbug phase-out", () => {
 
         // Warning.
         await expect(phase(page)).toHaveAttribute("data-phase-state", "warning", { timeout: 25_000 });
-        await expect(statusRow(page)).toContainText("About to phase out");
-        await expect(statusRow(page)).toContainText("Attacks will miss");
-        await expectRowFits(page, size);
-        if (isPhone(size)) {
-          await expect(strip(page)).toHaveText("About to phase out");
-          await expectStripClear(page, size);
+        if (game.phone) {
+          await expectWarningLine(page, size, "About to phase out");
+          await expect(spoken(page)).toHaveText("Heisenbug is about to phase out. Attacks will miss.");
         } else {
-          await expect(strip(page)).toHaveCount(0);
+          await expect(statusRow(page)).toContainText("About to phase out");
+          await expect(statusRow(page)).toContainText("Attacks will miss");
+          await expectRowFits(page, size);
+          if (showsStrip(size)) {
+            await expect(strip(page)).toHaveText("About to phase out");
+            await expectStripClear(page, size);
+          } else {
+            await expect(strip(page)).toHaveCount(0);
+          }
         }
         await shot(page, size, `warning${tag}`);
 
@@ -595,17 +628,21 @@ test.describe("Heisenbug phase-out", () => {
         const outSince = Date.now();
         await shot(page, size, `glitch${tag}`);
         await expect.poll(() => opacity(page), { timeout: 1500 }).toBeCloseTo(0.35, 2);
-        const chip = page.getByTestId("boss-phased-chip");
+        const chip = game.phone ? warningLine(page) : page.getByTestId("boss-phased-chip");
         await expect(chip).toContainText(/Phased out [123]s/);
-        await expectRowFits(page, size);
-        if (isPhone(size)) {
-          await expect(strip(page)).toContainText(/Phased out [123]s/);
-          await expectStripClear(page, size);
+        if (game.phone) {
+          await expectWarningLine(page, size, /^Phased out [123]s$/);
+        } else {
+          await expectRowFits(page, size);
+          if (showsStrip(size)) {
+            await expect(strip(page)).toContainText(/Phased out [123]s/);
+            await expectStripClear(page, size);
+          }
         }
 
         // An attack in the window misses.
         const hp = await hpNow(page);
-        await basicAttack(page);
+        await basicAttack(game);
         const miss = page.getByText("MISS", { exact: true }).first();
         await expect(miss).toBeVisible({ timeout: 2000 });
         const missBox = await box(miss);
@@ -624,7 +661,8 @@ test.describe("Heisenbug phase-out", () => {
         // Return.
         await expect(phase(page)).toHaveAttribute("data-phase-state", "solid", { timeout: 6_000 });
         await expect.poll(() => opacity(page), { timeout: 1500 }).toBe(1);
-        await expect(chip).toHaveCount(0);
+        if (game.phone) await expect(chip).toHaveText(/^Phase \d+ of \d+$/);
+        else await expect(chip).toHaveCount(0);
         await expect(strip(page)).toHaveCount(0);
         await shot(page, size, `returned${tag}`);
 
@@ -632,7 +670,7 @@ test.describe("Heisenbug phase-out", () => {
         await page.waitForTimeout(3000);
         const samples = await stopSampling(page);
         expect(samples.length * 50, "a full cycle was sampled").toBeGreaterThan(14_000);
-        for (const key of ["card", "bar", "panel"] as const) {
+        for (const key of ["card", "bar", "panel", "rest"] as const) {
           expect([...new Set(samples.map((s) => s[key]))], `${key} moved during the cycle`).toHaveLength(1);
         }
         expect(samples[0].bar).not.toBe("none");
@@ -648,11 +686,11 @@ test.describe("Heisenbug phase-out", () => {
         }
 
         // The next window, with the voting panel closed where it sits beside the fight.
-        if (!isPortraitPhone(size)) {
+        if (!game.phone) {
           await page.locator(".battle-sidebar-toggle").click();
           await expect(phase(page)).toHaveAttribute("data-phase-state", "warning", { timeout: 20_000 });
           await expectRowFits(page, size);
-          if (isPhone(size)) {
+          if (showsStrip(size)) {
             await expectStripClear(page, size);
             await shot(page, size, `warning-panel-closed${tag}`);
           }
@@ -675,11 +713,15 @@ test.describe("Meeting Lich silence and drain", () => {
     test(`silence locks the abilities and leaves basic attacks at ${size.name}, ${motion} motion`, async ({ browser }) => {
       // Which attack comes and who it picks is random; a minute is typical.
       test.setTimeout(480_000);
-      const game = await openLobby(browser, size, { motion, botName: LONG_NAME });
+      // The round has to outlast the whole wait below. The host has voted, so a 3 minute
+      // round reveals on time and no silence can come after it: with one silence picking
+      // one of two fighters, about 1 run in 60 never reached the host. Over 7 minutes of
+      // attacks it is about 1 in 19,000.
+      const game = await openLobby(browser, size, { motion, botNames: [LONG_NAME], minutes: 10 });
       const { page } = game;
       try {
-        await enterBattle(game, size);
-        if (!isPhone(size)) {
+        await enterBattle(game);
+        if (!game.phone && !showsStrip(size)) {
           const sprite = await box(phase(page));
           const card = await box(bossCard(page));
           // The picture has 2% of empty space above the calendars.
@@ -688,10 +730,15 @@ test.describe("Meeting Lich silence and drain", () => {
         }
         await vote(page);
         // Novice abilities are locked; raise the class so silence has something to lock.
-        const grant = page.getByTestId("dev-grant-master");
-        await grant.dispatchEvent("click");
-        const abilities = page.locator('[data-hint-target="ability-bar"] > div:first-child > button');
-        await expect(abilities).toHaveCount(2);
+        // A phone has no dev button, so it sends the same event itself.
+        if (game.phone) await emitFrom(page, "dev_grant_class_xp", { tier: "Master" });
+        else await page.getByTestId("dev-grant-master").dispatchEvent("click");
+        // A phone's group also holds the Special attack, after the two abilities.
+        const bar = game.phone
+          ? '[data-hint-target="ability-bar"] > button'
+          : '[data-hint-target="ability-bar"] > div:first-child > button';
+        const abilities = page.locator(bar);
+        await expect(abilities).toHaveCount(game.phone ? 3 : 2);
         await expect(abilities.first()).toBeEnabled();
         await expect(abilities.nth(1)).toBeEnabled();
         // The dev buttons aren't in a production build.
@@ -704,16 +751,23 @@ test.describe("Meeting Lich silence and drain", () => {
           seen.add(state);
         };
         const silenced = page.locator('[data-hint-target="ability-bar"] button[aria-label*="Silenced"]');
+        // Where each screen puts its warnings.
+        const warnings = game.phone ? warningLine(page) : statusRow(page);
         const deadline = Date.now() + 420_000;
         while (Date.now() < deadline && !(seen.has("silenced") && seen.has("drain-popup"))) {
           // Drain is only awaited for a while: the silence checks are the required ones.
           if (seen.has("silenced") && Date.now() > deadline - 240_000) break;
-          const row = (await statusRow(page).textContent()) ?? "";
+          const row = (await warnings.textContent()) ?? "";
           const warned = /Silencing|Draining/.exec(row)?.[0];
           if (warned) {
             await once(`warning-${warned}`, async () => {
-              await expectRowFits(page, size);
-              if (isPhone(size)) await expectStripClear(page, size);
+              if (game.phone) {
+                await expectWarningLine(page, size, /^(Silencing|Draining) /);
+                await expect(spoken(page)).toContainText(/ is (silencing|draining) /);
+              } else {
+                await expectRowFits(page, size);
+                if (showsStrip(size)) await expectStripClear(page, size);
+              }
               await shot(page, size, `warning-${warned.toLowerCase()}`);
             });
           }
@@ -729,8 +783,10 @@ test.describe("Meeting Lich silence and drain", () => {
               await expect(abilities.first()).toBeDisabled();
               await expect(abilities.nth(1)).toBeDisabled();
               await expect(abilities.first()).toHaveCSS("opacity", "1");
+              // A phone says it once, on the warning line.
               const caption = page.getByText(/^Silenced \d+s$/).first();
               await expect(caption).toBeVisible();
+              if (game.phone) await expect(page.getByText(/^Silenced \d+s$/)).toHaveCount(1);
               const captionBox = await box(caption);
               expectInViewport(captionBox, size, "silenced caption");
               const captionOnTop = await caption.evaluate((el) => {
@@ -743,10 +799,14 @@ test.describe("Meeting Lich silence and drain", () => {
               });
               expect(captionOnTop, "nothing is drawn over the silenced caption").toBe(true);
               const items = await box(page.locator('[data-hint-target="item-bar"]'));
-              expect(captionBox.y + captionBox.height, "caption sits above the item bar").toBeLessThanOrEqual(items.y + 0.5);
+              if (!game.phone) {
+                expect(captionBox.y + captionBox.height, "caption sits above the item bar").toBeLessThanOrEqual(items.y + 0.5);
+              }
               for (const button of await abilities.all()) {
                 const b = await box(button);
-                expect(captionBox.y, "caption sits under the buttons").toBeGreaterThanOrEqual(b.y + b.height - 0.5);
+                if (!game.phone) {
+                  expect(captionBox.y, "caption sits under the buttons").toBeGreaterThanOrEqual(b.y + b.height - 0.5);
+                }
                 expect(overlap(b, items), "ability button over the item bar").toBe(false);
                 const onTop = await button.evaluate((el) => {
                   const r = el.getBoundingClientRect();
@@ -757,7 +817,7 @@ test.describe("Meeting Lich silence and drain", () => {
               await shot(page, size, "silenced");
 
               const hp = await hpNow(page);
-              await basicAttack(page);
+              await basicAttack(game);
               await expect.poll(() => hpNow(page), { timeout: 3000, message: "a basic attack lands" }).toBeLessThan(hp);
               await shot(page, size, "silenced-attack");
               await expect(silenced).toHaveCount(0, { timeout: 8_000 });
@@ -817,11 +877,10 @@ test.describe("closing a ticket", () => {
       });
       const { page } = game;
       try {
-        await enterBattle(game, size);
+        await enterBattle(game);
         await vote(page);
-        // The rotate prompt may come back on a phase change, over the page.
-        const advance = page.getByRole("button", { name: "Advance Now (Host)" });
-        await uncover(page, size, advance);
+        const advance = page.getByRole("button", { name: /^Advance Now( \(Host\))?$/ });
+        await expect(advance).toBeVisible({ timeout: 20_000 });
         expect(requested.filter((p) => p.includes(`/${other}.png`) || p.includes(`/${LAIRS[other]}`))).toEqual([]);
         await advance.click();
         const next = page.getByRole("button", { name: /next ticket/i });
@@ -853,8 +912,14 @@ test.describe("closing a ticket", () => {
         const longest = Object.values(BOSS_VICTORY_LINES)
           .flat()
           .reduce((a, b) => (a.length >= b.length ? a : b));
-        await lineLocator.evaluate((el, text) => (el.textContent = text), longest);
         const longLine = page.getByRole("heading", { name: longest });
+        // Narrowing a desktop window swaps in the phone screen, which draws the line
+        // again: put the text in until it stays.
+        await expect(async () => {
+          await lineLocator.or(longLine).first().evaluate((el, text) => (el.textContent = text), longest);
+          await page.waitForTimeout(250);
+          await expect(longLine).toBeVisible({ timeout: 250 });
+        }).toPass({ timeout: 10_000 });
         expect(await sideScroll(page), "no sideways scroll at 320px").toEqual([]);
         const found = await box(longLine);
         expect(found.x).toBeGreaterThanOrEqual(0);
@@ -866,10 +931,10 @@ test.describe("closing a ticket", () => {
         // The last ticket's line shows on the Victory screen.
         await page.getByRole("button", { name: /next ticket/i }).click();
         const five = page.getByRole("button", { name: "5", exact: true });
-        await uncover(page, size, five);
+        await expect(five).toBeVisible({ timeout: 20_000 });
         await expect(introCard(page), "one intro card per game").toHaveCount(0);
         await vote(page);
-        await uncover(page, size, advance);
+        await expect(advance).toBeVisible({ timeout: 20_000 });
         await advance.click();
         await expect(page.getByText("All Objectives Complete!")).toBeVisible({ timeout: 20_000 });
         const last = page.getByText(new RegExp(lines.map(escape).join("|")));
@@ -902,12 +967,11 @@ async function sideScroll(page: Page): Promise<string[]> {
  * Height in px of the boss card with Bug Hydra, one ticket and one player, measured
  * at commit 68cf8f5c (before Phase 59) at each size. Phones were 228 until their title
  * was shortened to the boss's name, which takes one line instead of three.
+ * The phone sizes have no card: their boss header has one warning line instead.
  */
-const CARD_HEIGHT: Record<Size["name"], number> = {
-  "375x667": 164,
+const CARD_HEIGHT: Partial<Record<Size["name"], number>> = {
   "768x1024": 196,
   "1280x720": 196,
-  "667x375": 164,
   "844x390": 196,
 };
 
@@ -920,11 +984,16 @@ test.describe("existing bosses @card-height", () => {
       const { page } = game;
       try {
         await beginButton(page).click();
-        await uncover(page, size, page.getByRole("heading", { name: /submit your estimate/i }));
-        await expect(bossHp(page)).toHaveAttribute("aria-label", /^Bug Hydra of /);
-        await expect(statusRow(page)).toHaveText(/^Phase 1 of \d+/);
-        await page.waitForTimeout(500);
-        expect((await box(bossCard(page))).height).toBeCloseTo(CARD_HEIGHT[size.name], 0);
+        if (game.phone) {
+          await expect(page.getByTestId("boss-name")).toHaveText("Bug Hydra", { timeout: 20_000 });
+          await expectWarningLine(page, size, /^Phase 1 of \d+$/);
+        } else {
+          await expect(page.getByRole("heading", { name: /submit your estimate/i })).toBeVisible({ timeout: 20_000 });
+          await expect(bossHp(page)).toHaveAttribute("aria-label", /^Bug Hydra of /);
+          await expect(statusRow(page)).toHaveText(/^Phase 1 of \d+/);
+          await page.waitForTimeout(500);
+          expect((await box(bossCard(page))).height).toBeCloseTo(CARD_HEIGHT[size.name]!, 0);
+        }
         await shot(page, size, "card", "bug-hydra");
       } finally {
         await game.close();

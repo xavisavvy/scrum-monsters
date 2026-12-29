@@ -128,7 +128,11 @@ export class GameStateManager {
    * reconnect restores and server-side target picking, so it has to follow
    * the combat state, which is the only place player HP changes.
    */
-  syncPlayerCombatProjection(lobbyId: string, playerId: string, reviveEndsAt?: number): void {
+  syncPlayerCombatProjection(
+    lobbyId: string,
+    playerId: string,
+    { reviveEndsAt, revivedBy }: { reviveEndsAt?: number; revivedBy?: string } = {},
+  ): void {
     const lobby = this.lobbies.get(lobbyId);
     const combatPlayer = combatManager.getCombatState(lobbyId)?.players.get(playerId);
     if (!lobby || !combatPlayer) return;
@@ -141,6 +145,8 @@ export class GameStateManager {
       maxHp: combatPlayer.maxHp,
       isDowned: combatPlayer.isDowned,
       reviveEndsAt: combatPlayer.isDowned ? (reviveEndsAt ?? previous?.reviveEndsAt) : undefined,
+      // Display copy of hasBeenRevived, so a reload still knows it.
+      ...(revivedBy ? { revivedBy } : {}),
     };
   }
 
@@ -151,7 +157,7 @@ export class GameStateManager {
   handleCombatPlayerDowned(lobbyId: string, playerId: string, countdownSeconds: number): void {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby) return;
-    this.syncPlayerCombatProjection(lobbyId, playerId, Date.now() + countdownSeconds * 1000);
+    this.syncPlayerCombatProjection(lobbyId, playerId, { reviveEndsAt: Date.now() + countdownSeconds * 1000 });
     this.endBattleIfPartyDown(lobby);
   }
 
@@ -710,8 +716,8 @@ eventBus.on('combat:player_damaged', ({ lobbyId, playerId }) => {
 eventBus.on('combat:player_healed', ({ lobbyId, playerId }) => {
   gameState.syncPlayerCombatProjection(lobbyId, playerId);
 });
-eventBus.on('combat:player_revived', ({ lobbyId, playerId }) => {
-  gameState.syncPlayerCombatProjection(lobbyId, playerId);
+eventBus.on('combat:player_revived', ({ lobbyId, playerId, reviverId }) => {
+  gameState.syncPlayerCombatProjection(lobbyId, playerId, { revivedBy: reviverId });
 });
 eventBus.on('combat:player_downed', ({ lobbyId, playerId, countdownSeconds }) => {
   gameState.handleCombatPlayerDowned(lobbyId, playerId, countdownSeconds);

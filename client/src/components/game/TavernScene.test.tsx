@@ -3,10 +3,13 @@ import { render, act } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { TavernScene } from './TavernScene';
+import { useQuality } from '@/lib/settings/qualitySettings';
 
 // Mock R3F and drei — Canvas/WebGL not available in happy-dom
 vi.mock('@react-three/fiber', () => ({
-  Canvas: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  Canvas: ({ children, frameloop }: { children: React.ReactNode; frameloop: string }) => (
+    <div data-frameloop={frameloop}>{children}</div>
+  ),
   useFrame: () => {},
   useThree: (sel: (s: unknown) => unknown) => sel({ invalidate: () => {} }),
 }));
@@ -87,5 +90,26 @@ describe('TavernScene — render isolation (MAINT-13 seam 1 perf guardrail)', ()
     // MemoCounter (= TavernScene proxy) must NOT have re-rendered — React.memo bails out
     // because isMobile prop is stable (same boolean value false)
     expect(renderCountRef.tavernScene).toBe(tavernSceneAfterMount);
+  });
+});
+
+describe('TavernScene while out of sight', () => {
+  it('draws nothing while inactive and runs again when active', () => {
+    vi.useFakeTimers();
+    const before = useQuality.getState().effectiveLevel;
+    // Low quality caps the frame rate with a timer, which must stop too.
+    useQuality.setState({ effectiveLevel: 'low' });
+    const idle = vi.getTimerCount();
+    const { container, rerender, unmount } = render(<TavernScene isMobile active={false} />);
+    const canvas = container.querySelector('[data-frameloop]')!;
+    expect(canvas).toHaveAttribute('data-frameloop', 'never');
+    expect(vi.getTimerCount()).toBe(idle);
+    rerender(<TavernScene isMobile active />);
+    expect(container.querySelector('[data-frameloop]')).toBe(canvas);
+    expect(canvas).toHaveAttribute('data-frameloop', 'demand');
+    expect(vi.getTimerCount()).toBe(idle + 1);
+    unmount();
+    useQuality.setState({ effectiveLevel: before });
+    vi.useRealTimers();
   });
 });

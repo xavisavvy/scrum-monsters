@@ -2,8 +2,10 @@ import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 import { AvatarClass, AVATAR_CLASSES } from '@/lib/gameTypes';
 import { useGameState, type PendingDamageEvent } from '@/lib/stores/useGameState';
 import { useShallow } from 'zustand/react/shallow';
+import { LevelUpTag } from './LevelUp';
 import { SpriteRenderer } from './SpriteRenderer';
 import { FloatingDamage } from './FloatingDamage';
+import { AvatarDamageNumber } from './AvatarDamageNumber';
 import { BuffIconRow } from './BuffIconRow';
 import { avatarScreenBox } from './avatarPlacement';
 import { useQuality, QUALITY_BUDGETS } from '@/lib/settings/qualitySettings';
@@ -52,22 +54,6 @@ export function capDamageNumbers<T>(events: readonly T[], max: number): T[] {
   return events.length > max ? events.slice(events.length - max) : events.slice();
 }
 
-/** One damage or heal number over an avatar; clears its store entry when the float ends. */
-function AvatarDamageNumber({ evt, x }: { evt: PendingDamageEvent; x: number }) {
-  const clearPendingDamage = useGameState(s => s.clearPendingDamage);
-  // Stable per event: FloatingDamage restarts its timer when onComplete changes.
-  const handleDone = useCallback(() => clearPendingDamage(evt.id), [clearPendingDamage, evt.id]);
-  return (
-    <FloatingDamage
-      amount={evt.amount}
-      type={evt.type === 'heal' ? 'heal' : 'damage'}
-      centered
-      startPosition={{ x, y: -84 }}
-      onComplete={handleDone}
-    />
-  );
-}
-
 export const PlayerCharacter = memo(function PlayerCharacter({
   avatarClass,
   playerName,
@@ -85,6 +71,7 @@ export const PlayerCharacter = memo(function PlayerCharacter({
   isDowned = false
 }: PlayerCharacterProps) {
   const [isDamaged, setIsDamaged] = useState(false);
+  const isOwn = useGameState(s => !!playerId && s.currentPlayer?.id === playerId);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const lastProcessedAttackId = useRef<string | null>(null);
   
@@ -250,7 +237,7 @@ export const PlayerCharacter = memo(function PlayerCharacter({
         top: box.top,
         width: characterSize,
         height: characterSize,
-        zIndex: 75
+        zIndex: 30 // under the ability buttons (40), the vote panel (50) and the HUD (100)
       }}
       onClick={handleClick}
     >
@@ -336,6 +323,13 @@ export const PlayerCharacter = memo(function PlayerCharacter({
           style={{ filter: 'none' }}
         >
           {'\u{1F480}'} DOWN
+        </div>
+      )}
+
+      {/* Above the name label, and above the DOWN marker while it shows */}
+      {isOwn && (
+        <div className="absolute left-1/2 h-0 w-0" style={{ top: isDowned ? -60 : -36 }}>
+          <LevelUpTag />
         </div>
       )}
 

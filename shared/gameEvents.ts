@@ -381,6 +381,8 @@ export interface ClientToServerEvents {
   force_reveal: () => void;
   transfer_host: (data: { targetPlayerId: string }) => void;
   add_co_host: (data: { targetPlayerId: string }) => void;
+  // Reminds everyone who isn't ready or hasn't voted. The server picks who that is.
+  nudge_players: () => void;
   remove_co_host: (data: { targetPlayerId: string }) => void;
   update_timer_settings: (data: { timerSettings: TimerSettings }) => void;
   youtube_play: (data: { videoId: string; url: string }) => void;
@@ -511,6 +513,8 @@ export interface ServerToClientEvents {
   }) => void;
   // Sent to the thrower only, and never carries a reason (D-08, D-21).
   'simple:throw_missed': (data: { targetId: string; throwableId: ThrowableId }) => void;
+  // Sent only to the players being nudged. Unsequenced, so it never replays after a gap.
+  player_nudged: (data: { reason: 'ready' | 'vote'; byName: string }) => void;
   // Reconnection events
   // Phase 45-03: player_reconnected removed — superseded by lobby_sync to the
   // reconnecting client. Other peers receive no fine-grained reconnection
