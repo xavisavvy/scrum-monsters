@@ -6,6 +6,7 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { LobbySettingsStorage } from '@/lib/utils/lobbySettingsStorage';
 import { FavoriteRoomsStorage } from '@/lib/utils/favoriteRoomsStorage';
 import { PlayerNameStorage } from '@/lib/utils/playerNameStorage';
+import { nameForJoin } from '@/lib/utils/rejoinNameStorage';
 import { usePendingRequestRecovery } from '@/lib/hooks/usePendingRequestRecovery';
 
 interface RoomJoinProps {
@@ -104,7 +105,7 @@ export function RoomJoin({ roomId, onLobbyCreatedOrJoined }: Readonly<RoomJoinPr
 
     emit('join_lobby', {
       lobbyId: roomId.toUpperCase(),
-      playerName: playerName.trim()
+      playerName: nameForJoin(roomId, playerName.trim())
     });
   };
 
