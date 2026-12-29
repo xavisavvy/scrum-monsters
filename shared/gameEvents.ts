@@ -318,7 +318,7 @@ export interface LobbySync {
   };
 }
 
-export type ReconnectResult = 'success' | 'lobby_closed' | 'host_changed' | 'invalid_token' | 'grace_expired' | 'server_error';
+export type ReconnectResult = 'success' | 'lobby_closed' | 'host_changed' | 'invalid_token' | 'grace_expired' | 'server_error' | 'removed';
 
 export interface ReconnectResponse {
   result: ReconnectResult;
@@ -386,6 +386,8 @@ export interface ClientToServerEvents {
   // Reminds everyone who isn't ready or hasn't voted. The server picks who that is.
   nudge_players: () => void;
   remove_co_host: (data: { targetPlayerId: string }) => void;
+  // Host or co-host removes an offline player (Phase 64).
+  remove_player: (data: { targetPlayerId: string }) => void;
   update_timer_settings: (data: { timerSettings: TimerSettings }) => void;
   youtube_play: (data: { videoId: string; url: string }) => void;
   youtube_stop: () => void;
@@ -528,7 +530,8 @@ export interface ServerToClientEvents {
 
   // Fine-grained session events
   'session:player_joined': (data: Sequenced<{ playerId: string; playerName: string; team: TeamType; avatar?: AvatarClass; seatIndex?: number }>) => void;
-  'session:player_left': (data: Sequenced<{ playerId: string }>) => void;
+  // removedName is present only when a host or co-host removed the player.
+  'session:player_left': (data: Sequenced<{ playerId: string; removedName?: string }>) => void;
   'session:host_changed': (data: Sequenced<{ oldHostId: string; newHostId: string; newHostName: string }>) => void;
   'session:co_hosts_changed': (data: Sequenced<{ coHostIds: string[]; changedPlayerId: string; added: boolean }>) => void;
   'session:player_connection_changed': (data: Sequenced<{ playerId: string; connected: boolean }>) => void;

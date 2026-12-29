@@ -84,6 +84,8 @@ export interface SessionPlayerJoinedPayload {
 export interface SessionPlayerLeftPayload {
   lobbyId: string;
   playerId: string;
+  /** Set only when a host or co-host removed the player (Phase 64). */
+  removedName?: string;
 }
 
 /** Emitted when host transfers to another player */

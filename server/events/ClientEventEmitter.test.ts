@@ -1057,6 +1057,14 @@ describe('ClientEventEmitter', () => {
       expect(emittedEvents.map((e) => e.event)).toEqual(sessionEvents);
     });
 
+    it('bridges removedName only for a removed player (Phase 64)', () => {
+      eventBus.emit('session:player_left', { lobbyId: 'L1', playerId: 'p1' });
+      eventBus.emit('session:player_left', { lobbyId: 'L1', playerId: 'p2', removedName: 'Sam' });
+
+      expect(emittedEvents[0].data).not.toHaveProperty('removedName');
+      expect(emittedEvents[1].data).toMatchObject({ playerId: 'p2', removedName: 'Sam' });
+    });
+
     it('bridges session:phase_changed with the next boss', () => {
       eventBus.emit('session:phase_changed', {
         lobbyId: 'L1', oldPhase: 'discussion', newPhase: 'next_level', nextBossSprite: 'heisenbug.png',

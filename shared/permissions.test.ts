@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { canPerform, isCoHost, HOST_ONLY_ACTIONS, type HostAction } from './permissions';
+import {
+  canPerform, canRemovePlayer, isCoHost, removalAllowedNow, HOST_ONLY_ACTIONS, type HostAction,
+} from './permissions';
+import type { GamePhase } from './gameEvents';
 
 const ALL: HostAction[] = [
   'transfer_host', 'manage_co_hosts', 'youtube',
   'manage_tickets', 'manage_teams', 'run_round', 'lobby_settings', 'end_game',
+  'remove_offline_player',
 ];
 const lobby = { hostId: 'h', coHostIds: ['c'] };
 
@@ -38,5 +42,53 @@ describe('isCoHost', () => {
     expect(isCoHost({}, 'c')).toBe(false);
     expect(isCoHost(null, 'c')).toBe(false);
     expect(isCoHost(lobby, null)).toBe(false);
+  });
+});
+
+describe('canRemovePlayer (Phase 64 D-01, D-02)', () => {
+  const roles = { hostId: 'h', coHostIds: ['c', 'c2'] };
+
+  it.each([
+    ['h', 'x', true], // host removes a player
+    ['h', 'c', true], // host removes a co-host
+    ['c', 'x', true], // co-host removes a player
+    ['c', 'spectator', true], // co-host removes a spectator
+    ['c', 'h', false], // never the host
+    ['c', 'c2', false], // co-host against co-host
+    ['h', 'h', false], // self
+    ['c', 'c', false], // self
+    ['x', 'x', false], // self
+    ['x', 'y', false], // ordinary player
+    ['x', 'h', false],
+  ] as const)('%s removing %s is %s', (actor, target, allowed) => {
+    expect(canRemovePlayer(roles, actor, target)).toBe(allowed);
+  });
+
+  it('denies an unknown actor and a missing lobby', () => {
+    expect(canRemovePlayer(roles, undefined, 'x')).toBe(false);
+    expect(canRemovePlayer(roles, null, 'x')).toBe(false);
+    expect(canRemovePlayer(null, 'h', 'x')).toBe(false);
+    expect(canRemovePlayer(undefined, 'h', 'x')).toBe(false);
+  });
+});
+
+describe('removalAllowedNow (Phase 64 D-04)', () => {
+  const phases: GamePhase[] = [
+    'lobby', 'battle', 'scoring', 'reveal', 'discussion', 'next_level', 'victory', 'game_over',
+  ];
+
+  it.each(phases)('Simple allows %s', (gamePhase) => {
+    expect(removalAllowedNow({ gameMode: 'simple', gamePhase })).toBe(true);
+  });
+
+  it.each(phases)('Battle and a lobby without gameMode on %s', (gamePhase) => {
+    const allowed = gamePhase === 'lobby' || gamePhase === 'discussion';
+    expect(removalAllowedNow({ gameMode: 'battle', gamePhase })).toBe(allowed);
+    expect(removalAllowedNow({ gamePhase })).toBe(allowed);
+  });
+
+  it('denies a missing lobby', () => {
+    expect(removalAllowedNow(null)).toBe(false);
+    expect(removalAllowedNow(undefined)).toBe(false);
   });
 });

@@ -99,6 +99,7 @@ export const ReconnectResultSchema = z.enum([
   'invalid_token',
   'grace_expired',
   'server_error',
+  'removed',
 ]);
 
 // ============================================
@@ -756,6 +757,7 @@ export const ClientEventSchemas = {
   add_co_host: TargetPlayerPayloadSchema,
   nudge_players: EmptyPayloadSchema,
   remove_co_host: TargetPlayerPayloadSchema,
+  remove_player: TargetPlayerPayloadSchema,
   update_timer_settings: UpdateTimerSettingsPayloadSchema,
   youtube_play: YoutubePlayPayloadSchema,
   youtube_stop: EmptyPayloadSchema,
