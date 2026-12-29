@@ -4,6 +4,7 @@ import { RetroButton } from '@/components/ui/retro-button';
 import { RetroCard } from '@/components/ui/retro-card';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { PlayerNameStorage } from '@/lib/utils/playerNameStorage';
+import { nameForJoin } from '@/lib/utils/rejoinNameStorage';
 import { usePendingRequestRecovery } from '@/lib/hooks/usePendingRequestRecovery';
 
 interface LobbyJoinProps {
@@ -50,9 +51,10 @@ export function LobbyJoin({ lobbyId: initialLobbyId, onLobbyJoined }: Readonly<L
     // Save player name for future sessions
     PlayerNameStorage.saveName(playerName.trim());
 
+    const code = lobbyId.trim().toUpperCase();
     emit('join_lobby', {
-      lobbyId: lobbyId.trim().toUpperCase(),
-      playerName: playerName.trim()
+      lobbyId: code,
+      playerName: nameForJoin(code, playerName.trim())
     });
   };
 

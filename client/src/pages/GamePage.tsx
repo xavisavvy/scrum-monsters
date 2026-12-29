@@ -10,6 +10,8 @@ import type { GamePhase, ServerToClientEvents } from '@shared/gameEvents';
 import { LastLobbyStorage } from '@/lib/utils/lastLobbyStorage';
 import { clearSession } from '@/lib/utils/sessionStorage';
 import { PlayerNameStorage } from '@/lib/utils/playerNameStorage';
+import { nameForJoin } from '@/lib/utils/rejoinNameStorage';
+import { RemovedScreen } from '@/components/game/RemovedScreen';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { PageMeta } from '@/components/seo/PageMeta';
 import { getGameMeta } from '@/components/seo/metaConfig';
@@ -77,6 +79,11 @@ function renderEndScreen(node: ReactNode, resetKey: string) {
   );
 }
 
+/** True when `removal` is about the lobby at this address. */
+function removedFrom(removal: { lobbyId: string } | null | undefined, lobbyId: string | undefined): boolean {
+  return !!removal && !!lobbyId && removal.lobbyId.toUpperCase() === lobbyId.toUpperCase();
+}
+
 /**
  * Game route component - handles /game/:lobbyId
  * Manages all game phases: avatar_selection, lobby, battle
@@ -93,6 +100,11 @@ export default function GamePage() {
   const emit = useWebSocket(s => s.emit);
   const reconnectToLobby = useWebSocket(s => s.reconnectToLobby);
   const getReconnectToken = useWebSocket(s => s.getReconnectToken);
+  const removal = useWebSocket(s => s.removal);
+  // While set, RemovedScreen stands in for the game.
+  const removedHere = removal && removedFrom(removal, lobbyId) ? removal : null;
+  const lobbyIdRef = useRef(lobbyId);
+  lobbyIdRef.current = lobbyId;
   const hasLobby = useGameState(s => s.currentLobby !== null);
   const currentLobbyId = useGameState(s => s.currentLobby?.id);
   const lobbyPhase = useGameState(s => s.currentLobby?.gamePhase);
@@ -165,45 +177,53 @@ export default function GamePage() {
   useEffect(() => {
     if (!lobbyId || !socket) return;
 
+    // A removed player comes back by pressing Rejoin, never on their own.
+    if (removedFrom(removal, lobbyId)) return;
+
     // The player chose to leave; never re-join while that navigation is pending.
     if (useGameState.getState().isLeavingLobby) return;
 
+    const code = lobbyId.toUpperCase();
+    // Neither a stored snapshot nor a lobby left in the store proves that this
+    // socket is in the lobby: a fresh load of /play and a socket replaced while
+    // on /play both leave a dead copy behind.
+    const bound = useWebSocket.getState().boundLobbyId === code;
+
+    // Try reconnection with token first (preserves avatar)
+    if (!bound && !isAttemptingJoin && getReconnectToken() && reconnectToLobby(code)) {
+      // Connection will be handled via lobby_sync event
+      setIsAttemptingJoin(true);
+      return;
+    }
+
     // If already in this lobby, nothing to do
-    if (currentLobbyId === lobbyId.toUpperCase()) return;
+    if (currentLobbyId === code) return;
 
     // Prevent duplicate joins
     if (isAttemptingJoin) return;
 
+    // Phase 41-02: this socket is in the lobby already (the host just created
+    // it, or the player just joined or is reconnecting). Show the snapshot
+    // useWebSocket keeps; without it, wait, lobby_sync is on its way. A
+    // join_lobby here would mint a phantom self (41-RESEARCH.md).
+    if (bound) {
+      const snapshot = useWebSocket.getState().lastLobbySnapshot;
+      if (snapshot && snapshot.lobby.id === code) {
+        useGameState.getState().setLobby(snapshot.lobby);
+        if (snapshot.player) useGameState.getState().setPlayer(snapshot.player);
+      }
+      return;
+    }
+
     setIsAttemptingJoin(true);
-
-    // Phase 41-02: If useWebSocket already has a coherent snapshot for THIS
-    // lobby (e.g. host just emitted create_lobby and the lobby_sync handler in
-    // useWebSocket populated lastLobbySnapshot synchronously), hydrate
-    // useGameState from it and short-circuit. Without this, GamePage mounts
-    // with currentLobby=null and races a duplicate join_lobby that mints a
-    // phantom self in the roster — see 41-RESEARCH.md.
-    const snapshot = useWebSocket.getState().lastLobbySnapshot;
-    if (snapshot && snapshot.lobby.id === lobbyId.toUpperCase()) {
-      useGameState.getState().setLobby(snapshot.lobby);
-      if (snapshot.player) useGameState.getState().setPlayer(snapshot.player);
-      setIsAttemptingJoin(false);
-      return;
-    }
-
-    // Try reconnection with token first (preserves avatar)
-    const token = getReconnectToken();
-    if (token && reconnectToLobby(lobbyId.toUpperCase())) {
-      // Connection will be handled via lobby_sync event
-      return;
-    }
 
     // Fall back to join_lobby (new player, needs avatar selection)
     const savedName = PlayerNameStorage.loadName();
     if (savedName) {
       fadeOutMenuMusic();
       emit('join_lobby', {
-        lobbyId: lobbyId.toUpperCase(),
-        playerName: savedName
+        lobbyId: code,
+        playerName: nameForJoin(code, savedName)
       });
     } else {
       // No saved name — route to /play with the lobby code preserved as
@@ -216,13 +236,13 @@ export default function GamePage() {
       const isCode = /^[A-Z0-9]{6}$/i.test(lobbyId);
       // Replaced, so Back doesn't return here and get forwarded again.
       navigate(
-        isCode ? `/play?join=${lobbyId.toUpperCase()}` : `/room/${encodeURIComponent(lobbyId.toLowerCase())}`,
+        isCode ? `/play?join=${code}` : `/room/${encodeURIComponent(lobbyId.toLowerCase())}`,
         { replace: true },
       );
     }
     // Rejoin logic depends on URL lobbyId + socket presence; setters/handlers read latest via closure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lobbyId, socket, currentLobbyId, isAttemptingJoin]);
+  }, [lobbyId, socket, currentLobbyId, isAttemptingJoin, removal]);
 
   // Setup game-specific WebSocket event listeners
   useEffect(() => {
@@ -260,8 +280,14 @@ export default function GamePage() {
     socket.on('lobby_sync', onLobbySync);
 
     const onReconnectResponse: ServerToClientEvents['reconnect_response'] = ({ result, message, newHost }) => {
-      if (result !== 'success') {
+      // RemovedScreen says what happened; nothing else may.
+      if (result === 'removed' && useWebSocket.getState().removal) {
         setIsAttemptingJoin(false);
+        return;
+      }
+      if (result !== 'success') {
+        // isAttemptingJoin stays set: the page is leaving, and clearing it
+        // would let the auto-join effect send a join_lobby on the way out.
 
         // Belt-and-braces cleanup: useWebSocket already calls clearSession()
         // for every failure result, but doing it here too keeps GamePage's
@@ -273,6 +299,7 @@ export default function GamePage() {
           toast.error('Lobby no longer exists');
         } else if (
           result === 'invalid_token' ||
+          result === 'removed' ||
           result === 'grace_expired' ||
           result === 'server_error'
         ) {
@@ -325,16 +352,32 @@ export default function GamePage() {
     const onGameError: ServerToClientEvents['game_error'] = ({ message, code }) => {
       // WR-02: any rejection (rate_limited, invalid_payload, game_mode_*) ends a pending mode switch.
       failGameModeRequest();
+      const lobbyMissing = message.toLowerCase().includes('lobby not found');
+
+      // The removed player's screen says its own errors. Only a closed lobby
+      // sends them away.
+      if (removedFrom(useWebSocket.getState().removal, lobbyIdRef.current)) {
+        if (lobbyMissing) {
+          toast.error('Lobby no longer exists');
+          LastLobbyStorage.clearLastLobby();
+          navigate('/play', { replace: true });
+        }
+        return;
+      }
+
       useGameState.getState().setError(message);
       // Coded errors (e.g. a downed player's rejected attacks) reuse one toast
       // per code, so repeats replace it instead of stacking.
       // A refused revive tap on a phone says it in its own words (D-09).
-      if (!claimReviveRefusal(message)) {
+      // A player who came back before the removal is good news, not an error.
+      if (code === 'target_online') {
+        toast.info(message, { id: `game-error-${code}` });
+      } else if (!claimReviveRefusal(message)) {
         toast.error(message, code ? { id: `game-error-${code}` } : undefined);
       }
       setTimeout(() => useGameState.getState().setError(null), 100);
 
-      if (message.toLowerCase().includes('lobby not found')) {
+      if (lobbyMissing) {
         LastLobbyStorage.clearLastLobby();
         // Leave isAttemptingJoin set: clearing it re-ran the auto-join effect
         // before the navigation landed, re-emitting join_lobby for the missing
@@ -391,6 +434,17 @@ export default function GamePage() {
     };
     socket.on('session:settings_updated', onSettingsUpdated);
 
+    // D-08: only a removal carries a name; leaving stays silent. The fixed id
+    // stops a replayed event from stacking a second toast.
+    const onPlayerLeft: ServerToClientEvents['session:player_left'] = ({ playerId, removedName }) => {
+      if (!removedName || useWebSocket.getState().removal) return;
+      toast.info(`${removedName} was offline and has been removed.`, {
+        id: `player-removed-${playerId}`,
+        duration: 5000,
+      });
+    };
+    socket.on('session:player_left', onPlayerLeft);
+
     return () => {
       // Remove only GamePage's own listeners. A bare socket.off(event) strips
       // every listener for that event, including App's synced state handlers
@@ -407,6 +461,7 @@ export default function GamePage() {
       socket.off('host_transferred', onHostTransferred);
       socket.off('session:co_hosts_changed', onCoHostsChanged);
       socket.off('session:settings_updated', onSettingsUpdated);
+      socket.off('session:player_left', onPlayerLeft);
     };
     // Listener registration depends only on `socket` and the static `navigate`.
     // Handlers read latest currentLobby / currentPlayer / lastGamePhase via
@@ -590,10 +645,16 @@ export default function GamePage() {
   return (
     <>
       <PageMeta meta={getGameMeta(lobbyName)} />
-      {renderGamePhase()}
-      <TutorialOverlay />
-      <BossIntroCard />
-      <YoutubeAudioPlayer />
+      {removedHere ? (
+        <RemovedScreen lobbyId={removedHere.lobbyId} playerName={removedHere.playerName} />
+      ) : (
+        <>
+          {renderGamePhase()}
+          <TutorialOverlay />
+          <BossIntroCard />
+          <YoutubeAudioPlayer />
+        </>
+      )}
       <QualityRuntime />
     </>
   );
