@@ -347,17 +347,16 @@ describe('GamePage: a removed player', () => {
       expect(asked.disconnect).toHaveBeenCalled();
     });
 
-    it('takes it back when lobby_joined has already arrived', async () => {
+    it('is gone once lobby_joined has arrived: the player is in the game', async () => {
       openRemoved();
       const asked = socket();
       await tap(rejoinButton());
       await receive('lobby_joined', { lobby: lobbyIn('lobby'), player: me });
 
-      await backToMenu();
-
-      expect(emitted(asked)).toEqual(['join_lobby', 'leave_lobby']);
-      expect(useWebSocket.getState().boundLobbyId).toBeNull();
-      expect(useGameState.getState().currentLobby).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Back to menu' })).toBeNull();
+      expect(await screen.findByTestId('lobby')).toBeInTheDocument();
+      expect(emitted(asked)).toEqual(['join_lobby']);
+      expect(useWebSocket.getState().boundLobbyId).toBe('ABC123');
     });
 
     it('takes it back after the 10 seconds are over too', async () => {
