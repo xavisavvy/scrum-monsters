@@ -116,6 +116,12 @@ button.pd-chip[aria-pressed='true'] {
   min-width: 0;
 }
 
+/* The name and "Offline" under it, two 16px lines in the 32px row. */
+.pd-name.pd-offline {
+  flex-direction: column;
+  min-width: 84px;
+}
+
 .pd-you {
   color: var(--jrpg-text-secondary, #d1d5db);
 }
