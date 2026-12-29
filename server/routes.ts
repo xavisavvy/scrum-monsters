@@ -189,19 +189,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     });
   });
 
-  // Lobby invite redirect endpoint — direct single-hop to /game/:lobbyId.
-  // The legacy `?join=` query-param form still works (handled by the SPA's
-  // index loader for backwards compatibility with any links in the wild).
-  app.get('/join/:lobbyId', (req, res) => {
-    const { lobbyId } = req.params;
-    // Validate: 6 alphanumeric chars (matches generateLobbyCode output)
-    // Case-insensitive so users can type lowercase URLs, normalized to uppercase
-    if (!/^[A-Z0-9]{6}$/i.test(lobbyId)) {
-      return res.redirect('/?error=invalid-invite');
-    }
-    res.redirect(`/game/${encodeURIComponent(lobbyId.toUpperCase())}`);
-  });
-
   // Marketing page route
   app.get('/marketing', (req, res) => {
     // Redirect to frontend landing page (default behavior)
@@ -212,16 +199,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // These routes are now handled by React Router v7 (client-side) for clean URLs and SEO
   // The Vite SPA fallback (server/vite.ts) serves index.html with injected meta tags for all routes
 
-  // Recurring lobby route - for bookmarkable meeting rooms
-  app.get('/room/:roomId', (req, res) => {
-    const { roomId } = req.params;
-    // Validate roomId format (alphanumeric, hyphens, 3-30 chars)
-    if (!/^[a-zA-Z0-9-]{3,30}$/.test(roomId)) {
-      return res.redirect('/?error=invalid-room-id');
-    }
-    // Redirect to frontend with room parameter
-    res.redirect(`/?room=${roomId.toLowerCase()}`);
-  });
+  // /join/:lobbyId and /room/:roomId have no handler: they get the page like any
+  // other address, so it can carry the invite's preview tags, and the client
+  // router forwards people from there. A redirect has no tags for apps to read.
 
   // Setup WebSocket server and attach to httpServer for health checks
   const { io, cleanup } = setupWebSocket(httpServer, sessionMiddlewareRef);

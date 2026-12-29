@@ -3,7 +3,9 @@
 
 const SITE_NAME = 'Scrum Monsters';
 const SITE_URL = process.env.SITE_URL || 'https://scrummonsters.com';
-const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+const DEFAULT_OG_IMAGE = `${SITE_URL}/og-main-v2.jpg`;
+const DEFAULT_OG_IMAGE_ALT =
+  'Scrum Monsters: a barbarian, a wizard and a knight face the fire-breathing Deadline Dragon.';
 
 // HTML-attribute escape for user-controlled values flowing into the
 // SSR'd <head>. The injectMetaTags caller passes req.originalUrl-derived
@@ -24,13 +26,13 @@ interface MetaConfig {
   description: string;
   ogType?: string;
   ogImage?: string;
-  canonicalUrl?: string;
+  ogImageAlt?: string;
 }
 
 // Mirror of client-side META_CONFIG -- keep in sync with client/src/components/seo/metaConfig.ts
 const ROUTE_META: Record<string, MetaConfig> = {
   '/': {
-    title: 'Scrum Monsters - Battle Tickets in Epic JRPG Style',
+    title: 'Scrum Monsters: Planning Poker with Boss Battles',
     description: 'Real-time multiplayer scrum poker estimation with JRPG-style boss battles. Turn sprint planning into an epic adventure!',
   },
   '/about': {
@@ -55,18 +57,20 @@ const ROUTE_META: Record<string, MetaConfig> = {
   },
 };
 
+// One card for every invite, whatever the code or room: it must not show which
+// games exist, or anything about them. So nothing here comes from the address.
+const INVITE_META: MetaConfig = {
+  title: 'Your party needs you!',
+  description: "Join your team's planning poker game on Scrum Monsters. No account needed.",
+  ogImage: `${SITE_URL}/og-invite-v1.jpg`,
+  ogImageAlt: 'Your party needs you: four heroes and one glowing empty spot in front of the Deadline Dragon.',
+};
+
 function getMetaForPath(path: string): MetaConfig {
   // Exact match first
   if (ROUTE_META[path]) return ROUTE_META[path];
 
-  // Game route pattern: /game/:lobbyId
-  if (path.startsWith('/game/')) {
-    const lobbyId = path.split('/')[2];
-    return {
-      title: lobbyId ? `${lobbyId} - Scrum Monsters Battle` : 'Scrum Monsters Battle',
-      description: 'Live Scrum Monsters estimation battle in progress. Join the fight against scope creep!',
-    };
-  }
+  if (/^\/(join|game|room)\//i.test(path)) return INVITE_META;
 
   // Default fallback
   return ROUTE_META['/'];
@@ -74,17 +78,18 @@ function getMetaForPath(path: string): MetaConfig {
 
 export function injectMetaTags(html: string, requestPath: string): string {
   const meta = getMetaForPath(requestPath);
-  // EVERY interpolated value below is user-influenced: requestPath comes from
-  // req.originalUrl, and meta.title/description embed the path-derived lobbyId
-  // for /game/:lobbyId routes (see getMetaForPath). All of them must be
-  // HTML-attribute-escaped before landing in <title>/content="…"/href="…",
-  // or `/game/"><script>…` breaks out of the attribute. CodeQL js/reflected-xss.
+  // requestPath comes from req.originalUrl, so it must be escaped before it lands
+  // in content="…"/href="…", or `/game/"><script>…` breaks out of the attribute.
+  // CodeQL js/reflected-xss. The fixed texts are escaped too.
+  // On invites og:url stays the link itself, code included: apps may open og:url
+  // when the card is clicked, so any other address would lose the invite.
   const safePath = escapeHtmlAttr(requestPath === '/' ? '' : requestPath);
   const canonicalUrl = `${SITE_URL}${safePath}`;
   const title = escapeHtmlAttr(meta.title);
   const description = escapeHtmlAttr(meta.description);
   const ogType = escapeHtmlAttr(meta.ogType || 'website');
   const ogImage = escapeHtmlAttr(meta.ogImage || DEFAULT_OG_IMAGE);
+  const ogImageAlt = escapeHtmlAttr(meta.ogImageAlt || DEFAULT_OG_IMAGE_ALT);
 
   const metaTags = `
     <title>${title}</title>
@@ -94,11 +99,16 @@ export function injectMetaTags(html: string, requestPath: string): string {
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${description}" />
     <meta property="og:image" content="${ogImage}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="${ogImageAlt}" />
     <meta property="og:url" content="${canonicalUrl}" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="${title}" />
     <meta name="twitter:description" content="${description}" />
     <meta name="twitter:image" content="${ogImage}" />
+    <meta name="twitter:image:alt" content="${ogImageAlt}" />
     <link rel="canonical" href="${canonicalUrl}" />`;
 
   // Inject before </head> in the HTML template
@@ -106,8 +116,9 @@ export function injectMetaTags(html: string, requestPath: string): string {
   let processed = html.replace(/<title>.*?<\/title>/i, '');
   // Remove any existing meta description to prevent duplicates
   processed = processed.replace(/<meta\s+name="description"[^>]*>/i, '');
-  // Inject new meta tags before </head>
-  processed = processed.replace('</head>', `${metaTags}\n  </head>`);
+  // Inject new meta tags before </head>. A function, because in a replacement
+  // string `$&` from the address would copy page text into the tags.
+  processed = processed.replace('</head>', () => `${metaTags}\n  </head>`);
 
   return processed;
 }

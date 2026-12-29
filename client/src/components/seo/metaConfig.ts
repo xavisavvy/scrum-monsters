@@ -1,19 +1,23 @@
 export const SITE_NAME = 'Scrum Monsters';
 export const SITE_URL = 'https://scrummonsters.com'; // Production URL, used for OG tags
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-main-v2.jpg`;
+export const DEFAULT_OG_IMAGE_ALT =
+  'Scrum Monsters: a barbarian, a wizard and a knight face the fire-breathing Deadline Dragon.';
 
 export interface PageMeta {
   title: string;
   description: string;
   ogType?: string; // defaults to 'website'
   ogImage?: string; // defaults to DEFAULT_OG_IMAGE
-  canonicalPath?: string; // path portion for og:url
+  ogImageAlt?: string; // defaults to DEFAULT_OG_IMAGE_ALT
+  canonicalPath?: string; // path portion for og:url; without it there is no og:url
   twitterCard?: 'summary' | 'summary_large_image'; // defaults to 'summary_large_image'
 }
 
+// Mirror of server/seoMiddleware.ts, which link previews read. A test there compares the two.
 export const META_CONFIG: Record<string, PageMeta> = {
   landing: {
-    title: 'Scrum Monsters - Battle Tickets in Epic JRPG Style',
+    title: 'Scrum Monsters: Planning Poker with Boss Battles',
     description: 'Real-time multiplayer scrum poker estimation with JRPG-style boss battles. Turn sprint planning into an epic adventure!',
     canonicalPath: '/',
   },
@@ -44,11 +48,12 @@ export const META_CONFIG: Record<string, PageMeta> = {
   },
 };
 
-export function getGameMeta(lobbyName?: string, lobbyId?: string): PageMeta {
+/** `lobbyName` is only known to players in the lobby, so a link preview never shows it. */
+export function getGameMeta(lobbyName?: string): PageMeta {
   return {
-    title: lobbyName ? `${lobbyName} - Scrum Monsters Battle` : 'Scrum Monsters Battle',
-    description: 'Live Scrum Monsters estimation battle in progress. Join the fight against scope creep!',
-    ogType: 'website',
-    canonicalPath: lobbyId ? `/game/${lobbyId}` : undefined,
+    title: lobbyName ? `${lobbyName} - Scrum Monsters Battle` : 'Your party needs you!',
+    description: "Join your team's planning poker game on Scrum Monsters. No account needed.",
+    ogImage: `${SITE_URL}/og-invite-v1.jpg`,
+    ogImageAlt: 'Your party needs you: four heroes and one glowing empty spot in front of the Deadline Dragon.',
   };
 }
