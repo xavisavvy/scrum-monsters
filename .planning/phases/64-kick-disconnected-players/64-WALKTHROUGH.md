@@ -17,7 +17,7 @@ In-memory server only. Nothing to undo.
 - **To mention:** on the phone the menu covers part of Sam's seat.
 - **Pictures:** `stop1-desktop.png`, `stop1-phone.png`
 
-Answer:
+Answer: "Yes" (2026-12-29)
 
 ## Stop 2 of 7: The question
 
@@ -26,7 +26,7 @@ Answer:
 - **To mention:** `Cancel` has the focus. On the phone it sits below `Remove player`, as in the app's other questions, and `Remove player` is where `Reveal cards` is once the question closes.
 - **Pictures:** `stop2-desktop.png`, `stop2-phone.png`
 
-Answer:
+Answer: "Add the double-tap protection" (2026-12-29). Done: on phones, taps are ignored for half a second after either button of the question. Measured first: without it, a double tap on `Remove player` also revealed the cards, and one on `Cancel` opened the End session question.
 
 ## Stop 3 of 7: The note for everyone and the table without the player
 
