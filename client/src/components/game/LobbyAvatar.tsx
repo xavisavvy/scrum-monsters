@@ -7,6 +7,7 @@ import type { SpriteDirection } from '@/hooks/useSpriteAnimation';
 import type { Player, AvatarClass } from '@/lib/gameTypes';
 import type { MagicEffectType } from '@/lib/utils/magicWords';
 import { useQuality } from '@/lib/settings/qualitySettings';
+import { cn } from '@/lib/utils';
 
 // Pure helper — deduped from both local-player and other-player branches in Lobby.tsx.
 // Enlarge: 1.5x per stack. Reduce: [0.7, 0.5, 0.35] per stack.
@@ -36,6 +37,8 @@ interface LobbyAvatarProps {
   emote?: { message: string };
   magicEffects?: MagicEffectType[];
   characterSize: number;
+  /** Desktop: keep the name tag to 160px and three lines, clear of its neighbours and the cards above. */
+  clampName?: boolean;
   interactive: boolean;           // true for local player (onClick, onTouchStart, cursor-pointer)
   opacity: number;                // caller computes: 0.5 (local invisible) | 0/0.2 (other invisible/flickering) | 1
   flyRotation?: number;           // local player only — computed from keys; 0 for other players
@@ -64,6 +67,7 @@ export const LobbyAvatar = React.memo(function LobbyAvatar({
   emote,
   magicEffects,
   characterSize,
+  clampName = false,
   interactive,
   opacity,
   flyRotation = 0,
@@ -142,8 +146,13 @@ export const LobbyAvatar = React.memo(function LobbyAvatar({
       title={title}
     >
       {/* Player name + status badges */}
-      <div className="text-center text-xs text-white bg-black/50 rounded px-1 mb-1">
-        {player.name}
+      <div
+        className={cn(
+          'text-center text-xs text-white bg-black/50 rounded px-1 mb-1',
+          clampName && 'flex w-max max-w-[160px] items-end justify-center',
+        )}
+      >
+        {clampName ? <span className="min-w-0 break-words line-clamp-3">{player.name}</span> : player.name}
         {showReadyBadge && player.isReady && (
           <span className="text-green-400 ml-1" aria-label="Ready">
             ✓

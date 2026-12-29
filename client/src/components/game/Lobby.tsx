@@ -140,8 +140,13 @@ const spectatorStyles = `
  * Staggered spawn x for the index-th remote player (the local player spawns at x:200). Remote
  * avatars stand here until their first movement broadcast.
  */
-function remoteSpawnX(index: number): number {
-  return 200 + ((index % 5) + 1) * 120;
+function remoteSpawnX(index: number, spacing = 120): number {
+  return 200 + ((index % 5) + 1) * spacing;
+}
+
+/** Desktop: just over the widest name tag (LobbyAvatar `clampName`), less when the window has no room. */
+function desktopSpawnSpacing(): number {
+  return Math.max(120, Math.min(168, Math.floor((window.innerWidth - 264) / 5)));
 }
 
 const TEAM_DESCRIPTIONS: Record<TeamType, string> = {
@@ -489,7 +494,7 @@ export function Lobby() {
   const spawnSlot = (index: number) =>
     phone
       ? remoteSpawnX(index) % (Math.min(window.innerWidth, window.innerHeight) - characterSize + 1)
-      : remoteSpawnX(index);
+      : remoteSpawnX(index, desktopSpawnSpacing());
   remoteSpawnXRef.current = new Map(
     (currentLobby?.players ?? [])
       .filter((p) => p.id !== currentPlayer?.id)
@@ -1641,6 +1646,7 @@ export function Lobby() {
             emote={emotes[currentPlayer.id]}
             magicEffects={magicEffects[currentPlayer.id]?.effects}
             characterSize={characterSize}
+            clampName={!phone}
             interactive={true}
             opacity={isInvisible ? 0.5 : 1}
             flyRotation={flyRotation}
@@ -1677,7 +1683,7 @@ export function Lobby() {
           // the stagger avoids stacking, and resolves to the real position on
           // their first move.
           const position = playerPositions[player.id] ?? {
-            x: remoteSpawnX(index),
+            x: spawnSlot(index),
             direction: 'right' as SpriteDirection,
             isMoving: false,
             isJumping: false,
@@ -1717,6 +1723,7 @@ export function Lobby() {
               emote={emotes[player.id]}
               magicEffects={magicEffects[player.id]?.effects}
               characterSize={characterSize}
+              clampName={!phone}
               interactive={false}
               opacity={playerOpacity}
               pointerEventsDisabled={isInvisible && !isFlickering}
@@ -2211,7 +2218,8 @@ export function Lobby() {
         <MusicControls />
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-8 relative" style={{ zIndex: 20 }}>
+      {/* 120px is TAVERN_FLOOR_CLEARANCE_PX: scrolled to its end, the page still clears the heroes and their name tags. */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-[120px] relative" style={{ zIndex: 20 }}>
         <div className="text-center mb-6" data-hint-target="lobby-welcome">
           {lobbyName}
           {modeBar}
@@ -2254,23 +2262,23 @@ export function Lobby() {
                 <ReadyCount className="text-sm text-gray-300" />
                 <NudgeButton />
               </div>
+              {/* In the card, not under it: the heroes stand at the bottom of the screen. */}
+              <div className="my-3 text-center">
+                {playerCount}
+                {waitingText}
+              </div>
               {startButton}
             </RetroCard>
           </div>
-        </div>
-
-        <div className="mt-6 text-center">
-          {playerCount}
-          {waitingText}
         </div>
       </div>
       
       {/* 4-Layer Tavern Background System */}
       {tavernScene}
       
-      {/* Lobby Action Bar - Emote + Ready buttons */}
+      {/* Lobby Action Bar - Emote + Ready buttons, low enough to stay under the heroes' name tags */}
       {currentLobby?.gamePhase === 'lobby' && currentPlayer && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex gap-3 items-center">
+        <div className="fixed bottom-2 left-1/2 -translate-x-1/2 z-40 flex gap-3 items-center">
           {emoteButton}
           <LobbyReadyButton />
         </div>
