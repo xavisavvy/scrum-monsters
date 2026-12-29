@@ -212,7 +212,8 @@ export default function GamePage() {
       // enters their name once and joins. Without the query param, fresh
       // users hitting /join/CODE links would be stranded on /play with
       // no way back into the lobby they came for.
-      navigate(`/play?join=${encodeURIComponent(lobbyId.toUpperCase())}`);
+      // Replaced, so Back doesn't return here and get forwarded again.
+      navigate(`/play?join=${encodeURIComponent(lobbyId.toUpperCase())}`, { replace: true });
     }
     // Rejoin logic depends on URL lobbyId + socket presence; setters/handlers read latest via closure.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -277,7 +278,7 @@ export default function GamePage() {
             duration: 4000,
           });
         }
-        navigate('/play');
+        navigate('/play', { replace: true });
       } else if (newHost) {
         toast.info(`${newHost} became the host while you were disconnected.`, {
           duration: 5000,
@@ -334,7 +335,7 @@ export default function GamePage() {
         // before the navigation landed, re-emitting join_lobby for the missing
         // lobby in a loop (a toast per attempt, until the rate limiter
         // tripped). The page is leaving, and its state goes with it.
-        navigate('/play');
+        navigate('/play', { replace: true });
       }
     };
     socket.on('game_error', onGameError);
@@ -583,7 +584,7 @@ export default function GamePage() {
 
   return (
     <>
-      <PageMeta meta={getGameMeta(lobbyName, lobbyId)} />
+      <PageMeta meta={getGameMeta(lobbyName)} />
       {renderGamePhase()}
       <TutorialOverlay />
       <BossIntroCard />

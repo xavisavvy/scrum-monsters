@@ -35,6 +35,9 @@ It does not change what happens when a person opens a link.
 - **D-09:** **The user approved both pictures at full and chat size:** `proofs/main-v1.png` and `proofs/invite-v1.png` (chat view: `proofs/chat-size-v1.png`). Ship these compositions unchanged; only compression may differ. They are drawn from `proofs/main.html`, `proofs/invite.html` and `proofs/base.css` at 1200x630. A visible change needs a new approval.
 - **D-10:** **The home page title becomes "Scrum Monsters: Planning Poker with Boss Battles"**, in both places that hold it.
 
+### Recurring rooms (added 2026-12-29)
+- **D-11:** **The invite link and QR code shown inside a recurring room use the room's own `/room/<name>` link.** Today they show `/join/<NAME>`, which ends on the home page with an error. The user approved adding this fix. It needs two more, found while building: rooms are saved in lower case but looked up in capitals, so nobody can get into one, and "Create Room" replaces a room that is already open.
+
 ### Carried forward from the roadmap
 - Previews never show player names, tickets or votes, and fetching one never joins or changes a lobby.
 - The user approves both pictures before they ship, seen at the small size chat apps use. Done, see D-09.

@@ -39,7 +39,7 @@ describe('serveStatic', () => {
 
   afterAll(() => fs.rmSync(dist, { recursive: true, force: true }));
 
-  it.each(['/images/new-boss.png', '/images/new-boss.png?v=2', '/assets/index-old123.js', '/favicon.ico'])(
+  it.each(['/images/new-boss.png', '/images/new-boss.png?v=2', '/assets/index-old123.js', '/favicon.ico', '/api/missing.json', '/joint/x.png'])(
     'answers not found for the missing file %s, so no proxy saves the page as that file',
     async (url) => {
       const res = await request(app).get(url);
@@ -69,4 +69,16 @@ describe('serveStatic', () => {
       expect(res.text).toContain('game shell');
     },
   );
+
+  it.each([
+    '/join/ABC123', '/join/abc123', '/join/not-a-code', '/join/ABC123.',
+    '/room/daily-standup', '/room/Daily-Standup', '/room/daily-standup.',
+  ])('answers %s with the invitation itself, for apps that follow no redirect', async (url) => {
+    const res = await request(app).get(url);
+
+    expect(res.status).toBe(200);
+    expect(res.text).toContain('<title>Your party needs you!</title>');
+    expect(res.headers).not.toHaveProperty('location');
+    expect(res.headers).not.toHaveProperty('set-cookie');
+  });
 });

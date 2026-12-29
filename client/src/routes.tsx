@@ -1,4 +1,4 @@
-import { createBrowserRouter, redirect } from 'react-router';
+import { createBrowserRouter, redirect, replace } from 'react-router';
 import App from './App';
 import LandingRoute from './pages/LandingRoute';
 import AboutRoute from './pages/AboutRoute';
@@ -83,13 +83,13 @@ export const router = createBrowserRouter([
           const game = url.searchParams.get('game');
           const page = url.searchParams.get('page');
 
-          if (join) return redirect(`/game/${join.toUpperCase()}`);
-          if (room) return redirect(`/room/${room}`);
-          if (game === 'menu') return redirect('/play');
-          if (page === 'about') return redirect('/about');
-          if (page === 'features') return redirect('/features');
-          if (page === 'pricing') return redirect('/pricing');
-          if (page === 'support') return redirect('/support');
+          if (join) return replace(`/game/${join.toUpperCase()}`);
+          if (room) return replace(`/room/${room}`);
+          if (game === 'menu') return replace('/play');
+          if (page === 'about') return replace('/about');
+          if (page === 'features') return replace('/features');
+          if (page === 'pricing') return replace('/pricing');
+          if (page === 'support') return replace('/support');
 
           return null;
         },
@@ -116,12 +116,15 @@ export const router = createBrowserRouter([
         element: <MenuPage />,
       },
       {
-        // Shareable quick-join URL: /join/CODE → /game/CODE.
-        // Pre-existing query-param form (/?join=CODE) is handled in the
-        // index loader above; this gives users a memorable path-style URL.
+        // Shareable quick-join URL: /join/CODE → /game/CODE. The server sends the
+        // page itself here, so chat apps find the invite's preview tags.
+        // replace(), not redirect(): that adds a history entry, and Back would
+        // land on this address and be forwarded again.
         path: 'join/:lobbyId',
-        loader: ({ params }) =>
-          redirect(`/game/${(params.lobbyId ?? '').toUpperCase()}`),
+        loader: ({ params }) => {
+          const code = params.lobbyId ?? '';
+          return replace(/^[A-Z0-9]{6}$/i.test(code) ? `/game/${code.toUpperCase()}` : '/?error=invalid-invite');
+        },
       },
       {
         path: 'game/:lobbyId',
@@ -129,6 +132,12 @@ export const router = createBrowserRouter([
       },
       {
         path: 'room/:roomId',
+        loader: ({ params }) => {
+          const room = params.roomId ?? '';
+          if (!/^[A-Z0-9-]{3,30}$/i.test(room)) return replace('/?error=invalid-room-id');
+          const lower = room.toLowerCase();
+          return room === lower ? null : replace(`/room/${lower}`);
+        },
         element: <RoomPage />,
       },
       {

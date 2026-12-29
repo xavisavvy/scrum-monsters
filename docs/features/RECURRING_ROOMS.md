@@ -49,52 +49,19 @@ Examples:
 - Example: `/room/daily-standup`
 
 **Query Parameter**: `?room=<roomId>`
-- Used internally after redirect
+- Older form of the link; the browser forwards it to `/room/<roomId>`
 - Example: `/?room=daily-standup`
 
 ### Server-Side Changes
 
-**File**: `server/routes.ts`
-```typescript
-// Lines 87-96: Recurring lobby route
-app.get('/room/:roomId', (req, res) => {
-  const { roomId } = req.params;
-  // Validate roomId format (alphanumeric, hyphens, 3-30 chars)
-  if (!/^[a-zA-Z0-9-]{3,30}$/.test(roomId)) {
-    return res.redirect('/?error=invalid-room-id');
-  }
-  // Redirect to frontend with room parameter
-  res.redirect(`/?room=${roomId.toLowerCase()}`);
-});
-```
+The server has no handler for `/room/...`. It sends the page with the invite's preview tags (`server/seoMiddleware.ts`), and the route in `client/src/routes.tsx` checks the name and makes it lower case. A bad name goes to `/?error=invalid-room-id`.
 
-**File**: `server/gameState.ts`
-```typescript
-// Lines 47-60: Updated generateLobbyId to support custom IDs
-generateLobbyId(customId?: string): string {
-  if (customId) {
-    const normalized = customId.toLowerCase().replace(/[^a-z0-9-]/g, '-');
-    // Check if lobby already exists
-    if (this.lobbies.has(normalized.toUpperCase())) {
-      return normalized.toUpperCase();
-    }
-    return normalized.toUpperCase();
-  }
-  // Otherwise, generate random 6-character ID
-  return Math.random().toString(36).substring(2, 8).toUpperCase();
-}
+**File**: `server/domains/SessionManager.ts`
+- `createLobby` saves the room under its name in capitals (`daily-standup` becomes `DAILY-STANDUP`), which is how every page looks it up.
+- A room that is already open is not created again. The person is told to choose "Join Existing".
 
-// Lines 422-433: Updated createLobby to accept customLobbyId
-createLobby(hostName: string, lobbyName: string, initialSettings?: {
-  timerSettings?: TimerSettings;
-  jiraSettings?: JiraSettings;
-  estimationSettings?: EstimationSettings;
-  customLobbyId?: string;  // NEW
-}): Lobby {
-  const lobbyId = this.generateLobbyId(initialSettings?.customLobbyId);
-  // ...
-}
-```
+**File**: `shared/invitePath.ts`
+- The invite link and QR code inside a recurring room use its `/room/<name>` link. Other lobbies use `/join/<code>`.
 
 **File**: `shared/gameEvents.ts`
 ```typescript
