@@ -272,3 +272,104 @@ describe('LobbyMenu', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
+
+describe.each([
+  { where: 'desktop', phone: false },
+  { where: 'phone', phone: true },
+])('offline players in the $where lobby (Phase 64)', ({ phone }) => {
+  const realMatchMedia = window.matchMedia;
+  const mk = (id: string, team: string, avatar: string) => ({ id, name: id, team, avatar, level: 1 });
+  const players = [
+    mk('host', 'developers', 'warrior'),
+    mk('viewer', 'developers', 'wizard'),
+    mk('dev', 'developers', 'ranger'),
+    mk('co', 'qa', 'cleric'),
+    mk('co2', 'qa', 'cleric'),
+    mk('tester', 'qa', 'rogue'),
+    mk('watcher', 'spectators', 'paladin'),
+  ];
+
+  function state(offline: string[], viewer = 'viewer') {
+    useGameState.setState({
+      currentPlayer: players.find((p) => p.id === viewer) as any,
+      currentLobby: {
+        id: 'l',
+        name: 'Offline check',
+        hostId: 'host',
+        coHostIds: ['co', 'co2'],
+        players,
+        teams: {
+          developers: players.filter((p) => p.team === 'developers'),
+          qa: players.filter((p) => p.team === 'qa'),
+          spectators: players.filter((p) => p.team === 'spectators'),
+        },
+        tickets: [],
+        gamePhase: 'lobby',
+        offlinePlayerIds: offline,
+      } as any,
+    });
+  }
+
+  beforeEach(() => {
+    window.matchMedia = ((query: string) => ({
+      matches: phone,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as any;
+  });
+  afterEach(() => {
+    window.matchMedia = realMatchMedia;
+  });
+
+  const nameOf = (id: string) => screen.getByText(id, { selector: '.truncate' });
+  /** The chip or list row around a name. */
+  const rowOf = (id: string) =>
+    nameOf(id).closest(phone ? '[data-testid="lobby-player-row"]' : '.rounded-lg') as HTMLElement;
+
+  it('shows Offline under offline developers, QA and spectators only, until they reconnect', () => {
+    state(['dev', 'tester', 'watcher']);
+    render(<Lobby />);
+    for (const id of ['dev', 'tester', 'watcher']) {
+      const row = rowOf(id);
+      const label = within(row).getByText('Offline');
+      const name = nameOf(id);
+      expect(name.parentElement!.className).toContain('text-[#b0b0b0]');
+      expect(label.parentElement!.className).toContain('min-w-[84px]');
+      expect(label.parentElement!.contains(name)).toBe(true);
+      expect(label.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+      expect(row.className).not.toMatch(/(^|\s)opacity-/);
+      expect(row.getAttribute('aria-label')).toBeNull();
+      for (const el of [name, label]) expect(el.closest('[class*=" opacity-"], [class^="opacity-"]')).toBeNull();
+      expect(row.querySelector('.opacity-50')!.querySelector('[title]')).not.toBeNull();
+    }
+    for (const id of ['host', 'viewer', 'co']) {
+      expect(within(rowOf(id)).queryByText('Offline')).toBeNull();
+      expect(rowOf(id).querySelector('.opacity-50')).toBeNull();
+    }
+    act(() => state([]));
+    expect(screen.queryByText('Offline')).toBeNull();
+    expect(nameOf('dev').parentElement!.className).not.toContain('text-[#b0b0b0]');
+  });
+
+  it('gives a co-host the menu on offline players, and marks the lists', () => {
+    state(['dev'], 'co');
+    render(<Lobby />);
+    expect(screen.getAllByRole('button', { name: /^Player actions for / })).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Player actions for dev' })).toBeTruthy();
+    const roster = rowOf('dev').closest('[data-player-list]') as HTMLElement;
+    expect(roster.getAttribute('tabindex')).toBe('-1');
+    const all = roster.parentElement!.closest('[data-player-list]') as HTMLElement;
+    expect(all.getAttribute('tabindex')).toBe('-1');
+    expect(all.contains(rowOf('watcher'))).toBe(true);
+  });
+
+  if (phone) {
+    it('shortens the badge of an offline co-host only', () => {
+      state(['co']);
+      render(<Lobby />);
+      expect(within(rowOf('co')).getByLabelText('Co-host').textContent).toBe('+');
+      expect(within(rowOf('co2')).getByLabelText('Co-host').textContent).toBe('Co-host');
+    });
+  }
+});

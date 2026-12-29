@@ -1,9 +1,10 @@
 import { useGameState } from '@/lib/stores/useGameState';
 import { RoleBadge } from './RoleBadge';
 import { PlayerActionsMenu } from './PlayerActionsMenu';
+import { OfflineLabel } from './OfflineLabel';
 import { RetroCard } from '@/components/ui/retro-card';
 import { RetroButton } from '@/components/ui/retro-button';
-import { useDiscussion, type PlayerWithScore } from '@/lib/hooks/useDiscussion';
+import { useDiscussion } from '@/lib/hooks/useDiscussion';
 import type { VoteCount } from '@/lib/utils/voteSummary';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 import { TeamAgreementBadge } from './discussion/TeamAgreementBadge';
@@ -49,10 +50,16 @@ export function Discussion({ hideObjectiveCard = false }: { hideObjectiveCard?: 
   const {
     ticket: currentTicket, statuses, allAgreed, noTeamTakesPart, autoAdvance, votes, tallies,
     options, selected: selectedScore, select, ownVote, hasChange, canVote, canRunRound,
-    updateVote, advance, finalize,
+    updateVote, advance, finalize, offlineWithoutVote, offlineIds, onRemoveConfirmChange,
   } = discussion;
   const developersWithVotes = votes.developers;
   const qaWithVotes = votes.qa;
+  // Voters first, then the offline players who never voted.
+  const developerRows = [
+    ...developersWithVotes,
+    ...offlineWithoutVote.developers.map((p) => ({ ...p, score: undefined })),
+  ];
+  const qaRows = [...qaWithVotes, ...offlineWithoutVote.qa.map((p) => ({ ...p, score: undefined }))];
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
@@ -131,45 +138,57 @@ export function Discussion({ hideObjectiveCard = false }: { hideObjectiveCard?: 
       </RetroCard>
 
       {/* Individual Votes by Team */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" data-player-list tabIndex={-1}>
         {/* Developers Team */}
         {developerCount > 0 && (
           <RetroCard title="👨‍💻 Developers">
             <div className="flex justify-end mb-2">
               <TeamAgreementBadge team="developers" agreement={statuses.developers} />
             </div>
-            <div className="space-y-3 max-h-64 overflow-y-auto">
-              {developersWithVotes.map((player: PlayerWithScore) => (
-                <div 
-                  key={player.id}
-                  className={`flex items-center justify-between p-3 rounded border ${
-                    statuses.developers.status === 'agreed' ? 'bg-green-900/30 border-green-500/30' : 'bg-blue-900/30 border-blue-500/30'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="text-lg">{player.avatar === 'wizard' ? '🧙‍♂️' : player.avatar === 'warrior' ? '⚔️' : player.avatar === 'ranger' ? '🏹' : player.avatar === 'cleric' ? '⚡' : player.avatar === 'rogue' ? '🗡️' : '🎭'}</div>
-                    <div>
-                      <div className="font-semibold text-blue-300 flex items-center gap-1">{player.name} <RoleBadge playerId={player.id} /></div>
-                      {player.id === playerId && (
-                        <div className="text-xs text-blue-400">You</div>
-                      )}
-                    </div>
-                  </div>
-                  <div className={`text-xl font-bold px-3 py-1 rounded ${
-                    typeof player.score === 'number' 
-                      ? 'text-white bg-blue-600' 
-                      : 'text-gray-300 bg-gray-600'
-                  }`}>
-                    {player.score}
-                  </div>
-                  <PlayerActionsMenu player={player} />
-                </div>
-              ))}
+            <div className="space-y-3 max-h-64 overflow-y-auto" data-player-list tabIndex={-1}>
               {developersWithVotes.length === 0 && (
                 <div className="text-center text-gray-400 py-4">
                   No votes submitted yet
                 </div>
               )}
+              {developerRows.map((player) => {
+                const offline = offlineIds.includes(player.id);
+                return (
+                  <div 
+                    key={player.id}
+                    className={`flex items-center justify-between p-3 rounded border ${
+                      statuses.developers.status === 'agreed' ? 'bg-green-900/30 border-green-500/30' : 'bg-blue-900/30 border-blue-500/30'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`text-lg ${offline ? 'opacity-50' : ''}`}>{player.avatar === 'wizard' ? '🧙‍♂️' : player.avatar === 'warrior' ? '⚔️' : player.avatar === 'ranger' ? '🏹' : player.avatar === 'cleric' ? '⚡' : player.avatar === 'rogue' ? '🗡️' : '🎭'}</div>
+                      <div className={offline ? 'min-w-[84px]' : 'min-w-0'}>
+                        <div className={`font-semibold ${offline ? 'text-[#b0b0b0]' : 'text-blue-300'} flex items-center gap-1`}>{player.name} <RoleBadge playerId={player.id} /></div>
+                        {offline && <OfflineLabel />}
+                        {player.id === playerId && (
+                          <div className="text-xs text-blue-400">You</div>
+                        )}
+                      </div>
+                    </div>
+                    <div className={`text-xl font-bold px-3 py-1 rounded ${
+                      typeof player.score === 'number' 
+                        ? 'text-white bg-blue-600' 
+                        : 'text-gray-300 bg-gray-600'
+                    }`}>
+                      {player.score ?? (
+                        <>
+                          <span aria-hidden="true">-</span>
+                          <span className="sr-only">no vote</span>
+                        </>
+                      )}
+                    </div>
+                    <PlayerActionsMenu
+                      player={player}
+                      onRemoveConfirmChange={(open) => onRemoveConfirmChange(player.id, open)}
+                    />
+                  </div>
+                );
+              })}
             </div>
             <VoteTally tally={tallies.developers} teamLabel="Developers" />
           </RetroCard>
@@ -181,38 +200,50 @@ export function Discussion({ hideObjectiveCard = false }: { hideObjectiveCard?: 
             <div className="flex justify-end mb-2">
               <TeamAgreementBadge team="qa" agreement={statuses.qa} />
             </div>
-            <div className="space-y-3 max-h-64 overflow-y-auto">
-              {qaWithVotes.map((player: PlayerWithScore) => (
-                <div 
-                  key={player.id}
-                  className={`flex items-center justify-between p-3 rounded border ${
-                    statuses.qa.status === 'agreed' ? 'bg-green-900/30 border-green-500/30' : 'bg-red-900/30 border-red-500/30'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="text-lg">{player.avatar === 'wizard' ? '🧙‍♂️' : player.avatar === 'warrior' ? '⚔️' : player.avatar === 'ranger' ? '🏹' : player.avatar === 'cleric' ? '⚡' : player.avatar === 'rogue' ? '🗡️' : '🎭'}</div>
-                    <div>
-                      <div className="font-semibold text-green-300 flex items-center gap-1">{player.name} <RoleBadge playerId={player.id} /></div>
-                      {player.id === playerId && (
-                        <div className="text-xs text-green-400">You</div>
-                      )}
-                    </div>
-                  </div>
-                  <div className={`text-xl font-bold px-3 py-1 rounded ${
-                    typeof player.score === 'number' 
-                      ? 'text-white bg-green-600' 
-                      : 'text-gray-300 bg-gray-600'
-                  }`}>
-                    {player.score}
-                  </div>
-                  <PlayerActionsMenu player={player} />
-                </div>
-              ))}
+            <div className="space-y-3 max-h-64 overflow-y-auto" data-player-list tabIndex={-1}>
               {qaWithVotes.length === 0 && (
                 <div className="text-center text-gray-400 py-4">
                   No votes submitted yet
                 </div>
               )}
+              {qaRows.map((player) => {
+                const offline = offlineIds.includes(player.id);
+                return (
+                  <div 
+                    key={player.id}
+                    className={`flex items-center justify-between p-3 rounded border ${
+                      statuses.qa.status === 'agreed' ? 'bg-green-900/30 border-green-500/30' : 'bg-red-900/30 border-red-500/30'
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`text-lg ${offline ? 'opacity-50' : ''}`}>{player.avatar === 'wizard' ? '🧙‍♂️' : player.avatar === 'warrior' ? '⚔️' : player.avatar === 'ranger' ? '🏹' : player.avatar === 'cleric' ? '⚡' : player.avatar === 'rogue' ? '🗡️' : '🎭'}</div>
+                      <div className={offline ? 'min-w-[84px]' : 'min-w-0'}>
+                        <div className={`font-semibold ${offline ? 'text-[#b0b0b0]' : 'text-green-300'} flex items-center gap-1`}>{player.name} <RoleBadge playerId={player.id} /></div>
+                        {offline && <OfflineLabel />}
+                        {player.id === playerId && (
+                          <div className="text-xs text-green-400">You</div>
+                        )}
+                      </div>
+                    </div>
+                    <div className={`text-xl font-bold px-3 py-1 rounded ${
+                      typeof player.score === 'number' 
+                        ? 'text-white bg-green-600' 
+                        : 'text-gray-300 bg-gray-600'
+                    }`}>
+                      {player.score ?? (
+                        <>
+                          <span aria-hidden="true">-</span>
+                          <span className="sr-only">no vote</span>
+                        </>
+                      )}
+                    </div>
+                    <PlayerActionsMenu
+                      player={player}
+                      onRemoveConfirmChange={(open) => onRemoveConfirmChange(player.id, open)}
+                    />
+                  </div>
+                );
+              })}
             </div>
             <VoteTally tally={tallies.qa} teamLabel="QA" />
           </RetroCard>

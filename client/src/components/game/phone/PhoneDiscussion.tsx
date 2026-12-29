@@ -6,11 +6,12 @@ import {
   type TeamStatuses,
 } from '@shared/teamConsensus';
 import { Dialog, DialogBody, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { useDiscussion, type PlayerWithScore } from '@/lib/hooks/useDiscussion';
+import { useDiscussion } from '@/lib/hooks/useDiscussion';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useGameState } from '@/lib/stores/useGameState';
 import type { VoteCount } from '@/lib/utils/voteSummary';
 import { TeamFinalizePanel } from '../discussion/TeamFinalizePanel';
+import { OfflineLabel } from '../OfflineLabel';
 import { PlayerActionsMenu } from '../PlayerActionsMenu';
 import { PlayerChipName } from '../PlayerChipName';
 import { RoleBadge } from '../RoleBadge';
@@ -58,6 +59,9 @@ function Team({ team, discussion }: { team: ConsensusTeam; discussion: Discussio
   if (members === 0) return null;
 
   const { statuses, votes, tallies, canVote, selected, select } = discussion;
+  const { offlineWithoutVote, offlineIds, onRemoveConfirmChange } = discussion;
+  // Voters first, then the offline players who never voted.
+  const rows = [...votes[team], ...offlineWithoutVote[team].map(p => ({ ...p, score: undefined }))];
   const chip = ({ value, count }: VoteCount) =>
     canVote ? (
       <button
@@ -88,22 +92,36 @@ function Team({ team, discussion }: { team: ConsensusTeam; discussion: Discussio
       {votes[team].length === 0 ? (
         <p className="pd-note">No votes submitted yet</p>
       ) : (
-        <>
-          <div className="pd-tally">{tallies[team].map(chip)}</div>
-          <ul>
-            {votes[team].map((player: PlayerWithScore) => (
+        <div className="pd-tally">{tallies[team].map(chip)}</div>
+      )}
+      {rows.length > 0 && (
+        <ul>
+          {rows.map(player => {
+            const offline = offlineIds.includes(player.id);
+            return (
               <li key={player.id} className="pd-player" data-testid="vote-row">
-                <span className="pd-name">
+                <span className={`pd-name${offline ? ' pd-offline text-[#b0b0b0]' : ''}`}>
                   <PlayerChipName name={player.name} className="min-w-0" />
+                  {offline && <OfflineLabel />}
                 </span>
                 {player.id === playerId && <span className="pd-you">You</span>}
                 <RoleBadge playerId={player.id} compact />
-                <span className="pd-value">{player.score}</span>
-                <PlayerActionsMenu player={player} />
+                <span className="pd-value">
+                  {player.score ?? (
+                    <>
+                      <span aria-hidden="true">-</span>
+                      <span className="sr-only">no vote</span>
+                    </>
+                  )}
+                </span>
+                <PlayerActionsMenu
+                  player={player}
+                  onRemoveConfirmChange={open => onRemoveConfirmChange(player.id, open)}
+                />
               </li>
-            ))}
-          </ul>
-        </>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
@@ -146,7 +164,7 @@ export function PhoneDiscussion() {
     <div className="pd-panel" data-testid="discussion-panel">
       <StatusButton className="pd-status" testId="status-row" lines={lines} />
 
-      <div className="pd-list" data-testid="votes-list" role="group" aria-label="Votes" tabIndex={0}>
+      <div className="pd-list" data-testid="votes-list" data-player-list role="group" aria-label="Votes" tabIndex={0}>
         <StatusButton className="pd-status-short" testId="status-line" lines={lines} />
         {canFinalize && (
           <button type="button" className="pd-action pd-finalize phone-focus phone-tap" onClick={() => setFinalizeOpen(true)}>

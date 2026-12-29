@@ -11,6 +11,7 @@ import { LobbySettingsDialog } from './LobbySettingsDialog';
 import { MusicControls } from '@/components/ui/MusicControls';
 import { ActionPad, Dpad } from './MobileControls';
 import { PlayerChipName } from './PlayerChipName';
+import { OfflineLabel } from './OfflineLabel';
 import { TavernScene } from './TavernScene';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
@@ -1244,6 +1245,8 @@ export function Lobby() {
       )}
       <div
         ref={teamListRef}
+        data-player-list
+        tabIndex={-1}
         className="space-y-3 overflow-y-auto"
         style={teamListMaxHeight !== undefined ? { maxHeight: teamListMaxHeight } : undefined}
       >
@@ -1286,34 +1289,44 @@ export function Lobby() {
                 <div
                   className="flex flex-wrap gap-2 mt-2 pt-2 border-t border-gray-700 cursor-pointer"
                   onClick={() => changeTeam(team)}
+                  data-player-list
+                  tabIndex={-1}
                 >
-                  {teamPlayers.map(player => (
-                    <div
-                      key={player.id}
-                      className={`flex items-center gap-2 pl-1 pr-2 py-1 rounded-lg text-xs ${
-                        player.id === currentPlayer?.id
-                          ? 'bg-blue-600 bg-opacity-30 border border-blue-400'
-                          : 'bg-gray-700 bg-opacity-50'
-                      }`}
-                    >
-                      <div className="flex-shrink-0 scale-75 origin-center">
-                        {renderPlayerSprite(player.avatar)}
+                  {teamPlayers.map(player => {
+                    const offline = !!currentLobby.offlinePlayerIds?.includes(player.id);
+                    return (
+                      <div
+                        key={player.id}
+                        className={`flex items-center gap-2 pl-1 pr-2 py-1 rounded-lg text-xs ${
+                          player.id === currentPlayer?.id
+                            ? 'bg-blue-600 bg-opacity-30 border border-blue-400'
+                            : 'bg-gray-700 bg-opacity-50'
+                        }`}
+                      >
+                        <div className={`flex-shrink-0 scale-75 origin-center ${offline ? 'opacity-50' : ''}`}>
+                          {renderPlayerSprite(player.avatar)}
+                        </div>
+                        <div className={`flex flex-col ${offline ? 'min-w-[84px]' : 'min-w-0'}`}>
+                          <div className={`flex min-w-0 flex-col ${offline ? 'text-[#b0b0b0]' : ''}`}>
+                            <PlayerChipName name={player.name} />
+                          </div>
+                          {offline && <OfflineLabel />}
+                        </div>
+                        {player.level > 1 && (
+                          <span className="text-amber-400 opacity-75 text-[10px] font-bold ml-0.5">
+                            Lv{player.level}
+                          </span>
+                        )}
+                        <RoleBadge playerId={player.id} />
+                        {player.isReady && (
+                          <span className="text-green-400 text-xs ml-1" aria-label="Ready">
+                            ✓
+                          </span>
+                        )}
+                        <PlayerActionsMenu player={player} />
                       </div>
-                      <PlayerChipName name={player.name} />
-                      {player.level > 1 && (
-                        <span className="text-amber-400 opacity-75 text-[10px] font-bold ml-0.5">
-                          Lv{player.level}
-                        </span>
-                      )}
-                      <RoleBadge playerId={player.id} />
-                      {player.isReady && (
-                        <span className="text-green-400 text-xs ml-1" aria-label="Ready">
-                          ✓
-                        </span>
-                      )}
-                      <PlayerActionsMenu player={player} />
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -1941,7 +1954,7 @@ export function Lobby() {
             message="Share the lobby code to invite your party!"
           />
         )}
-        <div className="space-y-2">
+        <div className="space-y-2" data-player-list tabIndex={-1}>
           {Object.entries(TEAM_NAMES).map(([teamKey, teamName]) => {
             const team = teamKey as TeamType;
             const members = currentLobby.teams[team] || [];
@@ -1968,33 +1981,41 @@ export function Lobby() {
                   <span className="mt-1 block text-xs text-gray-300">{TEAM_DESCRIPTIONS[team]}</span>
                 </button>
                 {members.length > 0 && (
-                  <ul className="mt-2 space-y-2 border-t border-gray-700 pt-2">
-                    {members.map((player) => (
-                      <li
-                        key={player.id}
-                        data-testid="lobby-player-row"
-                        className={`flex min-h-[44px] items-center gap-2 rounded pl-1 text-xs ${
-                          player.id === currentPlayer?.id ? 'border border-blue-400 bg-blue-600/30' : 'bg-gray-700/50'
-                        }`}
-                      >
-                        <span className="shrink-0">{renderPlayerSprite(player.avatar)}</span>
-                        <span className="flex min-w-0 flex-1">
-                          <PlayerChipName name={player.name} className="max-w-full" />
-                        </span>
-                        {player.level > 1 && (
-                          <span className="shrink-0 font-bold text-amber-400">Lv{player.level}</span>
-                        )}
-                        <span className="shrink-0">
-                          <RoleBadge playerId={player.id} />
-                        </span>
-                        {player.isReady && (
-                          <span className="shrink-0 text-green-400" aria-label="Ready">
-                            ✓
+                  <ul className="mt-2 space-y-2 border-t border-gray-700 pt-2" data-player-list tabIndex={-1}>
+                    {members.map((player) => {
+                      const offline = !!currentLobby.offlinePlayerIds?.includes(player.id);
+                      return (
+                        <li
+                          key={player.id}
+                          data-testid="lobby-player-row"
+                          className={`flex min-h-[44px] items-center gap-2 rounded pl-1 text-xs ${
+                            player.id === currentPlayer?.id ? 'border border-blue-400 bg-blue-600/30' : 'bg-gray-700/50'
+                          }`}
+                        >
+                          <span className={`shrink-0 ${offline ? 'opacity-50' : ''}`}>
+                            {renderPlayerSprite(player.avatar)}
                           </span>
-                        )}
-                        <PlayerActionsMenu player={player} className="shrink-0" />
-                      </li>
-                    ))}
+                          <span className={`flex flex-1 flex-col ${offline ? 'min-w-[84px]' : 'min-w-0'}`}>
+                            <span className={`flex min-w-0 flex-col ${offline ? 'text-[#b0b0b0]' : ''}`}>
+                              <PlayerChipName name={player.name} className="max-w-full" />
+                            </span>
+                            {offline && <OfflineLabel />}
+                          </span>
+                          {player.level > 1 && (
+                            <span className="shrink-0 font-bold text-amber-400">Lv{player.level}</span>
+                          )}
+                          <span className="shrink-0">
+                            <RoleBadge playerId={player.id} compact={offline} />
+                          </span>
+                          {player.isReady && (
+                            <span className="shrink-0 text-green-400" aria-label="Ready">
+                              ✓
+                            </span>
+                          )}
+                          <PlayerActionsMenu player={player} className="shrink-0" />
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>

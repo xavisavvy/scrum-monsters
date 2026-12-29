@@ -25,6 +25,7 @@ export interface DiscussionOption {
 }
 
 const NO_PLAYERS: Player[] = [];
+const NO_IDS: string[] = [];
 
 // Players with votes, sorted by vote (lowest first, '?' last) so the people
 // at either end who need to negotiate stand out (#14).
@@ -48,6 +49,7 @@ export function useDiscussion() {
   const ticket = useGameState((s) => s.currentLobby?.currentTicket);
   const developers = useGameState(useShallow((s) => s.currentLobby?.teams.developers ?? NO_PLAYERS));
   const qa = useGameState(useShallow((s) => s.currentLobby?.teams.qa ?? NO_PLAYERS));
+  const offlineIds = useGameState(useShallow((s) => s.currentLobby?.offlinePlayerIds ?? NO_IDS));
   const published = useGameState((s) => s.currentLobby?.discussionStatus);
   const estimationSettings = useGameState((s) => s.currentLobby?.estimationSettings);
   const playerId = useGameState((s) => s.currentPlayer?.id);
@@ -57,6 +59,8 @@ export function useDiscussion() {
   const { emit, socket } = useWebSocket(useShallow((s) => ({ emit: s.emit, socket: s.socket })));
   const canRunRound = useCanPerform('run_round');
   const [selected, select] = useState<VoteValue | null>(ownVote ?? null);
+  // The row whose remove question is open.
+  const [askingAbout, setAskingAbout] = useState<string | null>(null);
 
   // Follow your own vote when the server changes it.
   useEffect(() => {
@@ -74,6 +78,13 @@ export function useDiscussion() {
   const allAgreed = allParticipatingAgreed(statuses);
   const votes = { developers: withVotes(developers), qa: withVotes(qa) };
   const canVote = team === 'developers' || team === 'qa';
+  // Offline players who never voted are listed so they can be seen and removed.
+  // A row with an open question stays when its player returns, so the menu can
+  // close the question and say why.
+  const offlineNoVote = (players: Player[]) =>
+    players.filter(
+      (p) => p.currentScore === undefined && (offlineIds.includes(p.id) || p.id === askingAbout),
+    );
 
   // Only voters get a deck; a spectator host picks in the finalize panel.
   const options: DiscussionOption[] = !canVote ? [] : [...getScoringOptions(estimationSettings), '?'].map((option) => ({
@@ -89,6 +100,11 @@ export function useDiscussion() {
     noTeamTakesPart: needsTicketPick(statuses),
     autoAdvance: estimationSettings?.autoAdvance === true,
     votes,
+    // Rows only: these players count in no tally or status.
+    offlineWithoutVote: { developers: offlineNoVote(developers), qa: offlineNoVote(qa) },
+    offlineIds,
+    onRemoveConfirmChange: (id: string, open: boolean) =>
+      setAskingAbout((current) => (open ? id : current === id ? null : current)),
     tallies: {
       developers: countVotes(votes.developers.map((p) => p.score)),
       qa: countVotes(votes.qa.map((p) => p.score)),

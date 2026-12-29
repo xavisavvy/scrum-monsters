@@ -1,5 +1,5 @@
-import React from 'react';
-import { render, screen, within, fireEvent } from '@testing-library/react';
+import React, { StrictMode } from 'react';
+import { act, render, screen, within, fireEvent } from '@testing-library/react';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 import { Discussion } from './Discussion';
@@ -44,6 +44,9 @@ function pickerLabels(scope: ReturnType<typeof within>): string[] {
     .map((b: HTMLElement) => b.textContent ?? '')
     .filter((t: string) => t !== 'No Change' && t !== 'Update Vote');
 }
+
+const toastInfo = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({ toast: { info: toastInfo } }));
 
 describe('Discussion re-vote picker uses the lobby estimation scale', () => {
   beforeEach(() => {
@@ -455,5 +458,176 @@ describe('Discussion hideObjectiveCard (WR-04)', () => {
     expect(screen.queryByText('Current Objective')).toBeNull();
     expect(screen.getByText('Team Discussion')).toBeTruthy();
     expect(screen.getByText('Advance Now (Host)')).toBeTruthy();
+  });
+});
+
+describe('Discussion offline players (Phase 64)', () => {
+  const mk = (id: string, team: string, currentScore?: number) => ({
+    id,
+    name: id,
+    team,
+    avatar: 'warrior',
+    hasSubmittedScore: currentScore !== undefined,
+    ...(currentScore !== undefined ? { currentScore } : {}),
+  });
+  const everyone = () => [
+    mk('host', 'spectators'),
+    mk('co', 'developers', 5),
+    mk('voted', 'developers', 8),
+    mk('quiet', 'developers'),
+    mk('silent', 'qa'),
+    mk('watcher', 'spectators'),
+  ];
+
+  function state(
+    viewer: string,
+    { offline = [] as string[], players = everyone() } = {},
+  ) {
+    useGameState.setState({
+      currentPlayer: players.find((p) => p.id === viewer) as any,
+      currentLobby: {
+        id: 'lobby-1',
+        gamePhase: 'discussion',
+        hostId: 'host',
+        coHostIds: ['co'],
+        players,
+        teams: {
+          developers: players.filter((p) => p.team === 'developers'),
+          qa: players.filter((p) => p.team === 'qa'),
+          spectators: players.filter((p) => p.team === 'spectators'),
+        },
+        offlinePlayerIds: offline,
+        currentTicket: { id: 't1', title: 'TICKET-1', description: 'desc' },
+      } as any,
+    });
+  }
+
+  /** The row holding a player's name. */
+  const row = (name: string) =>
+    (screen.queryByText(name, { exact: false, selector: '.font-semibold' })?.closest('.justify-between') ?? null) as HTMLElement | null;
+  const names = () => Array.from(document.querySelectorAll('.font-semibold')).map((e) => e.textContent!.replace('Co-host', '').trim());
+  const summary = () => [
+    screen.getByTestId('agreement-badge-developers').textContent,
+    screen.getByTestId('agreement-badge-qa').textContent,
+    screen.queryByTestId('vote-tally-developers')?.textContent ?? '',
+    screen.queryByTestId('vote-tally-qa')?.textContent ?? '',
+    screen.getByRole('status').textContent,
+  ];
+
+  beforeEach(() => toastInfo.mockClear());
+
+  it('labels and dims an offline voter, keeping the row and value', () => {
+    state('watcher', { offline: ['voted'] });
+    render(<Discussion />);
+    const voted = row('voted')!;
+    expect(within(voted).getByText('Offline')).toBeTruthy();
+    expect(within(voted).getByText('8')).toBeTruthy();
+    expect(within(voted).getByText('voted').className).toContain('text-[#b0b0b0]');
+    expect(voted.className).not.toMatch(/(^|\s)opacity-/);
+    expect(within(voted).getByText('⚔️').className).toContain('opacity-50');
+    for (const el of [within(voted).getByText('voted'), within(voted).getByText('Offline')]) {
+      expect(el.closest('[class*="opacity-"]')).toBeNull();
+    }
+    expect(within(row('co')!).queryByText('Offline')).toBeNull();
+    expect(voted.getAttribute('aria-label')).toBeNull();
+    act(() => state('watcher'));
+    expect(screen.queryByText('Offline')).toBeNull();
+    expect(within(row('voted')!).getByText('voted').className).not.toContain('text-[#b0b0b0]');
+  });
+
+  it('lists offline non-voters after the voters, and nobody else', () => {
+    state('watcher', { offline: ['quiet', 'silent', 'host'] });
+    render(<Discussion />);
+    expect(names()).toEqual(['co', 'voted', 'quiet', 'silent']);
+    const quiet = row('quiet')!;
+    expect(within(quiet).getByText('Offline')).toBeTruthy();
+    expect(within(quiet).getByText('-').getAttribute('aria-hidden')).toBe('true');
+    expect(within(quiet).getByText('no vote').className).toContain('sr-only');
+  });
+
+  it('does not list online players without a vote', () => {
+    state('watcher');
+    render(<Discussion />);
+    expect(names()).toEqual(['co', 'voted']);
+  });
+
+  it('counts the extra rows in no tally, status or agreement', () => {
+    state('watcher');
+    render(<Discussion />);
+    const before = summary();
+    act(() => state('watcher', { offline: ['quiet', 'silent'] }));
+    expect(row('quiet')).not.toBeNull();
+    expect(summary()).toEqual(before);
+  });
+
+  it('a team without votes shows the empty text and the offline row', () => {
+    state('watcher', { offline: ['silent'] });
+    render(<Discussion />);
+    expect(screen.getByText('No votes submitted yet')).toBeTruthy();
+    expect(row('silent')).not.toBeNull();
+  });
+
+  it('marks the lists that can take focus', () => {
+    state('host', { offline: ['quiet'] });
+    render(<Discussion />);
+    const lists = document.querySelectorAll('[data-player-list]');
+    expect(lists).toHaveLength(3);
+    lists.forEach((l) => expect(l.getAttribute('tabindex')).toBe('-1'));
+  });
+
+  describe.each(['host', 'co'])('viewer %s', (viewer) => {
+    function askAboutQuiet() {
+      state(viewer, { offline: ['quiet'] });
+      const view = render(
+        <StrictMode>
+          <Discussion />
+        </StrictMode>,
+      );
+      const button = screen.getByRole('button', { name: 'Player actions for quiet' });
+      button.focus();
+      fireEvent.keyDown(button, { key: 'Enter' });
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove from game' }));
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+      return view;
+    }
+
+    it('the player returns: the dialog closes, the row goes, one toast', () => {
+      askAboutQuiet();
+      mockEmit.mockClear();
+      act(() => state(viewer));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(row('quiet')).toBeNull();
+      expect(toastInfo).toHaveBeenCalledTimes(1);
+      expect(toastInfo).toHaveBeenCalledWith('quiet is back online.', { id: 'game-error-target_online' });
+      expect(mockEmit).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      { list: 'still', offline: ['quiet'] },
+      { list: 'no longer', offline: [] },
+    ])('somebody else removes the player ($list listed offline): no toast, no row', ({ offline }) => {
+      askAboutQuiet();
+      act(() => state(viewer, { offline, players: everyone().filter((p) => p.id !== 'quiet') }));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+      expect(row('quiet')).toBeNull();
+      expect(toastInfo).not.toHaveBeenCalled();
+    });
+
+    it('the panel unmounts: no toast, and no row is left', () => {
+      const { unmount } = askAboutQuiet();
+      unmount();
+      expect(toastInfo).not.toHaveBeenCalled();
+      act(() => state(viewer));
+      render(<Discussion />);
+      expect(row('quiet')).toBeNull();
+    });
+  });
+
+  it('without an open question the row goes at once, without a toast', () => {
+    state('host', { offline: ['quiet'] });
+    render(<Discussion />);
+    act(() => state('host'));
+    expect(row('quiet')).toBeNull();
+    expect(toastInfo).not.toHaveBeenCalled();
   });
 });
