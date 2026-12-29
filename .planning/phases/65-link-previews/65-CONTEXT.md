@@ -31,13 +31,17 @@ It does not change what happens when a person opens a link.
 - **D-07:** **Ended games and wrong codes preview as the same invitation.** The preview never looks the game up, so it cannot show which codes are live.
 - **D-08:** **Recurring room links (`/room/<name>`) get the invite preview too.** It never repeats the room's name.
 
+### Approved proofs (2026-12-29)
+- **D-09:** **The user approved both pictures at full and chat size:** `proofs/main-v1.png` and `proofs/invite-v1.png` (chat view: `proofs/chat-size-v1.png`). Ship these compositions unchanged; only compression may differ. They are drawn from `proofs/main.html`, `proofs/invite.html` and `proofs/base.css` at 1200x630. A visible change needs a new approval.
+- **D-10:** **The home page title becomes "Scrum Monsters: Planning Poker with Boss Battles"**, in both places that hold it.
+
 ### Carried forward from the roadmap
 - Previews never show player names, tickets or votes, and fetching one never joins or changes a lobby.
-- The user approves both pictures before they ship, seen at the small size chat apps use.
+- The user approves both pictures before they ship, seen at the small size chat apps use. Done, see D-09.
 
 ### Claude's Discretion
-- Which heroes appear, exact composition, lettering and file format, as long as D-01 to D-04 hold and the words can be read at chat size.
-- Titles and descriptions of the other public pages. Today's texts can stay unless they read badly.
+- File format and compression, as long as the pictures look the same as the approved proofs.
+- Titles and descriptions of the other public pages. Today's texts can stay unless they read badly. The home title is decided (D-10).
 - How invite and room links serve their preview, provided people who open them still land where they do today.
 
 </decisions>
