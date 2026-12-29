@@ -379,6 +379,88 @@ describe('useWebSocket: a removed player', () => {
     expect(rejoin.nameForJoin('AAAAAA', 'Sam')).toBe('Sam');
   });
 
+  describe('a second tab, which shares the stored session', () => {
+    const ask = (socket: () => any) =>
+      socket().emit.mock.calls
+        .filter((c: unknown[]) => c[0] === 'reconnect_with_token')
+        .map((c: any[]) => c[1].reconnectToken);
+    /** A second tab: it holds the session in memory, from its own lobby_sync. */
+    async function secondTab() {
+      const token = utfToken('AAAAAA', 'Sam');
+      seed('AAAAAA', token);
+      const tab = await start();
+      tab.receive('lobby_sync', { ...sync('AAAAAA'), reconnectToken: token });
+      tab.state().connect();
+      window.history.pushState({}, '', '/game/AAAAAA');
+      return { ...tab, token };
+    }
+    const otherTabForgets = () => [LAST_LOBBY_KEY, LOBBY_SNAPSHOT_KEY, RECONNECT_TOKEN_KEY]
+      .forEach((key) => localStorage.removeItem(key));
+
+    it('shows the removal when the other tab cleared the token after this one asked', async () => {
+      const { state, receive, toasts, rejoin } = await secondTab();
+      receive('connect');
+      otherTabForgets();
+
+      receive('reconnect_response', { result: 'removed' });
+
+      expect(state().removal).toEqual({ lobbyId: 'AAAAAA', playerName: 'Sam' });
+      expect(state().reconnection.status).toBe('connected');
+      expect(rejoin.nameForJoin('AAAAAA', 'Sam')).toBe('Sam');
+      expect(toasts()).toEqual([]);
+    });
+
+    it('still asks with the token it holds when the shared one is already gone', async () => {
+      const { state, receive, socket, token, toasts } = await secondTab();
+      otherTabForgets();
+
+      receive('connect');
+
+      expect(ask(socket)).toEqual([token]);
+      expect(state().boundLobbyId).toBe('AAAAAA');
+      receive('reconnect_response', { result: 'removed' });
+      expect(state().removal).toEqual({ lobbyId: 'AAAAAA', playerName: 'Sam' });
+      expect(toasts()).toEqual([]);
+    });
+
+    it('asks with the shared token once the other tab has rejoined', async () => {
+      const { receive, socket } = await secondTab();
+      const newer = utfToken('AAAAAA', 'Sam (2)');
+      seed('AAAAAA', newer);
+
+      receive('connect');
+
+      expect(ask(socket)).toEqual([newer]);
+    });
+
+    it('follows the other tab when the old answer arrives after that tab rejoined', async () => {
+      const { state, receive, socket, token, toasts } = await secondTab();
+      receive('connect');
+      const newer = utfToken('AAAAAA', 'Sam (2)');
+      seed('AAAAAA', newer);
+
+      receive('reconnect_response', { result: 'removed' });
+
+      expect(state().removal).toBeNull();
+      expect(localStorage.getItem(RECONNECT_TOKEN_KEY)).toBe(newer);
+      expect(ask(socket)).toEqual([token, newer]);
+      expect(state().boundLobbyId).toBe('AAAAAA');
+      expect(toasts()).toEqual([]);
+    });
+
+    it('leaves the session of another game the other tab has moved to', async () => {
+      const { state, receive } = await secondTab();
+      receive('connect');
+      seed('BBBBBB', utfToken('BBBBBB', 'Sam'));
+      const before = sessionKeys();
+
+      receive('reconnect_response', { result: 'removed' });
+
+      expect(state().removal).toEqual({ lobbyId: 'AAAAAA', playerName: 'Sam' });
+      expect(sessionKeys()).toEqual(before);
+    });
+  });
+
   describe('boundLobbyId', () => {
     it('is null at start, also with a stored snapshot', async () => {
       seed();

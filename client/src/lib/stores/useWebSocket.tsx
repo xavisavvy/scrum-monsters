@@ -92,6 +92,12 @@ const getStoredReconnectToken = (): string | null => {
 };
 
 /**
+ * The token this socket last sent. The stored one is shared by every tab, so
+ * another tab can clear or replace it before the answer arrives.
+ */
+let sentToken: string | null = null;
+
+/**
  * Lazy initializer for `lastLobbySnapshot`. On cold mount, read all three
  * session keys; if coherent, hydrate from the stored snapshot. If incoherent
  * (drift, missing key, mismatched lobbyId, corrupted JSON), clear all three
@@ -129,6 +135,7 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
 
   connect: () => {
     set({ boundLobbyId: null });
+    sentToken = null;
 
     // Clean up existing socket if any
     const existingSocket = get().socket;
@@ -306,12 +313,17 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
 
       if (response.result === 'removed') {
         // Read the token before the session, and with it the token, goes.
-        const token = getStoredReconnectToken();
-        const decoded = token ? decodeReconnectToken(token) : null;
+        const stored = getStoredReconnectToken();
+        const asked = sentToken ?? stored;
+        const decoded = asked ? decodeReconnectToken(asked) : null;
         if (decoded) {
           const { lobbyId, playerName } = decoded;
+          const other = stored && stored !== asked ? decodeReconnectToken(stored) : null;
+          // Another tab has rejoined since this one asked: follow its session.
+          if (other?.lobbyId === lobbyId && get().reconnectToLobby(lobbyId)) return;
           rememberRejoinName(lobbyId, playerName);
-          clearSession();
+          // A session for another game belongs to the other tab.
+          if (!other) clearSession();
           // removal before the lobby is cleared, so GamePage's auto-join never
           // sees an empty lobby without it.
           set(state => ({
@@ -638,8 +650,13 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
   },
 
   reconnectToLobby: (expectedLobbyId?: string) => {
-    const { socket } = get();
-    const token = getStoredReconnectToken();
+    const { socket, lastLobbySnapshot } = get();
+    // The copy in memory stands in when another tab has cleared the shared token.
+    const token =
+      getStoredReconnectToken() ??
+      (expectedLobbyId && lastLobbySnapshot?.lobby.id === expectedLobbyId
+        ? lastLobbySnapshot.reconnectToken
+        : null);
 
     if (!socket || !socket.connected || !token) {
       return false;
@@ -660,6 +677,7 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
     }
 
     set({ boundLobbyId: decodeReconnectToken(token)?.lobbyId ?? null });
+    sentToken = token;
     socket.emit('reconnect_with_token', { reconnectToken: token });
     return true;
   }
