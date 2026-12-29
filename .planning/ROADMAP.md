@@ -444,16 +444,19 @@ Don't run this phase with `--auto` or `workflow.auto_advance`, and don't push `m
 Plans:
 
 **Wave 1**
+
 - [x] 58-01-PLAN.md — Shared contract: items, limits, events and schemas
 - [x] 58-02-PLAN.md — Ranger and rogue art swap (D-28), splat sound
 
 **Wave 2** *(needs Wave 1)*
+
 - [x] 58-03-PLAN.md — ThrowManager: eligibility, limits, blocks, title
 - [x] 58-04-PLAN.md — Pixel art and class-move registry
 - [x] 58-05-PLAN.md — Client throw store, eligibility, motion maths, socket listeners
 - [x] 58-06-PLAN.md — Personal opt-out in the settings popover
 
 **Wave 3** *(needs Wave 2)*
+
 - [x] 58-07-PLAN.md — Host switch in Lobby Settings and the host bar
 - [x] 58-08-PLAN.md — Server wiring, summary title, privacy contract test
 - [x] 58-09-PLAN.md — Contact sheet and the user's art, class swap and sound approval (blocking)
@@ -462,15 +465,19 @@ Plans:
 - [x] 58-12-PLAN.md — One-time hint, screen-reader line, Tomato Magnet card
 
 **Wave 4** *(needs the approval in 58-09)*
+
 - [x] 58-13-PLAN.md — Class-move animations
 
 **Wave 5**
+
 - [x] 58-14-PLAN.md — End-to-end, layout, reduced-motion and accessibility checks
 
 **Wave 6**
+
 - [x] 58-15-PLAN.md — Throttled performance measurement and cap tuning
 
 **Wave 7**
+
 - [x] 58-16-PLAN.md — Walkthrough on a computer and a real phone (blocking), then ask before shipping
 
 **UI hint**: yes
@@ -651,7 +658,23 @@ Plans:
   4. If the player reconnects at the same moment, they are either removed or back in the game, never half of each
 
 **To settle in discuss-phase**: whether co-hosts can remove players too, whether to ask for confirmation, whether a removed player can rejoin with the invite link and what they get back, and what the removed player's screen says
-**Plans**: TBD
+**Plans**: 5 plans
+
+Plans:
+**Wave 1**
+
+- [ ] 64-01-PLAN.md: shared rules, removal and memory on the server
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 64-02-PLAN.md: socket handler, vote recount and race tests
+- [ ] 64-03-PLAN.md: Remove in the player menu, Offline label
+- [ ] 64-04-PLAN.md: removed screen with Rejoin, note for everyone
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 64-05-PLAN.md: browser spec and visual walkthrough
+
 **UI hint**: yes
 
 ### Phase 65: Link Previews
@@ -766,6 +789,7 @@ Plans:
 **Wave 10** *(blocked on Wave 9 completion)*
 
 - [x] 66-28-PLAN.md — walkthrough with the user in the browser and on a real phone; closes MOBL-01 to MOBL-05 and FIX-09
+
 **UI hint**: yes
 
 ### Phase 67: Simple Table on Phones
