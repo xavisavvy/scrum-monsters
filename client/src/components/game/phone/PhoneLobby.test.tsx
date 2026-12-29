@@ -334,7 +334,7 @@ describe.each([
       const row = rowOf(id);
       const label = within(row).getByText('Offline');
       const name = nameOf(id);
-      expect(name.parentElement!.className).toContain('text-[#b0b0b0]');
+      expect(name.closest('[data-testid="listed-name"]')!.parentElement!.className).toContain('text-[#b0b0b0]');
       expect(label.parentElement!.className).toContain('min-w-[84px]');
       expect(label.parentElement!.contains(name)).toBe(true);
       expect(label.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
@@ -349,7 +349,7 @@ describe.each([
     }
     act(() => state([]));
     expect(screen.queryByText('Offline')).toBeNull();
-    expect(nameOf('dev').parentElement!.className).not.toContain('text-[#b0b0b0]');
+    expect(nameOf('dev').closest('[data-testid="listed-name"]')!.parentElement!.className).not.toContain('text-[#b0b0b0]');
   });
 
   it('gives a co-host the menu on offline players, and marks the lists', () => {

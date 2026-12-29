@@ -35,7 +35,7 @@ Answer: "Add the double-tap protection" (2026-12-29). Done: on phones, taps are 
 - **To mention:** the note leaves after 5 seconds. On the phone it covers part of the ticket card until then.
 - **Pictures:** `stop3-desktop.png`, `stop3-phone.png` (without the note: `stop3-desktop-after-note.png`, `stop3-phone-after-note.png`)
 
-Answer:
+Answer: "Yes" (2026-12-29)
 
 ## Stop 4 of 7: Battle's lobby with offline players
 
@@ -44,7 +44,7 @@ Answer:
 - **To mention:** the long name is cut to `Maxim...` on the desktop chip. The desktop team list scrolls, so it is scrolled to show both offline players.
 - **Pictures:** `stop4-desktop.png`, `stop4-phone.png`
 
-Answer:
+Answer: "Yes, show me Stop 5" (2026-12-29)
 
 ## Stop 5 of 7: Battle's discussion with an offline player without a vote
 
@@ -53,7 +53,7 @@ Answer:
 - **To mention:** on the desktop a long name without spaces breaks over several lines, and the `Co-host` badge drops below it (scroll to see it).
 - **Pictures:** `stop5-desktop.png`, `stop5-phone.png`
 
-Answer:
+Answer: "Shorten long names tapping or long pressing to show the full one like tooltips" (2026-12-29). Done in the lobby and the discussion, on desktop and phone (`ListedName`). New pictures shown.
 
 ## Stop 6 of 7: The removed player's screen
 

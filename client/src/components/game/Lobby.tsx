@@ -10,7 +10,7 @@ import { NudgeButton, ReadyCount } from './Nudge';
 import { LobbySettingsDialog } from './LobbySettingsDialog';
 import { MusicControls } from '@/components/ui/MusicControls';
 import { ActionPad, Dpad } from './MobileControls';
-import { PlayerChipName } from './PlayerChipName';
+import { ListedName } from './ListedName';
 import { OfflineLabel } from './OfflineLabel';
 import { TavernScene } from './TavernScene';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
@@ -1313,7 +1313,7 @@ export function Lobby() {
                         </div>
                         <div className={`flex flex-col ${offline ? 'min-w-[84px]' : 'min-w-0'}`}>
                           <div className={`flex min-w-0 flex-col ${offline ? 'text-[#b0b0b0]' : ''}`}>
-                            <PlayerChipName name={player.name} />
+                            <ListedName name={player.name} offline={offline} />
                           </div>
                           {offline && <OfflineLabel />}
                         </div>
@@ -2004,7 +2004,7 @@ export function Lobby() {
                           </span>
                           <span className={`flex flex-1 flex-col ${offline ? 'min-w-[84px]' : 'min-w-0'}`}>
                             <span className={`flex min-w-0 flex-col ${offline ? 'text-[#b0b0b0]' : ''}`}>
-                              <PlayerChipName name={player.name} className="max-w-full" />
+                              <ListedName name={player.name} className="max-w-full" offline={offline} />
                             </span>
                             {offline && <OfflineLabel />}
                           </span>
