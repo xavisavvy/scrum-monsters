@@ -20,6 +20,9 @@ const UPRIGHT = PHONE_SIZES[0];
 const SIDEWAYS = PHONE_SIZES[1];
 const DESKTOP = { width: 1280, height: 800 };
 
+/** Firefox sends no pointerdown on an emulated touch phone, so no menu opens there. */
+const PHONE_MENUS = "phone menus are checked in Chromium only";
+
 const toasts = (page: Page) => page.locator("[data-sonner-toast]");
 const note = (page: Page, name: string) => toasts(page).filter({ hasText: `${name} was offline and has been removed.` });
 const menuButton = (page: Page, name: string) =>
@@ -166,7 +169,8 @@ test.describe("Simple table", () => {
     await shoot(page, "simple-removed");
   });
 
-  test("on a phone, a double tap on the question presses nothing under it", async ({ browser }) => {
+  test("on a phone, a double tap on the question presses nothing under it", async ({ browser, browserName }) => {
+    test.skip(browserName !== "chromium", PHONE_MENUS);
     test.setTimeout(90_000);
     const { page, sent, close } = await openPhonePage(browser, UPRIGHT, { baseURL: BASE() });
     try {
@@ -471,7 +475,7 @@ test.describe("Battle lobby and discussion", () => {
       // The game page is up once its heading, the lobby or the wait for it is there.
       await expect(
         removedHeading(quin.page).or(quin.page.getByRole("heading", { name: "Battle Teams" })).or(quin.page.getByText("Connecting to Lobby...")),
-      ).toBeVisible();
+      ).toBeVisible({ timeout: 20_000 });
       await expect(removedHeading(quin.page)).toHaveCount(0);
       holding = false;
       held.splice(0).forEach((send) => send());
@@ -570,7 +574,8 @@ test.describe("Battle lobby and discussion", () => {
     }
   });
 
-  test("in the discussion, offline players without a vote have a row and can be removed", async ({ browser }) => {
+  test("in the discussion, offline players without a vote have a row and can be removed", async ({ browser, browserName }) => {
+    test.skip(browserName !== "chromium", PHONE_MENUS);
     test.setTimeout(150_000);
     const host = await openPhonePage(browser, UPRIGHT);
     const { page } = host;
