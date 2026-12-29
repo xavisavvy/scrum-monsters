@@ -543,6 +543,8 @@ describe('Discussion offline players (Phase 64)', () => {
     expect(within(quiet).getByText('Offline')).toBeTruthy();
     expect(within(quiet).getByText('-').getAttribute('aria-hidden')).toBe('true');
     expect(within(quiet).getByText('no vote').className).toContain('sr-only');
+    // Positioned, so the scrolling list clips the absolutely placed text.
+    expect(within(quiet).getByText('no vote').parentElement!.className).toContain('relative');
   });
 
   // happy-dom lays nothing out; the browser spec measures the row itself.

@@ -170,7 +170,7 @@ export function Discussion({ hideObjectiveCard = false }: { hideObjectiveCard?: 
                         )}
                       </div>
                     </div>
-                    <div className={`text-xl font-bold px-3 py-1 rounded ${
+                    <div className={`relative text-xl font-bold px-3 py-1 rounded ${
                       typeof player.score === 'number' 
                         ? 'text-white bg-blue-600' 
                         : 'text-gray-300 bg-gray-600'
@@ -225,7 +225,7 @@ export function Discussion({ hideObjectiveCard = false }: { hideObjectiveCard?: 
                         )}
                       </div>
                     </div>
-                    <div className={`text-xl font-bold px-3 py-1 rounded ${
+                    <div className={`relative text-xl font-bold px-3 py-1 rounded ${
                       typeof player.score === 'number' 
                         ? 'text-white bg-green-600' 
                         : 'text-gray-300 bg-gray-600'
