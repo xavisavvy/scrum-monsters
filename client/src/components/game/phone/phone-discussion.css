@@ -127,6 +127,7 @@ button.pd-chip[aria-pressed='true'] {
 }
 
 .pd-value {
+  position: relative;
   min-width: 32px;
   font-weight: 700;
   text-align: right;

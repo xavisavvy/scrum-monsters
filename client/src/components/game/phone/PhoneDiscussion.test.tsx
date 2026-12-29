@@ -293,6 +293,13 @@ describe('PhoneDiscussion offline players (Phase 64)', () => {
     expect(within(quiet).getByText('no vote').className).toContain('sr-only');
   });
 
+  // "no vote" is absolutely positioned: without a positioned value box the list
+  // doesn't clip it, and rows below the fold make the whole phone screen scroll.
+  it('keeps the hidden "no vote" text inside its value box', () => {
+    const css = readFileSync(join(__dirname, 'phone-discussion.css'), 'utf-8');
+    expect(css).toMatch(/\.pd-value \{\s*position: relative;/);
+  });
+
   it('does not list online players without a vote', () => {
     state('watcher');
     renderPanel();
