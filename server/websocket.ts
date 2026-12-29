@@ -43,7 +43,7 @@ import { createThrowLimiter } from './throwThrottle.js';
 import { handleThrowItem, handleSetThrowPreference } from './websocket.throwHandlers.js';
 import { isCombatEventBlocked } from '../shared/gameMode.js';
 import { handleUpdateGameMode, handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers.js';
-import { handleTransferHost, handleAddCoHost, handleRemoveCoHost } from './websocket.hostHandlers.js';
+import { handleTransferHost, handleAddCoHost, handleRemoveCoHost, handleRemovePlayer } from './websocket.hostHandlers.js';
 import { handleNudgePlayers } from './websocket.nudgeHandler.js';
 import { canPerform } from '../shared/permissions.js';
 import { handleDevGrantClassXP } from './devClassXPGrant.js';
@@ -70,6 +70,7 @@ const WS_RATE_LIMITS: Readonly<Record<string, RateLimitConfig>> = {
   transfer_host: { capacity: 5, refillPerSec: 0.5 },
   add_co_host: { capacity: 5, refillPerSec: 0.5 },
   remove_co_host: { capacity: 5, refillPerSec: 0.5 },
+  remove_player: { capacity: 10, refillPerSec: 1 }, // a host may remove several in a row
   nudge_players: { capacity: 5, refillPerSec: 0.5 },
 };
 import {
@@ -402,7 +403,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
 
     on('join_lobby', ({ lobbyId, playerName }) => {
       try {
-        const { lobby, player } = sessionManager.joinLobby(lobbyId, playerName, socket.data.playerId);
+        const { lobby, player } = sessionManager.joinLobby(lobbyId, playerName, socket.data.playerId, socket.data.userId);
 
         // Sync player-lobby mapping to gameState for battle functions
         gameState.syncPlayerToLobby(player.id, lobby);
@@ -1052,6 +1053,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
     on('transfer_host', (d) => handleTransferHost(socket, d, hostDeps));
     on('add_co_host', (d) => handleAddCoHost(socket, d, hostDeps));
     on('remove_co_host', (d) => handleRemoveCoHost(socket, d, hostDeps));
+    on('remove_player', (d) => handleRemovePlayer(socket, d, hostDeps));
     on('nudge_players', () =>
       handleNudgePlayers(socket, {
         getLobby: (id) => sessionManager.getLobby(id),
