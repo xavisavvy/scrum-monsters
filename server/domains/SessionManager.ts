@@ -144,9 +144,14 @@ export class SessionManager {
     }
 
     // Generate lobby ID
+    // In capitals: that is how every page looks a lobby up.
     const lobbyId =
-      options?.customLobbyId ||
+      options?.customLobbyId?.toUpperCase() ||
       generateSecureLobbyCode();
+    if (this.lobbies.has(lobbyId)) {
+      // Creating it again would replace the lobby under the people in it.
+      throw new SessionError('ROOM_ALREADY_OPEN', 'This room is already open. Choose "Join Existing" to enter it.');
+    }
 
     // Create host player
     const hostId = generateSecureId();

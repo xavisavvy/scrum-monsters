@@ -36,6 +36,7 @@ import { toast } from 'sonner';
 import { AvatarSelection } from './AvatarSelection';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PlayerListSkeleton } from '@/components/ui/LoadingSkeleton';
+import { invitePath } from '@shared/invitePath';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 import type { LobbySpellSnapshotEntry } from '@shared/lobbySpells';
 import { useCanPerform, useIsCoHost } from '@/lib/permissions';
@@ -926,11 +927,11 @@ export function Lobby() {
   const copyLobbyCode = () => {
     if (currentLobby?.id) {
       // Copy a shareable URL, not just the bare code. Matches the format
-      // the server uses for inviteLink (`${origin}/join/${lobbyId}`) and
+      // the server uses for inviteLink (see invitePath) and
       // is what users actually want when they click "copy" — a link they
       // can paste into chat. The server-issued inviteLink is host-only;
       // this gives every player a working share URL.
-      copyText(`${window.location.origin}/join/${currentLobby.id}`);
+      copyText(`${window.location.origin}${invitePath(currentLobby.id)}`);
     }
   };
 
@@ -1886,7 +1887,7 @@ export function Lobby() {
     const playerTotal = currentLobby.players.length;
     // The server sends its invite link once, to a page that is often not
     // listening yet; this is the same address, so the tab is never without it.
-    const joinLink = inviteLink || `${window.location.origin}/join/${currentLobby.id}`;
+    const joinLink = inviteLink || `${window.location.origin}${invitePath(currentLobby.id)}`;
     const countsLine = `${playerTotal}/32 players, ${tickets.length} ticket${tickets.length !== 1 ? 's' : ''}`;
     const iconButton =
       'phone-focus phone-tap flex h-11 w-11 shrink-0 items-center justify-center rounded border-2 border-[#333366] bg-[#16213e] text-gray-100';

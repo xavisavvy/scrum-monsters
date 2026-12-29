@@ -114,6 +114,25 @@ describe('handleCreateLobby', () => {
     expect(lobbySync).toBeDefined();
   });
 
+  it.each([['X7K2M9', '/join/X7K2M9'], ['DAILY-STANDUP', '/room/daily-standup']])(
+    'invites people to %s through %s',
+    async (id, path) => {
+      const { socket, emitted } = makeMockSocket();
+      const deps = makeMockDeps();
+      vi.mocked(deps.sessionManager.createLobby).mockReturnValue(
+        { id, hostId: 'host', players: [{ id: 'host', name: 'Ann' }] } as ReturnType<typeof deps.sessionManager.createLobby>,
+      );
+
+      await handleCreateLobby(socket as unknown as Parameters<typeof handleCreateLobby>[0], {
+        lobbyName: 'Standup',
+        hostName: 'Ann',
+      }, deps);
+
+      const created = emitted.find(e => e.event === 'lobby_created')!.data as { inviteLink: string };
+      expect(new URL(created.inviteLink).pathname).toBe(path);
+    },
+  );
+
   it('sets socket.data.playerId and socket.data.lobbyId', async () => {
     const { socket } = makeMockSocket();
     const fakeLobbyId = 'LOBBY2';
