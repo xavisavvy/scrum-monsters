@@ -1,0 +1,8 @@
+@font-face{font-family:PS;src:url(../../../../client/public/fonts/press-start-2p.woff2)}
+*{box-sizing:border-box}body{margin:0;width:1200px;height:630px;overflow:hidden;position:relative;background:#111}
+.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.6) saturate(.8)}
+img,.l{position:absolute}
+.t{position:absolute;left:0;right:0;text-align:center;font-family:PS;color:#ffd54a;white-space:nowrap;line-height:1.25;
+text-shadow:5px 5px 0 #7a1f0c,-3px -3px 0 #1a0906,3px -3px 0 #1a0906,-3px 3px 0 #1a0906,8px 8px 0 #1a0906,0 0 26px #000}
+.h{filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 14px rgba(0,0,0,.75))}
+.f{transform:scaleX(-1)}
