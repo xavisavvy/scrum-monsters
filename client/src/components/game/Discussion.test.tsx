@@ -545,6 +545,17 @@ describe('Discussion offline players (Phase 64)', () => {
     expect(within(quiet).getByText('no vote').className).toContain('sr-only');
   });
 
+  // happy-dom lays nothing out; the browser spec measures the row itself.
+  it('lets a long name break, so the value and the menu stay in the row', () => {
+    state('host', { offline: ['quiet', 'silent'] });
+    render(<Discussion />);
+    for (const name of ['quiet', 'silent']) {
+      const label = within(row(name)!).getByText(name);
+      expect(label.className).toContain('[overflow-wrap:anywhere]');
+      expect(label.parentElement!.parentElement!.className).toContain('min-w-0');
+    }
+  });
+
   it('does not list online players without a vote', () => {
     state('watcher');
     render(<Discussion />);
