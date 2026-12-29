@@ -13,7 +13,7 @@ import type { VoteCount } from '@/lib/utils/voteSummary';
 import { TeamFinalizePanel } from '../discussion/TeamFinalizePanel';
 import { OfflineLabel } from '../OfflineLabel';
 import { PlayerActionsMenu } from '../PlayerActionsMenu';
-import { PlayerChipName } from '../PlayerChipName';
+import { ListedName } from '../ListedName';
 import { RoleBadge } from '../RoleBadge';
 import { usePhoneArena } from './phoneArena';
 import './phone-discussion.css';
@@ -101,7 +101,7 @@ function Team({ team, discussion }: { team: ConsensusTeam; discussion: Discussio
             return (
               <li key={player.id} className="pd-player" data-testid="vote-row">
                 <span className={`pd-name${offline ? ' pd-offline text-[#b0b0b0]' : ''}`}>
-                  <PlayerChipName name={player.name} className="min-w-0" />
+                  <ListedName name={player.name} className="min-w-0" offline={offline} />
                   {offline && <OfflineLabel />}
                 </span>
                 {player.id === playerId && <span className="pd-you">You</span>}

@@ -504,7 +504,7 @@ describe('Discussion offline players (Phase 64)', () => {
 
   /** The row holding a player's name. */
   const row = (name: string) =>
-    (screen.queryByText(name, { exact: false, selector: '.font-semibold' })?.closest('.justify-between') ?? null) as HTMLElement | null;
+    (screen.queryByText(name, { selector: '.font-semibold .truncate' })?.closest('.justify-between') ?? null) as HTMLElement | null;
   const names = () => Array.from(document.querySelectorAll('.font-semibold')).map((e) => e.textContent!.replace('Co-host', '').trim());
   const summary = () => [
     screen.getByTestId('agreement-badge-developers').textContent,
@@ -522,7 +522,7 @@ describe('Discussion offline players (Phase 64)', () => {
     const voted = row('voted')!;
     expect(within(voted).getByText('Offline')).toBeTruthy();
     expect(within(voted).getByText('8')).toBeTruthy();
-    expect(within(voted).getByText('voted').className).toContain('text-[#b0b0b0]');
+    expect(within(voted).getByText('voted').closest('.font-semibold')!.className).toContain('text-[#b0b0b0]');
     expect(voted.className).not.toMatch(/(^|\s)opacity-/);
     expect(within(voted).getByText('⚔️').className).toContain('opacity-50');
     for (const el of [within(voted).getByText('voted'), within(voted).getByText('Offline')]) {
@@ -532,7 +532,7 @@ describe('Discussion offline players (Phase 64)', () => {
     expect(voted.getAttribute('aria-label')).toBeNull();
     act(() => state('watcher'));
     expect(screen.queryByText('Offline')).toBeNull();
-    expect(within(row('voted')!).getByText('voted').className).not.toContain('text-[#b0b0b0]');
+    expect(within(row('voted')!).getByText('voted').closest('.font-semibold')!.className).not.toContain('text-[#b0b0b0]');
   });
 
   it('lists offline non-voters after the voters, and nobody else', () => {
@@ -548,15 +548,16 @@ describe('Discussion offline players (Phase 64)', () => {
   });
 
   // happy-dom lays nothing out; the browser spec measures the row itself.
-  it('lets a long name break, so the value and the menu stay in the row', () => {
+  it('keeps a name on one line, so the value and the menu stay in the row', () => {
     state('host', { offline: ['quiet', 'silent'] });
     render(<Discussion />);
     for (const name of ['quiet', 'silent']) {
-      const label = within(row(name)!).getByText(name);
-      expect(label.className).toContain('[overflow-wrap:anywhere]');
+      const text = within(row(name)!).getByText(name);
+      expect(text.className).toContain('truncate');
+      const label = text.closest('.font-semibold')!;
       // The badge keeps its own shape and drops under the name when there is no room.
       expect(label.className).toContain('flex-wrap');
-      expect(label.className).toContain('[&>*]:[overflow-wrap:normal]');
+      expect(text.closest('[data-testid="listed-name"]')!.className).toContain('max-w-full');
       expect(label.parentElement!.parentElement!.className).toContain('min-w-0');
     }
   });

@@ -555,6 +555,14 @@ test.describe("Battle lobby and discussion", () => {
         );
         expect(sideways, `${size.name} nothing scrolls sideways`).toEqual([]);
         await shoot(page, `lobby-long-name-${size.name}`);
+        if (size === UPRIGHT) {
+          const cut = row.getByRole("button", { name: `Show full name: ${long} (2)` });
+          await cut.tap();
+          await expect(page.getByTestId("listed-name-full")).toHaveText(`${long} (2)`);
+          await shoot(page, "lobby-full-name-phone");
+          await cut.tap();
+          await expect(page.getByTestId("listed-name-full")).toHaveCount(0);
+        }
       }
     } finally {
       raiders.forEach((r) => r.socket.disconnect());
@@ -568,7 +576,7 @@ test.describe("Battle lobby and discussion", () => {
     const { page } = host;
     const cora = await openDesktopPage(browser, "Cora");
     const raiders: Raider[] = [];
-    // One word too long for a desktop row unless it may break.
+    // Too long for a row: it ends in an ellipsis, and a tap shows all of it.
     const long = "Maximiliane Featherstonehaughs";
     const longCoHost = "Bartholomew Wolstenholmeworthy";
     try {
@@ -605,6 +613,33 @@ test.describe("Battle lobby and discussion", () => {
         }
         expect(await desktopRow(name).evaluate((el) => el.scrollWidth - el.clientWidth), `${name}: nothing sticks out`).toBeLessThanOrEqual(0);
       }
+      // Long names take one line; a click, a tap or a long press shows all of it.
+      const cutName = (p: Page) => p.getByRole("button", { name: `Show full name: ${long}` });
+      const fullName = (p: Page) => p.getByTestId("listed-name-full");
+      expect((await cutName(cora.page).locator(".truncate").boundingBox())!.height, "name on one line").toBeLessThan(28);
+      await cutName(cora.page).click();
+      await expect(fullName(cora.page)).toHaveText(long);
+      await shoot(cora.page, "discussion-full-name-desktop");
+      await cora.page.keyboard.press("Escape");
+      await expect(fullName(cora.page)).toHaveCount(0);
+
+      await toastsGone(page);
+      await cutName(page).scrollIntoViewIfNeeded();
+      await cutName(page).tap();
+      await expect(fullName(page)).toHaveText(long);
+      await shoot(page, "discussion-full-name-phone");
+      await cutName(page).tap();
+      await expect(fullName(page)).toHaveCount(0);
+      const at = (await cutName(page).boundingBox())!;
+      const touch = await page.context().newCDPSession(page);
+      await touch.send("Input.dispatchTouchEvent", {
+        type: "touchStart", touchPoints: [{ x: at.x + at.width / 2, y: at.y + at.height / 2 }],
+      });
+      await expect(fullName(page)).toHaveText(long);
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(fullName(page), "stays after letting go").toHaveText(long);
+      await cutName(page).tap();
+      await expect(fullName(page)).toHaveCount(0);
       // A co-host badge stays in one piece beside a long name.
       const badge = desktopRow(longCoHost).getByText("Co-host", { exact: true });
       expect((await badge.boundingBox())!.height, "badge on one line").toBeLessThan(28);
