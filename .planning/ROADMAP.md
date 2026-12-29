@@ -658,7 +658,7 @@ Plans:
 
 **Goal**: A shared ScrumMonsters link unfurls with a pretty, informative and engaging image wherever people paste it
 **Depends on**: Nothing
-**Requirements**: TBD
+**Requirements**: SC1, SC2, SC3, SC4 (the four success criteria below)
 **Origin**: User request with a screenshot (2026-12-25), for Facebook, Google Chat, iMessage and similar
 **Success Criteria** (what must be TRUE):
 
@@ -668,7 +668,25 @@ Plans:
   4. A preview never shows player names, tickets or votes, and fetching one never joins or changes a lobby
 
 **To settle in discuss-phase**: one image or one per page or game mode, whether an invite preview says anything about its lobby, and what an expired invite shows
-**Plans**: TBD
+**Plans**: 4 plans in 4 waves
+
+Plans:
+**Wave 1**
+
+- [ ] 65-01-PLAN.md — The two approved pictures, and the preview texts and tags on server and client
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 65-02-PLAN.md — Invite and room links answer with the page; the browser forwards people and Back works
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 65-03-PLAN.md — Walkthrough with the user, then the pull request
+
+**Wave 4** *(after the user has merged and the release is live)*
+
+- [ ] 65-04-PLAN.md — Check the cards in Facebook, Google Chat and iMessage
+
 **UI hint**: yes
 
 ### Phase 66: Mobile Screens
@@ -800,7 +818,7 @@ Plans:
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
 | 64. Kick Disconnected Players | 0/TBD | Not started | - |
-| 65. Link Previews | 0/TBD | Not started | - |
+| 65. Link Previews | 0/4 | Not started | - |
 | 66. Mobile Screens | 28/28 | Complete | 2026-12-28 |
 | 67. Simple Table on Phones | 0/TBD | Not started | - |
 
