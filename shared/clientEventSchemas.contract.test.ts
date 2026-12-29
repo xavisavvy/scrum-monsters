@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ClientEventSchemas, validatePayload } from './socket-schemas';
+import { ClientEventSchemas, ReconnectResultSchema, validatePayload } from './socket-schemas';
 
 /**
  * Contract tests for the central socket validation gateway (Security: M-2).
@@ -43,6 +43,7 @@ describe('ClientEventSchemas contract (M-2)', () => {
       ['finalize_estimate', { storyPoints: 5 }], // Phase 63 D-16: single ticket pick
       ['throw_item', { targetId: 'p2', throwableId: 'mug' }], // Phase 58
       ['set_throw_preference', { allowThrows: false }],
+      ['remove_player', { targetPlayerId: 'p2' }], // Phase 64
     ];
     for (const [event, payload] of valid) {
       const r = validatePayload(ClientEventSchemas[event] as never, payload);
@@ -65,10 +66,20 @@ describe('ClientEventSchemas contract (M-2)', () => {
       ['throw_item', { targetId: 'p2', throwableId: 'anvil' }],    // unknown item
       ['throw_item', { targetId: 'p2', throwableId: 'mug', x: 1 }], // no coordinates
       ['set_throw_preference', { allowThrows: 'no' }],             // wrong type
+      ['remove_player', { targetPlayerId: '' }],                   // empty id
+      ['remove_player', { targetPlayerId: 'x'.repeat(65) }],       // id too long
+      ['remove_player', { targetPlayerId: 'p2', playerId: 'p1' }], // no forged actor
     ];
     for (const [event, payload] of invalid) {
       const r = validatePayload(ClientEventSchemas[event] as never, payload);
       expect(r.success, `${event} should reject ${JSON.stringify(payload)}`).toBe(false);
     }
+  });
+});
+
+describe('ReconnectResultSchema (Phase 64)', () => {
+  it("accepts 'removed' and still rejects an unknown result", () => {
+    expect(ReconnectResultSchema.safeParse('removed').success).toBe(true);
+    expect(ReconnectResultSchema.safeParse('kicked').success).toBe(false);
   });
 });

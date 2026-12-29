@@ -152,6 +152,7 @@ export class ClientEventEmitter {
     this.eventBus.on('session:player_left', (payload) => {
       this.emitToLobby(payload.lobbyId, 'session:player_left', {
         playerId: payload.playerId,
+        ...(payload.removedName !== undefined && { removedName: payload.removedName }),
       });
     });
 
