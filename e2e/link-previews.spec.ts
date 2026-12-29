@@ -116,6 +116,7 @@ test("a guest needs only a name, and sees the lobby's name in the tab once in", 
 });
 
 test("an invite copied inside a recurring room leads into that room", async ({ page, browser }, testInfo) => {
+  test.setTimeout(90_000); // two players and four page loads: a busy CI runner needs more than 30s
   const room = `standup-${testInfo.project.name}-${Date.now().toString(36)}`;
   await seedTutorialSeen(page);
   // Reading the clipboard needs a permission that Firefox doesn't have.
