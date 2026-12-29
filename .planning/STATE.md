@@ -4,8 +4,8 @@ milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
 stopped_at: Phase 64 context gathered
-last_updated: "2026-12-29T18:42:38.819Z"
-last_activity: 2026-12-29 -- Phase 64 planning complete
+last_updated: "2026-12-29T18:43:39.621Z"
+last_activity: 2026-12-29 -- Phase 64 execution started
 progress:
   total_phases: 16
   completed_phases: 11
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 65 (link previews) is complete and live; next are 64 and 67
+**Current focus:** Phase 64 — Kick Disconnected Players
 
 ## Current Position
 
-Phase: 65 (Link Previews)
-Plan: 4 of 4
-Status: Ready to execute
+Phase: 64 (Kick Disconnected Players) — EXECUTING
+Plan: 1 of 5
+Status: Executing Phase 64
 Progress: [██████████] 96%
-Last activity: 2026-12-29 -- Phase 64 planning complete
+Last activity: 2026-12-29 -- Phase 64 execution started
 
 ## Performance Metrics
 
