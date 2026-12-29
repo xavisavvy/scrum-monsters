@@ -663,13 +663,13 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 64-01-PLAN.md: shared rules, removal and memory on the server
+- [x] 64-01-PLAN.md: shared rules, removal and memory on the server
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 64-02-PLAN.md: socket handler, vote recount and race tests
-- [ ] 64-03-PLAN.md: Remove in the player menu, Offline label
-- [ ] 64-04-PLAN.md: removed screen with Rejoin, note for everyone
+- [x] 64-02-PLAN.md: socket handler, vote recount and race tests
+- [x] 64-03-PLAN.md: Remove in the player menu, Offline label
+- [x] 64-04-PLAN.md: removed screen with Rejoin, note for everyone
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -841,7 +841,7 @@ Plans:
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
-| 64. Kick Disconnected Players | 0/TBD | Not started | - |
+| 64. Kick Disconnected Players | 4/5 | In Progress|  |
 | 65. Link Previews | 4/4 | Complete | 2026-12-29 |
 | 66. Mobile Screens | 28/28 | Complete | 2026-12-28 |
 | 67. Simple Table on Phones | 0/TBD | Not started | - |
