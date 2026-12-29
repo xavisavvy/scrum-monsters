@@ -717,6 +717,22 @@ describe('MAINT-09: helper-equivalence — refactored handlers produce identical
     teardownSyncedHandlers({ off: () => {} } as any);
   });
 
+  it('session:player_left also takes the player off the offline list', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useGameState.setState({
+      currentLobby: {
+        id: 'l1', hostId: 'host', players: [], offlinePlayerIds: ['p1', 'p2'],
+        teams: { developers: [], qa: [], spectators: [] },
+        gamePhase: 'lobby', tickets: [], completedTickets: [],
+      } as any,
+    });
+
+    handlers.get('session:player_left')!({ playerId: 'p1', seq: 1, timestamp: Date.now() });
+
+    expect(useGameState.getState().currentLobby!.offlinePlayerIds).toEqual(['p2']);
+  });
+
   it('session:player_left (registerSyncedLobbyHandler): removes player from players[] and all teams[]', () => {
     const { socket, handlers } = makeMockSocket();
     setupEventHandlers(socket);

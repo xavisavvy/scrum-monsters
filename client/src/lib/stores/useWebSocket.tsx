@@ -14,6 +14,7 @@ import {
   RECONNECT_TOKEN_KEY,
   LOBBY_SNAPSHOT_KEY,
 } from '@/lib/utils/sessionStorage';
+import { clearRejoinName, rememberRejoinName } from '@/lib/utils/rejoinNameStorage';
 
 // Re-export the storage keys so any external importer that previously read
 // them off useWebSocket.tsx continues to work without modification.
@@ -36,6 +37,16 @@ interface WebSocketState {
   reconnection: ReconnectionState;
   lastLobbySnapshot: LobbySnapshot | null;
   heartbeatInterval: NodeJS.Timeout | null; // Keeps connection alive against infrastructure timeouts
+  /**
+   * Set when the server says this player was removed while offline. Only
+   * lobby_sync clears it: until then nothing may join that lobby again on its own.
+   */
+  removal: { lobbyId: string; playerName: string } | null;
+  /**
+   * The lobby this socket is in, or has just asked to come back to. A stored
+   * snapshot or a lobby left in the game store proves neither.
+   */
+  boundLobbyId: string | null;
 
   // Core connection methods
   connect: () => void;
@@ -112,8 +123,12 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
   },
   lastLobbySnapshot: initialLobbySnapshot(),
   heartbeatInterval: null,
+  removal: null,
+  boundLobbyId: null,
 
   connect: () => {
+    set({ boundLobbyId: null });
+
     // Clean up existing socket if any
     const existingSocket = get().socket;
     if (existingSocket) {
@@ -230,6 +245,11 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
       attemptReconnection();
     });
 
+    // These run before the pages' own listeners. LobbyJoin navigates on
+    // lobby_joined, so GamePage can mount before lobby_sync arrives.
+    socket.on('lobby_created', ({ lobby }) => set({ boundLobbyId: lobby.id }));
+    socket.on('lobby_joined', ({ lobby }) => set({ boundLobbyId: lobby.id }));
+
     // Reconnection event handlers
     socket.on('lobby_sync', (lobbySync: LobbySync) => {
       // Atomically write all three session keys so they cannot drift.
@@ -246,7 +266,8 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
         snapshot,
         token: lobbySync.reconnectToken,
       });
-      set({ lastLobbySnapshot: snapshot });
+      set({ lastLobbySnapshot: snapshot, boundLobbyId: lobbySync.lobby.id, removal: null });
+      clearRejoinName();
 
       // lobby_sync names this socket's own player, so set it here, not only in
       // GamePage. A joiner gets lobby_sync while LobbyJoin is navigating to
@@ -277,33 +298,56 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
           duration: 2500,
           id: 'reconnected',
         });
-      } else {
-        // All failure results (invalid_token, grace_expired, server_error,
-        // lobby_closed, lobby_not_found) clear the full session so the three
-        // localStorage keys cannot drift apart on the next attempt.
-        //
-        // Phase 44 (CONTEXT.md "Active-game interruption is ACCEPTED"):
-        // After a blue-green deploy swap, the new color has empty in-process
-        // SessionManager Maps so reconnect_with_token resolves to one of these
-        // failure modes. Surface a user-visible toast (not a silent clear) so
-        // the user understands why their lobby evaporated and routes cleanly
-        // back to /play. id 'reconnect-stale' makes the toast idempotent
-        // against sonner's duplicate-suppression.
-        // Downgraded to warn: the failure is expected after a blue-green
-        // deploy swap (or token expiry) and is fully handled by the
-        // toast + clearSession path below — not a real error.
-        console.warn('Reconnection failed:', response.message);
-        toast.warning('Lobby session ended', {
-          description: 'Your previous lobby is no longer available. Start or join a new one.',
-          id: 'reconnect-stale',
-          duration: 5000,
-        });
-        clearSession();
-        set(state => ({
-          reconnection: { ...state.reconnection, status: 'failed' },
-          lastLobbySnapshot: null
-        }));
+        return;
       }
+
+      if (response.result === 'removed') {
+        // Read the token before the session, and with it the token, goes.
+        const token = getStoredReconnectToken();
+        const decoded = token ? decodeReconnectToken(token) : null;
+        if (decoded) {
+          const { lobbyId, playerName } = decoded;
+          rememberRejoinName(lobbyId, playerName);
+          clearSession();
+          // removal before the lobby is cleared, so GamePage's auto-join never
+          // sees an empty lobby without it.
+          set(state => ({
+            removal: { lobbyId, playerName },
+            boundLobbyId: null,
+            lastLobbySnapshot: null,
+            reconnection: { ...state.reconnection, status: 'connected', attempt: 0 }
+          }));
+          useGameState.getState().clearAll();
+          return;
+        }
+      }
+
+      // All failure results (invalid_token, grace_expired, server_error,
+      // lobby_closed, lobby_not_found) clear the full session so the three
+      // localStorage keys cannot drift apart on the next attempt.
+      //
+      // Phase 44 (CONTEXT.md "Active-game interruption is ACCEPTED"):
+      // After a blue-green deploy swap, the new color has empty in-process
+      // SessionManager Maps so reconnect_with_token resolves to one of these
+      // failure modes. Surface a user-visible toast (not a silent clear) so
+      // the user understands why their lobby evaporated and routes cleanly
+      // back to /play. id 'reconnect-stale' makes the toast idempotent
+      // against sonner's duplicate-suppression.
+      // Downgraded to warn: the failure is expected after a blue-green
+      // deploy swap (or token expiry) and is fully handled by the
+      // toast + clearSession path below — not a real error.
+      console.warn('Reconnection failed:', response.message);
+      toast.warning('Lobby session ended', {
+        description: 'Your previous lobby is no longer available. Start or join a new one.',
+        id: 'reconnect-stale',
+        duration: 5000,
+      });
+      clearSession();
+      set(state => ({
+        reconnection: { ...state.reconnection, status: 'failed' },
+        lastLobbySnapshot: null,
+        boundLobbyId: null
+      }));
     });
 
     socket.on('connection_lost', () => {
@@ -425,6 +469,7 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
 
   disconnect: (options) => {
     const { socket, reconnection, heartbeatInterval } = get();
+    set({ boundLobbyId: null });
 
     // Clear any retry timeout
     if (reconnection.retryTimeout) {
@@ -566,6 +611,7 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
   emit: (event, data?) => {
     const { socket } = get();
     if (socket && socket.connected) {
+      if (event === 'leave_lobby') set({ boundLobbyId: null });
       // Generic emit escape hatch — call sites bypass the typed event map.
       // Per-event Zod validation runs server-side. Cast narrows to
       // keyof ClientToServerEvents to satisfy Socket.IO's generic signature.
@@ -610,6 +656,7 @@ export const useWebSocket = create<WebSocketState>((set, get) => ({
       }
     }
 
+    set({ boundLobbyId: decodeReconnectToken(token)?.lobbyId ?? null });
     socket.emit('reconnect_with_token', { reconnectToken: token });
     return true;
   }

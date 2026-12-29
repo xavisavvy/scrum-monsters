@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { LobbySnapshot } from '@shared/gameEvents';
 import {
   saveSession,
@@ -7,6 +7,31 @@ import {
   LOBBY_SNAPSHOT_KEY,
   RECONNECT_TOKEN_KEY,
 } from '@/lib/utils/sessionStorage';
+
+// connect() calls io(); hand it a socket that records the handlers the store
+// registers, so the real ones can be fired.
+const server = vi.hoisted(() => ({ sockets: [] as any[] }));
+vi.mock('socket.io-client', () => ({
+  io: vi.fn(() => {
+    const handlers = new Map<string, (data?: unknown) => void>();
+    const socket = {
+      connected: true,
+      handlers,
+      on: vi.fn((event: string, handler: (data?: unknown) => void) => {
+        handlers.set(event, handler);
+      }),
+      off: vi.fn(),
+      emit: vi.fn(),
+      removeAllListeners: vi.fn(),
+      disconnect: vi.fn(),
+    };
+    server.sockets.push(socket);
+    return socket;
+  }),
+}));
+vi.mock('sonner', () => ({
+  toast: Object.assign(vi.fn(), { info: vi.fn(), warning: vi.fn(), error: vi.fn(), success: vi.fn() }),
+}));
 
 // We construct a fake socket and inject it into the store via the store's
 // internal `set`. This avoids real socket.io-client network behavior while
@@ -219,5 +244,199 @@ describe('useWebSocket reconnection wiring', () => {
     expect(localStorage.getItem(RECONNECT_TOKEN_KEY)).toBeNull();
     expect(localStorage.getItem(LOBBY_SNAPSHOT_KEY)).toBeNull();
     expect(localStorage.getItem(LAST_LOBBY_KEY)).toBeNull();
+  });
+});
+
+describe('useWebSocket: a removed player', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    server.sockets.length = 0;
+    vi.resetModules();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    window.history.pushState({}, '', '/');
+  });
+
+  const utfToken = (lobbyId: string, playerName: string) =>
+    Buffer.from(
+      JSON.stringify({ playerId: 'p1', lobbyId, playerName, expiresAt: Date.now() + 60_000 }),
+    ).toString('base64');
+
+  const seed = (lobbyId = 'AAAAAA', token = makeToken(lobbyId)) =>
+    saveSession({ lobbyId, lobbyName: 'A', playerName: 'Alice', snapshot: makeSnapshot(lobbyId), token });
+
+  /** Load the store afresh (as a page load does) and connect it. */
+  async function start() {
+    const { useWebSocket } = await import('@/lib/stores/useWebSocket');
+    const { useGameState } = await import('@/lib/stores/useGameState');
+    const { toast } = await import('sonner');
+    const rejoin = await import('@/lib/utils/rejoinNameStorage');
+    vi.clearAllMocks();
+    useWebSocket.getState().connect();
+    const socket = () => server.sockets[server.sockets.length - 1];
+    const receive = (event: string, data?: unknown) => socket().handlers.get(event)!(data);
+    const state = () => useWebSocket.getState();
+    const toasts = () =>
+      [toast, toast.info, toast.warning, toast.error, toast.success].flatMap((f) => vi.mocked(f).mock.calls);
+    return { useWebSocket, useGameState, state, receive, socket, rejoin, toasts };
+  }
+
+  const sync = (lobbyId: string) => ({
+    lobby: { id: lobbyId, name: 'A', players: [], gamePhase: 'lobby' },
+    yourPlayer: { id: 'p1', name: 'Alice' },
+    reconnectToken: makeToken(lobbyId),
+  });
+
+  const sessionKeys = () =>
+    [LAST_LOBBY_KEY, LOBBY_SNAPSHOT_KEY, RECONNECT_TOKEN_KEY].map((k) => localStorage.getItem(k));
+
+  it("'removed' keeps lobby and name, forgets the session and the game, and says nothing", async () => {
+    seed('AAAAAA', utfToken('AAAAAA', 'José 🐉'));
+    const { useGameState, state, receive, rejoin, toasts } = await start();
+    useGameState.setState({ currentLobby: makeSnapshot('AAAAAA').lobby, currentPlayer: { id: 'p1' } as any });
+    let lobbyClearedWithoutRemoval = false;
+    useGameState.subscribe((s) => {
+      if (!s.currentLobby && !state().removal) lobbyClearedWithoutRemoval = true;
+    });
+
+    receive('reconnect_response', { result: 'removed' });
+
+    expect(state().removal).toEqual({ lobbyId: 'AAAAAA', playerName: 'José 🐉' });
+    expect(sessionKeys()).toEqual([null, null, null]);
+    expect(state().lastLobbySnapshot).toBeNull();
+    expect(state().reconnection.status).toBe('connected');
+    expect(useGameState.getState().currentLobby).toBeNull();
+    expect(useGameState.getState().currentPlayer).toBeNull();
+    expect(lobbyClearedWithoutRemoval).toBe(false);
+    expect(rejoin.nameForJoin('AAAAAA', 'José 🐉')).toBe('José 🐉');
+    expect(toasts()).toEqual([]);
+  });
+
+  it("'removed' without a readable token is an expired session", async () => {
+    seed('AAAAAA', 'rubbish');
+    localStorage.setItem(RECONNECT_TOKEN_KEY, 'rubbish');
+    const { state, receive, toasts } = await start();
+    localStorage.setItem(RECONNECT_TOKEN_KEY, 'rubbish');
+
+    receive('reconnect_response', { result: 'removed' });
+
+    expect(state().removal).toBeNull();
+    expect(state().reconnection.status).toBe('failed');
+    expect(toasts()).toEqual([['Lobby session ended', expect.anything()]]);
+  });
+
+  it.each(['invalid_token', 'grace_expired', 'server_error', 'lobby_closed'])(
+    "'%s' behaves as before",
+    async (result) => {
+      seed();
+      const { state, receive, toasts } = await start();
+
+      receive('reconnect_response', { result });
+
+      expect(state().removal).toBeNull();
+      expect(state().reconnection.status).toBe('failed');
+      expect(state().lastLobbySnapshot).toBeNull();
+      expect(sessionKeys()).toEqual([null, null, null]);
+      expect(toasts()).toEqual([['Lobby session ended', expect.anything()]]);
+    },
+  );
+
+  it('keeps the removal through a new connect, a dropped socket and a rebuild; lobby_sync clears it', async () => {
+    vi.useFakeTimers();
+    seed('AAAAAA', utfToken('AAAAAA', 'Sam (2)'));
+    const { state, receive, rejoin, socket } = await start();
+    receive('reconnect_response', { result: 'removed' });
+    const removal = state().removal;
+
+    receive('disconnect', 'transport close');
+    expect(state().removal).toBe(removal);
+    state().connect();
+    receive('connect');
+    expect(state().removal).toBe(removal);
+    expect(socket().emit).not.toHaveBeenCalledWith('reconnect_with_token', expect.anything());
+    state().disconnect({ keepSession: true });
+    expect(state().removal).toBe(removal);
+    state().connect();
+    expect(rejoin.nameForJoin('AAAAAA', 'Sam')).toBe('Sam (2)');
+
+    receive('lobby_sync', sync('AAAAAA'));
+
+    expect(state().removal).toBeNull();
+    expect(rejoin.nameForJoin('AAAAAA', 'Sam')).toBe('Sam');
+  });
+
+  describe('boundLobbyId', () => {
+    it('is null at start, also with a stored snapshot', async () => {
+      seed();
+      const { state } = await start();
+      expect(state().lastLobbySnapshot).not.toBeNull();
+      expect(state().boundLobbyId).toBeNull();
+    });
+
+    it.each([
+      ['lobby_created', { lobby: { id: 'BBBBBB' } }],
+      ['lobby_joined', { lobby: { id: 'BBBBBB' } }],
+      ['lobby_sync', sync('BBBBBB')],
+    ])('is set by %s', async (event, data) => {
+      const { state, receive } = await start();
+      receive(event, data);
+      expect(state().boundLobbyId).toBe('BBBBBB');
+    });
+
+    it('is set by reconnectToLobby only when it really sends', async () => {
+      seed();
+      const { state, socket } = await start();
+      socket().connected = false;
+      expect(state().reconnectToLobby('AAAAAA')).toBe(false);
+      expect(state().boundLobbyId).toBeNull();
+      socket().connected = true;
+      expect(state().reconnectToLobby('AAAAAA')).toBe(true);
+      expect(state().boundLobbyId).toBe('AAAAAA');
+    });
+
+    it('is set by reconnectToLobby without an expected lobby', async () => {
+      seed();
+      const { state } = await start();
+      state().reconnectToLobby();
+      expect(state().boundLobbyId).toBe('AAAAAA');
+    });
+
+    it('is already set when the automatic reconnect sees isConnected', async () => {
+      seed();
+      window.history.pushState({}, '', '/game/AAAAAA');
+      const { state, receive } = await start();
+      receive('connect');
+      expect(state().isConnected).toBe(true);
+      expect(state().boundLobbyId).toBe('AAAAAA');
+    });
+
+    it.each([
+      ['a new connect', (s: any) => s.connect()],
+      ['disconnect', (s: any) => s.disconnect()],
+      ['a rebuild', (s: any) => s.disconnect({ keepSession: true })],
+      ['sending leave_lobby', (s: any) => s.emit('leave_lobby')],
+    ])('is cleared by %s', async (_what, act) => {
+      const { state, receive } = await start();
+      receive('lobby_joined', { lobby: { id: 'BBBBBB' } });
+      act(state());
+      expect(state().boundLobbyId).toBeNull();
+    });
+
+    it('stays when leave_lobby cannot be sent', async () => {
+      const { state, receive, socket } = await start();
+      receive('lobby_joined', { lobby: { id: 'BBBBBB' } });
+      socket().connected = false;
+      state().emit('leave_lobby');
+      expect(state().boundLobbyId).toBe('BBBBBB');
+    });
+
+    it.each(['invalid_token', 'removed'])("is cleared by reconnect_response '%s'", async (result) => {
+      seed();
+      const { state, receive } = await start();
+      state().reconnectToLobby('AAAAAA');
+      receive('reconnect_response', { result });
+      expect(state().boundLobbyId).toBeNull();
+    });
   });
 });

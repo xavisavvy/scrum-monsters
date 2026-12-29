@@ -87,6 +87,10 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   // Pure setLobby handlers — registerSyncedLobbyHandler
   registerSyncedLobbyHandler(socket, 'session:player_left', (data, lobby) => ({
     ...lobby,
+    // A removed player is offline; take them off that list too.
+    ...(lobby.offlinePlayerIds && {
+      offlinePlayerIds: lobby.offlinePlayerIds.filter(id => id !== data.playerId),
+    }),
     players: lobby.players.filter(p => p.id !== data.playerId),
     // Mirror the players[] removal in teams[*] so the Battle Teams
     // panel stops showing the player after they leave.
