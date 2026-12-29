@@ -1445,7 +1445,8 @@ export class SessionManager {
     }
 
     if (disconnectedPlayer.graceExpiresAt < Date.now()) {
-      this.disconnectedPlayers.delete(token.playerId);
+      // The record stays: the sweep removes the player and passes the host
+      // role on, and it only finds players who still have one.
       this.reconnectTokens.delete(tokenString);
       return {
         result: 'grace_expired',

@@ -52,6 +52,77 @@ describe('SessionManager - removing an offline player', () => {
     return token;
   }
 
+  describe('a token that arrives after the grace period and before the sweep', () => {
+    /** Takes the player offline and lets the grace period run out, unswept. */
+    function lapsed(id: string) {
+      vi.useFakeTimers();
+      const token = offline(id);
+      vi.advanceTimersByTime(10 * 60 * 1000 + 1);
+      expect(sm.attemptPlayerReconnect(token).result).toBe('grace_expired');
+    }
+    const names = (lobby: Lobby) => lobby.players.map((p) => p.name);
+
+    it('leaves a player for the sweep, which removes them once', () => {
+      const { lobby, sam } = setup();
+      lapsed(sam.id);
+
+      sm.processDisconnectedPlayers();
+      sm.processDisconnectedPlayers();
+
+      expect(names(lobby)).not.toContain('Sam');
+      expect(lobby.offlinePlayerIds).toEqual([]);
+      expect(left.map((e) => e.playerId)).toEqual([sam.id]);
+    });
+
+    it('leaves a player the host can still remove', () => {
+      const { lobby, sam } = setup();
+      lapsed(sam.id);
+
+      expect(remove(lobby, sam.id)).toBe('removed');
+      sm.processDisconnectedPlayers();
+
+      expect(left.map((e) => e.playerId)).toEqual([sam.id]);
+    });
+
+    it('lets the player join again by name, without a second Sam', () => {
+      const { lobby, sam } = setup();
+      lapsed(sam.id);
+
+      expect(sm.joinLobby(lobby.id, 'Sam').player.name).toBe('Sam');
+      sm.processDisconnectedPlayers();
+
+      expect(names(lobby).filter((n) => n.startsWith('Sam'))).toEqual(['Sam']);
+      expect(left.map((e) => e.playerId)).toEqual([sam.id]);
+    });
+
+    it('still passes the host role on when the sweep removes the host', () => {
+      const { lobby, hostId, co } = setup();
+      lapsed(hostId);
+
+      const transfers = sm.processDisconnectedPlayers();
+
+      expect(transfers).toEqual([expect.objectContaining({ oldHostId: hostId, newHostId: co.id })]);
+      expect(lobby.hostId).toBe(co.id);
+      expect(names(lobby)).not.toContain('Host');
+      expect(left.map((e) => e.playerId)).toEqual([hostId]);
+    });
+
+    // D-19: a join by name never removes the host's record, so until the sweep
+    // the name is taken. The sweep then removes the old record; nothing stays.
+    it('leaves no ghost when the host joins again by name before the sweep', () => {
+      const { lobby, hostId, co } = setup();
+      lapsed(hostId);
+
+      const back = sm.joinLobby(lobby.id, 'Host').player;
+      sm.processDisconnectedPlayers();
+
+      expect(back.name).toBe('Host (2)');
+      expect(lobby.hostId).toBe(co.id);
+      expect(lobby.players.map((p) => p.id)).not.toContain(hostId);
+      expect(lobby.offlinePlayerIds).toEqual([]);
+    });
+  });
+
   describe('refusals change nothing', () => {
     function snapshot(lobby: Lobby, tokens: string[]) {
       return JSON.stringify({
