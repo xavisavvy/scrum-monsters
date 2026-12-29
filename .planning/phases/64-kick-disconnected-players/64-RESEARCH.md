@@ -386,15 +386,21 @@ Not a rename or migration. No new external dependencies; the memory is in-proces
 | A1 | `context.setOffline` may leave an open WebSocket alive in Playwright | Flaky e2e; use page close instead |
 | A2 | A cap of 50 remembered removals per lobby is generous enough | A very old removal loses hero/team and shows the generic expiry message |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Offline players with no vote (and offline spectators) have no row in Battle discussion, so no label and no menu.**
    - Recommendation: under each team in both discussion panels, list offline players without a vote as dimmed rows with "Offline", a dash for the value and the menu. Do not add spectators (they are never listed there; they can be removed in the lobby). Confirm against 64-UI-SPEC.
+   - **RESOLVED:** yes, dimmed rows on desktop and phone as the UI-SPEC says; totals unchanged (64-03).
 2. **Should the Lobby scene sprites also look offline?** Recommendation: no; D-07 is about names in the lists.
+   - **RESOLVED:** no, the sprites stay as they are.
 3. **Name-only restore versus sending the old token with `join_lobby`.** Recommendation: name plus `userId` guard; no schema change.
+   - **RESOLVED:** name plus account guard; `join_lobby` is unchanged (64-01).
 4. **Does a removed player's past damage stay in the end-of-game Battle Report?** `StatsTracker` keeps their entry, as for anyone who leaves. I did not check how the report renders an unknown id. Recommendation: verify in one task; keep behaviour unless a nameless row appears.
+   - **RESOLVED:** no change needed. `BattleReport` and `SimpleReport` show only the viewer's own summary, so no nameless row can appear.
 5. **Host item for an offline player: keep the disabled "Make host"/"Make co-host"?** The server also allows removing an offline co-host's role, though the menu disables it. Recommendation: for offline targets show only "Offline" and Remove (plus nothing else); that matches the user's screenshot complaint. UI-SPEC decides.
+   - **RESOLVED:** the host keeps the disabled role items, as the UI-SPEC says (64-03).
 6. **D-06 wording when a co-host removed them.** Recommendation: keep the locked sentence "the host removed you" for both.
+   - **RESOLVED:** yes, the same sentence for both (64-04).
 
 ## Sources
 
