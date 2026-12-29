@@ -109,6 +109,24 @@ describe('SessionManager - Lobby Lifecycle', () => {
       expect(lobby.id).toBe('CUSTOM');
     });
 
+    it('lets people join a recurring room, which pages look up in capitals', () => {
+      const lobby = sessionManager.createLobby('Ann', 'Standup', { customLobbyId: 'daily-standup' });
+
+      const joined = sessionManager.joinLobby('DAILY-STANDUP', 'Bob');
+
+      expect(joined.lobby).toBe(lobby);
+      expect(lobby.players.map((p) => p.name)).toEqual(['Ann', 'Bob']);
+    });
+
+    it('refuses to create a recurring room that is open, and leaves it alone', () => {
+      const lobby = sessionManager.createLobby('Ann', 'Standup', { customLobbyId: 'daily-standup' });
+
+      expect(() => sessionManager.createLobby('Cy', 'Other', { customLobbyId: 'Daily-Standup' })).toThrow(/already open/);
+
+      expect(sessionManager.getLobby('DAILY-STANDUP')).toBe(lobby);
+      expect(lobby.players.map((p) => p.name)).toEqual(['Ann']);
+    });
+
     it('should emit session:player_joined event', () => {
       const emitSpy = vi.spyOn(eventBus, 'emit');
 

@@ -32,6 +32,7 @@ import { canPerform } from '../shared/permissions.js';
 import type { FinalizeEstimatePayload } from '../shared/socket-schemas.js';
 import { emitGameError } from './socketErrors.js';
 import type { GameMode } from '../shared/gameMode.js';
+import { invitePath } from '../shared/invitePath.js';
 import { PlayerNotHostError } from './errors/SessionErrors.js';
 
 type AppSocket = Socket<ClientToServerEvents, ServerToClientEvents, {}, {
@@ -78,7 +79,7 @@ export async function handleCreateLobby(
     const host = process.env.NODE_ENV === 'production'
       ? 'https://scrummonsters.com'
       : `http://localhost:${process.env.PORT || '5001'}`;
-    const inviteLink = `${host}/join/${lobby.id}`;
+    const inviteLink = `${host}${invitePath(lobby.id)}`;
 
     // Store player-socket mapping
     socket.data.playerId = lobby.hostId;
