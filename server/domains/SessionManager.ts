@@ -32,7 +32,8 @@ import {
   PlayerNotFoundError,
   PlayerNotHostError,
 } from '../errors/SessionErrors';
-import { canPerform } from '../../shared/permissions';
+import { canPerform, canRemovePlayer, removalAllowedNow } from '../../shared/permissions';
+import { isNumberedVersionOf, numberedName } from '../../shared/playerNames';
 import { DEFAULT_GAME_MODE, type GameMode } from '../../shared/gameMode';
 
 const LOBBY_CODE_CHARSET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -57,6 +58,23 @@ function generateSecureId(): string {
  */
 export interface SessionManagerDeps {
   eventBus: ScopedEventBus;
+  /** The account a player is signed in to, if any. */
+  getUserId?: (playerId: string) => number | undefined;
+}
+
+/**
+ * What is kept of a removed player so they can come back (Phase 64 D-05).
+ * Never a role, a vote or stats, and never part of Lobby, which goes to clients.
+ */
+interface RemovedPlayer {
+  name: string;
+  avatarClass: AvatarClass;
+  team: TeamType;
+  seatIndex?: number;
+  hasSelectedAvatar: boolean;
+  userId?: number;
+  /** Restored once already. The entry stays so the old token answers `removed`. */
+  claimed: boolean;
 }
 
 /**
@@ -84,8 +102,11 @@ export class SessionManager {
   // validated socket event (incl. the 25s client_heartbeat), so a lobby with
   // any connected client stays fresh. Drives the idle-lobby reaper. (H-5)
   private lobbyActivity = new Map<string, number>();
+  // Lobby id -> old player id -> what to give them back. Oldest first.
+  private removedPlayers = new Map<string, Map<string, RemovedPlayer>>();
 
   // Constants
+  private readonly MAX_REMOVED_PER_LOBBY = 50;
   // Hard ceiling on concurrent lobbies. Bounds memory against create_lobby
   // flooding (no per-socket rate limit exists on the WS layer yet — H-6).
   // Override via MAX_LOBBIES env for larger deployments. (Security: H-5)
@@ -112,9 +133,11 @@ export class SessionManager {
 
   // Dependencies
   private readonly eventBus: ScopedEventBus;
+  private readonly getUserId?: (playerId: string) => number | undefined;
 
   constructor(deps: SessionManagerDeps) {
     this.eventBus = deps.eventBus;
+    this.getUserId = deps.getUserId;
 
     // Initialize token secret from environment or generate random fallback
     this.TOKEN_SECRET =
@@ -166,7 +189,6 @@ export class SessionManager {
       // Everybody has been gone for a while, so the meeting is over: start afresh
       // instead of keeping the room shut until their grace periods are over.
       for (const { id } of [...open.players]) {
-        this.disconnectedPlayers.delete(id);
         this.removePlayer(id);
       }
     }
@@ -279,7 +301,8 @@ export class SessionManager {
   joinLobby(
     lobbyId: string,
     playerName: string,
-    requestingPlayerId?: string
+    requestingPlayerId?: string,
+    userId?: number
   ): { lobby: Lobby; player: Player } {
     const lobby = this.lobbies.get(lobbyId);
     if (!lobby) {
@@ -382,6 +405,18 @@ export class SessionManager {
       throw new LobbyNotFoundError(lobbyId);
     }
 
+    // Phase 64 D-05: a player the host removed gets hero, team and seat back.
+    const removed =
+      stalePlayersToRemove.length === 0
+        ? this.claimRemovedPlayer(lobbyId, playerName, userId)
+        : undefined;
+    if (removed) {
+      preservedAvatar = removed.avatarClass;
+      preservedTeam = removed.team;
+      preservedSeat = removed.seatIndex;
+      preservedSeatTeam = removed.team;
+    }
+
     // Check if there's an active host (not disconnected)
     const currentHost = updatedLobby.players.find(p => p.id === updatedLobby.hostId);
     // A host in the grace window keeps the role (D-19).
@@ -404,7 +439,8 @@ export class SessionManager {
       // restored a non-default avatar from the disconnected player, the user
       // already made their choice and should skip the AvatarSelection screen.
       // Fresh joiners (no preservedAvatar) start with the gate closed.
-      hasSelectedAvatar: preservedAvatar !== undefined,
+      // A removed player's flag is kept as it was, so a chosen warrior counts.
+      hasSelectedAvatar: removed ? removed.hasSelectedAvatar : preservedAvatar !== undefined,
     };
 
     // Only reachable when no host record exists at all (D-19)
@@ -460,12 +496,10 @@ export class SessionManager {
 
   /** name, else 'name (2)', 'name (3)'...; base truncated to fit the 50-char limit. */
   private uniqueDisplayName(lobby: Lobby, name: string): string {
-    const MAX = 50;
     const taken = new Set(lobby.players.map((p) => p.name));
     if (!taken.has(name)) return name;
     for (let n = 2; ; n++) {
-      const suffix = ` (${n})`;
-      const candidate = name.slice(0, MAX - suffix.length) + suffix;
+      const candidate = numberedName(name, n);
       if (!taken.has(candidate)) return candidate;
     }
   }
@@ -525,6 +559,7 @@ export class SessionManager {
       }
       // Belt-and-suspenders: ensure the lobby and its activity entry are gone
       // even if it had zero players when reaped.
+      this.removedPlayers.delete(lobbyId);
       if (this.lobbies.delete(lobbyId)) {
         this.eventBus.emit('session:lobby_destroyed', { lobbyId });
         this.eventBus.cleanupScope(lobbyId);
@@ -553,8 +588,11 @@ export class SessionManager {
   /**
    * Removes a player from their lobby
    * Returns the updated lobby, or null if lobby was destroyed
+   *
+   * `removedName` is passed only when a host or co-host removed the player, and
+   * goes out with session:player_left.
    */
-  removePlayer(playerId: string): Lobby | null {
+  removePlayer(playerId: string, removedName?: string): Lobby | null {
     const lobbyId = this.playerToLobby.get(playerId);
     if (!lobbyId) {
       return null;
@@ -578,18 +616,21 @@ export class SessionManager {
     delete lobby.playerPositions[playerId];
     this.playerToLobby.delete(playerId);
     this.playerActivity.delete(playerId);
+    this.disconnectedPlayers.delete(playerId);
     this.revokeReconnectTokens(playerId);
 
     // Emit player_left event
     this.eventBus.emit('session:player_left', {
       lobbyId,
       playerId,
+      ...(removedName !== undefined && { removedName }),
     });
 
     // Check if lobby is empty
     if (lobby.players.length === 0) {
       this.lobbies.delete(lobbyId);
       this.lobbyActivity.delete(lobbyId);
+      this.removedPlayers.delete(lobbyId);
       this.eventBus.emit('session:lobby_destroyed', {
         lobbyId,
       });
@@ -633,6 +674,85 @@ export class SessionManager {
     this.updateTeamAssignments(lobby);
 
     return lobby;
+  }
+
+  /**
+   * Phase 64: a host or co-host removes an offline player at once (D-01 to D-04).
+   * 'gone' means the target is not in this lobby any more. Synchronous on
+   * purpose: nothing can reconnect between the checks and the removal.
+   */
+  removeOfflinePlayer(lobbyId: string, actorId: string, targetId: string): 'removed' | 'gone' {
+    const lobby = this.requireActorLobby(lobbyId, actorId);
+    if (!canPerform(lobby, actorId, 'remove_offline_player')) {
+      throw new PlayerNotHostError(actorId);
+    }
+    const target = lobby.players.find((p) => p.id === targetId);
+    if (!target) return 'gone';
+    if (targetId === lobby.hostId) {
+      throw new SessionError('TARGET_IS_HOST', 'The host cannot be removed');
+    }
+    if (targetId === actorId) {
+      throw new SessionError('CANNOT_REMOVE_SELF', 'You cannot remove yourself');
+    }
+    if (!canRemovePlayer(lobby, actorId, targetId)) {
+      throw new SessionError('TARGET_IS_CO_HOST', 'Only the host can remove a co-host');
+    }
+    if (!removalAllowedNow(lobby)) {
+      throw new SessionError('WRONG_PHASE', 'Players cannot be removed during the fight');
+    }
+    // Not isPlayerDisconnected: that is false for an expired entry not yet swept.
+    if (!this.disconnectedPlayers.has(targetId)) {
+      throw new SessionError('TARGET_ONLINE', 'Target is online');
+    }
+    this.rememberRemovedPlayer(lobby.id, target);
+    this.removePlayer(targetId, target.name);
+    return 'removed';
+  }
+
+  private rememberRemovedPlayer(lobbyId: string, player: Player): void {
+    let records = this.removedPlayers.get(lobbyId);
+    if (!records) {
+      records = new Map();
+      this.removedPlayers.set(lobbyId, records);
+    }
+    records.set(player.id, {
+      name: player.name,
+      avatarClass: player.avatarClass ?? player.avatar,
+      team: player.team,
+      seatIndex: player.seatIndex,
+      hasSelectedAvatar: player.hasSelectedAvatar ?? false,
+      userId: this.getUserId?.(player.id),
+      claimed: false,
+    });
+    if (records.size > this.MAX_REMOVED_PER_LOBBY) {
+      const oldest = records.keys().next().value;
+      if (oldest !== undefined) records.delete(oldest);
+    }
+  }
+
+  /**
+   * The record a joiner gets back, marked as used. It has to carry the requested
+   * name, or a numbered version of it, and not belong to another account. The
+   * same account wins, then the exact name, then the newest removal.
+   */
+  private claimRemovedPlayer(
+    lobbyId: string,
+    playerName: string,
+    userId?: number
+  ): RemovedPlayer | undefined {
+    const rank = (r: RemovedPlayer) =>
+      (userId !== undefined && r.userId === userId ? 2 : 0) + (r.name === playerName ? 1 : 0);
+    const [best] = [...(this.removedPlayers.get(lobbyId)?.values() ?? [])]
+      .filter(
+        (r) =>
+          !r.claimed &&
+          (r.name === playerName || isNumberedVersionOf(r.name, playerName)) &&
+          (r.userId === undefined || userId === undefined || r.userId === userId)
+      )
+      .reverse() // newest first; the sort keeps that order among equals
+      .sort((a, b) => rank(b) - rank(a));
+    if (best) best.claimed = true;
+    return best;
   }
 
   /**
@@ -1267,6 +1387,13 @@ export class SessionManager {
         return {
           result: 'lobby_closed',
           message: 'Lobby no longer exists',
+        };
+      }
+      // Phase 64 D-06: only the holder of a signed token learns of a removal.
+      if (signed && this.removedPlayers.get(signed.lobbyId)?.has(signed.playerId)) {
+        return {
+          result: 'removed',
+          message: 'Removed while offline',
         };
       }
       return {
