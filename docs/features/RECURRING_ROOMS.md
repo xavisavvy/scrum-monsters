@@ -58,7 +58,7 @@ The server has no handler for `/room/...`. It sends the page with the invite's p
 
 **File**: `server/domains/SessionManager.ts`
 - `createLobby` saves the room under its name in capitals (`daily-standup` becomes `DAILY-STANDUP`), which is how every page looks it up.
-- A room with somebody in it is not created again. The person is told to choose "Join Existing".
+- A room with somebody in it, or left less than two minutes ago, is not created again. The person is told to choose "Join Existing".
 
 **File**: `shared/invitePath.ts`
 - The invite link and QR code inside a recurring room use its `/room/<name>` link. Other lobbies use `/join/<code>`.
@@ -220,7 +220,7 @@ Teams can use:
 **Solution**:
 1. Switch to "Join Existing" mode
 2. Enter your name and join
-3. OR wait until everybody has left; the room can then be created again at once
+3. OR wait until everybody has been gone for two minutes; the room can then be created again
 
 ### Issue: Invalid room ID error
 

@@ -127,13 +127,20 @@ describe('SessionManager - Lobby Lifecycle', () => {
       expect(lobby.players.map((p) => p.name)).toEqual(['Ann']);
     });
 
-    it('starts a recurring room afresh once nobody in it is connected', () => {
+    it('starts a recurring room afresh once everybody has been gone for two minutes', () => {
+      vi.useFakeTimers();
       const old = sessionManager.createLobby('Ann', 'Standup', { customLobbyId: 'sprint' });
       const { player: bob } = sessionManager.joinLobby('SPRINT', 'Bob');
       const token = sessionManager.generateReconnectToken(old.hostId, old.id, 'Ann');
+      const createAgain = () => sessionManager.createLobby('Ann', 'Standup', { customLobbyId: 'sprint' });
       sessionManager.handlePlayerDisconnect(old.hostId);
-      expect(() => sessionManager.createLobby('Ann', 'Standup', { customLobbyId: 'sprint' })).toThrow(/already open/);
+      vi.advanceTimersByTime(3 * 60_000);
+      expect(createAgain).toThrow(/already open/);
       sessionManager.handlePlayerDisconnect(bob.id);
+      vi.advanceTimersByTime(119_000);
+      expect(createAgain).toThrow(/already open/);
+      expect(sessionManager.getLobby('SPRINT')).toBe(old);
+      vi.advanceTimersByTime(1_000);
 
       const fresh = sessionManager.createLobby('Ann', 'Standup', { customLobbyId: 'sprint' });
 
@@ -143,6 +150,18 @@ describe('SessionManager - Lobby Lifecycle', () => {
       expect(sessionManager.getPlayerLobby(bob.id)).toBeNull();
       expect(sessionManager.attemptPlayerReconnect(token).result).not.toBe('success');
       expect(sessionManager.getLobby('SPRINT')).toBe(fresh);
+      vi.useRealTimers();
+    });
+
+    it("never replaces a lobby with a random code by a room of that name", () => {
+      vi.useFakeTimers();
+      const lobby = sessionManager.createLobby('Ann', 'Private');
+      sessionManager.handlePlayerDisconnect(lobby.hostId);
+      vi.advanceTimersByTime(5 * 60_000);
+
+      expect(() => sessionManager.createLobby('Eve', 'Mine', { customLobbyId: lobby.id })).toThrow(/already open/);
+      expect(sessionManager.getLobby(lobby.id)).toBe(lobby);
+      vi.useRealTimers();
     });
 
     it('should emit session:player_joined event', () => {

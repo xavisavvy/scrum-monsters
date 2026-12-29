@@ -152,12 +152,10 @@ test("an invite copied inside a recurring room leads into that room", async ({ p
   await expect(guest).toHaveTitle("Standup - Scrum Monsters Battle");
   await guestContext.close();
 
-  // Everybody has left, so the next meeting can open the room again.
+  // Everybody has only just left, perhaps through a dropped connection: the room is kept.
   await page.goto("/api/health");
-  await expect(async () => {
-    await page.goto(`/room/${room}`);
-    await page.getByLabel(/meeting name/i).fill("Tomorrow");
-    await page.getByRole("button", { name: /create recurring room/i }).click();
-    await expect(page).toHaveTitle("Tomorrow - Scrum Monsters Battle", { timeout: 4000 });
-  }).toPass({ timeout: 20_000 });
+  await page.goto(`/room/${room}`);
+  await page.getByLabel(/meeting name/i).fill("Tomorrow");
+  await page.getByRole("button", { name: /create recurring room/i }).click();
+  await expect(page.getByText(/already open/i)).toBeVisible();
 });

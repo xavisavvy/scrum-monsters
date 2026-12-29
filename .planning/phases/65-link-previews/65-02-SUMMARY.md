@@ -15,7 +15,7 @@ requirements-completed: [SC2, SC4]
 
 **Recurring rooms (D-11), found while building:**
 - Rooms were saved in lower case and looked up in capitals, so nobody could enter one.
-- "Create Room" replaced a room with people in it. It is refused now, and allowed again once nobody is connected.
+- "Create Room" replaced a room with people in it. It is refused now, and allowed again once everybody has been gone for two minutes, so a dropped connection costs nobody their room. A lobby with a random code is never replaced.
 - `Lobby.isRecurringRoom` decides which link is shared, because a name such as `sprint` looks like a code.
 
 **Also changed:** `/game/<code>.` gets the card instead of a 404, and `/game/<ROOM>` sends a visitor without a name to the room page.

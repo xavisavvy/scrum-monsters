@@ -28,7 +28,7 @@ human_verification:
 
 # Phase 65: Link Previews Verification Report
 
-> **Update, 2026-12-29:** findings 1 to 6 are fixed after this report, each code change with a test. A room nobody is connected to can be created again at once, rooms are marked with `isRecurringRoom` instead of being recognized by their name, a shared `/game/<ROOM>` address leads to the room page, `/game/<code>.` gets the invite card, all text tags are tested, and the room docs are corrected.
+> **Update, 2026-12-29:** findings 1 to 6 are fixed after this report, each code change with a test. A room can be created again once everybody has been gone for two minutes (a lobby with a random code never), rooms are marked with `isRecurringRoom` instead of being recognized by their name, a shared `/game/<ROOM>` address leads to the room page, `/game/<code>.` gets the invite card, all text tags are tested, and the room docs are corrected.
 
 **Phase Goal:** A shared ScrumMonsters link unfurls with a pretty, informative and engaging image wherever people paste it
 **Verified:** 2026-12-29
