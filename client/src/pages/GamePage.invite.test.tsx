@@ -40,15 +40,16 @@ vi.mock('@/components/game/BattleScreen', () => ({ BattleScreen: () => null }));
 vi.mock('@/components/game/Lobby', () => ({ Lobby: () => null }));
 vi.mock('@/components/game/AvatarSelection', () => ({ AvatarSelection: () => null }));
 
-/** Opens /game/abc123 from another page, so there is something to go back to. */
-function openInvite() {
+/** Opens a game's address from another page, so there is something to go back to. */
+function openInvite(link = '/game/abc123') {
   const router = createMemoryRouter(
     [
       { path: '/before', element: null },
       { path: '/play', element: null },
+      { path: '/room/:roomId', element: null },
       { path: '/game/:lobbyId', element: <GamePage /> },
     ],
-    { initialEntries: ['/before', '/game/abc123'], initialIndex: 1 },
+    { initialEntries: ['/before', link], initialIndex: 1 },
   );
   render(<RouterProvider router={router} />);
   const at = () => router.state.location.pathname + router.state.location.search;
@@ -70,6 +71,14 @@ describe('GamePage opened from a link', () => {
     const page = openInvite();
 
     await waitFor(() => expect(page.at()).toBe('/play?join=ABC123'));
+    expect(ws.api.emit).not.toHaveBeenCalled();
+    expect(await page.back()).toBe('/before');
+  });
+
+  it("sends a visitor without a name to a recurring room's own page", async () => {
+    const page = openInvite('/game/DAILY-STANDUP');
+
+    await waitFor(() => expect(page.at()).toBe('/room/daily-standup'));
     expect(ws.api.emit).not.toHaveBeenCalled();
     expect(await page.back()).toBe('/before');
   });

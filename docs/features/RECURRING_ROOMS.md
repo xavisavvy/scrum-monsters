@@ -58,7 +58,7 @@ The server has no handler for `/room/...`. It sends the page with the invite's p
 
 **File**: `server/domains/SessionManager.ts`
 - `createLobby` saves the room under its name in capitals (`daily-standup` becomes `DAILY-STANDUP`), which is how every page looks it up.
-- A room that is already open is not created again. The person is told to choose "Join Existing".
+- A room with somebody in it is not created again. The person is told to choose "Join Existing".
 
 **File**: `shared/invitePath.ts`
 - The invite link and QR code inside a recurring room use its `/room/<name>` link. Other lobbies use `/join/<code>`.
@@ -220,7 +220,7 @@ Teams can use:
 **Solution**:
 1. Switch to "Join Existing" mode
 2. Enter your name and join
-3. OR wait for the existing lobby to close (15 minutes after host disconnect)
+3. OR wait until everybody has left; the room can then be created again at once
 
 ### Issue: Invalid room ID error
 
@@ -263,14 +263,13 @@ Potential improvements for this feature:
 ## Code References
 
 ### Server
-- `server/routes.ts:87-96` - Room route handler
-- `server/gameState.ts:47-60` - Custom lobby ID support
-- `server/gameState.ts:422-433` - Updated createLobby method
-- `shared/gameEvents.ts:214-223` - Event type definitions
+- `server/seoMiddleware.ts` - Preview tags for room links
+- `server/domains/SessionManager.ts` - `createLobby` with a custom id
+- `shared/invitePath.ts` - The link to share
+- `shared/gameEvents.ts` - Event type definitions
 
 ### Client
-- `client/src/App.tsx:174-189` - URL routing for rooms
-- `client/src/App.tsx:656-658` - RoomJoin component rendering
+- `client/src/routes.tsx` - Room route
 - `client/src/components/game/RoomJoin.tsx` - Room join/create UI
 - `client/src/lib/utils/favoriteRoomsStorage.ts` - Favorite rooms persistence
 

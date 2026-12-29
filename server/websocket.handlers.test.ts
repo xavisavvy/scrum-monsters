@@ -114,13 +114,13 @@ describe('handleCreateLobby', () => {
     expect(lobbySync).toBeDefined();
   });
 
-  it.each([['X7K2M9', '/join/X7K2M9'], ['DAILY-STANDUP', '/room/daily-standup']])(
-    'invites people to %s through %s',
-    async (id, path) => {
+  it.each([['X7K2M9', false, '/join/X7K2M9'], ['SPRINT', true, '/room/sprint']])(
+    'invites people to %s (recurring: %s) through %s',
+    async (id, isRecurringRoom, path) => {
       const { socket, emitted } = makeMockSocket();
       const deps = makeMockDeps();
       vi.mocked(deps.sessionManager.createLobby).mockReturnValue(
-        { id, hostId: 'host', players: [{ id: 'host', name: 'Ann' }] } as ReturnType<typeof deps.sessionManager.createLobby>,
+        { id, isRecurringRoom, hostId: 'host', players: [{ id: 'host', name: 'Ann' }] } as ReturnType<typeof deps.sessionManager.createLobby>,
       );
 
       await handleCreateLobby(socket as unknown as Parameters<typeof handleCreateLobby>[0], {

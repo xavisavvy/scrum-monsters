@@ -71,7 +71,7 @@ describe('serveStatic', () => {
   );
 
   it.each([
-    '/join/ABC123', '/join/abc123', '/join/not-a-code', '/join/ABC123.',
+    '/join/ABC123', '/join/abc123', '/join/not-a-code', '/join/ABC123.', '/game/ABC123.',
     '/room/daily-standup', '/room/Daily-Standup', '/room/daily-standup.',
   ])('answers %s with the invitation itself, for apps that follow no redirect', async (url) => {
     const res = await request(app).get(url);

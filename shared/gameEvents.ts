@@ -105,6 +105,8 @@ export interface TeamCompetition {
 
 export interface Lobby {
   id: string;
+  /** A room with its own /room/<name> link; `id` is that name in capitals. */
+  isRecurringRoom?: boolean;
   name: string;
   hostId: string;
   // D-16/D-18: co-host player ids in the order they were added; host is never listed
