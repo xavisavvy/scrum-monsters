@@ -3,7 +3,7 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 65 complete
+stopped_at: Phase 64 context gathered
 last_updated: "2026-12-29T08:15:31.487Z"
 last_activity: 2026-12-29 -- Phase 65 complete
 progress:
@@ -107,9 +107,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 ## Session Continuity
 
 Last session: 2026-12-29T02:24:37.548Z
-Stopped at: Phase 65 complete
-Resume file: none
-Next action: Discuss Phase 64 (Kick Disconnected Players) or Phase 67 (Simple Table on Phones)
+Stopped at: Phase 64 context gathered
+Resume file: .planning/phases/64-kick-disconnected-players/64-CONTEXT.md
+Next action: Plan Phase 64 (Kick Disconnected Players)
 
 ---
 *State initialized: 2026-02-11*
