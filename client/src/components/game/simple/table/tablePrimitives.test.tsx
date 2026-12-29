@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { useGameState } from '@/lib/stores/useGameState';
 
@@ -32,6 +32,7 @@ vi.mock('framer-motion', async (orig) => ({
 import { PlayerNameplate } from './PlayerNameplate';
 import { TableSeat } from './TableSeat';
 import { SpectatorBench } from './SpectatorBench';
+import { SimpleTable } from './SimpleTable';
 import { SrVoterList } from './SrVoterList';
 import { useThrowStore } from './throwStore';
 
@@ -63,7 +64,6 @@ const base = {
   flipDelayMs: 0,
   position: pos,
   layout: 'wide' as const,
-  canManage: false,
   bobPaused: false,
 };
 
@@ -133,9 +133,13 @@ describe('TableSeat', () => {
     expect(screen.getByTestId('seat-avatar-box').style.width).toBe('48px');
   });
   it('actions menu only for the host', () => {
-    const { rerender } = render(<TableSeat {...base} canManage={false} />);
+    seed(false);
+    const { unmount } = render(<TableSeat {...base} />);
     expect(screen.queryByLabelText('Player actions for Other')).toBeNull();
-    rerender(<TableSeat {...base} canManage />);
+    expect(screen.getByTestId('seat-actions').childElementCount).toBe(0);
+    unmount();
+    seed(true);
+    render(<TableSeat {...base} />);
     expect(screen.getByLabelText('Player actions for Other')).toBeTruthy();
   });
   it('portrait uses the small card', () => {
@@ -147,15 +151,15 @@ describe('TableSeat', () => {
     expect(left.getByTestId('seat-card-slot').style.transform).toContain('+ 54px), calc(-50% + 0px)');
     left.unmount();
     const right = render(
-      <TableSeat {...base} layout="portrait" canManage position={{ ...pos, angle: 143 }} />,
+      <TableSeat {...base} layout="portrait" position={{ ...pos, angle: 143 }} />,
     );
     expect(right.getByTestId('seat-card-slot').style.transform).toContain('+ -54px), calc(-50% + 0px)');
   });
   it('phone actions button sits on the outer side of the avatar', () => {
-    const dev = render(<TableSeat {...base} layout="portrait" canManage position={{ ...pos, angle: 37 }} />);
+    const dev = render(<TableSeat {...base} layout="portrait" position={{ ...pos, angle: 37 }} />);
     expect(dev.getByTestId('seat-actions').style.right).toBe('100%');
     dev.unmount();
-    const qa = render(<TableSeat {...base} layout="portrait" canManage position={{ ...pos, angle: 143 }} />);
+    const qa = render(<TableSeat {...base} layout="portrait" position={{ ...pos, angle: 143 }} />);
     expect(qa.getByTestId('seat-actions').style.left).toBe('100%');
   });
   it('wide card sits beside the avatar toward the centre, lifted off the name row', () => {
@@ -171,20 +175,20 @@ describe('TableSeat', () => {
     );
   });
   it('wide actions button sits at the outer end of the name row', () => {
-    const dev = render(<TableSeat {...base} canManage position={{ ...pos, angle: 20 }} />);
+    const dev = render(<TableSeat {...base} position={{ ...pos, angle: 20 }} />);
     expect(dev.getByTestId('seat-actions').parentElement!.className).toContain('flex-row-reverse');
     dev.unmount();
-    const qa = render(<TableSeat {...base} canManage position={{ ...pos, angle: 160 }} />);
+    const qa = render(<TableSeat {...base} position={{ ...pos, angle: 160 }} />);
     expect(qa.getByTestId('seat-actions').parentElement!.className).not.toContain('flex-row-reverse');
   });
 });
 
 describe('TableSeat compact', () => {
   it('puts the actions button on the outer side of the avatar, not in the name row', () => {
-    const dev = render(<TableSeat {...base} compact canManage position={{ ...pos, angle: 20 }} />);
+    const dev = render(<TableSeat {...base} compact position={{ ...pos, angle: 20 }} />);
     expect(dev.getByTestId('seat-actions').style.right).toBe('100%');
     dev.unmount();
-    const qa = render(<TableSeat {...base} compact canManage position={{ ...pos, angle: 160 }} />);
+    const qa = render(<TableSeat {...base} compact position={{ ...pos, angle: 160 }} />);
     expect(qa.getByTestId('seat-actions').style.left).toBe('100%');
   });
 });
@@ -295,11 +299,11 @@ describe('SpectatorBench', () => {
     { id: 'me', name: 'Chr', avatarClass: 'wizard' as any, isSelf: true, isOffline: false },
   ];
   it('renders nothing when empty', () => {
-    const { container } = render(<SpectatorBench spectators={[]} canManage={false} />);
+    const { container } = render(<SpectatorBench spectators={[]} />);
     expect(container.firstChild).toBeNull();
   });
   it('lists spectators without cards', () => {
-    const { container } = render(<SpectatorBench spectators={specs} canManage={false} />);
+    const { container } = render(<SpectatorBench spectators={specs} />);
     expect(screen.getByRole('region', { name: 'Watching' })).toBeTruthy();
     expect(screen.getByText('Wat')).toBeTruthy();
     expect(screen.getByText('Chr')).toBeTruthy();
@@ -314,7 +318,6 @@ describe('SpectatorBench', () => {
           { id: 'w', name: 'Watcher', avatarClass: 'wizard' as any, isSelf: false, isOffline: false },
           { id: 'l', name: long, avatarClass: 'wizard' as any, isSelf: false, isOffline: false },
         ]}
-        canManage={false}
       />,
     );
     const w = screen.getByText('Watcher');
@@ -322,7 +325,7 @@ describe('SpectatorBench', () => {
     expect(screen.getByText(long).getAttribute('title')).toBe(long);
   });
   it('anchors each sprite for the throw layer and offers no items', () => {
-    const { container } = render(<SpectatorBench spectators={specs} canManage={false} />);
+    const { container } = render(<SpectatorBench spectators={specs} />);
     const anchor = container.querySelector('[data-throw-anchor="s1"]')!;
     expect(anchor.querySelector('[data-testid="sprite"]')).toBeTruthy();
     expect(container.querySelectorAll('[data-throw-anchor]')).toHaveLength(2);
@@ -330,9 +333,94 @@ describe('SpectatorBench', () => {
     expect(screen.queryByRole('button', { name: /^Throw / })).toBeNull();
   });
   it('host gets a menu per non-self spectator', () => {
-    render(<SpectatorBench spectators={specs} canManage />);
+    render(<SpectatorBench spectators={specs} />);
     expect(screen.getByLabelText('Player actions for Wat')).toBeTruthy();
     expect(screen.queryByLabelText('Player actions for Chr')).toBeNull();
+  });
+});
+
+describe('remove menu at the table (Phase 64)', () => {
+  const who = (id: string, team: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    name: id,
+    team,
+    avatar: 'wizard',
+    avatarClass: 'wizard',
+    ...extra,
+  });
+  const everyone = () => [
+    who('me', 'developers', { seatIndex: 0 }),
+    who('boss', 'developers', { seatIndex: 1 }),
+    who('mate', 'qa', { seatIndex: 0 }),
+    who('off', 'qa', { seatIndex: 1 }),
+    who('watch', 'spectators'),
+    who('gone', 'spectators'),
+  ];
+
+  function table(role: 'host' | 'co-host' | 'player', players = everyone()) {
+    const hostId = role === 'host' ? 'me' : 'boss';
+    useGameState.setState({
+      currentPlayer: players[0] as any,
+      currentLobby: {
+        id: 'L1',
+        gameMode: 'simple',
+        gamePhase: 'battle',
+        hostId,
+        coHostIds: role === 'co-host' ? ['me'] : [],
+        players,
+        teams: {
+          developers: players.filter((p) => p.team === 'developers'),
+          qa: players.filter((p) => p.team === 'qa'),
+          spectators: players.filter((p) => p.team === 'spectators'),
+        },
+        offlinePlayerIds: ['off', 'gone'],
+        tickets: [],
+      } as any,
+    });
+  }
+
+  const buttons = () =>
+    screen
+      .queryAllByRole('button', { name: /^Player actions for / })
+      .map((b) => b.getAttribute('aria-label')!.replace('Player actions for ', ''))
+      .sort();
+
+  it.each([
+    { role: 'host' as const, expected: ['boss', 'gone', 'mate', 'off', 'watch'] },
+    { role: 'co-host' as const, expected: ['gone', 'off'] },
+    { role: 'player' as const, expected: [] },
+  ])('seats and bench: the $role gets the button on $expected', ({ role, expected }) => {
+    table(role);
+    render(<SimpleTable />);
+    expect(screen.getAllByTestId('table-seat')).toHaveLength(4);
+    expect(buttons()).toEqual(expected);
+  });
+
+  it('focus moves to the list that held the removed player', async () => {
+    table('co-host');
+    render(<SimpleTable />);
+    const root = screen.getByTestId('simple-table');
+    const bench = screen.getByRole('region', { name: 'Watching' });
+    expect(root.getAttribute('tabindex')).toBe('-1');
+    expect(bench.getAttribute('tabindex')).toBe('-1');
+
+    screen.getByRole('button', { name: 'Player actions for gone' }).focus();
+    act(() => table('co-host', everyone().filter((p) => p.id !== 'gone')));
+    await waitFor(() => expect(document.activeElement).toBe(bench));
+
+    screen.getByRole('button', { name: 'Player actions for off' }).focus();
+    act(() => table('co-host', everyone().filter((p) => p.id !== 'gone' && p.id !== 'off')));
+    await waitFor(() => expect(document.activeElement).toBe(root));
+  });
+
+  it('focus moves to the table when the bench goes with its last spectator', async () => {
+    const players = everyone().filter((p) => p.id !== 'watch');
+    table('co-host', players);
+    render(<SimpleTable />);
+    screen.getByRole('button', { name: 'Player actions for gone' }).focus();
+    act(() => table('co-host', players.filter((p) => p.id !== 'gone')));
+    expect(screen.queryByRole('region', { name: 'Watching' })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('simple-table')));
   });
 });
 

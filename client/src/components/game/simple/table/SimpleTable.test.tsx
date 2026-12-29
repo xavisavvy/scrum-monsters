@@ -35,7 +35,6 @@ vi.mock('./TableSeat', () => ({
         data-label={p.cardLabel ?? ''}
         data-delay={p.flipDelayMs}
         data-dimmed={String(p.dimmed)}
-        data-can-manage={String(p.canManage)}
         style={{ left: `${p.position.x}%`, top: `${p.position.y}%` }}
       >
         <span data-testid="seat-avatar-box">
@@ -143,17 +142,6 @@ describe('SimpleTable voting', () => {
         'Players take a seat when they join as Developers or QA. Spectators sit at the bar.',
       ),
     ).toBeTruthy();
-  });
-
-  it('only the host gets seat management', () => {
-    seed(votingPlayers(), { hostId: 'p1' });
-    render(<SimpleTable />);
-    expect(seatOf('p1')?.dataset.canManage).toBe('true');
-  });
-
-  it('non-host has no seat management', () => {
-    render(<SimpleTable />);
-    expect(seatOf('p1')?.dataset.canManage).toBe('false');
   });
 });
 

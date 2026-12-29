@@ -12,17 +12,13 @@ export interface BenchSpectator {
 }
 
 /** Spectators watch from a bench: sprites and names, never a card slot. */
-export function SpectatorBench({
-  spectators,
-  canManage,
-}: {
-  spectators: BenchSpectator[];
-  canManage: boolean;
-}) {
+export function SpectatorBench({ spectators }: { spectators: BenchSpectator[] }) {
   if (spectators.length === 0) return null;
   return (
     <section
       aria-label="Watching"
+      data-player-list
+      tabIndex={-1}
       className="bg-gray-800/60 border-2 border-gray-600 rounded px-2 py-1"
     >
       <p className="text-xs font-bold text-gray-300">Watching</p>
@@ -43,7 +39,7 @@ export function SpectatorBench({
                 isOffline={s.isOffline}
                 maxWidthClass="max-w-[120px]"
               />
-              {canManage && <PlayerActionsMenu player={{ id: s.id, name: s.name }} />}
+              <PlayerActionsMenu player={{ id: s.id, name: s.name }} />
             </div>
           </div>
         ))}
