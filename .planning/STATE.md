@@ -3,15 +3,15 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 64 context gathered
-last_updated: "2026-12-29T18:43:39.621Z"
-last_activity: 2026-12-29 -- Phase 64 execution started
+stopped_at: Phase 64 complete
+last_updated: 2026-12-29T22:20:34.880Z
+last_activity: 2026-12-29 -- Phase 64 complete
 progress:
   total_phases: 16
-  completed_phases: 11
+  completed_phases: 12
   total_plans: 174
-  completed_plans: 169
-  percent: 69
+  completed_plans: 174
+  percent: 75
 ---
 
 # Project State
@@ -21,21 +21,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 64 — Kick Disconnected Players
+**Current focus:** Phase 64 (kick disconnected players) is complete, not live yet; next is 67 (Simple table on phones)
 
 ## Current Position
 
-Phase: 64 (Kick Disconnected Players) — EXECUTING
-Plan: 1 of 5
-Status: Executing Phase 64
+Phase: 64 (Kick Disconnected Players)
+Plan: 5 of 5
+Status: Complete
 Progress: [██████████] 96%
-Last activity: 2026-12-29 -- Phase 64 execution started
+Last activity: 2026-12-29 -- Phase 64 complete
 
 ## Performance Metrics
 
 **Velocity (all shipped milestones):**
 
-- Total plans completed: 299 (1 deferred)
+- Total plans completed: 304 (1 deferred)
 - Total milestones shipped: 10
 
 **By Milestone:**
