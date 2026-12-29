@@ -189,7 +189,7 @@ export function decodeReconnectToken(token: string): DecodedReconnectToken | nul
     // byte and breaks every name outside ASCII.
     const json =
       typeof atob !== 'undefined'
-        ? new TextDecoder().decode(Uint8Array.from(atob(token), (c) => c.charCodeAt(0)))
+        ? new globalThis.TextDecoder().decode(Uint8Array.from(atob(token), (c) => c.charCodeAt(0)))
         : Buffer.from(token, 'base64').toString('utf-8');
     const parsed = JSON.parse(json);
     if (
