@@ -163,7 +163,7 @@ export function Discussion({ hideObjectiveCard = false }: { hideObjectiveCard?: 
                     <div className="flex min-w-0 items-center gap-3">
                       <div className={`text-lg ${offline ? 'opacity-50' : ''}`}>{player.avatar === 'wizard' ? '🧙‍♂️' : player.avatar === 'warrior' ? '⚔️' : player.avatar === 'ranger' ? '🏹' : player.avatar === 'cleric' ? '⚡' : player.avatar === 'rogue' ? '🗡️' : '🎭'}</div>
                       <div className={offline ? 'min-w-[84px]' : 'min-w-0'}>
-                        <div className={`font-semibold ${offline ? 'text-[#b0b0b0]' : 'text-blue-300'} flex items-center gap-1 [overflow-wrap:anywhere]`}>{player.name} <RoleBadge playerId={player.id} /></div>
+                        <div className={`font-semibold ${offline ? 'text-[#b0b0b0]' : 'text-blue-300'} flex flex-wrap items-center gap-1 [overflow-wrap:anywhere] [&>*]:shrink-0 [&>*]:[overflow-wrap:normal]`}>{player.name} <RoleBadge playerId={player.id} /></div>
                         {offline && <OfflineLabel />}
                         {player.id === playerId && (
                           <div className="text-xs text-blue-400">You</div>
@@ -218,7 +218,7 @@ export function Discussion({ hideObjectiveCard = false }: { hideObjectiveCard?: 
                     <div className="flex min-w-0 items-center gap-3">
                       <div className={`text-lg ${offline ? 'opacity-50' : ''}`}>{player.avatar === 'wizard' ? '🧙‍♂️' : player.avatar === 'warrior' ? '⚔️' : player.avatar === 'ranger' ? '🏹' : player.avatar === 'cleric' ? '⚡' : player.avatar === 'rogue' ? '🗡️' : '🎭'}</div>
                       <div className={offline ? 'min-w-[84px]' : 'min-w-0'}>
-                        <div className={`font-semibold ${offline ? 'text-[#b0b0b0]' : 'text-green-300'} flex items-center gap-1 [overflow-wrap:anywhere]`}>{player.name} <RoleBadge playerId={player.id} /></div>
+                        <div className={`font-semibold ${offline ? 'text-[#b0b0b0]' : 'text-green-300'} flex flex-wrap items-center gap-1 [overflow-wrap:anywhere] [&>*]:shrink-0 [&>*]:[overflow-wrap:normal]`}>{player.name} <RoleBadge playerId={player.id} /></div>
                         {offline && <OfflineLabel />}
                         {player.id === playerId && (
                           <div className="text-xs text-green-400">You</div>
