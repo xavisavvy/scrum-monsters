@@ -43,7 +43,6 @@ export function SimpleTable() {
   const lobby = useGameState((s) => s.currentLobby);
   const currentPlayerId = useGameState((s) => s.currentPlayer?.id);
   const canRunRound = useCanPerform('run_round');
-  const canManage = useCanPerform('manage_co_hosts');
   const emit = useWebSocket((s) => s.emit);
 
   const [{ layout, compact }, containerRef] = useTableLayout();
@@ -183,7 +182,13 @@ export function SimpleTable() {
   );
 
   return (
-    <div className="relative space-y-3" data-testid="simple-table">
+    <div
+      className="relative space-y-3"
+      data-testid="simple-table"
+      // Takes focus when a removed player's seat goes away.
+      data-player-list
+      tabIndex={-1}
+    >
       <div ref={containerRef} className={portrait ? 'px-10' : 'px-6'}>
         {
           // The team labels sit above the oval where no seat or card can cover
@@ -273,7 +278,6 @@ export function SimpleTable() {
                     position={position}
                     layout={layout}
                     compact={compact}
-                    canManage={canManage}
                     bobPaused={bobPaused}
                   />
                 </div>
@@ -306,7 +310,7 @@ export function SimpleTable() {
         />
       )}
 
-      <SpectatorBench spectators={benchSpectators} canManage={canManage} />
+      <SpectatorBench spectators={benchSpectators} />
       <SrVoterList voters={srVoters} revealed={revealed} />
       {/* Last, so it paints over the seats; it takes no space and no pointer. */}
       <ThrowLayer />

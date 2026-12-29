@@ -43,7 +43,6 @@ export interface TableSeatProps {
   layout: TableLayout;
   /** Compact wide table (under 800px): smaller avatar and card. */
   compact?: boolean;
-  canManage: boolean;
   bobPaused: boolean;
 }
 
@@ -61,7 +60,6 @@ export const TableSeat = memo(function TableSeat({
   position,
   layout,
   compact = false,
-  canManage,
   bobPaused,
 }: TableSeatProps) {
   const portrait = layout === 'portrait';
@@ -158,7 +156,7 @@ export const TableSeat = memo(function TableSeat({
             slideFrom={{ x: -dx, y: -dy }}
           />
         </div>
-        {canManage && actionsAtAvatar && (
+        {actionsAtAvatar && (
           <span
             className="absolute top-1/2 -translate-y-1/2 flex"
             style={towardRight ? { right: '100%' } : { left: '100%' }}
@@ -182,7 +180,7 @@ export const TableSeat = memo(function TableSeat({
             )
           }
         />
-        {canManage && !actionsAtAvatar && (
+        {!actionsAtAvatar && (
           // Keeps the 44px tap target without making the seat 44px taller.
           <span className="flex -my-[13px]" data-testid="seat-actions">
             <PlayerActionsMenu player={{ id: playerId, name }} />
