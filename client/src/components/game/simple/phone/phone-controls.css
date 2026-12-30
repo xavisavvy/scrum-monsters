@@ -170,3 +170,196 @@
     padding-left: 4px;
   }
 }
+
+/* ---- results ---- */
+
+.psc-results {
+  padding-top: 4px;
+}
+
+.psc-results[data-lowest] {
+  padding-bottom: 8px;
+}
+
+/* One height per viewer, so the table does not jump when a team agrees. */
+.psc-box {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  padding: 4px;
+  box-sizing: border-box;
+  background: #16213e;
+  border: 2px solid #4b5563;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.psc-results[data-host] .psc-box {
+  height: 98px;
+}
+
+.psc-box[data-agreed] {
+  border-color: #4ade80;
+}
+
+.psc-box p {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.psc-box-title {
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.psc-box-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  line-height: 20px;
+}
+
+.psc-box-result b {
+  color: #ffd700;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.psc-choice {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.psc-choice .psc-grow {
+  min-width: 0;
+}
+
+.psc-picked.psc-picked {
+  background: #333366;
+  border-color: #f5f5f5;
+}
+
+/* The native list lies unseen over its chevron. */
+.psc-select {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  background: #1a1a2e;
+  border: 2px solid #4b5563;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.psc-select-wide {
+  flex: 1;
+  width: auto;
+}
+
+.psc-select:focus-within {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+}
+
+.psc-select select {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  opacity: 0;
+  cursor: pointer;
+  /* Below 16px iOS zooms the page. */
+  font-size: 16px;
+}
+
+/* ---- the round's buttons ---- */
+
+.psc-round {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.psc-reveal.psc-reveal {
+  position: relative;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.psc-change.psc-change {
+  flex: none;
+  width: 142px;
+}
+
+.psc-late {
+  flex: 1;
+  align-self: center;
+  margin: 0;
+  color: #d1d5db;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.psc-late[data-with-main] {
+  flex: none;
+  width: 142px;
+}
+
+/* A container of its own, so a long total steps down from 16px to 14 and 12. */
+.psc-main {
+  flex: 1;
+  min-width: 0;
+  container: psc-main / inline-size;
+}
+
+.psc-fit.psc-fit.phone-primary {
+  width: 100%;
+  font-size: clamp(12px, calc((100cqi - 8px) / var(--chars)), 16px);
+  font-size: round(down, clamp(12px, calc((100cqi - 8px) / var(--chars)), 16px), 2px);
+}
+
+/* Fades instead of growing: a full-width button would leave the screen. */
+.psc-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #4ade80;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: psc-pulse 1s ease-in-out infinite;
+}
+
+@keyframes psc-pulse {
+  50% { opacity: 0.2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .psc-ring {
+    animation: none;
+  }
+}
+
+html[data-animations='reduced'] .psc-ring {
+  animation: none;
+}
+
+@container phone-simple (orientation: landscape) {
+  .psc-discussion {
+    flex-direction: column;
+  }
+
+  .psc-discussion > * {
+    flex: none;
+  }
+
+  .psc-discussion .psc-change.psc-change,
+  .psc-discussion .psc-late {
+    width: 100%;
+  }
+}

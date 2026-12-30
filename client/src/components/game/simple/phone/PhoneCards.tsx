@@ -1,4 +1,4 @@
-import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { useEffect, useRef, type CSSProperties, type KeyboardEvent } from 'react';
 import { RetroButton } from '@/components/ui/retro-button';
 import { getScoreDisplayText } from '@/lib/estimationScale';
 import { ignoreTapsBriefly } from '@/lib/utils/ignoreTaps';
@@ -58,6 +58,8 @@ export function PhoneCards({
   if (reopened && hasVoted) keep = baseline === null ? 'Keep vote' : `Keep ${handLabel(baseline)}`;
   else if (reopened && inDiscussion) keep = 'Results';
 
+  const label = reopened && hasVoted ? 'Change Vote' : 'Cast Vote';
+
   return (
     <div className="psc-cards" data-lowest={lowest || undefined}>
       <div
@@ -107,19 +109,21 @@ export function PhoneCards({
             {keep}
           </RetroButton>
         )}
-        <RetroButton
-          className="psc-btn psc-grow phone-primary phone-focus"
-          data-testid="vote-submit"
-          data-hint-target="vote-submit"
-          disabled={hand.confirmDisabled}
-          onClick={() => {
-            if (!hand.confirm()) return;
-            ignoreTapsBriefly();
-            onSent();
-          }}
-        >
-          {reopened && hasVoted ? 'Change Vote' : 'Cast Vote'}
-        </RetroButton>
+        <div className="psc-main" style={{ '--chars': label.length } as CSSProperties}>
+          <RetroButton
+            className="psc-btn psc-fit phone-primary phone-focus"
+            data-testid="vote-submit"
+            data-hint-target="vote-submit"
+            disabled={hand.confirmDisabled}
+            onClick={() => {
+              if (!hand.confirm()) return;
+              ignoreTapsBriefly();
+              onSent();
+            }}
+          >
+            {label}
+          </RetroButton>
+        </div>
       </div>
     </div>
   );
