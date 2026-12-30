@@ -1,39 +1,14 @@
-import { useGameState } from '@/lib/stores/useGameState';
-import { useWebSocket } from '@/lib/stores/useWebSocket';
-import { useCanPerform } from '@/lib/permissions';
-import { LobbySettingsStorage } from '@/lib/utils/lobbySettingsStorage';
 import { PixelArt } from './table/PixelArt';
 import { ITEM_ART } from './table/throwArt';
+import { useThrowSwitch } from './useThrowSwitch';
 
 /**
  * The host's one-tap throwing switch (Phase 58 D-22). It sits absolutely in
  * the host bar's empty left gutter, so it takes no room from the buttons.
- * Client gating is UX; the server re-checks `lobby_settings`.
  */
 export function ThrowSwitch() {
-  const canEdit = useCanPerform('lobby_settings');
-  const settings = useGameState((s) => s.currentLobby?.estimationSettings);
-  const { emit } = useWebSocket();
+  const { canEdit, on, toggle } = useThrowSwitch();
   if (!canEdit) return null;
-
-  const on = settings?.throwingEnabled !== false;
-
-  const toggle = () => {
-    // The server replaces the settings as a whole, so send all of them.
-    const estimationSettings = {
-      ...settings,
-      scaleType: settings?.scaleType ?? 'fibonacci',
-      throwingEnabled: !on,
-    };
-    emit('update_estimation_settings', { estimationSettings });
-    // Only this choice is remembered: a co-host's own saved scale and other
-    // settings are not the lobby's.
-    LobbySettingsStorage.updateEstimationSettings({
-      scaleType: 'fibonacci',
-      ...LobbySettingsStorage.loadSettings().estimationSettings,
-      throwingEnabled: !on,
-    });
-  };
 
   return (
     <button

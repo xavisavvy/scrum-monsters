@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
@@ -11,11 +11,10 @@ import { ScoreSubmission } from '../ScoreSubmission';
 import { TimerDisplay } from '../TimerDisplay';
 import { SimpleTicketCard } from './SimpleTicketCard';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
-import { describeTeamResult } from '@shared/nearestCard';
 import { useRevealCountdown } from '@/lib/hooks/useRevealCountdown';
 import { SimpleTable } from './table/SimpleTable';
-import { selectTeamStatuses } from './table/finalizePicksStore';
 import { SimpleHostBar } from './SimpleHostBar';
+import { useSimpleAnnouncements } from './useSimpleAnnouncements';
 import { useThrowPrefs } from '@/lib/settings/throwPrefs';
 import { hasVoted } from './table/throwEligibility';
 import { useThrowStore } from './table/throwStore';
@@ -71,8 +70,6 @@ function PhoneToastArea() {
   );
 }
 
-const TEAM_LABEL = { developers: 'Developers', qa: 'QA' } as const;
-
 /**
  * What the viewer's own throw did (Phase 58, UI-SPEC Surface 11). Its own
  * component, so an announcement doesn't re-render the screen, and its own live
@@ -107,6 +104,7 @@ export function SimpleScreen() {
   const autoReveal = useGameState((s) => !!s.currentLobby?.estimationSettings?.autoReveal);
   const canRunRound = useCanPerform('run_round');
   const countdown = useRevealCountdown();
+  const announcement = useSimpleAnnouncements();
   const { viewportHeight } = useViewport();
   const reduceMotion = useReducedMotion();
 
@@ -118,7 +116,6 @@ export function SimpleScreen() {
 
   const voters = (players ?? []).filter((p) => p.team !== 'spectators');
   const onlineVoters = voters.filter((p) => !offlinePlayerIds?.includes(p.id));
-  const votedCount = voters.filter((p) => p.hasSubmittedScore).length;
   const allVoted = onlineVoters.length > 0 && onlineVoters.every((p) => p.hasSubmittedScore);
 
   // The one-time throwing hint (D-04) stands in for the plain waiting line, once
@@ -148,45 +145,6 @@ export function SimpleScreen() {
         ? "Time's up. Cards revealed."
         : 'Votes are in. Discuss and agree on an estimate.';
   }
-
-  // Screen-reader announcements: counts only before the reveal (T-57-41).
-  const [announcement, setAnnouncement] = useState('');
-  const lastBucket = useRef(-1);
-  const total = voters.length;
-  useEffect(() => {
-    if (!voting) {
-      lastBucket.current = -1;
-      return;
-    }
-    if (total === 0) return;
-    const bucket = Math.floor((4 * votedCount) / total);
-    if (bucket !== lastBucket.current || votedCount === total) {
-      setAnnouncement(`${votedCount} of ${total} voted`);
-      lastBucket.current = bucket;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voting, votedCount, total]);
-
-  useEffect(() => {
-    if (phase !== 'discussion' || !lobby) return;
-    const statuses = selectTeamStatuses(lobby);
-    const parts: string[] = [];
-    for (const t of ['developers', 'qa'] as const) {
-      const agreement = statuses[t];
-      if (!agreement) continue;
-      // Every vote, as the table's TeamHalfResult gets them: votedValues is the
-      // de-duplicated set, which skews the nearest card.
-      const votes = (lobby.players ?? []).filter((p) => p.team === t).map((p) => p.currentScore);
-      const result = describeTeamResult(agreement, votes, lobby.estimationSettings);
-      if (result.kind === 'none') continue;
-      parts.push(
-        `${TEAM_LABEL[t]}: ${result.kind === 'consensus' ? 'Consensus' : 'Nearest'} ${result.label}`,
-      );
-    }
-    setAnnouncement(`Cards revealed.${parts.length ? ` ${parts.join('. ')}.` : ''}`);
-    // Announce once on entering discussion.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
 
   return (
     // On phones the page itself must be what scrolls, or the host bar cannot
