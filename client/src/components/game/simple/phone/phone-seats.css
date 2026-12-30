@@ -130,6 +130,8 @@
   flex: 1 1 0;
   min-width: 0;
   margin: 0 4px;
+  /* phoneSeatPlan counts 12px a letter; Linux would round some of them up to 13. */
+  text-rendering: geometricPrecision;
 }
 
 /* Each line clips by itself, for scripts the pixel font lacks. */
