@@ -1,15 +1,13 @@
 import { memo, useState } from 'react';
-import { SpriteRenderer } from '@/components/game/SpriteRenderer';
 import { PlayerActionsMenu } from '@/components/game/PlayerActionsMenu';
 import type { AvatarClass } from '@/lib/gameTypes';
 import { PlayerNameplate } from './PlayerNameplate';
+import { SeatAvatar } from './SeatAvatar';
 import { SeatCard, type SeatCardState } from './SeatCard';
 import { ThrowPicker } from './ThrowPicker';
 import { SEAT_METRICS, getSeatSize, type SeatPosition, type TableLayout } from './tableGeometry';
 import './table.css';
 
-/** SpriteRenderer always draws at this size and ignores its `size` prop. */
-const SPRITE_NATIVE_PX = 60;
 /** Avatar size at the table: small enough that rim seats never stack. */
 export const SEAT_AVATAR_PX = {
   portrait: SEAT_METRICS.portrait.avatarPx,
@@ -108,37 +106,14 @@ export const TableSeat = memo(function TableSeat({
             onClick={() => setNameOpen(true)}
           />
         )}
-        <span
-          className={`seat-bob block rounded ${bobPaused ? 'seat-bob-off' : ''} ${
-            dimmed ? 'opacity-50' : ''
-          }`}
-          style={isSelf ? { outline: '2px solid #ffd700', outlineOffset: 2 } : undefined}
-          data-testid="seat-avatar"
+        <SeatAvatar
+          avatarClass={avatarClass}
+          px={avatarPx}
+          bobPaused={bobPaused}
+          dimmed={dimmed}
+          isSelf={isSelf}
           onClick={() => setNameOpen(true)}
-        >
-          <span
-            className="relative block overflow-hidden"
-            style={{ width: avatarPx, height: avatarPx }}
-            data-testid="seat-avatar-box"
-          >
-            {/* A hit wobbles this, not the box: a turning box would dip into the
-                nameplate. Throws are drawn in here too, so they turn with it. */}
-            <span className="relative block h-full w-full" data-testid="seat-avatar-content">
-              <span
-                className="block"
-                data-testid="seat-avatar-sprite"
-                style={{
-                  width: SPRITE_NATIVE_PX,
-                  height: SPRITE_NATIVE_PX,
-                  transform: `scale(${avatarPx / SPRITE_NATIVE_PX})`,
-                  transformOrigin: 'top left',
-                }}
-              >
-                <SpriteRenderer avatarClass={avatarClass} animation="idle" direction="down" />
-              </span>
-            </span>
-          </span>
-        </span>
+        />
         <div
           className="absolute"
           style={{
