@@ -1,354 +1,444 @@
-/* global ParentNode */
-import { mkdirSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
-import { checkLayout, PHONE_SIZES, type PhoneSize } from "./layout-checks";
-import { openPhonePage, resizePhone } from "./phone";
-import {
-  addBots, botSpecs, disconnectAll, startRound, startSimpleTable, withSettings, type Bot,
-} from "./simple-table";
+/* global getComputedStyle, NodeFilter, ParentNode */
+import { expect, type Browser, type Page } from "@playwright/test";
+import type { EstimationSettings, JiraTicket } from "../../shared/gameEvents";
 import { isGameSocket } from "./game-socket";
+import { checkLayout, PHONE_SIZES, SHORT_SIZES, type PhoneSize } from "./layout-checks";
+import { confirmAvatar } from "./lobby-flow";
+import { openPhonePage, resizePhone, type PhoneOptions, type PhonePage } from "./phone";
+import { emitFrom, shoot } from "./phone-battle";
+import {
+  addBots, botSpecs, disconnectAll, startRound, startSimpleTable, type Bot, type BotTeam,
+} from "./simple-table";
 
 /**
- * What simple.spec.ts (8 voters) and simple-16.spec.ts measure. Two files,
- * because one part of scripts/e2e/phone-wide.mjs with both ran over 90 s.
- *
- * The page scrolls, with the host bar stuck to the bottom of the screen. So each
- * state is checked twice: the layout with the bar let go (nothing overlaps at the
- * top or the end of the page), then the bar where it sticks.
- *
- * With E2E_PHONE_REPORT set to a file, violations are written there instead of
- * failing the test.
+ * Opening and measuring the phone's Simple screen (67-UI-SPEC "Checks to run on
+ * the build"), for e2e/phone-wide/simple*.spec.ts. simple.spec.ts proves the
+ * seat checks against planted faults.
  */
 
-const BASE = process.env.BASE_URL || "http://localhost:5000";
-const REPORT = process.env.E2E_PHONE_REPORT;
-/** The lobby is set up as a desktop, where Lobby Settings (for the timer) is a button. */
-const DESKTOP: PhoneSize = { name: "1280x800", width: 1280, height: 800, notch: "none" };
-const NAV = 'nav[aria-label="Host controls"]';
+const BASE = () => process.env.BASE_URL || "http://localhost:5000";
+export const UPRIGHT = PHONE_SIZES[0];
+export const SIDEWAYS = PHONE_SIZES[1];
+/** Every size of the UI-SPEC. */
+export const SIMPLE_SIZES: readonly PhoneSize[] = [
+  ...PHONE_SIZES,
+  ...SHORT_SIZES,
+  { name: "360x640", width: 360, height: 640, notch: "none" },
+  { name: "640x360", width: 640, height: 360, notch: "none" },
+];
 
-/**
- * A seat's one-line nameplate is 18px tall by the Phase 57 geometry, and a
- * taller one would cover the avatar and card. It opens the same popover as the
- * avatar above it, whose tap area is 44px (checked in partOverlaps).
- */
-const NAMEPLATE_SIZE = /seat-nameplate.*under 44x44/;
+// --- opening ---
 
-interface Entry {
-  state: string;
-  size: string;
-  voters: number;
-  checked: number;
-  violations: string[];
+export interface Wire {
+  /** What the page sent, in order. */
+  sent: { event: string; data: unknown }[];
+  /** Hands the page an event as if the server had sent it. Game events also need `seq`, as nextSeq() gives it. */
+  inject: (event: string, data: unknown) => void;
+  nextSeq: () => number;
+  /** Keeps back what the server sends, so a short state stays on screen. */
+  hold: () => void;
+  release: () => void;
+  /** Cuts the connection. */
+  cut: () => Promise<void>;
 }
-const report: Entry[] = [];
 
-/** Pairs of table, hand and corner parts that cover each other. Runs in the page. */
-function partOverlaps(): { checked: number; lines: string[] } {
-  const parts: { group: string; name: string; box: DOMRect }[] = [];
-  const add = (selector: string, name: string, group = name, root: ParentNode = document) =>
-    root.querySelectorAll<HTMLElement>(selector).forEach((el, i) => {
-      const box = el.getBoundingClientRect();
-      if (box.width > 0.5 && box.height > 0.5 && el.checkVisibility()) {
-        parts.push({ group, name: `${name} ${i + 1}`, box });
+export interface SimplePhone extends PhonePage {
+  wire: Wire;
+}
+
+/** A phone whose game connection the test can read, hold and write to. */
+export async function openSimplePhone(browser: Browser, name: string, options: PhoneOptions = {}): Promise<SimplePhone> {
+  const phone = await openPhonePage(browser, UPRIGHT, { ...options, name });
+  const sent: Wire["sent"] = [];
+  let toPage: (frame: string | Buffer) => void = () => {};
+  let close: () => Promise<void> = async () => {};
+  let held: (string | Buffer)[] | null = null;
+  let seq = 0;
+  await phone.page.routeWebSocket(isGameSocket, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((message) => {
+      const frame = /^42(\[.*)$/s.exec(String(message));
+      if (frame) {
+        const [event, data] = JSON.parse(frame[1]) as [string, unknown];
+        sent.push({ event, data });
+      }
+      server.send(message);
+    });
+    server.onMessage((message) => {
+      seq = Math.max(seq, Number(/"seq":(\d+)/.exec(String(message))?.[1] ?? 0));
+      if (held) held.push(message);
+      else ws.send(message);
+    });
+    toPage = (frame) => ws.send(frame);
+    close = async () => {
+      await server.close();
+      await ws.close();
+    };
+  });
+  return {
+    ...phone,
+    wire: {
+      sent,
+      inject: (event, data) => toPage(`42${JSON.stringify([event, data])}`),
+      nextSeq: () => seq + 1,
+      hold: () => {
+        held = [];
+      },
+      release: () => {
+        const frames = held ?? [];
+        held = null;
+        frames.forEach((frame) => toPage(frame));
+      },
+      cut: () => close(),
+    },
+  };
+}
+
+/** Joins as a player. In the lobby it ends on the lobby, else on the Simple screen. */
+export async function joinSimple(
+  browser: Browser,
+  lobbyId: string,
+  name: string,
+  team: BotTeam,
+  { midRound = false, ...options }: PhoneOptions & { midRound?: boolean } = {},
+): Promise<SimplePhone> {
+  const phone = await openSimplePhone(browser, name, options);
+  const { page } = phone;
+  await page.goto(`/join/${lobbyId}`);
+  if (midRound) {
+    // No lobby follows, which confirmAvatar waits for.
+    await page.getByRole("button", { name: /^confirm avatar$/i }).click({ timeout: 20_000 });
+    await expect(page.getByTestId("simple-screen")).toBeVisible({ timeout: 20_000 });
+  } else {
+    await confirmAvatar(page);
+  }
+  if (team !== "developers") await changeTeam(page, team);
+  return phone;
+}
+
+/** The page's own copy of the game, for waiting on it. */
+async function readStore<T>(page: Page, read: "team" | "timer" | "scale" | "tickets"): Promise<T> {
+  return (await page.evaluate(async (what) => {
+    const path = "/src/lib/stores/useGameState.tsx";
+    const { useGameState } = await import(/* @vite-ignore */ path);
+    const { currentLobby, currentPlayer } = useGameState.getState();
+    if (what === "team") return currentPlayer?.team;
+    if (what === "timer") return currentLobby?.timerSettings?.enabled;
+    if (what === "scale") return currentLobby?.estimationSettings?.scaleType;
+    return currentLobby?.tickets?.length;
+  }, read)) as T;
+}
+
+export async function changeTeam(page: Page, team: BotTeam): Promise<void> {
+  await emitFrom(page, "change_own_team", { team });
+  await expect.poll(() => readStore(page, "team"), { timeout: 15_000 }).toBe(team);
+}
+
+export interface SimpleGame extends SimplePhone {
+  lobbyId: string;
+  bots: Bot[];
+  /** The bots at the table, Developers first. */
+  voters: Bot[];
+  /** Closes everything, the phones that joined too. */
+  end: () => Promise<void>;
+}
+
+/**
+ * A host's phone in a started round. `developers` and `qa` count everyone at the
+ * table: the host as a Developer unless `hostWatches`, and the phones `joining`.
+ */
+export async function openSimpleGame(
+  browser: Browser,
+  {
+    developers, qa, watchers = 1, hostWatches = false, minutes, estimation, ticket, tickets = 2, longNames = true, joining, ...options
+  }: PhoneOptions & {
+    developers: number;
+    qa: number;
+    /** Bots that only watch. */
+    watchers?: number;
+    hostWatches?: boolean;
+    /** The voting timer. */
+    minutes?: number;
+    estimation?: EstimationSettings;
+    ticket?: Partial<JiraTicket>;
+    tickets?: number;
+    longNames?: boolean;
+    /** Opens other phones in the lobby, before the bots take their seats. */
+    joining?: (lobbyId: string) => Promise<{ phones: SimplePhone[]; developers: number; qa: number }>;
+  },
+): Promise<SimpleGame> {
+  const phone = await openSimplePhone(browser, "Host", options);
+  const { page } = phone;
+  const bots: Bot[] = [];
+  let phones: SimplePhone[] = [];
+  const end = async () => {
+    disconnectAll(bots);
+    await Promise.all(phones.map((p) => p.close()));
+    await phone.close();
+  };
+  try {
+    const { lobbyId } = await startSimpleTable(page, { hostName: "Host", lobbyName: "Phone table", tickets: [] });
+    if (hostWatches) await changeTeam(page, "spectators");
+    await emitFrom(page, "add_tickets", {
+      tickets: Array.from({ length: tickets }, (_, i) => ({
+        id: `ticket-${i + 1}`, title: `SIMPLE-${i + 1}`, description: "", ...(i === 0 ? ticket : {}),
+      })),
+    });
+    await expect.poll(() => readStore(page, "tickets"), { timeout: 15_000 }).toBe(tickets);
+    if (minutes) {
+      await emitFrom(page, "update_timer_settings", { timerSettings: { enabled: true, durationMinutes: minutes } });
+      await expect.poll(() => readStore(page, "timer"), { timeout: 15_000 }).toBe(true);
+    }
+    if (estimation) {
+      await emitFrom(page, "update_estimation_settings", { estimationSettings: estimation });
+      await expect.poll(() => readStore(page, "scale"), { timeout: 15_000 }).toBe(estimation.scaleType);
+    }
+    const joined = joining ? await joining(lobbyId) : { phones: [], developers: 0, qa: 0 };
+    phones = joined.phones;
+    // botSpecs leaves out one Developer, its host.
+    const devBots = developers - joined.developers + (hostWatches ? 1 : 0);
+    const qaBots = qa - joined.qa;
+    const specs = botSpecs(devBots + qaBots, false, longNames, { developers: devBots, qa: qaBots });
+    for (let i = 0; i < watchers; i++) specs.push({ name: `Watcher${i + 1}`, team: "spectators" });
+    bots.push(...(await addBots(BASE(), lobbyId, specs)));
+    await startRound(page);
+    for (const { page: other } of phones) await expect(other.getByTestId("simple-screen")).toBeVisible({ timeout: 20_000 });
+    return { ...phone, lobbyId, bots, voters: bots.filter((b) => b.team !== "spectators"), end };
+  } catch (error) {
+    await end();
+    throw error;
+  }
+}
+
+// --- measuring ---
+
+/** Resolves when table and seats have kept their boxes for a few frames. Runs in the page. */
+async function boxesAtRest(): Promise<void> {
+  const until = performance.now() + 1500;
+  let last = "";
+  for (let same = 0; same < 4 && performance.now() < until; ) {
+    await new Promise(requestAnimationFrame);
+    const now = [...document.querySelectorAll('[data-testid="table-area"], [data-testid="phone-seat"], [data-testid="more-seat"]')]
+      .map((el) => Object.values(el.getBoundingClientRect().toJSON()).join())
+      .join(" ");
+    same = now === last ? same + 1 : 0;
+    last = now;
+  }
+}
+
+/** Turns the phone and waits until the seats have their places. */
+export async function turnTo(page: Page, size: PhoneSize): Promise<void> {
+  await resizePhone(page, size);
+  // The stand-in notch lands after the viewport change.
+  await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+  await page.evaluate(boxesAtRest);
+}
+
+/** What the general checks do not know about this screen. Runs in the page, so it can use nothing from this module. */
+function screenProblems(wanted: { seats: number; more: string[] }): string[] {
+  const out: string[] = [];
+  interface Rect { left: number; top: number; right: number; bottom: number }
+  const rect = (el: Element): Rect => el.getBoundingClientRect();
+  const find = (id: string, root: ParentNode = document) => [...root.querySelectorAll<HTMLElement>(`[data-testid="${id}"]`)];
+  const name = (el: Element) => {
+    const label = (el.getAttribute("aria-label") || el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    return `${el.getAttribute("data-testid") ?? el.tagName.toLowerCase()} "${label}"`;
+  };
+  const outside = (inner: Rect, outer: Rect) =>
+    Math.max(outer.left - inner.left, outer.top - inner.top, inner.right - outer.right, inner.bottom - outer.bottom);
+  const shared = (a: Rect, b: Rect) => ({
+    w: Math.min(a.right, b.right) - Math.max(a.left, b.left),
+    h: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top),
+  });
+  const round = (n: number) => Math.round(n * 10) / 10;
+  const inside = (el: Element, outer: Rect, where: string) => {
+    const by = outside(rect(el), outer);
+    if (by > 0.5) out.push(`${name(el)} sticks out of ${where} by ${round(by)}px`);
+  };
+  const noOverlap = (parts: Element[], where = "") => {
+    parts.forEach((a, i) => {
+      for (const b of parts.slice(i + 1)) {
+        if (a.contains(b) || b.contains(a)) continue;
+        const { w, h } = shared(rect(a), rect(b));
+        if (w > 0.5 && h > 0.5) out.push(`${where}${name(a)} overlaps ${name(b)} by ${round(w)}x${round(h)}`);
       }
     });
-  document.querySelectorAll('[data-testid="table-seat"]').forEach((seat, i) => {
-    const who = `seat ${i + 1}`;
-    add('[data-testid="seat-avatar-box"]', `${who} avatar`, who, seat);
-    add('[data-testid="seat-nameplate"]', `${who} nameplate`, who, seat);
-    add('[data-testid="seat-card-slot"] > *', `${who} card`, who, seat);
-    add('[data-testid="seat-actions"] button', `${who} actions`, who, seat);
-  });
-  add(".score-hand-card", "hand card", "hand");
-  add('[data-hint-target="vote-submit"] button', "vote button");
-  add('[data-testid="voting-timer"]', "timer");
-  add('[data-testid="voting-timer"] ~ div button', "corner control");
-  add('[data-testid="table-team-labels"] span', "team label");
-  add('[data-testid="table-centre"]', "centre text");
-  add('[data-testid^="team-result-"]', "team result");
-  add('section[aria-label="Watching"]', "bench");
-  add(`nav[aria-label="Host controls"] button`, "host bar button");
+  };
+  const visible = (el: Element) => {
+    const box = rect(el);
+    return box.right - box.left > 1.5 && box.bottom - box.top > 1.5 && el.checkVisibility({ checkVisibilityCSS: true }) &&
+      !el.closest(".sr-only") && getComputedStyle(el.parentElement!).clipPath === "none";
+  };
 
-  const lines: string[] = [];
-  // The avatar is the 44px way to what the nameplate under it opens.
-  document.querySelectorAll('[data-testid="table-seat"]').forEach((seat, i) => {
-    const target = seat.querySelector('[data-testid="seat-avatar-hit"], [data-testid="seat-avatar"]')!;
-    const box = target.getBoundingClientRect();
-    if (box.width < 43.5 || box.height < 43.5) lines.push(`seat ${i + 1} avatar tap area is under 44x44`);
-  });
-  parts.forEach((a, i) => {
-    for (const b of parts.slice(i + 1)) {
-      // A seat's own parts and the fanned hand touch by design (Phase 57).
-      if (a.group === b.group) continue;
-      const w = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
-      const h = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
-      if (w > 1 && h > 1) lines.push(`${a.name} overlaps ${b.name} by ${Math.round(w)}x${Math.round(h)}`);
+  // The page and the phone's screen are one.
+  const page = document.documentElement;
+  if (page.scrollHeight !== window.innerHeight) out.push(`the page is ${page.scrollHeight}px tall on a screen of ${window.innerHeight}px`);
+  if (page.scrollWidth !== window.innerWidth) out.push(`the page is ${page.scrollWidth}px wide on a screen of ${window.innerWidth}px`);
+
+  // Seats: how many, in the table, apart from each other, with everything inside.
+  const [area] = find("table-area");
+  if (!area) return [...out, "there is no table"];
+  const seats = find("phone-seat");
+  const more = find("more-seat");
+  if (seats.length !== wanted.seats) out.push(`${seats.length} seats, not ${wanted.seats}`);
+  const counts = more.map((el) => el.querySelector(".pst-more-count")!.textContent).join();
+  if (counts !== wanted.more.join()) out.push(`"${counts}" for who does not fit, not "${wanted.more.join()}"`);
+  noOverlap([...seats, ...more]);
+  for (const seat of [...seats, ...more]) {
+    inside(seat, rect(area), "the table");
+    const lines = [...seat.querySelectorAll(".pst-line")];
+    for (const line of lines) {
+      if (line.scrollWidth > line.clientWidth + 1) out.push(`${name(seat)}: the name line "${line.textContent}" is cut`);
     }
-  });
-  const root = document.documentElement;
-  if (root.scrollWidth > window.innerWidth) lines.push(`the page scrolls by ${root.scrollWidth - window.innerWidth}px across`);
-  return { checked: parts.length, lines };
+    const parts = seat.matches('[data-testid="phone-seat"]')
+      ? [...find("seat-avatar-box", seat), ...lines, ...find("seat-card-slot", seat)]
+      : [...seat.querySelectorAll(".pst-more-count, .pst-more-text")];
+    if (parts.length < (lines.length ? 3 : 2)) out.push(`${name(seat)} lacks a part`);
+    for (const part of parts) inside(part, rect(seat), name(seat));
+    for (const mark of find("seat-role", seat)) inside(mark, rect(seat), name(seat));
+    noOverlap(parts, `${name(seat)}: `);
+  }
+
+  // Cards only scroll on screens lower than any size of the UI-SPEC.
+  for (const grid of document.querySelectorAll(".psc-grid")) {
+    if (grid.scrollHeight > grid.clientHeight + 1) out.push(`the cards scroll by ${grid.scrollHeight - grid.clientHeight}px`);
+  }
+
+  // The number list is invisible over its arrow, so the general checks skip it.
+  const probe = document.createElement("div");
+  probe.style.cssText = "position:fixed;top:var(--safe-top,0px);left:var(--safe-left,0px);right:var(--safe-right,0px);bottom:var(--safe-bottom,0px)";
+  document.body.appendChild(probe);
+  const safe = { ...rect(probe).toJSON() } as Rect;
+  probe.remove();
+  for (const select of find("pick-number")) {
+    const box = rect(select);
+    if (box.right - box.left < 43.95 || box.bottom - box.top < 43.95) out.push(`${name(select)} is under 44x44`);
+    inside(select, safe, "the safe area");
+    const hit = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+    if (hit !== select) out.push(`${name(select)} is covered`);
+  }
+
+  // Text stays inside what holds it, and nothing lies over anything else.
+  const screen = find("simple-screen")[0];
+  const holders = [
+    ...screen.querySelectorAll('button, .psc-line, .ps-status, .psh-timer, .psc-box, .psc-late, .psc-hint, [data-testid="team-label"], [data-testid="break-count"]'),
+  ].filter(visible);
+  for (const holder of holders) {
+    const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const parent = walker.currentNode.parentElement!;
+      if (!walker.currentNode.textContent!.trim() || parent.closest(".sr-only, option, .pst-line, .psh-title") || !visible(parent)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(walker.currentNode);
+      const by = Math.max(...[...range.getClientRects()].map((line) => outside(line, rect(holder))));
+      if (by > 0.5) out.push(`the text of ${name(holder)} sticks out by ${round(by)}px`);
+    }
+  }
+  const status = find("phone-status").filter(visible);
+  noOverlap([
+    area,
+    ...holders.filter((el) => !area.contains(el) && !el.matches(".ps-status")),
+    ...find("pick-number"),
+    ...status,
+  ]);
+  return out;
 }
 
-/**
- * Where the host bar sticks: wholly on screen at the top and the end of the page,
- * and at the end nothing is left under it. Runs in the page.
- */
-function barProblems(insets: { left: number; right: number; bottom: number }): string[] {
-  const nav = document.querySelector<HTMLElement>('nav[aria-label="Host controls"]');
-  const lines: string[] = [];
-  const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
-  const where = atEnd ? "end of page" : "top of page";
-  if (!nav) return lines;
-  for (const button of nav.querySelectorAll("button")) {
-    const box = button.getBoundingClientRect();
-    const out = Math.max(
-      box.bottom - (window.innerHeight - insets.bottom),
-      insets.left - box.left,
-      box.right - (window.innerWidth - insets.right),
-      -box.top,
-    );
-    if (out > 0.5) lines.push(`${where}: host bar "${button.textContent?.trim()}" is off screen by ${Math.round(out)}px`);
-  }
-  if (atEnd) {
-    const top = nav.getBoundingClientRect().top;
-    const above = [...document.querySelectorAll<HTMLElement>('[data-testid="simple-screen"] button, [data-testid="simple-screen"] select')]
-      .filter((el) => !nav.contains(el) && el.getBoundingClientRect().height > 1);
-    const lowest = Math.max(0, ...above.map((el) => el.getBoundingClientRect().bottom));
-    if (lowest > top + 0.5) lines.push(`${where}: a control stays ${Math.round(lowest - top)}px under the host bar`);
-  }
-  return lines;
+export interface FitOptions {
+  /** People at the table. */
+  voters: number;
+  sizes?: readonly PhoneSize[];
+  /** Seats shown and what stands on "+N", where not everyone has a seat. */
+  seats?: (size: PhoneSize) => { seats: number; more: string[] };
 }
 
-const INSETS = {
-  upright: { left: 0, right: 0, bottom: 34 },
-  sideways: { left: 47, right: 47, bottom: 21 },
-  none: { left: 0, right: 0, bottom: 0 },
-};
-
-const scrollTo = (page: Page, end: boolean) =>
-  page.evaluate((toEnd) => window.scrollTo(0, toEnd ? document.documentElement.scrollHeight : 0), end);
-
-/** A popover over the table: it must fit the safe area and its buttons must be tappable. */
-function popoverProblems(insets: { left: number; right: number; bottom: number }): string[] {
-  const popper = document.querySelector<HTMLElement>("[data-radix-popper-content-wrapper]");
-  if (!popper) return ["the throw popover is not open"];
-  const lines: string[] = [];
-  const box = popper.firstElementChild!.getBoundingClientRect();
-  if (box.left < insets.left - 0.5 || box.right > window.innerWidth - insets.right + 0.5 ||
-      box.top < -0.5 || box.bottom > window.innerHeight - insets.bottom + 0.5) {
-    lines.push("the throw popover is outside the safe area");
+/** What is wrong with the Simple screen as it is now, one line each. */
+export async function simpleProblems(page: Page, state: string, size: PhoneSize, { voters, seats }: FitOptions): Promise<string[]> {
+  const label = `${state} ${size.name}, ${voters} voters`;
+  // A toast covers the table for a few seconds, and may come at any moment. Where it rests is checked apart.
+  const quiet = await page.addStyleTag({ content: "[data-sonner-toaster] { display: none !important; }" });
+  try {
+    const found = await page.evaluate(screenProblems, seats?.(size) ?? { seats: voters, more: [] });
+    return [...(await checkLayout(page, { state: label })), ...found.map((line) => `${label}: ${line}`)];
+  } finally {
+    await quiet.evaluate((el) => el.parentNode!.removeChild(el));
   }
-  for (const button of popper.querySelectorAll("button")) {
-    const r = button.getBoundingClientRect();
-    const name = button.getAttribute("aria-label") ?? button.textContent;
-    if (r.width < 43.5 || r.height < 43.5) lines.push(`popover "${name}" is under 44x44`);
-    const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!hit || !button.contains(hit)) lines.push(`popover "${name}" is covered`);
-  }
-  return lines;
 }
 
-/** Checks one state at the four sizes, then returns to the desktop setup size. */
-async function measure(page: Page, state: string, voters: number, open?: () => Promise<void>): Promise<void> {
-  await page.mouse.move(0, 0);
-  await expect(page.locator("[data-sonner-toast]")).toHaveCount(0, { timeout: 30_000 });
-  for (const size of PHONE_SIZES) {
+/** Checks one state at every size. A state may take a moment to arrive; what is still wrong after that counts. */
+export async function expectFits(page: Page, state: string, options: FitOptions): Promise<void> {
+  const problems: string[] = [];
+  for (const size of options.sizes ?? SIMPLE_SIZES) {
+    await turnTo(page, size);
+    let lines = await simpleProblems(page, state, size, options);
+    for (const until = Date.now() + 3000; lines.length && Date.now() < until; ) {
+      await page.waitForTimeout(200);
+      await page.evaluate(boxesAtRest);
+      lines = await simpleProblems(page, state, size, options);
+    }
+    problems.push(...lines);
+    await shoot(page, `${state}-${options.voters}-${size.name}`.replace(/[^\w-]+/g, "-"));
+  }
+  expect.soft(problems, state).toEqual([]);
+}
+
+/** An open panel at the two main sizes: the general checks, inside the panel. */
+export async function expectPanelFits(page: Page, state: string, sizes: readonly PhoneSize[] = [UPRIGHT, SIDEWAYS]): Promise<void> {
+  for (const size of sizes) {
     await resizePhone(page, size);
-    // The stand-in notch lands after the viewport change.
-    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
-    await scrollTo(page, false);
-    await page.waitForTimeout(500); // the table measures itself and the seats move
-    // A toast can arrive at any moment (quality is lowered on a loaded machine)
-    // and covers things for a few seconds. Where toasts rest is checked apart.
-    const noToasts = await page.addStyleTag({ content: "[data-sonner-toaster] { display: none !important; }" });
-    const insets = INSETS[size.notch];
-    const violations: string[] = [];
-    let checked = await page.locator("button:visible, select:visible, a[href]:visible").count();
+    await expect(async () => {
+      expect(await checkLayout(page, { state: `${state} ${size.name}` })).toEqual([]);
+    }).toPass({ timeout: 5_000 });
+    await shoot(page, `${state}-${size.name}`.replace(/[^\w-]+/g, "-"));
+  }
+}
 
-    const shots = process.env.E2E_SHOT_DIR;
-    if (shots && voters === 8 && size.name !== "844x390" && (state === "voting" || state === "revealed")) {
-      await page.screenshot({ path: `${shots}/${state}-${size.name}.png` });
-      await page.screenshot({ path: `${shots}/${state}-${size.name}-full.png`, fullPage: true });
-    }
+/** The one gold button (D-09), or none. */
+export async function expectGold(page: Page, name: RegExp | null): Promise<void> {
+  const gold = page.getByTestId("simple-screen").locator(".phone-primary");
+  if (!name) {
+    await expect(gold).toHaveCount(0);
+    return;
+  }
+  await expect(gold).toHaveText([name]);
+  await expect(gold).toHaveCSS("border-top-color", "rgb(255, 215, 0)");
+}
 
-    if (open) {
-      await open();
-      violations.push(...(await page.evaluate(popoverProblems, insets)));
-      // What the popover covers is meant to be covered.
-      violations.push(
-        ...(await checkLayout(page, {
-          state,
-          ignore: ["covered at its centre", "(bottom)", "(top)", NAMEPLATE_SIZE],
-        })),
-      );
-      await page.keyboard.press("Escape");
-      await expect(page.locator("[data-radix-popper-content-wrapper]")).toHaveCount(0);
-    } else {
-      for (const end of [false, true]) {
-        await scrollTo(page, end);
-        const style = await page.addStyleTag({ content: `${NAV} { position: relative !important; bottom: auto !important; }` });
-        await scrollTo(page, end);
-        const where = end ? "end" : "top";
-        // A button that is mostly scrolled off the top has its "centre" on
-        // whatever sits beside what is left of it. The top pass has it whole.
-        await page.evaluate(() => {
-          for (const el of document.querySelectorAll<HTMLElement>('[data-testid="simple-screen"] button')) {
-            const box = el.getBoundingClientRect();
-            el.style.visibility = box.top < 0 && box.bottom > 0 ? "hidden" : "";
-          }
-        });
-        // Content passes the inset on the far side while the page scrolls.
-        const scrolled = new RegExp(`outside the safe area .*\\(${end ? "top" : "bottom"}\\)`);
-        violations.push(...(await checkLayout(page, { state: `${state} ${where}`, ignore: [scrolled, NAMEPLATE_SIZE] })));
-        const found = await page.evaluate(partOverlaps);
-        checked = Math.max(checked, found.checked);
-        violations.push(...found.lines.map((line) => `${state} ${where}: ${line}`));
-        await style.evaluate((el) => el.parentNode!.removeChild(el));
-        await page.evaluate(() => {
-          for (const el of document.querySelectorAll<HTMLElement>('[data-testid="simple-screen"] button')) el.style.visibility = "";
-        });
-        await scrollTo(page, end);
-        violations.push(...(await page.evaluate(barProblems, insets)).map((line) => `${state}: ${line}`));
+/** Where a toast rests: over the table and on nothing you need for voting. */
+export async function expectToastOverTable(phone: SimplePhone, size: PhoneSize): Promise<void> {
+  const { page, wire } = phone;
+  await turnTo(page, size);
+  const message = `Test message ${size.name}`;
+  wire.inject("game_error", { message });
+  const toast = page.locator("[data-sonner-toast]", { hasText: message });
+  await expect(toast).toBeVisible();
+  // It slides in.
+  await expect(async () => {
+    const wrong = await page.evaluate((text) => {
+      const rest = [...document.querySelectorAll("[data-sonner-toast]")].find((el) => el.textContent!.includes(text))!.getBoundingClientRect();
+      const table = document.querySelector(".ps-table")!.getBoundingClientRect();
+      const lines: string[] = [];
+      if (rest.top < table.top - 1 || rest.bottom > table.bottom + 1 || rest.left < table.left - 1 || rest.right > table.right + 1) {
+        lines.push("the toast is not over the table");
       }
-      await scrollTo(page, false);
-    }
-
-    await noToasts.evaluate((el) => el.parentNode!.removeChild(el));
-
-    const unique = [...new Set(violations)];
-    report.push({ state, size: size.name, voters, checked, violations: unique });
-    if (REPORT) {
-      mkdirSync(path.dirname(REPORT), { recursive: true });
-      writeFileSync(REPORT, JSON.stringify(report, null, 1));
-    } else {
-      expect(checked, `${state} ${size.name}: something was measured`).toBeGreaterThan(0);
-      expect.soft(unique, `${state} ${size.name}, ${voters} voters`).toEqual([]);
-    }
-  }
-  await resizePhone(page, DESKTOP);
+      for (const el of document.querySelectorAll('[data-testid="simple-screen"] button, .psc-line')) {
+        if (el.closest('[data-testid="table-area"]')) continue;
+        const box = el.getBoundingClientRect();
+        if (Math.min(rest.right, box.right) - Math.max(rest.left, box.left) > 0.5 && Math.min(rest.bottom, box.bottom) - Math.max(rest.top, box.top) > 0.5) {
+          lines.push(`the toast covers ${el.textContent}`);
+        }
+      }
+      return lines;
+    }, message);
+    expect(wrong, size.name).toEqual([]);
+  }).toPass({ timeout: 3_000 });
+  await expect(toast).toHaveCount(0, { timeout: 20_000 });
 }
 
-/** A toast rests below the timer and sound buttons, inside the safe area. */
-async function toastsClearTheCorner(page: Page, toast: (message: string) => void): Promise<void> {
-  for (const size of [PHONE_SIZES[2], PHONE_SIZES[3]]) {
-    await resizePhone(page, size);
-    await page.evaluate(() => window.dispatchEvent(new Event("resize")));
-    await scrollTo(page, false);
-    const message = `Test message ${size.name}`;
-    toast(message);
-    const shown = page.locator("[data-sonner-toast]", { hasText: message });
-    await expect(shown).toBeVisible();
-    const corner = (await page.getByRole("button", { name: "⚙️ Settings" }).boundingBox())!;
-    const inset = INSETS[size.notch];
-    await expect
-      .poll(async () => (await shown.boundingBox())!.y, { message: `${size.name}: toast below the corner buttons` })
-      .toBeGreaterThanOrEqual(corner.y + corner.height);
-    const box = (await shown.boundingBox())!;
-    expect(box.x, `${size.name}: toast left`).toBeGreaterThanOrEqual(inset.left);
-    expect(box.x + box.width, `${size.name}: toast right`).toBeLessThanOrEqual(size.width - inset.right);
-  }
-  await resizePhone(page, DESKTOP);
-}
-
-/** One gold-bordered button, and which one (D-22). */
-async function expectPrimary(page: Page, name: RegExp): Promise<void> {
-  await resizePhone(page, PHONE_SIZES[2]);
-  const gold = page.locator(".phone-primary:visible");
-  const styled = async () => (await gold.allTextContents()).join(",");
-  // eslint-disable-next-line no-console
-  if (REPORT) console.log(`phone-primary: "${await styled()}" (wanted ${name})`);
-  else {
-    await expect(gold).toHaveCount(1);
-    await expect(gold).toHaveText(name);
-    await expect(gold).toHaveCSS("border-top-color", "rgb(255, 215, 0)");
-    const end = page.getByRole("button", { name: "End Session" });
-    if (await end.count()) await expect(end).not.toHaveClass(/phone-primary/);
-  }
-  await resizePhone(page, DESKTOP);
-}
-
-export function simpleTableTest(voters: 8 | 16): void {
-  test(`simple table with ${voters} voters`, async ({ browser }) => {
-    test.setTimeout(600_000);
-    const phone = await openPhonePage(browser, DESKTOP, { name: "Host" });
-    const bots: Bot[] = [];
-    try {
-      const { page } = phone;
-      let seq = 0;
-      let send: (frame: string) => void = () => {};
-      await page.routeWebSocket(isGameSocket, (ws) => {
-        const server = ws.connectToServer();
-        server.onMessage((message) => {
-          const found = /"seq":(\d+)/.exec(String(message));
-          if (found) seq = Math.max(seq, Number(found[1]));
-          ws.send(message);
-        });
-        send = (frame) => ws.send(frame);
-      });
-
-      const { lobbyId } = await startSimpleTable(page, { hostName: "Host", lobbyName: "Phone table" });
-      await withSettings(page, async () => {
-        const enable = page.getByLabel("Enable estimation timer");
-        await enable.click();
-        await expect(enable).toBeChecked({ timeout: 10_000 });
-      });
-      bots.push(...(await addBots(BASE, lobbyId, botSpecs(voters, true, true))));
-      await startRound(page);
-      const seated = bots.filter((b) => b.team !== "spectators");
-      const early = seated.slice(0, 3);
-      early.forEach((b) => b.vote(5));
-      await expect(page.getByText(`3 of ${voters} voted`, { exact: true }).first()).toBeVisible();
-      await expect(page.getByTestId("voting-timer")).toBeVisible();
-      await expectPrimary(page, /^Cast vote$/);
-      await measure(page, "voting", voters);
-      await toastsClearTheCorner(page, (message) =>
-        send(`42["game_error",${JSON.stringify({ message })}]`),
-      );
-
-      await resizePhone(page, PHONE_SIZES[2]);
-      await page.getByRole("group", { name: "Your cards" }).locator('[data-option="5"]').click();
-      await page.getByRole("button", { name: "Cast vote" }).click();
-      seated.slice(3).forEach((b) => b.vote(5));
-      await expect(page.getByText(/Everyone has voted/)).toBeVisible();
-      await expectPrimary(page, /^Reveal cards$/);
-      await measure(page, "voted", voters);
-
-      await measure(page, "throw-popover", voters, async () => {
-        const plate = page.getByRole("button", { name: /^Bot1 Longname Here\. Show name and throw/ });
-        await plate.scrollIntoViewIfNeeded();
-        await plate.evaluate((el) => el.scrollIntoView({ block: "center" }));
-        await plate.click();
-        await expect(page.locator("[data-radix-popper-content-wrapper]")).toBeVisible();
-      });
-
-      await page.getByRole("button", { name: "Reveal cards" }).click();
-      await expect(page.getByTestId("team-result-qa")).toBeVisible({ timeout: 20_000 });
-      await expectPrimary(page, /^Advance Now$/);
-      await measure(page, "revealed", voters);
-
-      seated.forEach((b, i) => b.revote(i % 4 < 2 ? 3 : 8));
-      await expect(page.getByRole("button", { name: "Finalize ticket" })).toBeVisible();
-      await expect(page.getByLabel("QA finalize value")).toBeVisible();
-      await expectPrimary(page, /^Advance Now$/);
-      await measure(page, "finalize", voters);
-
-      seated.forEach((b) => b.revote(5));
-      const advance = page.getByRole("button", { name: "Advance Now" });
-      await expect(advance).toBeEnabled({ timeout: 20_000 });
-      await advance.click();
-      await expect(page.getByTestId("victory-screen")).toBeVisible({ timeout: 20_000 });
-      await measure(page, "results", voters);
-
-      // Simple has no health, so no play ends a session this way: hand the page
-      // the server's event to draw its screen.
-      send(`42["session:phase_changed",${JSON.stringify({ lobbyId, oldPhase: "victory", newPhase: "game_over", seq: seq + 1 })}]`);
-      await expect(page.getByText("The host ended the session")).toBeVisible({ timeout: 20_000 });
-      await measure(page, "session-ended", voters);
-    } finally {
-      disconnectAll(bots);
-      await phone.close();
-    }
+/** The box of an element, rounded to a tenth of a pixel. */
+export async function boxOf(page: Page, testId: string): Promise<string> {
+  return page.getByTestId(testId).evaluate((el) => {
+    const { left, top, width, height } = el.getBoundingClientRect();
+    return [left, top, width, height].map((n) => n.toFixed(1)).join(" ");
   });
 }
