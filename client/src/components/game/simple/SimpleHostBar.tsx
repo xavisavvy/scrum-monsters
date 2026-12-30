@@ -1,43 +1,38 @@
 import { useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
-import {
-  allParticipatingAgreed,
-  isFinalizeReady,
-  needsTicketPick,
-} from '@shared/teamConsensus';
 import { useRevealCountdown } from '@/lib/hooks/useRevealCountdown';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { useIsMobile } from '@/hooks/use-is-mobile';
-import { everyOnlineVoterVoted } from './SimpleHand';
 import { PILL_BAR_CLASS, PILL_BAR_PADDING, usePillBar } from '@/lib/hooks/usePillBar';
 import { RetroButton } from '@/components/ui/retro-button';
 import { AbandonQuestModal } from '../AbandonQuestModal';
 import { END_SESSION_MODAL } from '../gameModeCopy';
-import {
-  buildDeck,
-  buildFinalizePayload,
-  getValidPicks,
-  selectTeamStatuses,
-  useFinalizePicks,
-} from './table/finalizePicksStore';
+import { useSimpleRound } from './useSimpleRound';
 import { ThrowSwitch } from './ThrowSwitch';
 import { NudgeButton } from '../Nudge';
 
 /**
  * Sticky host/co-host controls for the Simple screen (Phase 56 D-09).
  * Phase 57: Reveal cards (D-22/D-23), Advance Now and Finalize ticket
- * (D-21/D-28; one finalize_estimate carrying every staged team pick).
- * Client gating is UX; the server re-checks permissions.
+ * (D-21/D-28; one send carrying every staged team pick).
+ * The rules and sends are in useSimpleRound; this is the desktop look of them.
  */
 export function SimpleHostBar() {
   const canRunRound = useCanPerform('run_round');
   const canEndGame = useCanPerform('end_game');
-  const lobby = useGameState((s) => s.currentLobby);
-  const { emit } = useWebSocket();
-  const currentPlayerId = useGameState((s) => s.currentPlayer?.id);
+  // Most players have no bar, so they skip its rules and its countdown too.
+  return canRunRound || canEndGame ? <HostBar /> : null;
+}
+
+function HostBar() {
+  const round = useSimpleRound();
+  const emit = useWebSocket((s) => s.emit);
+  const spectating = useGameState(
+    (s) => s.currentLobby?.players?.find((p) => p.id === s.currentPlayer?.id)?.team === 'spectators',
+  );
   const { viewportHeight } = useViewport();
   const isMobile = useIsMobile();
   const [showModal, setShowModal] = useState(false);
@@ -45,36 +40,21 @@ export function SimpleHostBar() {
   const navRef = useRef<HTMLElement>(null);
   const countdown = useRevealCountdown();
   const reduceMotion = useReducedMotion();
-  const stagedTicketId = useFinalizePicks((s) => s.ticketId);
-  const stagedPicks = useFinalizePicks((s) => s.picks);
 
-  const phase = lobby?.gamePhase;
-  const showReveal = !!lobby && canRunRound && phase === 'battle';
-  const showDiscussion = !!lobby && canRunRound && phase === 'discussion';
-  const showEnd = !!lobby && canEndGame && (phase === 'battle' || phase === 'discussion');
+  const phase = round?.phase;
+  const showReveal = !!round?.canRunRound && phase === 'battle';
+  const showDiscussion = !!round?.canRunRound && phase === 'discussion';
+  const showEnd = !!round?.canEndGame && (phase === 'battle' || phase === 'discussion');
   // The connection pill sits inside this bar, not over End Session.
   usePillBar(navRef, showReveal || showDiscussion || showEnd);
 
-  if (!lobby || (!showReveal && !showDiscussion && !showEnd)) return null;
+  if (!round || (!showReveal && !showDiscussion && !showEnd)) return null;
 
   const size = viewportHeight < 500 ? 'sm' : 'md';
-  const voters = (lobby.players ?? []).filter((p) => p.team !== 'spectators');
-  const submitted = voters.filter((p) => p.hasSubmittedScore).length;
-  const allVoted = everyOnlineVoterVoted(lobby);
-  const autoReveal = !!lobby.estimationSettings?.autoReveal;
+  const { submitted, allVoted, autoReveal, allAgreed, ticketPick, canFinalize } = round;
   // D-22: pulse only when the host must act; with autoReveal on the countdown takes over.
   const pulse = allVoted && !autoReveal;
 
-  const ticketId = lobby.currentTicket?.id ?? null;
-  const statuses = selectTeamStatuses(lobby);
-  const allAgreed = allParticipatingAgreed(statuses);
-  const ticketPick = needsTicketPick(statuses);
-  const validPicks = getValidPicks(
-    statuses,
-    stagedTicketId === ticketId ? stagedPicks : {},
-    buildDeck(lobby.estimationSettings),
-  );
-  const canFinalize = isFinalizeReady(statuses, validPicks);
   const advanceHint = ticketPick
     ? 'No team is taking part. Finalize the ticket on the table.'
     : 'Advance Now unlocks when every team agrees.';
@@ -82,7 +62,6 @@ export function SimpleHostBar() {
   const btn = 'min-h-[44px] flex-1 sm:flex-none';
   // D-22: one gold-bordered button on a phone. Before everyone has voted it is
   // the hand's, unless this host has no hand.
-  const spectating = lobby.players.find((p) => p.id === currentPlayerId)?.team === 'spectators';
   const revealGold = isMobile && (allVoted || spectating) ? 'phone-primary' : '';
   const advanceGold = isMobile ? 'phone-primary' : '';
 
@@ -126,7 +105,7 @@ export function SimpleHostBar() {
                 className={`${btn} w-full ${revealGold} ${pulse ? 'ring-2 ring-green-400' : ''}`}
                 data-pulse={pulse}
                 disabled={submitted === 0}
-                onClick={() => emit('force_reveal')}
+                onClick={round.reveal}
               >
                 Reveal cards
               </RetroButton>
@@ -141,10 +120,7 @@ export function SimpleHostBar() {
               size={size}
               className={`${btn} w-full ${advanceGold}`}
               disabled={!allAgreed}
-              onClick={() => {
-                if (!allAgreed || phase !== 'discussion' || !currentPlayerId) return;
-                emit('advancePhaseNow', { lobbyId: lobby.id, playerId: currentPlayerId });
-              }}
+              onClick={round.advance}
             >
               Advance Now
             </RetroButton>
@@ -157,10 +133,7 @@ export function SimpleHostBar() {
             size={size}
             className={btn}
             disabled={!canFinalize}
-            onClick={() => {
-              if (!canFinalize) return;
-              emit('finalize_estimate', buildFinalizePayload(statuses, validPicks));
-            }}
+            onClick={() => round.finalize()}
           >
             Finalize ticket
           </RetroButton>
