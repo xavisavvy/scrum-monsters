@@ -303,6 +303,16 @@ describe('PhoneVotedLine', () => {
     expect(line().textContent).toBe('Watching, waiting for the host');
   });
 
+  it('a watcher reads that nobody is online when every voter is offline', () => {
+    const me = player('me', false, 'spectators');
+    for (const hostId of ['me', 'b']) {
+      seed(me, [player('b', true), player('c')], { offlinePlayerIds: ['b', 'c'], hostId });
+      const { unmount } = render(<Line />);
+      expect(line().textContent).toBe('Watching, nobody is online');
+      unmount();
+    }
+  });
+
   it('counts down as plain text, then stays at 1 until the results', () => {
     const revealCountdown = { startedAt: Date.now(), durationMs: 3000 };
     const others = [player('b', true)];

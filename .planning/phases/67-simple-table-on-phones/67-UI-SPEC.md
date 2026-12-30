@@ -403,7 +403,7 @@ Copy written here in sentence case may render in capitals where `.retro-button` 
 | Voted line | `You voted 5, waiting for 2` |
 | Voted line, value unknown | `Your vote is in, waiting for 2` |
 | Everyone in, host / others | `You voted 5, everyone is in` / `You voted 5, waiting for the host` |
-| Watching line | `Watching, waiting for 2`; `Watching, everyone is in` for a host; `Watching, waiting for the host` for others |
+| Watching line | `Watching, waiting for 2`; `Watching, everyone is in` for a host; `Watching, waiting for the host` for others; `Watching, nobody is online` for both when every voter is offline |
 | Countdown | `Revealing in 3` |
 | Throwing hint | `Waiting? Tap a player to throw something.` |
 | Status, discussion | First that applies: `Pick a number per team` (host, split); `Pick the ticket's number` (host, no team); `Waiting for the host` (others, no team); `Everyone agrees`; `Time's up. Cards revealed.`; `Votes are in. Discuss.` |

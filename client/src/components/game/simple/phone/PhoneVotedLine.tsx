@@ -67,7 +67,11 @@ export function PhoneVotedLine({
   // Right after Cast Vote the lobby does not have your vote yet.
   const waiting = round.waitingFor - (hand.playing && hand.hasVoted && !counted ? 1 : 0);
   let rest = `waiting for ${waiting}`;
-  if (waiting <= 0) rest = round.canRunRound ? 'everyone is in' : 'waiting for the host';
+  if (waiting <= 0) {
+    rest = round.canRunRound ? 'everyone is in' : 'waiting for the host';
+    // Nobody is missing and yet not all have voted: every voter is offline.
+    if (!hand.playing && !round.allVoted) rest = 'nobody is online';
+  }
 
   const showHint =
     hand.playing && counted && waiting > 0 && !revealing && !hintDismissed && throwTarget;
