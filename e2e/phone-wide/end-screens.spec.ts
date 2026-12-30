@@ -3,7 +3,7 @@ import { io, type Socket } from "socket.io-client";
 import { checkLayout, PHONE_SIZES, SHORT_SIZES, type PhoneSize } from "../helpers/layout-checks";
 import { confirmAvatar } from "../helpers/lobby-flow";
 import { openLobbyTab, openPhonePage, resizePhone, type PhonePage } from "../helpers/phone";
-import { startRound, startSimpleTable } from "../helpers/simple-table";
+import { castVote, revealCards, startRound, startSimpleTable } from "../helpers/simple-table";
 import { voteAndAdvance } from "../helpers/solo-battle";
 import { isGameSocket } from "../helpers/game-socket";
 
@@ -319,11 +319,10 @@ test("battle: session ended", async ({ browser }) => {
   }
 });
 
-/** The host, the only voter at the table, votes from the hand, reveals and moves on. */
+/** The host, the only voter at the table, votes, reveals and moves on. */
 async function finishSimpleTicket(page: Page): Promise<void> {
-  await page.locator('.score-hand-card[data-option="5"]').click();
-  await page.getByRole("button", { name: "Cast vote" }).click();
-  await page.getByRole("button", { name: "Reveal cards" }).click();
+  await castVote(page, "5");
+  await revealCards(page);
   await page.getByRole("button", { name: "Advance Now" }).click({ timeout: 20000 });
 }
 

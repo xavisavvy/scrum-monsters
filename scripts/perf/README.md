@@ -69,12 +69,12 @@ The script stops if the page is not the production bundle, and refuses any host 
 ## Usage
 
 ```bash
-npx tsx scripts/perf/simple-throw.ts --players 32 --quality low --label low-32 --out perf-throw.md
+npx tsx scripts/perf/simple-throw.ts --players 16 --quality low --label low-16 --out perf-throw.md
 ```
 
 | Flag | Meaning | Default |
 |---|---|---|
-| `--players <n>` | seats, host included | 12 |
+| `--players <n>` | seats, host included, 2 to 16: a phone's table has no more | 12 |
 | `--quality <high\|low>` | quality level, always with Full animations | high |
 | `--cpu <n>` | CPU throttle rate, on for the whole run | 4 |
 | `--window-seconds <n>` | length of each window | 12 |

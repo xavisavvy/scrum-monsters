@@ -8,7 +8,10 @@ import { openLobbyTab, openPhonePage, resizePhone, type PhonePage } from "./help
 import {
   BASE, beginBattle, checkAt, createPhoneLobby, emitFrom, joinRaider, shoot, type Raider,
 } from "./helpers/phone-battle";
-import { addBots, botsVote, disconnectAll, startRound, startSimpleTable, toastsGone, type Bot } from "./helpers/simple-table";
+import { turnTo } from "./helpers/simple-measure";
+import {
+  addBots, botsVote, castVote, disconnectAll, startRound, startSimpleTable, tapsCount, toastsGone, type Bot,
+} from "./helpers/simple-table";
 import { seedName, seedTutorialSeen } from "./helpers/solo-battle";
 
 /* global getComputedStyle */
@@ -178,36 +181,57 @@ test.describe("Simple table", () => {
       bots = await addBots(BASE(), lobbyId, [
         { name: "Ann", team: "developers" },
         { name: "Bea", team: "qa" },
+        { name: "Cal", team: "qa" },
       ]);
       await startRound(page);
+      await turnTo(page, UPRIGHT);
       botsVote([bots[0]], 5);
+      await castVote(page, "5");
       bots[1].disconnect();
       await expectOffline(page, 1);
-      await toastsGone(page);
 
-      for (const [button, under] of [["Cancel", /end session/i], ["Remove player", /reveal cards/i]] as const) {
-        const question = await askToRemove(page, "Bea");
+      const phoneSeat = page.locator(`[data-testid="phone-seat"][data-player-id="${bots[1].playerId}"]`);
+      const removals = () => sent.filter((e) => e === "remove_player").length;
+      for (const [button, under] of [["Cancel", "reveal-cards"], ["Remove player", "voted-line"]] as const) {
+        await tapsCount(page);
+        await phoneSeat.tap();
+        const panel = page.getByRole("dialog", { name: "Bea", exact: true });
+        await expect(panel.getByText("QA, offline")).toBeVisible();
+        await tapsCount(page);
+        await panel.getByRole("button", { name: "Remove from game" }).tap();
+        const question = page.getByRole("alertdialog", { name: "Remove Bea?" });
+        await expect(question).toBeVisible();
+        await expect(panel).toHaveCount(0);
+        await tapsCount(page);
         // The sheet slides in; tap where the button ends up.
         await question.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
         const box = (await question.getByRole("button", { name: button }).boundingBox())!;
         const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        expect(removals(), "nothing is sent before the answer").toBe(0);
         await page.touchscreen.tap(x, y);
         await page.touchscreen.tap(x, y);
-        await expect(question).toBeHidden();
-        const below = page.getByRole("button", { name: under });
-        await expect(below).toBeEnabled();
-        const covered = (await below.boundingBox())!;
-        expect(y > covered.y && y < covered.y + covered.height, `${button} lies over ${under}`).toBe(true);
+        await expect(question).toHaveCount(0);
+        const covered = await page.evaluate(
+          ([px, py]) => document.elementFromPoint(px, py)?.closest("button")?.getAttribute("data-testid"),
+          [x, y],
+        );
+        expect(covered, `what lies under ${button}`).toBe(under);
+        await expect(page.getByTestId(under)).toBeEnabled();
         await expect(page.getByRole("alertdialog")).toHaveCount(0);
-        // Taps are ignored for half a second; a person's next tap comes later.
-        await page.waitForTimeout(500);
+        await expect(page.getByRole("dialog")).toHaveCount(0);
+        await expect.poll(() => focusIsOnBody(page), { message: "focus stays in the page" }).toBe(false);
+        // Neither opened the cards nor revealed them.
+        await expect(page.locator('[data-testid="simple-screen"][data-state="voted"]')).toBeVisible();
+        await expect(page.getByTestId("vote-button")).toHaveCount(0);
       }
-      await expect(seat(page, "Bea")).toHaveCount(0);
-      expect(sent.filter((e) => e === "remove_player")).toHaveLength(1);
+      await expect(phoneSeat).toHaveCount(0);
+      await expect.poll(removals).toBe(1);
       expect(sent).not.toContain("force_reveal");
 
       // The guard is over: the button under it works again.
-      await page.getByRole("button", { name: /reveal cards/i }).tap();
+      await tapsCount(page);
+      expect(removals()).toBe(1);
+      await page.getByTestId("reveal-cards").tap();
       await expect.poll(() => sent.includes("force_reveal")).toBe(true);
     } finally {
       await close();

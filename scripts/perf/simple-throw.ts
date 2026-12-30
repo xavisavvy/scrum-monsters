@@ -21,6 +21,8 @@ const CLASSES = [
   "warrior", "paladin", "cleric", "oathbreaker", "monk",
 ];
 const QUALITY_KEY = "scrum-monsters-quality-settings";
+/** Everyone the phone's table has a seat for. The rest are behind "+N", with no hero to throw at. */
+const MAX_PLAYERS = 16;
 const THROW_EVERY_MS = 2000;
 /** Splats live 4 s, so this is enough for a throwing window to start in steady state. */
 const WARMUP_MS = 6000;
@@ -30,7 +32,7 @@ const SETTLE_MAX_MS = 15000;
 const BAR = 0.9;
 
 const HELP = `Usage: npx tsx scripts/perf/simple-throw.ts [flags]
-  --players <n>            seats at the table, host included (default 12)
+  --players <n>            seats at the table, host included (2 to ${MAX_PLAYERS}, default 12)
   --throwers <n>           how many of the other players throw (default all)
   --quality <high|low>     quality level, always with Full animations (default high)
   --cpu <n>                CPU throttle rate (default 4)
@@ -86,6 +88,12 @@ function parseArgs(argv: string[]): Args {
   }
   if (a.quality !== "high" && a.quality !== "low") {
     console.error(`--quality must be high or low\n${HELP}`);
+    process.exit(2);
+  }
+  if (!Number.isInteger(a.players) || a.players < 2 || a.players > MAX_PLAYERS) {
+    console.error(
+      `--players must be 2 to ${MAX_PLAYERS}: the phone's table has ${MAX_PLAYERS} seats, and everyone else is behind "+N".`,
+    );
     process.exit(2);
   }
   // T-58-35: this generates load, so it only ever talks to this machine.
@@ -329,25 +337,18 @@ async function main() {
     await sleep(2000);
     await startRound(page);
     bots.forEach((b) => b.socket.emit("submit_score", { score: 5 }));
-    await page.locator('.score-hand-card[data-option="5"]').click();
-    await page.getByRole("button", { name: "Cast vote" }).click();
-    await page.getByText("Pick a card to vote.").waitFor({ state: "detached" });
+    await page.getByRole("group", { name: "Your cards" }).locator('[data-option="5"]').click();
+    await page.getByRole("button", { name: "Cast Vote" }).click();
+    await page.getByTestId("voted-line").waitFor();
     // Everyone must have voted, or throws at them are ignored.
     await page.waitForFunction(
       `document.querySelectorAll('[data-testid="seat-card-slot"] [data-state="hidden"]').length === ${a.players}`,
     );
     await sleep(3000);
 
-    // Casting the vote scrolls down. Look at the top of the table, where most seats
-    // are, so as many throws as possible are really painted.
-    await page.evaluate(`(() => {
-      window.scrollTo(0, 0);
-      for (var el = document.querySelector('[data-testid="seat-avatar-box"]'); el; el = el.parentElement) el.scrollTop = 0;
-    })()`);
-
     const seats = await page.evaluate<{ ids: string[]; inView: number }>(`(() => {
-      var seats = Array.from(document.querySelectorAll('[data-player-id]'));
-      var inView = Array.from(document.querySelectorAll('[data-testid="seat-avatar-box"]')).filter(function (s) {
+      var seats = Array.from(document.querySelectorAll('[data-testid="phone-seat"]'));
+      var inView = seats.map(function (s) { return s.querySelector('[data-testid="seat-avatar-box"]'); }).filter(function (s) {
         var r = s.getBoundingClientRect();
         return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
       }).length;
