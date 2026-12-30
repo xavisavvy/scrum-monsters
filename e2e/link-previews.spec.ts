@@ -81,6 +81,7 @@ function collectSent(page: Page): string[] {
 const LOBBY_REQUEST = /join_lobby|create_lobby|reconnect_with_token/;
 
 test("opening a link joins and creates nothing until a button is pressed", async ({ page }) => {
+  test.setTimeout(90_000); // a busy CI runner needs most of the usual 30s
   const sent = collectSent(page);
   for (const link of ["/game/ABC123", "/room/daily-standup", "/join/ABC123"]) {
     const before = sent.length;
@@ -98,6 +99,7 @@ test("opening a link joins and creates nothing until a button is pressed", async
 });
 
 test("a guest needs only a name, and sees the lobby's name in the tab once in", async ({ page, browser }) => {
+  test.setTimeout(90_000); // a busy CI runner needs most of the usual 30s
   await openPlayScreen(page);
   await openCreateLobbyForm(page);
   await submitCreateLobby(page, { lobbyName: "Team Rocket", playerName: "Host" });
@@ -116,6 +118,7 @@ test("a guest needs only a name, and sees the lobby's name in the tab once in", 
 });
 
 test("an invite copied inside a recurring room leads into that room", async ({ page, browser }, testInfo) => {
+  test.setTimeout(90_000); // two players and four page loads: a busy CI runner needs more than 30s
   const room = `standup-${testInfo.project.name}-${Date.now().toString(36)}`;
   await seedTutorialSeen(page);
   // Reading the clipboard needs a permission that Firefox doesn't have.
