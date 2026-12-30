@@ -1,13 +1,18 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./helpers/a11y-fixture";
 import { filterBlockingViolations, formatViolation } from "./helpers/a11y-helpers";
+import { expectFits, SIDEWAYS, turnTo, UPRIGHT } from "./helpers/simple-measure";
 import {
   addBots,
   botSpecs,
   botsVote,
+  castVote,
   disconnectAll,
+  isPhoneTable,
+  revealCards,
   startRound,
   startSimpleTable,
+  tapsCount,
   withSettings,
   type Bot,
   toastsGone,
@@ -109,10 +114,6 @@ test.describe("Simple table e2e", () => {
   test.afterEach(() => disconnectAll(bots));
 
   const viewports = [
-    { w: 320, h: 640 },
-    { w: 375, h: 667 },
-    { w: 667, h: 375 },
-    { w: 640, h: 900 },
     { w: 1024, h: 768 },
     { w: 1280, h: 800 },
   ];
@@ -182,26 +183,124 @@ test.describe("Simple table e2e", () => {
     }
   }
 
-  test("the table follows a phone rotation, also after a reload", async ({ page }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize({ width: 375, height: 812 });
-    const { lobbyId } = await startSimpleTable(page, { hostName: "Host", lobbyName: "Rotate" });
-    bots = await addBots(BASE, lobbyId, botSpecs(8));
-    await startRound(page);
-    await expect(seats(page)).toHaveCount(8, { timeout: 15000 });
-    // After a reload the table renders before the lobby arrives; it must still track size.
-    await page.reload();
-    await expect(seats(page)).toHaveCount(8, { timeout: 15000 });
-    const phoneOval = page.getByTestId("table-centre");
-    await expect(phoneOval).toBeVisible();
+  /**
+   * The phone's own screen (Phase 67), small enough for CI. The full list of
+   * sizes, viewers and states is in e2e/phone-wide/simple*.spec.ts.
+   */
+  test.describe("on a phone", () => {
+    /** A window as narrow as this gets the phone's screen too. */
+    const NARROW = { name: "640x900", width: 640, height: 900, notch: "none" } as const;
+    const PHONES = [UPRIGHT, SIDEWAYS];
+    const phoneSeats = (page: Page) => page.getByTestId("phone-seat");
+    const castButton = (page: Page) => page.getByRole("button", { name: "Cast Vote", exact: true });
 
-    await page.setViewportSize({ width: 667, height: 375 });
-    await expect(phoneOval).toHaveCount(0); // wide oval: the count sits inside it
-    expect(await seatOverlaps(page), "landscape seats must not overlap").toEqual([]);
+    async function phoneRound(page: Page, voters: number): Promise<void> {
+      await page.setViewportSize({ width: UPRIGHT.width, height: UPRIGHT.height });
+      const { lobbyId } = await startSimpleTable(page, { hostName: "Host", lobbyName: "Phone" });
+      bots = await addBots(BASE, lobbyId, botSpecs(voters, true, voters === 16));
+      await startRound(page);
+      expect(await isPhoneTable(page)).toBe(true);
+      await expect(phoneSeats(page)).toHaveCount(voters, { timeout: 15000 });
+    }
 
-    await page.setViewportSize({ width: 375, height: 812 });
-    await expect(phoneOval).toBeVisible();
-    expect(await seatOverlaps(page), "portrait seats must not overlap").toEqual([]);
+    test("8 voters fit, also in a narrow window", async ({ page }) => {
+      test.setTimeout(120_000);
+      await phoneRound(page, 8);
+      const at = { voters: 8, sizes: [...PHONES, NARROW] };
+      // No scrolling, 8 seats, everything apart, on screen and at least 44x44.
+      await expectFits(page, "voting", at);
+      for (const size of at.sizes) {
+        await turnTo(page, size);
+        await expect(page.getByRole("group", { name: "Your cards" })).toBeInViewport({ ratio: 1 });
+        await expect(castButton(page)).toBeInViewport({ ratio: 1 });
+        await expect(page.getByRole("button", { name: "Reveal Cards" })).toBeInViewport({ ratio: 1 });
+      }
+      // Lower than any size of the UI-SPEC: the cards may scroll, the button may not.
+      await turnTo(page, { name: "320x640", width: 320, height: 640, notch: "none" });
+      await expect(castButton(page)).toBeInViewport({ ratio: 1 });
+
+      await turnTo(page, UPRIGHT);
+      await castVote(page, "5");
+      botsVote(bots, [3, 5, 8]);
+      await expect(page.getByTestId("voted-line")).toHaveText("You voted 5, everyone is in");
+      await revealCards(page);
+      await expectFits(page, "discussion", at);
+      for (const size of at.sizes) {
+        await turnTo(page, size);
+        for (const team of ["Developers", "QA"]) {
+          await expect(page.locator(".psc-box", { hasText: team })).toBeInViewport({ ratio: 1 });
+        }
+      }
+    });
+
+    test("16 voters all have a seat", async ({ page }) => {
+      test.setTimeout(120_000);
+      await phoneRound(page, 16);
+      const at = { voters: 16, sizes: PHONES };
+      await expectFits(page, "voting", at);
+      await expect(page.getByTestId("more-seat")).toHaveCount(0);
+      await turnTo(page, UPRIGHT);
+      await castVote(page, "8");
+      botsVote(bots, [3, 5, 8]);
+      await revealCards(page);
+      await expectFits(page, "discussion", at);
+      await expect(page.getByTestId("more-seat")).toHaveCount(0);
+    });
+
+    test("a picked card survives turning the phone, also after a reload", async ({ page }) => {
+      test.setTimeout(120_000);
+      await phoneRound(page, 4);
+      const card = (option: string) =>
+        page.getByRole("group", { name: "Your cards" }).locator(`[data-option="${option}"]`);
+      const pickTurnAndSend = async (option: string) => {
+        await turnTo(page, UPRIGHT);
+        await tapsCount(page);
+        await card(option).click();
+        await turnTo(page, SIDEWAYS);
+        await expect(card(option)).toHaveAttribute("aria-pressed", "true");
+        await page.getByTestId("vote-submit").click();
+        await expect(page.getByTestId("voted-line")).toHaveText(`You voted ${option}, waiting for 3`);
+        await expect(phoneSeats(page).and(page.getByLabel(/your seat/))).toHaveAccessibleName(/has voted/);
+      };
+      await pickTurnAndSend("5");
+      await page.reload();
+      await expect(phoneSeats(page)).toHaveCount(4, { timeout: 15000 });
+      await page.getByTestId("voted-line").click();
+      await pickTurnAndSend("8");
+    });
+
+    test("a11y: nothing blocking while voting, in the player panel and in discussion", async ({ page, makeAxeBuilder }) => {
+      test.setTimeout(120_000);
+      await phoneRound(page, 5);
+      const blocking = async (selector: string) =>
+        filterBlockingViolations((await makeAxeBuilder().include(selector).analyze()).violations).map(formatViolation);
+      expect(await blocking(SCREEN), "voting").toEqual([]);
+
+      await castVote(page, "5");
+      botsVote(bots, [3, 5]);
+      await phoneSeats(page).filter({ hasText: bots[0].name }).click();
+      const panel = page.getByTestId("player-panel");
+      await expect(panel).toBeVisible();
+      await panel.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+      expect(await blocking('[data-testid="player-panel"]'), "player panel").toEqual([]);
+      await page.keyboard.press("Escape");
+      await expect(panel).toHaveCount(0);
+
+      await revealCards(page);
+      const { violations } = await makeAxeBuilder().include(SCREEN).analyze();
+      // Known: a seat reads "Mia, Developer, voted 5" (67-UI-SPEC "A seat") and shows "Mia" and "5",
+      // which this rule wants side by side. Voice control still finds it: the label starts with the name.
+      const rest = filterBlockingViolations(violations)
+        .map((v) => ({
+          ...v,
+          nodes: v.nodes.filter((n) => v.id !== "label-content-name-mismatch" || !n.html.includes('data-testid="phone-seat"')),
+        }))
+        .filter((v) => v.nodes.length > 0);
+      expect(rest.map(formatViolation), "discussion").toEqual([]);
+      for (const { name } of bots.filter((b) => b.team !== "spectators")) {
+        await expect(phoneSeats(page).filter({ hasText: name })).toHaveAccessibleName(new RegExp(`^${name}, `));
+      }
+    });
   });
 
   test("seats are stable when players come and go and after a reload", async ({ page }) => {

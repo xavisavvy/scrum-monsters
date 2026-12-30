@@ -64,8 +64,9 @@ describe('PhoneHeader ticket', () => {
   it('shows title and number apart, and names the button in full', () => {
     seed();
     render(<PhoneHeader onOpenTicket={onOpen} />);
-    const button = screen.getByRole('button', { name: 'SIMPLE-1, ticket 1 of 4. Show the ticket' });
+    const button = screen.getByRole('button', { name: 'SIMPLE-1 1/4. Show the ticket' });
     expect(button).toBe(screen.getByTestId('ticket-row'));
+    expect(button.getAttribute('aria-label')).toContain(button.textContent);
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(within(button).getByText('SIMPLE-1').className).toBe('psh-title');
     expect(within(button).getByText('1/4').className).toBe('psh-number');

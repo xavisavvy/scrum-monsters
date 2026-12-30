@@ -19,14 +19,15 @@ function TicketButton({ onOpen }: { onOpen: () => void }) {
       className="psh-ticket phone-focus phone-tap"
       data-testid="ticket-row"
       aria-haspopup="dialog"
-      aria-label={`${title}, ticket ${n} of ${total}. Show the ticket`}
+      // Starts with the text on the button, so voice control finds it by that.
+      aria-label={`${title} ${n}/${total}. Show the ticket`}
       onClick={(e) => {
         // iOS does not focus a tapped button; the panel returns focus to it.
         e.currentTarget.focus({ preventScroll: true });
         onOpen();
       }}
     >
-      <span className="psh-title">{title}</span>
+      <span className="psh-title">{title}</span>{' '}
       <span className="psh-number">{n}/{total}</span>
     </button>
   );
