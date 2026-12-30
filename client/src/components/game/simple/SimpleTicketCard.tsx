@@ -3,6 +3,18 @@ import { useGameState } from '@/lib/stores/useGameState';
 import { RetroCard } from '@/components/ui/retro-card';
 import { TicketTitleLink } from '../endScreens/TicketResultRow';
 
+/** Which ticket this is, counted from 1, and how many there are. Null without a ticket. */
+export function useTicketPosition(): { n: number; total: number } | null {
+  const ticketId = useGameState((s) => s.currentLobby?.currentTicket?.id);
+  const tickets = useGameState((s) => s.currentLobby?.tickets);
+  const completedCount = useGameState((s) => s.currentLobby?.completedTickets?.length ?? 0);
+  if (ticketId === undefined) return null;
+
+  const list = tickets ?? [];
+  const index = list.findIndex((t) => t.id === ticketId);
+  return { n: index >= 0 ? index + 1 : completedCount + 1, total: list.length };
+}
+
 /**
  * Ticket card for the interim Simple screen (Phase 56 D-02).
  * The Jira link uses the codebase convention baseUrl + title: the title is the
@@ -11,23 +23,19 @@ import { TicketTitleLink } from '../endScreens/TicketResultRow';
  */
 export function SimpleTicketCard() {
   const currentTicket = useGameState((s) => s.currentLobby?.currentTicket);
-  const tickets = useGameState((s) => s.currentLobby?.tickets);
-  const completedCount = useGameState((s) => s.currentLobby?.completedTickets?.length ?? 0);
+  const position = useTicketPosition();
   const jiraBaseUrl = useGameState((s) => s.currentLobby?.jiraSettings?.baseUrl);
   const [expanded, setExpanded] = useState(false);
 
-  if (!currentTicket) return null;
+  if (!currentTicket || !position) return null;
 
-  const list = tickets ?? [];
-  const index = list.findIndex((t) => t.id === currentTicket.id);
-  const n = index >= 0 ? index + 1 : completedCount + 1;
   const description = currentTicket.description ?? '';
 
   return (
     <RetroCard>
       <div className="space-y-2">
         <div className="text-xs font-bold text-gray-300">
-          Ticket {n} of {list.length}
+          Ticket {position.n} of {position.total}
         </div>
         <h1 className="text-xl font-bold text-yellow-400 break-words">
           <TicketTitleLink
