@@ -3,7 +3,7 @@ import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { io, type Socket } from "socket.io-client";
 import { BOSS_VICTORY_LINES } from "../shared/bossCopy";
-import { addBots, botsVote, disconnectAll, startRound, startSimpleTable, type Bot } from "./helpers/simple-table";
+import { addBots, botsVote, disconnectAll, startRound, startSimpleTable, toastsGone, type Bot } from "./helpers/simple-table";
 import { seedName, seedTutorialSeen } from "./helpers/solo-battle";
 
 /**
@@ -504,6 +504,74 @@ test("simple voting", async ({ page }) => {
     await startRound(page);
     await expect(page.locator(".score-hand-card").first()).toBeVisible({ timeout: SLOW });
     await record(page, "simple-voting");
+  } finally {
+    disconnectAll(bots);
+  }
+});
+
+/** The other Simple states: a table with every kind of seat, a popover, and both kinds of discussion. */
+test("simple voted, popover and discussion", async ({ page }) => {
+  test.setTimeout(400_000);
+  let bots: Bot[] = [];
+  // Boxes are measured from the window, and clicks scroll the page: always start from the top.
+  // record() parks the pointer itself, away from cards and seats.
+  const calm = async () => {
+    await toastsGone(page);
+    await expect(page.getByRole("dialog")).toHaveCount(0, { timeout: SLOW });
+    await page.evaluate(() => window.scrollTo(0, 0));
+  };
+  try {
+    await seed(page, "Host");
+    const { lobbyId } = await startSimpleTable(page, {
+      hostName: "Host",
+      lobbyName: "Desktop check",
+      tickets: ["REF-1"],
+    });
+    bots = await addBots(BASE, lobbyId, [
+      { name: "DevBot", team: "developers" },
+      { name: "QaBot", team: "qa" },
+      { name: "Watcher", team: "spectators" },
+    ]);
+    const [dev, qa] = bots;
+    const seat = (bot: Bot) => page.locator(`[data-player-id="${bot.playerId}"]`);
+    const table = page.getByRole("group", { name: "Round table" });
+    await startRound(page);
+    await expect(page.locator(".score-hand-card").first()).toBeVisible({ timeout: SLOW });
+
+    // The QA bot holds back, so no countdown or pulse runs.
+    dev.vote(5);
+    await expect(seat(dev).locator('[data-state="hidden"]')).toBeVisible({ timeout: SLOW });
+    await page.locator('.score-hand-card[data-option="5"]').click();
+    await toastsGone(page);
+    await page.getByRole("button", { name: "Cast vote" }).click();
+    await expect(page.getByText("Pick a card to vote.")).toHaveCount(0);
+    await expect(table.locator('[data-state="hidden"]')).toHaveCount(2, { timeout: SLOW });
+    await calm();
+    await record(page, "simple-voted");
+
+    await seat(dev).getByTestId("seat-nameplate").click();
+    const popover = page.getByRole("dialog", { name: "Throw at DevBot" });
+    await expect(popover.getByRole("button", { name: /^Throw / })).toHaveCount(4, { timeout: SLOW });
+    await record(page, "simple-popover");
+    await page.keyboard.press("Escape");
+    await expect(popover).toHaveCount(0);
+
+    qa.vote(8);
+    await expect(table.locator('[data-state="hidden"]')).toHaveCount(3, { timeout: SLOW });
+    // The button pulses, so it never counts as "stable".
+    await page.getByRole("button", { name: "Reveal cards" }).click({ force: true });
+    await expect(page.getByTestId("team-result-developers")).toBeVisible({ timeout: SLOW });
+    await expect(page.getByTestId("team-result-qa")).toBeVisible({ timeout: SLOW });
+    await expect(table.locator('[data-state="hidden"]')).toHaveCount(0, { timeout: SLOW });
+    // Each team agrees on its own number: Advance Now is on and nothing is left to pick.
+    await expect(page.getByRole("button", { name: "Advance Now" })).toBeEnabled();
+    await calm();
+    await record(page, "simple-discussion");
+
+    dev.revote(8);
+    await expect(page.getByLabel("Developers finalize value")).toBeVisible({ timeout: SLOW });
+    await calm();
+    await record(page, "simple-discussion-split");
   } finally {
     disconnectAll(bots);
   }
