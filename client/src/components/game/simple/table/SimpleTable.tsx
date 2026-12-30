@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo } from 'react';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
@@ -12,6 +12,7 @@ import { SrVoterList, type TableVoter } from './SrVoterList';
 import { TeamHalfResult } from './TeamHalfResult';
 import { ThrowLayer } from './ThrowLayer';
 import { selectTeamStatuses } from './finalizePicksStore';
+import { useSeatStatus } from './useSeatStatus';
 import { useTableLayout } from './useTableLayout';
 import {
   getFlipDelayMs,
@@ -24,8 +25,6 @@ import {
 } from './tableGeometry';
 import './table.css';
 
-const OFFLINE_DIM_MS = 15_000;
-const REVEAL_BOB_PAUSE_MS = 1200;
 const RESULT_TEAMS: ConsensusTeam[] = ['developers', 'qa'];
 
 interface SeatedPlayer {
@@ -48,50 +47,11 @@ export function SimpleTable() {
   const [{ layout, compact }, containerRef] = useTableLayout();
 
   const players = lobby?.players;
-  const offlineIds = lobby?.offlinePlayerIds;
   const phase = lobby?.gamePhase;
   const settings = lobby?.estimationSettings;
   const revealed = phase === 'discussion' || phase === 'reveal';
 
-  // D-24 UI: dim 15 s after a player first shows offline.
-  const offlineSince = useRef(new Map<string, number>());
-  const [dimTick, setDimTick] = useState(0);
-  const offlineKey = (offlineIds ?? []).join(',');
-  useEffect(() => {
-    const map = offlineSince.current;
-    const now = Date.now();
-    const ids = new Set(offlineIds ?? []);
-    for (const id of Array.from(map.keys())) if (!ids.has(id)) map.delete(id);
-    let next = Infinity;
-    for (const id of ids) {
-      if (!map.has(id)) map.set(id, now);
-      const remaining = (map.get(id) as number) + OFFLINE_DIM_MS - now;
-      if (remaining > 0) next = Math.min(next, remaining);
-    }
-    if (next === Infinity) return;
-    const t = setTimeout(() => setDimTick((n) => n + 1), next);
-    return () => clearTimeout(t);
-    // offlineKey stands in for offlineIds identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [offlineKey, dimTick]);
-
-  // Pause the seat bob briefly at the reveal and while the tab is hidden.
-  const [revealPause, setRevealPause] = useState(false);
-  useEffect(() => {
-    if (!revealed) return;
-    setRevealPause(true);
-    const t = setTimeout(() => setRevealPause(false), REVEAL_BOB_PAUSE_MS);
-    return () => clearTimeout(t);
-  }, [revealed]);
-  const [tabHidden, setTabHidden] = useState(
-    typeof document !== 'undefined' && document.hidden,
-  );
-  useEffect(() => {
-    const onVis = () => setTabHidden(document.hidden);
-    document.addEventListener('visibilitychange', onVis);
-    return () => document.removeEventListener('visibilitychange', onVis);
-  }, []);
-  const bobPaused = revealPause || tabHidden;
+  const { isOffline, isDimmed, bobPaused } = useSeatStatus(revealed);
 
   const { voters, seated, spectators } = useMemo(() => {
     const all = players ?? [];
@@ -119,12 +79,6 @@ export function SimpleTable() {
   );
 
   if (!lobby) return null;
-
-  const isOffline = (id: string) => !!offlineIds?.includes(id);
-  const isDimmed = (id: string) => {
-    const since = offlineSince.current.get(id);
-    return isOffline(id) && since !== undefined && Date.now() - since >= OFFLINE_DIM_MS;
-  };
 
   const benchSpectators: BenchSpectator[] = spectators.map((p) => ({
     id: p.id,
