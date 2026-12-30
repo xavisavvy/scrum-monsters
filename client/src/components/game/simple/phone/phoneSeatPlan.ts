@@ -189,3 +189,92 @@ export function planSeats({ voters, ownId, width, height }: {
     more,
   };
 }
+
+const LINE_HEIGHT = 16;
+const CHAR_WIDTH = 12;
+/** How far `.seat-bob` lifts the hero. */
+const BOB_PX = 2;
+const GAP = 4;
+const ROW_CARD_MARGIN = 8;
+const PAIR_PADDING = 2;
+
+const charsIn = (px: number) => Math.max(1, Math.floor(px / CHAR_WIDTH));
+
+/** Sizes inside a seat (67-UI-SPEC "A seat"). `wideCard` is for values like 256. */
+export function seatParts(
+  { shape, width, height }: { shape: SeatShape; width: number; height: number },
+  wideCard: boolean
+): { heroPx: number; cardWidth: number; cardHeight: number; nameLines: number; charsPerLine: number; bob: boolean } {
+  const cardWidth = wideCard ? 40 : 28;
+
+  if (shape === 'rows') {
+    const heroPx = height >= 52 && width >= 171 ? 40 : 32;
+    return {
+      heroPx,
+      cardWidth,
+      cardHeight: height >= 52 ? 40 : 32,
+      nameLines: height >= 56 ? 3 : 2,
+      charsPerLine: charsIn(width - heroPx - cardWidth - 2 * GAP - ROW_CARD_MARGIN),
+      bob: true,
+    };
+  }
+
+  const nameLines = height >= 60 ? 2 : 1;
+  const inner = width - 2 * PAIR_PADDING;
+  const above = height - nameLines * LINE_HEIGHT;
+  const heroPx = Math.max(0, Math.floor(Math.min(40, above, inner - GAP - cardWidth)));
+  return {
+    heroPx,
+    cardWidth,
+    cardHeight: heroPx,
+    nameLines,
+    charsPerLine: charsIn(inner),
+    // Counts on the hero being centred above the name: half the spare room is over it.
+    bob: above - heroPx >= 2 * BOB_PX,
+  };
+}
+
+const segmenter = typeof Intl !== 'undefined' && 'Segmenter' in Intl ? new Intl.Segmenter() : null;
+
+/** Characters as people see them, so an emoji or an accented letter stays in one piece. */
+const characters = (text: string) =>
+  segmenter ? Array.from(segmenter.segment(text), s => s.segment) : Array.from(text);
+
+/** The whole text in at most `lines` lines, or null. */
+function wrap(chars: string[], perLine: number, lines: number): string[] | null {
+  if (chars.length <= perLine) return [chars.join('')];
+  if (lines <= 1) return null;
+  const space = chars.lastIndexOf(' ', perLine);
+  if (space > 0) {
+    const rest = wrap(chars.slice(space + 1), perLine, lines - 1);
+    if (rest) return [chars.slice(0, space).join(''), ...rest];
+  }
+  const rest = wrap(chars.slice(perLine), perLine, lines - 1);
+  return rest && [chars.slice(0, perLine).join(''), ...rest];
+}
+
+/**
+ * The lines to draw, at most `lines`, each at most `charsPerLine` characters.
+ * A same-name join's " (2)" is never cut: it tells the two players apart.
+ */
+export function fitName(name: string, charsPerLine: number, lines: number): string[] {
+  const text = name.trim().replace(/\s+/g, ' ');
+  const whole = wrap(characters(text), charsPerLine, lines);
+  if (whole) return whole;
+
+  const match = /^(.*\S)( \(\d+\))$/.exec(text);
+  const suffix = match ? match[2] : '';
+  let rest = characters(match ? match[1] : text);
+  const result: string[] = [];
+  while (result.length < lines - 1) {
+    result.push(rest.slice(0, charsPerLine).join('').trimEnd());
+    rest = rest.slice(charsPerLine);
+    if (rest[0] === ' ') rest = rest.slice(1);
+  }
+  const room = charsPerLine - suffix.length - 1;
+  const last =
+    room >= 0
+      ? `${rest.slice(0, room).join('').trimEnd()}…${suffix}`
+      : suffix.trim().slice(0, charsPerLine);
+  return [...result, last];
+}
