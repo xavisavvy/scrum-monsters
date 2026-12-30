@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { usePhoneToastArea } from '@/lib/hooks/usePhoneToastArea';
+import { ignoreTapsBriefly } from '@/lib/utils/ignoreTaps';
 import { usePillBar } from '@/lib/hooks/usePillBar';
 import { useGameState } from '@/lib/stores/useGameState';
 import { PlayerActionConfirm } from '../../PlayerActionConfirm';
@@ -134,6 +135,8 @@ export function PhoneSimple({ hand, announcement }: {
   }, []);
 
   const openPanel = useCallback((opened: PhonePanel) => {
+    // Some of a panel's buttons act without asking, and one may lie under the finger.
+    ignoreTapsBriefly();
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     next.current = null;
     setPanel(opened);

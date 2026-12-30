@@ -69,6 +69,11 @@ describe('getThrowReason', () => {
     expect(reason({ lobby: l })).toBe('Cards flipping');
   });
 
+  it('ignores a countdown left over from the automatic reveal', () => {
+    const l = lobby({ gamePhase: 'discussion', revealCountdown: { startedAt: 0, durationMs: 3000 } });
+    expect(reason({ lobby: l })).toBeNull();
+  });
+
   it('says cards are flipping while flip locked', () => {
     expect(reason({ flipLocked: true })).toBe('Cards flipping');
   });
