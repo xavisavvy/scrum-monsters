@@ -1,0 +1,118 @@
+/* ============================================================
+ * The sheets over the phone's Simple table: one player (PlayerPanel),
+ * everyone at the table (PlayersList) and who watches (WatchingList).
+ * ============================================================ */
+
+/* Doubled to beat the dialog title's own size whatever the load order. */
+.psp-title.psp-title {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* ---- one player ---- */
+
+.psp-role,
+.psp-self {
+  font-size: 12px;
+  line-height: 16px;
+  color: #d1d5db;
+}
+
+.psp-self {
+  margin-top: 8px;
+}
+
+.psp-items {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.psp-item {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 56px;
+  border: 2px solid #4b5563;
+  border-radius: 4px;
+  background: #1a1a2e;
+}
+
+.psp-item[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* A fixed height, so a changing reason never moves a button. */
+.psp-reason {
+  height: 16px;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: #d1d5db;
+}
+
+.psp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 8px;
+  border-top: 2px solid #333366;
+}
+
+.psp-action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ---- the lists ---- */
+
+.psp-team + .psp-team {
+  margin-top: 16px;
+}
+
+.psp-heading {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  margin-bottom: 4px;
+  color: #fff;
+}
+
+.psp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 0;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  color: #f3f4f6;
+}
+
+/* Never cut: 30 characters take two or three lines. */
+.psp-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.psp-name-self {
+  color: #ffd700;
+}
+
+.psp-name-offline {
+  color: #b0b0b0;
+}
+
+.psp-state {
+  flex: none;
+  white-space: nowrap;
+}
