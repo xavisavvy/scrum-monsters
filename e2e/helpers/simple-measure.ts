@@ -212,13 +212,13 @@ export async function openSimpleGame(
 
 // --- measuring ---
 
-/** Resolves when table and seats have kept their boxes for a few frames. Runs in the page. */
+/** Resolves when the table and every button (they slide) have kept their boxes for a few frames. Runs in the page. */
 async function boxesAtRest(): Promise<void> {
   const until = performance.now() + 1500;
   let last = "";
   for (let same = 0; same < 4 && performance.now() < until; ) {
     await new Promise(requestAnimationFrame);
-    const now = [...document.querySelectorAll('[data-testid="table-area"], [data-testid="phone-seat"], [data-testid="more-seat"]')]
+    const now = [...document.querySelectorAll('[data-testid="table-area"], [data-testid="simple-screen"] button')]
       .map((el) => Object.values(el.getBoundingClientRect().toJSON()).join())
       .join(" ");
     same = now === last ? same + 1 : 0;
@@ -324,6 +324,8 @@ function screenProblems(wanted: { seats: number; more: string[] }): string[] {
     ...screen.querySelectorAll('button, .psc-line, .ps-status, .psh-timer, .psc-box, .psc-late, .psc-hint, [data-testid="team-label"], [data-testid="break-count"]'),
   ].filter(visible);
   for (const holder of holders) {
+    // A colour emoji's font box is taller than its picture; the overlap check below covers this one.
+    if (holder.matches('[data-testid="break-count"]')) continue;
     const walker = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
     while (walker.nextNode()) {
       const parent = walker.currentNode.parentElement!;
