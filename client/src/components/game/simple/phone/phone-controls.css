@@ -1,0 +1,365 @@
+/* ============================================================
+ * Below (or beside) the phone's Simple table: the status line, the vote
+ * cards, the voted line, the results and the round's buttons.
+ * Each part brings its own padding. `--card-h` comes from phone-simple.css.
+ * ============================================================ */
+
+.psc-status {
+  margin: 0;
+  color: #d1d5db;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  text-shadow: 1px 1px 2px #000;
+}
+
+/* ---- rows and buttons ---- */
+
+.psc-row {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+/* The last row makes room for the connection icon. The root already pads for
+   the safe area, so it is not counted again here. */
+.psc-row[data-lowest] {
+  padding-right: max(8px, var(--phone-pill-room, 0px));
+}
+
+.psc-cards[data-lowest],
+.psc-voted[data-lowest] {
+  padding-bottom: 8px;
+}
+
+/* Doubled to win over the button's own size and padding. */
+.psc-btn.psc-btn {
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.psc-grow {
+  flex: 1;
+}
+
+.psc-keep.psc-keep {
+  flex: none;
+  width: 116px;
+}
+
+.psc-keep-wide.psc-keep-wide {
+  width: 132px;
+}
+
+/* The pixel font has no cup, so name the colour emoji fonts after it. */
+.psc-line,
+.psc-keep.psc-keep {
+  font-family: 'Press Start 2P', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', monospace;
+}
+
+/* ---- cards ---- */
+
+.psc-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding-top: 4px;
+}
+
+/* Only this scrolls, on extremely low screens. */
+.psc-grid {
+  display: grid;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: var(--card-h, 44px);
+  gap: 8px 4px;
+  padding: 0 8px;
+}
+
+.psc-grid[data-columns='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.psc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  background: #1a1a2e;
+  border: 2px solid #4b5563;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.psc-card-long {
+  font-size: 14px;
+}
+
+.psc-card[aria-pressed='true'] {
+  border-color: #ffd700;
+  color: #ffd700;
+}
+
+/* Inside the card, so the scrolling grid does not cut it off. */
+.psc-card.phone-focus:focus-visible {
+  outline-offset: -6px;
+}
+
+.psc-points {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 14px;
+}
+
+/* ---- voted line ---- */
+
+.psc-voted {
+  display: flex;
+  flex-direction: column;
+}
+
+.psc-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 6px;
+  box-sizing: border-box;
+  background: #16213e;
+  border: 2px solid #333366;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.psc-value {
+  color: #ffd700;
+}
+
+.psc-hint {
+  height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  color: #d1d5db;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Sideways these parts stand against the table, 4px from it. */
+@container phone-simple (orientation: landscape) {
+  .psc-row,
+  .psc-grid,
+  .psc-hint {
+    padding-left: 4px;
+  }
+}
+
+/* ---- results ---- */
+
+.psc-results {
+  padding-top: 4px;
+}
+
+.psc-results[data-lowest] {
+  padding-bottom: 8px;
+}
+
+/* One height per viewer, so the table does not jump when a team agrees. */
+.psc-box {
+  flex: 1;
+  min-width: 0;
+  height: 50px;
+  padding: 4px;
+  box-sizing: border-box;
+  background: #16213e;
+  border: 2px solid #4b5563;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.psc-results[data-host] .psc-box {
+  height: 98px;
+}
+
+.psc-box[data-agreed] {
+  border-color: #4ade80;
+}
+
+.psc-box p {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.psc-box-title {
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.psc-box-result {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 20px;
+  line-height: 20px;
+}
+
+.psc-box-result b {
+  color: #ffd700;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.psc-choice {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.psc-choice .psc-grow {
+  min-width: 0;
+}
+
+.psc-picked.psc-picked {
+  background: #333366;
+  border-color: #f5f5f5;
+}
+
+/* The native list lies unseen over its chevron. */
+.psc-select {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  background: #1a1a2e;
+  border: 2px solid #4b5563;
+  border-radius: 4px;
+  font-weight: 700;
+}
+
+.psc-select-wide {
+  flex: 1;
+  width: auto;
+}
+
+.psc-select:focus-within {
+  outline: 2px solid #ffd700;
+  outline-offset: 2px;
+}
+
+.psc-select select {
+  position: absolute;
+  inset: -2px;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  opacity: 0;
+  cursor: pointer;
+  /* Below 16px iOS zooms the page. */
+  font-size: 16px;
+}
+
+/* ---- the round's buttons ---- */
+
+.psc-round {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.psc-reveal.psc-reveal {
+  position: relative;
+  font-size: 16px;
+  line-height: 20px;
+}
+
+.psc-change.psc-change {
+  flex: none;
+  width: 142px;
+}
+
+.psc-late {
+  flex: 1;
+  align-self: center;
+  margin: 0;
+  color: #d1d5db;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.psc-late[data-with-main] {
+  flex: none;
+  width: 142px;
+}
+
+/* A container of its own, so a long total steps down from 16px to 14 and 12. */
+.psc-main {
+  flex: 1;
+  min-width: 0;
+  container: psc-main / inline-size;
+}
+
+.psc-fit.psc-fit.phone-primary {
+  width: 100%;
+  font-size: clamp(12px, calc((100cqi - 8px) / var(--chars)), 16px);
+  font-size: round(down, clamp(12px, calc((100cqi - 8px) / var(--chars)), 16px), 2px);
+}
+
+/* Fades instead of growing: a full-width button would leave the screen. */
+.psc-ring {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #4ade80;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: psc-pulse 1s ease-in-out infinite;
+}
+
+@keyframes psc-pulse {
+  50% { opacity: 0.2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .psc-ring {
+    animation: none;
+  }
+}
+
+html[data-animations='reduced'] .psc-ring {
+  animation: none;
+}
+
+@container phone-simple (orientation: landscape) {
+  .psc-discussion {
+    flex-direction: column;
+  }
+
+  .psc-discussion > * {
+    flex: none;
+  }
+
+  .psc-discussion .psc-change.psc-change,
+  .psc-discussion .psc-late {
+    width: 100%;
+  }
+}
