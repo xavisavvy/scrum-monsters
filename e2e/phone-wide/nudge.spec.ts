@@ -118,7 +118,7 @@ test("Simple round", async ({ browser }) => {
     const nudge = host.page.getByRole("button", { name: "Nudge 1 player who hasn't voted" });
     await expect(nudge).toBeVisible();
     await noToasts(host.page);
-    // simple.spec.ts measures this bar, with the button in it, at every size.
+    // The host's row, with the button in it, is measured in simple*.spec.ts.
     for (const size of PHONE_SIZES) {
       await resizePhone(host.page, size);
       await host.page.waitForTimeout(400); // buttons slide to their new place
