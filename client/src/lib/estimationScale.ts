@@ -12,7 +12,8 @@ export function getScoringOptions(settings?: EstimationSettings | null): (number
     return ESTIMATION_SCALES.fibonacci.options;
   }
 
-  const scale = ESTIMATION_SCALES[settings.scaleType];
+  // A lobby without a known scale votes like one without settings.
+  const scale = ESTIMATION_SCALES[settings.scaleType] ?? ESTIMATION_SCALES.fibonacci;
 
   if (settings.scaleType === 'tshirt' && settings.customTshirtMapping) {
     // Custom T-shirt sizes, in order

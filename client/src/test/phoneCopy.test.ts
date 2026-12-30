@@ -63,7 +63,8 @@ const BANNED: { what: string; pattern: RegExp }[] = [
   { what: 'a lone key label', pattern: /^\s*[EQ]\s*$/ },
   { what: 'Rotate Your Device', pattern: /rotate your device/i },
 ];
-/** Only in the phone's own folder: other texts are not part of this phase. */
+/** Only in the phone's own folders: desktop shares the other texts. */
+const PHONE_FOLDERS = ['components/game/phone/', 'components/game/simple/phone/'];
 const PHONE_DASH = { what: 'an em dash', pattern: /\u2014/ };
 
 const TEXT_ATTRIBUTES = new Set(['title', 'aria-label', 'placeholder', 'alt']);
@@ -168,7 +169,7 @@ function walk(starts: string[]): Map<string, ts.SourceFile> {
 const visited = walk(STARTS);
 
 function bannedIn(file: string, text: string): string[] {
-  const rules = file.startsWith('components/game/phone/') ? [...BANNED, PHONE_DASH] : BANNED;
+  const rules = PHONE_FOLDERS.some((folder) => file.startsWith(folder)) ? [...BANNED, PHONE_DASH] : BANNED;
   return rules.filter((rule) => rule.pattern.test(text)).map((rule) => rule.what);
 }
 
@@ -179,6 +180,7 @@ describe('phone copy', () => {
       'components/game/EmoteModal.tsx',
       'components/game/PlayerActionsMenu.tsx',
       'components/game/Nudge.tsx',
+      'components/game/simple/phone/PhoneSimple.tsx',
     ]) {
       expect([...visited.keys()]).toContain(file);
     }

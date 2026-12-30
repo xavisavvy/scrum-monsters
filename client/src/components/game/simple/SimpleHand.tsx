@@ -1,11 +1,7 @@
 import React, { useRef } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { RetroButton } from '@/components/ui/retro-button';
-import { useGameState } from '@/lib/stores/useGameState';
-import { useCanPerform } from '@/lib/permissions';
-import { useIsMobile } from '@/hooks/use-is-mobile';
 import { VOTE_CONFIRM_TIMEOUT_MS } from '@/lib/hooks/useVoteSubmission';
-import { useRevealCountdown } from '@/lib/hooks/useRevealCountdown';
 import { getScoreDisplayText } from '@/lib/estimationScale';
 import { BREAK_VOTE, BREAK_VOTE_LABEL } from '@shared/voteValue';
 import { BreakGlyph } from './BreakGlyph';
@@ -31,11 +27,6 @@ function OwnHand() {
 
 function HandCards({ hand }: { hand: SimpleHandState }) {
   const prefersReducedMotion = useReducedMotion();
-  const isMobile = useIsMobile();
-  const canRunRound = useCanPerform('run_round');
-  const gamePhase = useGameState((s) => s.currentLobby?.gamePhase);
-  const allVoted = useGameState((s) => everyOnlineVoterVoted(s.currentLobby));
-  const countdown = useRevealCountdown();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   if (!hand.playing) return null;
@@ -48,7 +39,7 @@ function HandCards({ hand }: { hand: SimpleHandState }) {
     );
   }
 
-  const { ticketId, settings, options, active, inDiscussion, current, baseline } = hand;
+  const { ticketId, settings, options, active, current, baseline } = hand;
   const confirmLabel = hand.hasVoted ? 'Change vote' : 'Cast vote';
 
   const onKeyDown = (e: React.KeyboardEvent, index: number) => {
@@ -62,10 +53,6 @@ function HandCards({ hand }: { hand: SimpleHandState }) {
   };
 
   const mid = (options.length - 1) / 2;
-  // D-22: the gold border moves to the host's next step (in the host bar) once
-  // there is one.
-  const hostsStep =
-    canRunRound && (inDiscussion || (gamePhase === 'battle' && allVoted && countdown === null));
 
   return (
     <div className="space-y-3" data-hint-target="vote-cards" data-reduced-motion={prefersReducedMotion ? 'true' : undefined}>
@@ -103,7 +90,7 @@ function HandCards({ hand }: { hand: SimpleHandState }) {
           onClick={hand.confirm}
           disabled={hand.confirmDisabled}
           variant="accent"
-          className={`px-8 min-h-[44px] ${isMobile && !hostsStep ? 'phone-primary' : ''}`}
+          className="px-8 min-h-[44px]"
         >
           {confirmLabel}
         </RetroButton>
