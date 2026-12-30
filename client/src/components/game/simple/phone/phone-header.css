@@ -1,0 +1,149 @@
+/* ============================================================
+ * The top of the phone's Simple screen: ticket line and timer (PhoneHeader),
+ * WatchingButton and TicketPanel. phone-simple.css
+ * places the watching and menu buttons and sets the room they take.
+ * ============================================================ */
+
+/* 4 + 44 + 4: 52px. */
+.psh-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 52px;
+  padding: 4px calc(8px + var(--watch-room, 0px) + var(--menu-room, 0px)) 4px 8px;
+  box-sizing: border-box;
+}
+
+.psh-ticket,
+.psh-timer,
+.psh-watching {
+  display: flex;
+  align-items: center;
+  height: 44px;
+  box-sizing: border-box;
+  background: #16213e;
+  border: 2px solid #333366;
+  border-radius: 8px;
+  color: #f3f4f6;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.psh-ticket {
+  flex: 1 1 0;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 8px;
+  text-align: left;
+}
+
+.psh-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.psh-number {
+  flex: none;
+}
+
+.psh-timer {
+  flex: none;
+  justify-content: center;
+  width: 60px;
+}
+
+.psh-timer-wide {
+  width: 72px;
+}
+
+.psh-timer-last {
+  background: #7f1d1d;
+  border-color: #ef4444;
+  color: #fee2e2;
+}
+
+.psh-pulse {
+  animation: psh-pulse 1s ease-in-out infinite;
+}
+
+@keyframes psh-pulse {
+  50% { opacity: 0.6; }
+}
+
+/* ---- watching button ---- */
+
+.psh-watching {
+  flex: none;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  white-space: nowrap;
+}
+
+.psh-watching-wide {
+  width: 56px;
+}
+
+.psh-watching-short {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.psh-watching-words {
+  display: none;
+}
+
+/* Sideways there is room for the words. */
+@container phone-simple (orientation: landscape) {
+  .psh-watching {
+    width: auto;
+    padding: 0 8px;
+  }
+
+  .psh-watching-short {
+    display: none;
+  }
+
+  .psh-watching-words {
+    display: inline;
+  }
+}
+
+/* ---- ticket panel ---- */
+
+.psh-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Keeps the line breaks of a pasted description. */
+.psh-description {
+  white-space: pre-line;
+}
+
+.psh-link {
+  display: inline-block;
+  min-height: 44px;
+  color: #ffd700;
+  text-decoration: underline;
+}
+
+.psh-spread {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.psh-spread-team {
+  flex: none;
+}
