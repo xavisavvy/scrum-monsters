@@ -64,7 +64,8 @@ export function PhoneRoundButtons({
   if (round.phase === 'discussion') {
     if (cardsOpen || (!canRunRound && !hand.playing)) return null;
     return (
-      <div className="psc-row psc-round psc-discussion" data-lowest="true">
+      // Keys, or Reveal Cards would turn into Change Vote and keep the focus.
+      <div key="discussion" className="psc-row psc-round psc-discussion" data-lowest="true">
         {hand.playing &&
           (hand.joinedLate ? (
             <p className="psc-late" data-with-main={canRunRound || undefined}>
@@ -97,7 +98,7 @@ export function PhoneRoundButtons({
   const pulse = gold && allVoted && !round.autoReveal;
 
   return (
-    <div className="psc-row psc-round" data-lowest="true">
+    <div key="battle" className="psc-row psc-round" data-lowest="true">
       <RetroButton
         className={`psc-btn psc-reveal psc-grow phone-focus${gold ? ' phone-primary' : ''}`}
         data-testid="reveal-cards"
