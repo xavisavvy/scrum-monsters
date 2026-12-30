@@ -3,8 +3,8 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 67 context gathered
-last_updated: "2026-12-30T03:15:44.388Z"
+stopped_at: Phase 67 UI-SPEC checked, user review of drawings pending
+last_updated: "2026-12-30T03:45:52.718Z"
 last_activity: 2026-12-29 -- Phase 64 complete
 progress:
   total_phases: 16
@@ -106,10 +106,10 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-30T03:15:44.375Z
-Stopped at: Phase 67 context gathered
-Resume file: .planning/phases/67-simple-table-on-phones/67-CONTEXT.md
-Next action: Screen design for Phase 67 (Simple Table on Phones)
+Last session: 2026-12-30T03:45:52.706Z
+Stopped at: Phase 67 UI-SPEC checked, user review of drawings pending
+Resume file: .planning/phases/67-simple-table-on-phones/67-UI-SPEC.md
+Next action: User accepts the drawings, then plan Phase 67
 
 ---
 *State initialized: 2026-02-11*
