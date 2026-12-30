@@ -1,0 +1,172 @@
+/* ============================================================
+ * Below (or beside) the phone's Simple table: the status line, the vote
+ * cards, the voted line, the results and the round's buttons.
+ * Each part brings its own padding. `--card-h` comes from phone-simple.css.
+ * ============================================================ */
+
+.psc-status {
+  margin: 0;
+  color: #d1d5db;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+  text-shadow: 1px 1px 2px #000;
+}
+
+/* ---- rows and buttons ---- */
+
+.psc-row {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding: 0 8px;
+}
+
+/* The last row makes room for the connection icon. The root already pads for
+   the safe area, so it is not counted again here. */
+.psc-row[data-lowest] {
+  padding-right: max(8px, var(--phone-pill-room, 0px));
+}
+
+.psc-cards[data-lowest],
+.psc-voted[data-lowest] {
+  padding-bottom: 8px;
+}
+
+/* Doubled to win over the button's own size and padding. */
+.psc-btn.psc-btn {
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 2px;
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.psc-grow {
+  flex: 1;
+}
+
+.psc-keep.psc-keep {
+  flex: none;
+  width: 116px;
+}
+
+.psc-keep-wide.psc-keep-wide {
+  width: 132px;
+}
+
+/* The pixel font has no cup, so name the colour emoji fonts after it. */
+.psc-line,
+.psc-keep.psc-keep {
+  font-family: 'Press Start 2P', 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji', monospace;
+}
+
+/* ---- cards ---- */
+
+.psc-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding-top: 4px;
+}
+
+/* Only this scrolls, on extremely low screens. */
+.psc-grid {
+  display: grid;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-rows: var(--card-h, 44px);
+  gap: 8px 4px;
+  padding: 0 8px;
+}
+
+.psc-grid[data-columns='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.psc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  background: #1a1a2e;
+  border: 2px solid #4b5563;
+  border-radius: 6px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.psc-card-long {
+  font-size: 14px;
+}
+
+.psc-card[aria-pressed='true'] {
+  border-color: #ffd700;
+  color: #ffd700;
+}
+
+/* Inside the card, so the scrolling grid does not cut it off. */
+.psc-card.phone-focus:focus-visible {
+  outline-offset: -6px;
+}
+
+.psc-points {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 14px;
+}
+
+/* ---- voted line ---- */
+
+.psc-voted {
+  display: flex;
+  flex-direction: column;
+}
+
+.psc-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  padding: 0 6px;
+  box-sizing: border-box;
+  background: #16213e;
+  border: 2px solid #333366;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.psc-value {
+  color: #ffd700;
+}
+
+.psc-hint {
+  height: 32px;
+  margin: 0;
+  padding: 0 8px;
+  color: #d1d5db;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Sideways these parts stand against the table, 4px from it. */
+@container phone-simple (orientation: landscape) {
+  .psc-row,
+  .psc-grid,
+  .psc-hint {
+    padding-left: 4px;
+  }
+}
