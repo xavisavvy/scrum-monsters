@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 import { filterBlockingViolations, formatViolation } from "./helpers/a11y-helpers";
-import { isGameSocket } from "./helpers/game-socket";
+import { isGameSocket, recordGameSocket } from "./helpers/game-socket";
 import { PHONE_SIZES } from "./helpers/layout-checks";
 import { confirmAvatar } from "./helpers/lobby-flow";
 import { openLobbyTab, openPhonePage, resizePhone, type PhonePage } from "./helpers/phone";
@@ -325,7 +325,7 @@ test.describe("Simple table", () => {
     }
   });
 
-  test("a player removed with the tab open sees the screen once the connection returns", async ({ page, browser }) => {
+  test("a player removed with the tab open sees the screen once the connection returns", async ({ page, browser }, testInfo) => {
     test.setTimeout(120_000);
     const { lobbyId } = await startSimpleTable(page, { hostName: "Host", lobbyName: "Dropped" });
     const quin = await openDesktopPage(browser, "Quin");
@@ -344,6 +344,7 @@ test.describe("Simple table", () => {
         server.send(message);
       });
     });
+    const attachSocketLog = await recordGameSocket(quin.page);
     try {
       await joinByLink(quin.page, lobbyId, "wizard", "qa");
       await startRound(page);
@@ -378,6 +379,9 @@ test.describe("Simple table", () => {
       expect(await me(quin.page)).toEqual({ name: "Quin", avatar: "wizard", team: "qa" });
       await expect(seat(page, "Quin")).toBeVisible();
       await shoot(quin.page, "rejoined-running-round");
+    } catch (error) {
+      await attachSocketLog(testInfo);
+      throw error;
     } finally {
       release();
       await quin.close();
