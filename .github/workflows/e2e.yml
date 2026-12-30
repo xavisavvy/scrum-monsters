@@ -50,14 +50,23 @@ jobs:
         run: npm run check
 
   e2e:
-    name: Playwright E2E Tests (${{ matrix.shard }} of 2)
+    name: Playwright E2E Tests (${{ matrix.browser }}, ${{ matrix.group }})
     needs: pre-check
-    # Two halves: on one busy runner the whole run came close to the time limit,
-    # and passed it on 2026-12-28.
+    # Four groups of about 20 minutes. As two halves, one passed the time limit
+    # on a busy runner (2026-12-30). "rest" is everything the "simple table"
+    # pattern leaves out, so a new test file always lands in one of them.
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        browser: [chromium, firefox]
+        group: [simple table, rest]
+        include:
+          - group: simple table
+            slug: simple-table
+            filter: --grep
+          - group: rest
+            slug: rest
+            filter: --grep-invert
     runs-on: '${{ fromJSON((github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == ''dependabot[bot]'') && ''["ubuntu-latest"]'' || ''["self-hosted", "Linux", "X64"]'') }}'
     timeout-minutes: 45
     env:
@@ -107,13 +116,13 @@ jobs:
         run: npx playwright install chromium firefox
 
       - name: Run Playwright tests
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/2
+        run: npm run test:e2e -- --project=${{ matrix.browser }} ${{ matrix.filter }} 'simple-(table|throw)\.spec'
 
       - name: Upload Playwright report
         uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: playwright-report-${{ matrix.shard }}
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.slug }}
           path: playwright-report/
           retention-days: 7
 
@@ -121,7 +130,7 @@ jobs:
         uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-results-${{ matrix.shard }}
+          name: test-results-${{ matrix.browser }}-${{ matrix.slug }}
           path: test-results/
           retention-days: 7
 
