@@ -270,7 +270,14 @@ const WOBBLE_MS = 300;
 /** The store limits splats per player, but several share a "+N" box. */
 const MAX_OVERFLOW_SPLATS = 3;
 
-export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect }) {
+export function ThrowLayer({
+  measure = measureRect,
+  layoutKey,
+}: {
+  measure?: MeasureRect;
+  /** Changes when seats change size or place while the parent keeps its size. */
+  layoutKey?: string;
+}) {
   const layerRef = useRef<HTMLDivElement>(null);
   const entries = useThrowStore((s) => s.entries);
   const players = useGameState((s) => s.currentLobby?.players);
@@ -314,16 +321,17 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
     return () => observer.disconnect();
   }, []);
 
-  // Measure each entry when it appears and after a resize, and drop any whose
+  // Measure each entry when it appears and after a resize or a new layout, and drop any whose
   // target has left the table. Seats come before this layer, so they are in the
   // DOM by now.
-  const measuredAt = useRef(resizes);
+  const measuredAt = useRef({ resizes, layoutKey });
   useLayoutEffect(() => {
     const layer = layerRef.current;
     const root = layer?.parentElement;
     if (!layer || !root) return;
-    const resized = measuredAt.current !== resizes;
-    measuredAt.current = resizes;
+    const last = measuredAt.current;
+    const resized = last.resizes !== resizes || last.layoutKey !== layoutKey;
+    measuredAt.current = { resizes, layoutKey };
     const teamOf = (id: string) => players?.find((p) => p.id === id)?.team;
     const next = new Map<string, Scene>();
     let changed = false;
@@ -368,7 +376,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
       next.set(entry.throwId, scene);
     }
     if (changed || next.size !== scenes.size) setScenes(next);
-  }, [entries, players, scenes, measure, resizes]);
+  }, [entries, players, scenes, measure, resizes, layoutKey]);
 
   // D-14: only the avatar moves. A new hit on it restarts the wobble.
   const wobbled = useRef(new Set<string>());
