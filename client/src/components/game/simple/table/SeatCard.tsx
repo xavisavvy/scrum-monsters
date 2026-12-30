@@ -6,12 +6,21 @@ import './table.css';
 
 export type SeatCardState = 'empty' | 'hidden' | 'revealed';
 
+type SeatCardSize = 'md' | 'sm' | 'fill';
+
+const CARD_DIMS: Record<SeatCardSize, string> = {
+  md: 'w-10 h-14 text-xl font-bold',
+  sm: 'w-8 h-11 text-xs font-bold',
+  fill: 'w-full h-full text-xs font-bold',
+};
+
 interface SeatCardProps {
   state: SeatCardState;
   /** Face value. Ignored while the card is hidden (vote secrecy). */
   label?: string;
   flipDelayMs?: number;
-  size: 'md' | 'sm';
+  /** `fill` takes its wrapper's size. */
+  size: SeatCardSize;
   /** Offset (px) the card slides in from when a fresh vote lands. */
   slideFrom?: { x: number; y: number };
 }
@@ -49,7 +58,7 @@ export const SeatCard = memo(function SeatCard({
     prevState.current = state;
   }, [state, label]);
 
-  const dims = size === 'sm' ? 'w-8 h-11 text-xs font-bold' : 'w-10 h-14 text-xl font-bold';
+  const dims = CARD_DIMS[size];
 
   if (state === 'empty') {
     return (
