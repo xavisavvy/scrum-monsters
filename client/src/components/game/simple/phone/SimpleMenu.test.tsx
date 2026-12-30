@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { HostAction } from '@shared/permissions';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
+import { DOUBLE_TAP_GUARD_MS } from '@/lib/utils/ignoreTaps';
 import { END_SESSION_MODAL } from '../../gameModeCopy';
 import { SimpleMenu } from './SimpleMenu';
 
@@ -158,5 +159,22 @@ describe('SimpleMenu End Session', () => {
     await settle();
     expect(emit).toHaveBeenCalledTimes(1);
     expect(emit).toHaveBeenCalledWith('abandon_quest');
+  });
+
+  it.each([
+    ['the menu', openMenu, () => screen.getByRole('button', { name: 'Close' })],
+    ['the question', askToEnd, () => screen.getByRole('button', { name: 'Cancel' })],
+  ])('the second half of a double tap that closes %s presses nothing under it', async (_, show, closer) => {
+    seed('host');
+    const under = vi.fn();
+    render(<><SimpleMenu /><button type="button" data-testid="under" onClick={under} /></>);
+    await show();
+    await act(async () => { await vi.advanceTimersByTimeAsync(DOUBLE_TAP_GUARD_MS); });
+    fireEvent.click(closer(), { detail: 1 });
+    fireEvent.click(screen.getByTestId('under'), { detail: 2 });
+    expect(under).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(DOUBLE_TAP_GUARD_MS); });
+    fireEvent.click(screen.getByTestId('under'), { detail: 1 });
+    expect(under).toHaveBeenCalledTimes(1);
   });
 });
