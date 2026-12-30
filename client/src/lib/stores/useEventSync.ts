@@ -69,6 +69,11 @@ interface EventSyncState {
   reset: () => void;
 }
 
+/** How long to wait for the events asked for before asking again. */
+export const MISSED_EVENTS_RETRY_MS = 3000;
+
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
 export const useEventSync = create<EventSyncState>()(
   subscribeWithSelector((set, get) => ({
     lastSeq: 0,
@@ -196,6 +201,19 @@ export const useEventSync = create<EventSyncState>()(
 
       set({ isRecovering: true });
       socket.emit('request_missed_events', { lastSeq });
+
+      // Until the answer is here every later event waits, so a lost one would
+      // freeze the page. Whatever ends the recovery clears isRecovering.
+      const askAgain = () => {
+        if (!get().isRecovering) return;
+        // While the connection is down, socket.io would queue every request.
+        if (socket.connected !== false) {
+          socket.emit('request_missed_events', { lastSeq: get().lastSeq });
+        }
+        retryTimer = setTimeout(askAgain, MISSED_EVENTS_RETRY_MS);
+      };
+      clearTimeout(retryTimer);
+      retryTimer = setTimeout(askAgain, MISSED_EVENTS_RETRY_MS);
     },
 
     handleMissedEventsReplay: (events) => {

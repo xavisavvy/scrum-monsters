@@ -524,9 +524,14 @@ export class EstimationManager {
     // WR-01: publish the roster-based statuses so the client renders what the server uses.
     if (lobby.currentTicket) {
       const ticketId = lobby.currentTicket.id;
-      lobby.discussionStatus = { ticketId, teamStatuses: agreement.teamStatuses };
+      const status = {
+        ticketId,
+        teamStatuses: agreement.teamStatuses,
+        ...(state?.revealRoster ? { voterIds: [...state.revealRoster] } : {}),
+      };
+      lobby.discussionStatus = status;
       try {
-        this.deps.eventBus.emit('estimation:discussion_status', { lobbyId, ticketId, teamStatuses: agreement.teamStatuses });
+        this.deps.eventBus.emit('estimation:discussion_status', { lobbyId, ...status });
       } catch (err) {
         gameLogger.error({ err, lobbyId }, 'discussion_status listener failed');
       }

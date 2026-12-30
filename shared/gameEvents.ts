@@ -22,6 +22,8 @@ export type RevealReasonWire = 'all_voted' | 'all_connected_voted' | 'majority' 
 export interface DiscussionStatus {
   ticketId: string;
   teamStatuses: TeamStatuses;
+  /** Who may vote on this ticket until it closes: the voters at the reveal, whether or not they voted. */
+  voterIds?: string[];
 }
 
 /**
@@ -446,7 +448,8 @@ export interface TeamConsensus {
 }
 
 export interface ServerToClientEvents {
-  lobby_created: (data: { lobby: Lobby; inviteLink: string }) => void;
+  /** `seq` is the last one this lobby had used; the next sequenced event follows it. */
+  lobby_created: (data: { lobby: Lobby; inviteLink: string; seq?: number }) => void;
   lobby_joined: (data: { lobby: Lobby; player: Player }) => void;
   // Phase 42-02b: `lobby_updated` retired. Server emits scoped fine-grained
   // events (session:*, combat:*, estimation:*) for every state mutation;
@@ -562,7 +565,7 @@ export interface ServerToClientEvents {
   'estimation:discussion_ended': (data: Sequenced<{ reason: 'consensus' | 'host_finalized'; finalEstimate: number }>) => void;
   // Phase 42-02b: Per-vote update during discussion phase (replaces lobby_updated for site websocket.ts:959).
   'estimation:discussion_vote_updated': (data: Sequenced<{ playerId: string; score: number | string }>) => void;
-  'estimation:discussion_status': (data: Sequenced<{ ticketId: string; teamStatuses: TeamStatuses }>) => void;
+  'estimation:discussion_status': (data: Sequenced<DiscussionStatus>) => void;
 
   // Fine-grained combat events
   'combat:boss_damaged': (data: Sequenced<{ playerId: string; damage: number; newHp: number; isCrit?: boolean }>) => void;

@@ -110,6 +110,9 @@ async function seatOverlaps(page: Page): Promise<string[]> {
 }
 
 test.describe("Simple table e2e", () => {
+  // Lobby, bots and a reload take up to 27 s in Firefox on a busy runner; the default is 30 s.
+  test.describe.configure({ timeout: 90_000 });
+
   let bots: Bot[] = [];
   test.afterEach(() => disconnectAll(bots));
 
@@ -358,6 +361,19 @@ test.describe("Simple table e2e", () => {
       await expect(half).toContainText(/Consensus:|Nearest:/);
     }
     await expect(page.getByText("Advance Now (Host)")).toHaveCount(0);
+  });
+
+  test("a voter without a vote can still vote after a reload in discussion", async ({ page }) => {
+    const { lobbyId } = await startSimpleTable(page, { hostName: "Host", lobbyName: "Reload" });
+    bots = await addBots(BASE, lobbyId, [{ name: "Steady", team: "developers" }]);
+    await startRound(page);
+    bots[0].vote(3);
+    await revealCards(page);
+
+    await page.reload();
+    await expect(page.getByTestId("simple-screen")).toBeVisible({ timeout: 20_000 });
+    await hostVotes(page, "3");
+    await expect(seatBoxes(page).filter({ hasText: "Host" }).locator('[data-state="revealed"]')).toHaveText("3");
   });
 
   test("break card and quiet re-vote after the reveal", async ({ page }) => {

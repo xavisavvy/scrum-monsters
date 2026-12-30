@@ -433,7 +433,8 @@ test.describe("Battle lobby and discussion", () => {
   });
 
   test("two players with the same name each get their own hero and team back", async ({ page, browser }) => {
-    test.setTimeout(150_000);
+    // Three browsers and nine page loads: on a busy runner Firefox needed all of 150 s.
+    test.setTimeout(240_000);
     const lobbyId = await createPhoneLobby(page);
     const first = await openDesktopPage(browser, "Sam");
     const second = await openDesktopPage(browser, "Sam");

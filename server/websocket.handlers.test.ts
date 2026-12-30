@@ -29,6 +29,7 @@ vi.mock('./domains/index.js', async (importOriginal) => {
     ...actual,
     getClientEventEmitter: vi.fn(() => ({
       sendFullState: vi.fn(),
+      getCurrentSeq: vi.fn(() => 1),
     })),
   };
 });

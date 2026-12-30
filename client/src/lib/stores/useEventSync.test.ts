@@ -1,5 +1,5 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { useEventSync } from './useEventSync';
+import { afterEach, describe, it, expect, beforeEach, vi } from 'vitest';
+import { MISSED_EVENTS_RETRY_MS, useEventSync } from './useEventSync';
 
 describe('useEventSync', () => {
   beforeEach(() => {
@@ -46,6 +46,52 @@ describe('useEventSync', () => {
 
       handleEvent('test:event', { seq: 3 }, mockSocket);
       expect(useEventSync.getState().lastSeq).toBe(3);
+    });
+  });
+
+  describe('A resend that never arrives', () => {
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => void vi.useRealTimers());
+
+    const gap = (socket: any) => useEventSync.getState().handleEvent('test:event', { seq: 5 }, socket);
+    const replay = (...seqs: number[]) =>
+      useEventSync.getState().handleMissedEventsReplay(seqs.map((seq) => ({ event: 'test:event', data: { seq } })));
+
+    it('is asked for again until it does', () => {
+      const socket = { emit: vi.fn() } as any;
+      gap(socket);
+      vi.advanceTimersByTime(MISSED_EVENTS_RETRY_MS * 2);
+      expect(socket.emit.mock.calls).toEqual(Array(3).fill(['request_missed_events', { lastSeq: 0 }]));
+      replay(1, 2, 3, 4);
+      expect(useEventSync.getState().lastSeq).toBe(5);
+      vi.advanceTimersByTime(MISSED_EVENTS_RETRY_MS * 5);
+      expect(socket.emit).toHaveBeenCalledTimes(3);
+    });
+
+    it('is not asked for again after an answer, a full refresh or a reset', () => {
+      for (const end of [
+        () => replay(1, 2, 3, 4),
+        () => useEventSync.getState().handleFullStateRefresh({} as any, 9),
+        () => useEventSync.getState().reset(),
+      ]) {
+        useEventSync.getState().reset();
+        const socket = { emit: vi.fn() } as any;
+        gap(socket);
+        end();
+        vi.advanceTimersByTime(MISSED_EVENTS_RETRY_MS * 5);
+        expect(socket.emit).toHaveBeenCalledTimes(1);
+      }
+    });
+
+    it('waits while the connection is down', () => {
+      const socket = { emit: vi.fn(), connected: true } as any;
+      gap(socket);
+      socket.connected = false;
+      vi.advanceTimersByTime(MISSED_EVENTS_RETRY_MS * 3);
+      expect(socket.emit).toHaveBeenCalledTimes(1);
+      socket.connected = true;
+      vi.advanceTimersByTime(MISSED_EVENTS_RETRY_MS);
+      expect(socket.emit).toHaveBeenCalledTimes(2);
     });
   });
 

@@ -25,6 +25,7 @@ export interface SimpleHandState {
   baseline: HandOption | null;
   selected: HandOption | null;
   hasVoted: boolean;
+  /** In discussion without a vote on this ticket to give: the server would refuse it. */
   joinedLate: boolean;
   confirmDisabled: boolean;
   pick: (option: HandOption) => void;
@@ -83,6 +84,12 @@ export function useSimpleHand(
   const gamePhase = useGameState((s) => s.currentLobby?.gamePhase);
   const playerTeam = useGameState((s) => s.currentPlayer?.team);
   const ownHasSubmitted = useGameState(selectOwnHasSubmitted);
+  // Whether the server lets this player vote on the ticket now; undefined while it has not said.
+  const mayVote = useGameState((s) => {
+    const status = s.currentLobby?.discussionStatus;
+    if (!status?.voterIds || status.ticketId !== s.currentLobby?.currentTicket?.id) return undefined;
+    return !!s.currentPlayer && status.voterIds.includes(s.currentPlayer.id);
+  });
   const ownScore = useGameState((s) => {
     const id = s.currentPlayer?.id;
     return s.currentLobby?.players?.find((p) => p.id === id)?.currentScore;
@@ -116,7 +123,8 @@ export function useSimpleHand(
     restored.current = null;
   }, [ticketId, playing]);
 
-  // Remember that this hand was present for the ticket's battle, as a voter.
+  // Remember that this hand was present for the ticket's battle, as a voter:
+  // the best guess for the moment before the server's list of voters arrives.
   // The hook may outlive the hand on screen, so it checks that itself.
   useEffect(() => {
     if (!playing) sawBattleFor.current = undefined;
@@ -184,7 +192,7 @@ export function useSimpleHand(
     ? ownScore !== undefined || pendingDisc !== null
     : !!ownHasSubmitted || pendingFirst;
   const joinedLate =
-    playing && inDiscussion && sawBattleFor.current !== ticketId && ownScore === undefined;
+    playing && inDiscussion && ownScore === undefined && !(mayVote ?? sawBattleFor.current === ticketId);
   const confirmDisabled = !playing || !active || selected === null || selected === baseline;
 
   const pick = (option: HandOption) => {

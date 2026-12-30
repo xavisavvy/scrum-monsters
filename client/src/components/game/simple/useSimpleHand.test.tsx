@@ -231,6 +231,33 @@ describe('useSimpleHand in discussion', () => {
     expect(setup().hand().joinedLate).toBe(true);
   });
 
+  describe('with the list of voters from the server', () => {
+    const status = (voterIds: string[], ticketId = 't1') => ({
+      ...discussion,
+      discussionStatus: { ticketId, teamStatuses: {}, voterIds },
+    });
+
+    it('someone on it can vote after a reload or a lost connection', () => {
+      seed({}, status(['p1', 'p2']));
+      const { hand, cast } = setup();
+      expect(hand()).toMatchObject({ joinedLate: false, hasVoted: false });
+      expect(cast(5)).toBe(true);
+      expect(mockEmit.mock.calls).toEqual([['update_discussion_vote', { score: 5 }]]);
+    });
+
+    it('someone not on it joined late, even after seeing the voting as a spectator', () => {
+      seed({ team: 'spectators' });
+      const { hand } = setup();
+      reseed({ team: 'qa' }, status(['p2']));
+      expect(hand().joinedLate).toBe(true);
+    });
+
+    it('a list from another ticket does not count', () => {
+      seed({}, status(['p1'], 't0'));
+      expect(setup().hand().joinedLate).toBe(true);
+    });
+  });
+
   it('someone who was there without voting did not', () => {
     const { hand } = setup();
     reseed({}, discussion);

@@ -433,7 +433,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   // WR-01: the server's roster-based per-team statuses; Discussion renders from these.
   registerSyncedLobbyHandler(socket, 'estimation:discussion_status', (data, lobby) => ({
     ...lobby,
-    discussionStatus: { ticketId: data.ticketId, teamStatuses: data.teamStatuses },
+    discussionStatus: { ticketId: data.ticketId, teamStatuses: data.teamStatuses, voterIds: data.voterIds },
   }));
 
   // ============================================================================
@@ -922,14 +922,15 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
 
   // Review WR-01: the sequence gate skips seq <= lastSeq. Joins and reconnects
   // reset lastSeq through system:full_state, but create_lobby sends none, and a
-  // new lobby's seqs start at 1. Without this, a host who left one lobby and
+  // new lobby's seqs start low. lobby_created names the last one its lobby
+  // already contains, so the host's first event is the next in order. Without this, a host who left one lobby and
   // created another would drop the new lobby's events as duplicates. The
   // creator's socket joins the room right before lobby_created, so nothing of
   // the new lobby can arrive before it. Kept by reference: GamePage and
   // useWebSocket listen to lobby_created too.
   if (lobbyCreatedSeqReset) socket.off('lobby_created', lobbyCreatedSeqReset);
-  lobbyCreatedSeqReset = ({ lobby }) => {
-    useEventSync.getState().handleFullStateRefresh(lobby, 0);
+  lobbyCreatedSeqReset = ({ lobby, seq }) => {
+    useEventSync.getState().handleFullStateRefresh(lobby, seq ?? 0);
   };
   socket.on('lobby_created', lobbyCreatedSeqReset);
 
