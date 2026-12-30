@@ -34,8 +34,10 @@ export function getThrowReason({
   coolingDown,
 }: ThrowReasonInput): string | null {
   if (lobby.estimationSettings?.throwingEnabled === false) return 'Throwing is off';
+  // The client keeps the countdown after an automatic reveal, so it counts in battle only.
+  const counting = lobby.gamePhase === 'battle' && !!lobby.revealCountdown;
   const open = lobby.gamePhase === 'battle' || lobby.gamePhase === 'discussion';
-  if (lobby.revealCountdown || flipLocked || !open) return 'Cards flipping';
+  if (counting || flipLocked || !open) return 'Cards flipping';
   if (viewer.team !== 'spectators' && !hasVoted(viewer)) return 'Vote to throw';
   if (lobby.offlinePlayerIds?.includes(target.id)) return 'Away';
   if (!hasVoted(target)) return 'Still voting';

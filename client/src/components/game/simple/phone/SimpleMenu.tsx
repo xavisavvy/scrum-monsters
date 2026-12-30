@@ -3,6 +3,7 @@ import { LogOut } from 'lucide-react';
 import { useCanPerform } from '@/lib/permissions';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
+import { ignoreTapsBriefly } from '@/lib/utils/ignoreTaps';
 import { AbandonQuestModal } from '../../AbandonQuestModal';
 import { END_SESSION_MODAL } from '../../gameModeCopy';
 import { GameMenu, HelpRows, MenuButton, MenuDivider, MenuRow, SettingsRow, SoundRow } from '../../phone/GameMenu';
@@ -47,10 +48,20 @@ export function SimpleMenu() {
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
 
+  // Reveal Cards may lie under what closes, and a reveal cannot be undone.
+  const onOpenChange = (next: boolean) => {
+    if (!next) ignoreTapsBriefly();
+    setOpen(next);
+  };
+  const closeQuestion = () => {
+    ignoreTapsBriefly();
+    setAsking(false);
+  };
+
   return (
     <>
       <MenuButton aria-expanded={open} onClick={() => setOpen(true)} />
-      <GameMenu open={open} onOpenChange={setOpen} closeKey={gamePhase}>
+      <GameMenu open={open} onOpenChange={onOpenChange} closeKey={gamePhase}>
         <ThrowingRow />
         <SoundRow />
         <SettingsRow />
@@ -64,7 +75,7 @@ export function SimpleMenu() {
       </GameMenu>
       <AbandonQuestModal
         isOpen={asking}
-        onClose={() => setAsking(false)}
+        onClose={closeQuestion}
         onConfirm={() => emit('abandon_quest')}
         {...END_SESSION_MODAL}
       />

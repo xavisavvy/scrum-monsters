@@ -333,6 +333,17 @@ describe('PhoneSimple: panels', () => {
     expect(sent('transfer_host')).toEqual([]);
   });
 
+  it('the second half of a double tap on a seat presses nothing in the panel', async () => {
+    render(<Screen />);
+    fireEvent.click(seat('Mia'), { detail: 1 });
+    const action = () => screen.getByRole('button', { name: 'Make co-host' });
+    fireEvent.click(action(), { detail: 2 });
+    expect(emit).not.toHaveBeenCalled();
+    await settle();
+    fireEvent.click(action(), { detail: 1 });
+    expect(emit).toHaveBeenCalledTimes(1);
+  });
+
   it('"+N", then a row: the list closes, then the panel opens and keeps the focus', async () => {
     seed({}, {}, crowd);
     render(<Screen />);
