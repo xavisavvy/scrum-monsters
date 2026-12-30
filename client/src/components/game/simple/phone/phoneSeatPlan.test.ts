@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planSeats, seatOrder, type PlanVoter, type SeatPlan } from './phoneSeatPlan';
+import { fitName, planSeats, seatOrder, seatParts, type PlanVoter, type SeatPlan } from './phoneSeatPlan';
 import type { SeatTeam } from '../table/tableGeometry';
 
 /** The table's size per screen, for a host who votes. */
@@ -251,5 +251,119 @@ describe('seatOrder', () => {
     const before = [...list];
     expect(seatOrder(list, 'qa').map(v => v.id)).toEqual(['c', 'a', 'b', 'n1', 'n2']);
     expect(list).toEqual(before);
+  });
+});
+
+describe('seatParts', () => {
+  const parts = (shape: 'rows' | 'pairs', width: number, height: number, wide = false) =>
+    seatParts({ shape, width, height }, wide);
+
+  it.each([
+    ['rows', 179.5, 45, { heroPx: 32, cardWidth: 28, cardHeight: 32, nameLines: 2, charsPerLine: 8 }],
+    ['rows', 162.75, 44, { heroPx: 32, cardWidth: 28, cardHeight: 32, nameLines: 2, charsPerLine: 7 }],
+    ['rows', 179.5, 64, { heroPx: 40, cardWidth: 28, cardHeight: 40, nameLines: 3 }],
+    ['rows', 162.75, 64, { heroPx: 32, cardWidth: 28, cardHeight: 40, nameLines: 3 }],
+    ['pairs', 89.75, 44, { heroPx: 28, cardWidth: 28, nameLines: 1, charsPerLine: 7 }],
+    ['pairs', 78, 80, { heroPx: 40, cardWidth: 28, cardHeight: 40, nameLines: 2, charsPerLine: 6 }],
+  ] as const)('%s %d x %d', (shape, width, height, expected) => {
+    expect(parts(shape, width, height)).toMatchObject(expected);
+  });
+
+  it('makes the hero give way to a wide card in the narrowest pair', () => {
+    const p = parts('pairs', 78, 80, true);
+    expect(p.cardWidth).toBe(40);
+    expect(p.heroPx).toBe(30);
+    expect(2 + p.heroPx + 4 + p.cardWidth + 2).toBeLessThanOrEqual(78);
+  });
+
+  it('fits every height from 44 to 80', () => {
+    for (let height = 44; height <= 80; height++) {
+      for (const wide of [false, true]) {
+        for (const width of [78, 81.375, 86, 89.75, 93.5]) {
+          const p = parts('pairs', width, height, wide);
+          expect(p.heroPx + p.nameLines * 16).toBeLessThanOrEqual(height);
+          expect(p.cardHeight).toBeLessThanOrEqual(p.heroPx);
+          expect(p.heroPx + p.cardWidth + 8).toBeLessThanOrEqual(width);
+        }
+        for (const width of [156, 162.75, 172, 179.5, 187]) {
+          const p = parts('rows', width, height, wide);
+          expect(Math.max(p.heroPx, p.cardHeight, p.nameLines * 16)).toBeLessThanOrEqual(height);
+          expect(p.heroPx + p.cardWidth + 16 + p.charsPerLine * 12).toBeLessThanOrEqual(width);
+        }
+      }
+    }
+  });
+
+  it('bobs in rows, and in pairs only with room above the hero', () => {
+    expect(parts('rows', 162.75, 44).bob).toBe(true);
+    expect(parts('pairs', 89.75, 44).bob).toBe(false);
+    expect(parts('pairs', 89.75, 72).bob).toBe(false);
+    expect(parts('pairs', 89.75, 76).bob).toBe(true);
+    expect(parts('pairs', 78, 80).bob).toBe(true);
+  });
+
+  it('keeps heroes between 28 and 40px for every split of 16 voters', () => {
+    for (const screen of SCREENS) {
+      for (let devs = 0; devs <= 16; devs++) {
+        for (const seat of plan(table(devs, 16 - devs), AREAS[screen]).seats) {
+          for (const wide of [false, true]) {
+            const { heroPx } = seatParts(seat, wide);
+            expect(heroPx).toBeGreaterThanOrEqual(28);
+            expect(heroPx).toBeLessThanOrEqual(40);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('fitName', () => {
+  it.each<[string, number, number, string[]]>([
+    ['Mia', 8, 2, ['Mia']],
+    ['Preston', 8, 2, ['Preston']],
+    ['Bartholomew Longfellow', 8, 2, ['Bartholo', 'mew Lon…']],
+    ['Alexandria (2)', 7, 1, ['Al… (2)']],
+    ['Alexandria (2)', 7, 2, ['Alexand', 'ria (2)']],
+    ['Alexandria (2)', 7, 3, ['Alexand', 'ria (2)']],
+    ['Bartholomew Longfellow (2)', 7, 2, ['Barthol', 'om… (2)']],
+    ['Bartholomew Longfellow (12)', 6, 3, ['Bartho', 'lomew', '… (12)']],
+    // A space is used where the whole name still fits, and skipped where it would not.
+    ['Mia Miller', 8, 2, ['Mia', 'Miller']],
+    ['Jo Bartholomew', 7, 2, ['Jo Bart', 'holomew']],
+    ['', 8, 2, ['']],
+  ])('%s in %i x %i', (name, perLine, lines, expected) => {
+    expect(fitName(name, perLine, lines)).toEqual(expected);
+  });
+
+  it('never splits an emoji or an accented letter', () => {
+    const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
+    const accented = 'e\u0301';
+    expect(fitName(family.repeat(4), 3, 2)).toEqual([family.repeat(3), family]);
+    expect(fitName(family.repeat(9), 3, 1)).toEqual([`${family.repeat(2)}…`]);
+    expect(fitName(accented.repeat(9), 3, 2)).toEqual([accented.repeat(3), `${accented.repeat(2)}…`]);
+  });
+
+  it('keeps to the lines for names of 1 to 40 characters, and shows what fits', () => {
+    const letters = 'Anna Maria van der Longfellow-Smithson Jr';
+    for (let length = 1; length <= 40; length++) {
+      for (const base of [letters.slice(0, length).trim(), 'x'.repeat(length)]) {
+        for (const name of [base, `${base} (2)`]) {
+          for (const perLine of [6, 7, 8, 10]) {
+            for (const lines of [1, 2, 3]) {
+              const result = fitName(name, perLine, lines);
+              const at = `${name} ${perLine}x${lines}: ${result.join('|')}`;
+              expect(result.length, at).toBeLessThanOrEqual(lines);
+              expect(result.every(l => l.length <= perLine), at).toBe(true);
+              if (name !== base) expect(result[result.length - 1].endsWith('(2)'), at).toBe(true);
+              if (name.length <= perLine) expect(result).toEqual([name]);
+              const bare = (s: string) => s.replace(/ /g, '');
+              const cut = result.some(l => l.includes('…'));
+              if (name.length <= perLine * lines) expect(cut, at).toBe(false);
+              if (!cut) expect(bare(result.join('')), at).toBe(bare(name));
+            }
+          }
+        }
+      }
+    }
   });
 });
