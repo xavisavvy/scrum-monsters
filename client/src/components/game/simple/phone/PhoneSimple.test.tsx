@@ -264,6 +264,16 @@ describe('PhoneSimple: the reveal', () => {
     expect(phoneTable()).toHaveFocus();
   });
 
+  it('Reveal Cards does not hand its focus to Change Vote', async () => {
+    seed({}, voted, [person('Mia', 'qa', voted)]);
+    render(<Screen />);
+    screen.getByTestId('reveal-cards').focus();
+    await press(screen.getByTestId('reveal-cards'));
+    discuss();
+    expect(screen.getByTestId('change-vote')).not.toHaveFocus();
+    expect(phoneTable()).toHaveFocus();
+  });
+
   it('the reveal leaves the focus on an element that stayed', () => {
     render(<Screen />);
     screen.getByTestId('menu-button').focus();

@@ -184,16 +184,101 @@ export function disconnectAll(bots: Bot[]): void {
   bots.length = 0;
 }
 
-/** Bots for `voters - 1` voting seats (host takes one) plus one spectator. */
+/**
+ * Bots for `voters - 1` voting seats (host takes one) plus one spectator.
+ * Teams alternate, or `teams` gives the exact number of each, the host counted
+ * as one Developer; then Developers join first, so every seat is known.
+ */
 export function botSpecs(
   voters: number,
   withSpectator = true,
   longNames = false,
+  teams?: { developers: number; qa: number },
 ): BotSpec[] {
+  if (teams && teams.developers + teams.qa !== voters) {
+    throw new Error(`${teams.developers} and ${teams.qa} are not ${voters} voters`);
+  }
   const specs: BotSpec[] = [];
   for (let i = 0; i < voters - 1; i++) {
-    specs.push({ name: longNames ? `Bot${i + 1} Longname Here` : `Bot${i + 1}`, team: i % 2 === 0 ? "qa" : "developers" });
+    const isQa = teams ? i >= teams.developers - 1 : i % 2 === 0;
+    specs.push({ name: longNames ? `Bot${i + 1} Longname Here` : `Bot${i + 1}`, team: isQa ? "qa" : "developers" });
   }
   if (withSpectator) specs.push({ name: "Watcher", team: "spectators" });
   return specs;
+}
+
+/** CI machines are slow. */
+const SLOW = { timeout: 15000 };
+
+/** Whether the page shows the phone's Simple screen rather than the desktop one. */
+export async function isPhoneTable(page: Page): Promise<boolean> {
+  const screen = page.getByTestId("simple-screen");
+  await expect(screen).toBeVisible(SLOW);
+  return (await screen.getAttribute("data-phone-shell")) !== null;
+}
+
+/**
+ * Waits until taps count again. After a button that goes away, ignoreTapsBriefly
+ * (client/src/lib/utils/ignoreTaps.ts) swallows every tap for 500 ms, and a click
+ * in that time does nothing and reports no error. A click on the page itself,
+ * which nothing listens to, shows whether it still does.
+ */
+export async function tapsCount(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() =>
+          document.documentElement.dispatchEvent(new MouseEvent("click", { detail: 1, cancelable: true })),
+        ),
+      SLOW,
+    )
+    .toBe(true);
+}
+
+/**
+ * Picks a card and casts it, on desktop or phone, before or after the reveal, and
+ * returns once the vote shows as cast and taps count again. On a phone the cards
+ * must be on screen: tap `voted-line` or `change-vote` first to change a vote.
+ */
+export async function castVote(page: Page, option = "5"): Promise<void> {
+  const phone = await isPhoneTable(page);
+  const hand = page.getByRole("group", { name: "Your cards" });
+  const card = hand.locator(`[data-option="${option}"]`);
+  await tapsCount(page);
+  await card.click(SLOW);
+  await expect(card).toHaveAttribute("aria-pressed", "true", SLOW);
+  // On desktop a toast can lie over the button.
+  if (!phone) await toastsGone(page);
+  await page.getByRole("button", { name: /^(cast|change) vote$/i }).click(SLOW);
+  if (phone) {
+    await expect(hand).toHaveCount(0, SLOW);
+    // Your own seat follows the server, and always shows.
+    await expect(page.locator('[data-testid="phone-seat"][aria-label*="your seat"]')).toHaveAttribute(
+      "aria-label",
+      /has voted|voted \S|needs a break/,
+      SLOW,
+    );
+  } else {
+    await expect(card).toHaveAttribute("data-voted", "true", SLOW);
+  }
+  await tapsCount(page);
+}
+
+/**
+ * Reveal Cards, on desktop or phone, by a host or co-host. Returns when no card is
+ * face down and taps count again. With motion on, the cards still turn for a moment.
+ */
+export async function revealCards(page: Page): Promise<void> {
+  const phone = await isPhoneTable(page);
+  await tapsCount(page);
+  const button = page.getByRole("button", { name: /^reveal cards$/i });
+  await expect(button).toBeEnabled(SLOW);
+  // On desktop it pulses, so it never counts as "stable".
+  await button.click({ force: !phone, ...SLOW });
+  const done = phone
+    ? page.locator('[data-testid="simple-screen"][data-state="discussion"]')
+    : page.getByRole("button", { name: "Advance Now" });
+  await expect(done).toBeVisible(SLOW);
+  await expect(page.locator('[data-testid="simple-screen"] [data-flips][data-state="hidden"]')).toHaveCount(0, SLOW);
+  await tapsCount(page);
 }

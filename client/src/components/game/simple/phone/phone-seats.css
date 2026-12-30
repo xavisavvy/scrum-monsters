@@ -162,6 +162,16 @@
   border-color: #6b7280;
 }
 
+/* Brighter than on desktop: here a card is small and lies on the dark table. */
+.pst-card .seat-card-back {
+  background-image: repeating-linear-gradient(45deg, #5555a0 0 4px, transparent 4px 8px);
+  border-color: #9ca3af;
+}
+
+.pst-card [data-state='revealed'] .border-2:not(.seat-card-back) {
+  border-color: #d1d5db;
+}
+
 /* Pairs: the outer columns take the spare width, so a name never widens the middle. */
 .pst-seat[data-shape='pairs'] {
   display: grid;
@@ -206,7 +216,8 @@
   align-items: center;
   align-content: center;
   justify-content: center;
-  gap: 0 6px;
+  /* One character wide, or "+9" and "7 voted" read as +97. */
+  gap: 0 12px;
   height: 100%;
   background: #16213e;
   border: 2px solid #4b5563;
