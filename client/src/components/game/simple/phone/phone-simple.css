@@ -1,0 +1,191 @@
+/* ============================================================
+ * The phone's Simple screen (PhoneSimple.tsx), upright and sideways.
+ *
+ * Sizes follow the usable height (inside the safe areas), so they are container
+ * queries on .ps-box. Every part brings its own padding.
+ *
+ * On the root: data-state is voting, voted, watching, countdown or discussion;
+ * data-cards="open" while the vote cards show; data-viewer is host, voter or
+ * spectator; data-watching is how many digits the number of watchers has.
+ * ============================================================ */
+
+.phone-simple {
+  position: relative;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: #1a1a2e;
+  color: #ffffff;
+}
+
+.ps-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    url(/textures/tavern/center.png) center bottom / auto 250px no-repeat,
+    url(/textures/tavern/repeat.png) 0 bottom / auto 250px repeat-x;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.ps-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.ps-box {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  container: phone-simple / size;
+}
+
+/* ---- upright ---- */
+
+/* The table gives way first, down to 4 lines (16 + 4 * 44). After that the
+   lower block shrinks, and the card grid in it scrolls. */
+.ps-grid {
+  --card-h: 44px;
+  --status-h: 20px;
+  --lower-h: auto;
+  /* Room the header leaves for the two buttons drawn over it. */
+  --menu-room: 48px;
+  --watch-room: 60px;
+
+  display: grid;
+  width: 100%;
+  height: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 52px minmax(192px, 1fr) var(--status-h) minmax(0, var(--lower-h));
+  grid-template-areas: 'header' 'table' 'status' 'lower';
+}
+
+.phone-simple[data-watching='0'] .ps-grid { --watch-room: 0px; }
+.phone-simple[data-watching='1'] .ps-grid { --watch-room: 48px; }
+
+/* One height per viewer once the cards are closed, so the table keeps its box
+   through the reveal. */
+.phone-simple[data-viewer='host'] .ps-grid { --lower-h: 162px; }
+.phone-simple[data-viewer='voter'] .ps-grid { --lower-h: 114px; }
+.phone-simple[data-viewer='spectator'] .ps-grid { --lower-h: 62px; }
+.phone-simple[data-cards='open'] .ps-grid { --lower-h: auto; }
+.phone-simple[data-cards='open'][data-state='discussion'] .ps-grid { --lower-h: 160px; }
+.phone-simple[data-cards='open'][data-state='discussion'][data-viewer='host'] .ps-grid { --lower-h: 162px; }
+
+.ps-grid > * {
+  min-width: 0;
+  min-height: 0;
+}
+
+.ps-grid > .psh-header { grid-area: header; }
+
+.ps-table {
+  grid-area: table;
+  padding: 0 8px;
+}
+
+.ps-table-error {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  margin: 0;
+  color: #d1d5db;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.ps-status {
+  grid-area: status;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+}
+
+.ps-lower {
+  grid-area: lower;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+/* The buttons over the header. */
+.ps-grid > [data-testid='menu-button'],
+.ps-grid > .psh-watching {
+  grid-area: header;
+  align-self: start;
+  justify-self: end;
+  margin: 4px 8px 0 0;
+  z-index: 1;
+}
+
+.ps-grid > .psh-watching {
+  margin-right: 56px;
+}
+
+/* Only what the connection icon is centred on (usePillBar): it reaches the
+   screen edge under the lowest row, which leaves room for the icon itself. */
+.ps-pill-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(60px + var(--safe-bottom));
+  visibility: hidden;
+  pointer-events: none;
+}
+
+@container phone-simple (orientation: portrait) and (min-height: 700px) {
+  .ps-grid { --card-h: 52px; }
+}
+
+/* The status line gives its room to the table while you vote; it is still read out. */
+@container phone-simple (orientation: portrait) and (max-height: 649.98px) {
+  .phone-simple[data-cards='open'][data-state='voting'] .ps-grid { --status-h: 0px; }
+
+  .phone-simple[data-cards='open'][data-state='voting'] .ps-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* ---- sideways ---- */
+
+@container phone-simple (orientation: landscape) {
+  .phone-simple[data-state] .ps-grid {
+    --status-h: 44px;
+    --watch-room: 0px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 52px var(--status-h) minmax(0, 1fr);
+    grid-template-areas: 'table header' 'table status' 'table lower';
+  }
+
+  .ps-table { padding: 4px 4px 0; }
+
+  /* The watching button (`2 watching`) stands at the right end of this row. */
+  .ps-status { padding: 0 8px 0 4px; }
+  .phone-simple[data-watching='1'] .ps-status { padding-right: 156px; }
+  .phone-simple:not([data-watching='0'], [data-watching='1']) .ps-status { padding-right: 168px; }
+
+  .ps-grid > .psh-watching {
+    grid-area: status;
+    margin: 0 8px 0 0;
+  }
+}
+
+@container phone-simple (orientation: landscape) and (min-height: 324px) {
+  .ps-grid { --card-h: 52px; }
+}
+
+/* Changing a vote in discussion: low cards at every size, so the host's table stays put. */
+.phone-simple[data-state='discussion'] .ps-grid { --card-h: 44px; }
