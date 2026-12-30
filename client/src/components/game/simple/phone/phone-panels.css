@@ -69,3 +69,50 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+/* ---- the lists ---- */
+
+.psp-team + .psp-team {
+  margin-top: 16px;
+}
+
+.psp-heading {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  margin-bottom: 4px;
+  color: #fff;
+}
+
+.psp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 0;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  color: #f3f4f6;
+}
+
+/* Never cut: 30 characters take two or three lines. */
+.psp-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.psp-name-self {
+  color: #ffd700;
+}
+
+.psp-name-offline {
+  color: #b0b0b0;
+}
+
+.psp-state {
+  flex: none;
+  white-space: nowrap;
+}
