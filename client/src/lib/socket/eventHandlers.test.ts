@@ -1285,6 +1285,18 @@ describe('sequence gate: duplicates and stale events are not applied', () => {
     expect(useEventSync.getState().lastSeq).toBe(1);
   });
 
+  it('a new host starts at the number lobby_created names, so the first pick needs no resend', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    const me = { id: 'h', name: 'H', team: 'developers', avatar: 'warrior', hasSelectedAvatar: false };
+    const created = { ...baseLobby(), id: 'NEW', players: [me] };
+    handlers.get('lobby_created')!({ lobby: created, inviteLink: 'x', seq: 1 });
+    useGameState.setState({ currentLobby: created as never, currentPlayer: me as never });
+    handlers.get('session:avatar_selected')!({ playerId: 'h', avatar: 'wizard', seq: 2, timestamp: 0 });
+    expect(useGameState.getState().currentPlayer).toMatchObject({ avatar: 'wizard', hasSelectedAvatar: true });
+    expect(socket.emit).not.toHaveBeenCalledWith('request_missed_events', expect.anything());
+  });
+
   it('teardown removes only its own lobby_created listener', () => {
     const { socket } = makeMockSocket();
     setupEventHandlers(socket);
@@ -1311,9 +1323,9 @@ describe('WR-01: estimation:discussion_status', () => {
       qa: { status: 'absent', votedValues: [] },
     };
     const h = handlers.get('estimation:discussion_status')!;
-    h({ ticketId: 't1', teamStatuses, seq: 1, timestamp: 0 });
+    h({ ticketId: 't1', teamStatuses, voterIds: ['p1'], seq: 1, timestamp: 0 });
     const after = useGameState.getState().currentLobby!;
-    expect(after.discussionStatus).toEqual({ ticketId: 't1', teamStatuses });
+    expect(after.discussionStatus).toEqual({ ticketId: 't1', teamStatuses, voterIds: ['p1'] });
     expect(after.id).toBe('lobby-1');
     expect(after.gamePhase).toBe('discussion');
 

@@ -238,6 +238,7 @@ export class ClientEventEmitter {
       this.emitToLobby(payload.lobbyId, 'estimation:discussion_status', {
         ticketId: payload.ticketId,
         teamStatuses: payload.teamStatuses,
+        voterIds: payload.voterIds,
       });
     });
 
@@ -769,6 +770,11 @@ export class ClientEventEmitter {
    */
   public getMissedEvents(lobbyId: string, lastSeq: number): BufferedEvent[] | null {
     return this.sequencer.getMissedEvents(lobbyId, lastSeq);
+  }
+
+  /** The last sequence number this lobby has used, 0 before the first event. */
+  public getCurrentSeq(lobbyId: string): number {
+    return this.sequencer.getCurrentSeq(lobbyId);
   }
 
   /**

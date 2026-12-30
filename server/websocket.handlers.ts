@@ -91,7 +91,11 @@ export async function handleCreateLobby(
     // Generate reconnect token for the host
     const reconnectToken = deps.sessionManager.generateReconnectToken(lobby.hostId, lobby.id, hostName);
 
-    socket.emit('lobby_created', { lobby, inviteLink });
+    // createLobby already emitted events, before this socket joined the room.
+    // `lobby` contains them, so the host starts after them instead of asking
+    // for them again when the first event of their own arrives.
+    const seq = getClientEventEmitter().getCurrentSeq(lobby.id);
+    socket.emit('lobby_created', { lobby, inviteLink, seq });
     socket.emit('lobby_sync', {
       lobby,
       yourPlayer: lobby.players[0],

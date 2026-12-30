@@ -113,6 +113,19 @@ async function startRound(host: Client, bob: Client) {
   await battle;
 }
 
+describe('a new host and the message numbers', () => {
+  it('lobby_created tells the host where the numbers stand, so the first pick is the next one', async () => {
+    const client = await connect();
+    const created = next(client, 'lobby_created');
+    const picked = next(client, 'session:avatar_selected');
+    client.emit('create_lobby', { lobbyName: 'Seq', hostName: 'Hosty' });
+    const { seq } = await created;
+    client.emit('select_avatar', { avatarClass: 'wizard' });
+    expect(seq).toBeGreaterThan(0);
+    expect((await picked).seq).toBe(seq! + 1);
+  });
+});
+
 describe('game mode over real sockets', () => {
   it('create_lobby with gameMode simple and a joining player both see simple', async () => {
     const host = await createSimpleLobby('Hosty');

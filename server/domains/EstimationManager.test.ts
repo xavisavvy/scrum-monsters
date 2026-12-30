@@ -1836,6 +1836,7 @@ describe('WR-01: roster-based discussion status (gap closure)', () => {
         developers: { status: 'agreed', value: 5, votedValues: [5] },
         qa: { status: 'agreed', value: 8, votedValues: [8] },
       },
+      voterIds: ['dev1', 'dev2', 'qa'],
     };
     expect(lobby.discussionStatus).toEqual(expected);
     const calls = statusCalls(emitSpy);
@@ -1856,6 +1857,7 @@ describe('WR-01: roster-based discussion status (gap closure)', () => {
     lobby.teams.qa.push(late);
     manager.evaluateDiscussion('LOBBY1');
     expect(lobby.discussionStatus?.teamStatuses.qa.status).toBe('absent');
+    expect(lobby.discussionStatus?.voterIds).toEqual(['dev1', 'dev2']);
   });
 
   it('a discussion re-vote that splits Dev publishes a split status', () => {

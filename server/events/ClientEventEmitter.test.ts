@@ -567,12 +567,14 @@ describe('ClientEventEmitter', () => {
         lobbyId: 'TEST-LOBBY',
         ticketId: 't1',
         teamStatuses: { developers: agreed, qa: absent },
+        voterIds: ['p1'],
       } as any);
       expect(emittedEvents).toHaveLength(1);
       const { event, data } = emittedEvents[0];
       expect(event).toBe('estimation:discussion_status');
       expect(data.ticketId).toBe('t1');
       expect(data.teamStatuses.developers).toEqual(agreed);
+      expect(data.voterIds).toEqual(['p1']);
       expect(data.seq).toBe(1);
       expect(data.timestamp).toBeTypeOf('number');
       expect('lobbyId' in data).toBe(false);

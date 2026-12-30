@@ -185,7 +185,7 @@ export interface EstimationFullConsensusReachedPayload {
 }
 
 /** Emitted when discussion phase ends */
-export interface EstimationDiscussionStatusPayload { lobbyId: string; ticketId: string; teamStatuses: TeamStatuses }
+export interface EstimationDiscussionStatusPayload { lobbyId: string; ticketId: string; teamStatuses: TeamStatuses; voterIds?: string[] }
 export interface EstimationDiscussionEndedPayload {
   lobbyId: string;
   reason: 'consensus' | 'host_finalized';
