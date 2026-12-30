@@ -249,8 +249,10 @@ function wrap(chars: string[], perLine: number, lines: number): string[] | null 
     const rest = wrap(chars.slice(space + 1), perLine, lines - 1);
     if (rest) return [chars.slice(0, space).join(''), ...rest];
   }
-  const rest = wrap(chars.slice(perLine), perLine, lines - 1);
-  return rest && [chars.slice(0, perLine).join(''), ...rest];
+  // Two letters go down rather than one: "Stephan" + "ie", not "Stephani" + "e".
+  const cut = chars.length === perLine + 1 ? perLine - 1 : perLine;
+  const rest = wrap(chars.slice(cut), perLine, lines - 1);
+  return rest && [chars.slice(0, cut).join(''), ...rest];
 }
 
 /**

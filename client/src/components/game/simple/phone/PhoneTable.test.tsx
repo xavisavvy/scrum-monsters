@@ -198,10 +198,11 @@ describe('MoreSeat', () => {
   });
 
   it.each<[string, Partial<MoreSeatProps>]>([
-    ['9 more Developers, 7 have voted. Show all players', {}],
-    ['1 more Developer, 1 has voted. Show all players', { hidden: 1, voted: 1 }],
-    ['9 more QA, 7 have voted. Show all players', { team: 'qa' }],
-    ['1 more QA, 0 have voted. Show all players', { team: 'qa', hidden: 1, voted: 0 }],
+    ['+9 7 voted, more Developers. Show all players', {}],
+    ['+1 1 voted, more Developer. Show all players', { hidden: 1, voted: 1 }],
+    ['+9 7/9 voted, more QA. Show all players', { team: 'qa', shape: 'pairs' }],
+    ['+9 see votes, more QA. Show all players', { team: 'qa', revealed: true }],
+    ['+9 votes, more QA. Show all players', { team: 'qa', revealed: true, shape: 'pairs' }],
   ])('is read as "%s"', (label, extra) => {
     expect(draw(extra).button.getAttribute('aria-label')).toBe(label);
   });

@@ -149,18 +149,24 @@ describe('PlayersList', () => {
     const vote: Record<string, unknown> = { me: 8, ana: 'break', kai: '?' };
     seed({
       gamePhase: 'discussion',
-      offlinePlayerIds: ['me'],
+      offlinePlayerIds: ['me', 'mia'],
       players: TABLE.map((x) => ({ ...x, currentScore: vote[x.id] })),
     });
     render(players());
     expect(headings()).toEqual(['Developers', 'QA']);
-    expect(texts()).toEqual(['Me8', 'MiaNo vote', 'Ana☕', 'Kai?']);
+    expect(texts()).toEqual(['MeOffline, 8', 'MiaOffline', 'Ana☕', 'Kai?']);
     expect(rows().map((r) => r.getAttribute('aria-label'))).toEqual([
       'Me, offline, voted 8',
-      'Mia, No vote',
+      'Mia, offline, No vote',
       'Ana, needs a break',
       'Kai, voted ?',
     ]);
+  });
+
+  it('says who did not vote', () => {
+    seed({ gamePhase: 'discussion', players: TABLE });
+    render(players());
+    expect(texts()[1]).toBe('MiaNo vote');
   });
 
   it('shows a T-shirt vote as its size', () => {

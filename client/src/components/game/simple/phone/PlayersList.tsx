@@ -30,12 +30,12 @@ function rowState(
     return { state: hasVoted(p) ? 'Voted' : 'Not yet' };
   }
   const vote = p.currentScore;
-  // The vote takes the place of "Offline", so only the label still says it.
+  const shown = (state: ReactNode) => (isOffline ? <>Offline, {state}</> : state);
   const prefix = isOffline ? 'offline, ' : '';
-  if (vote === undefined) return { state: 'No vote', stateLabel: `${prefix}No vote` };
-  if (isBreakVote(vote)) return { state: <BreakGlyph />, stateLabel: `${prefix}needs a break` };
+  if (vote === undefined) return { state: isOffline ? 'Offline' : 'No vote', stateLabel: `${prefix}No vote` };
+  if (isBreakVote(vote)) return { state: shown(<BreakGlyph />), stateLabel: `${prefix}needs a break` };
   const label = voteLabel(vote, settings);
-  return { state: label, stateLabel: `${prefix}voted ${label}` };
+  return { state: shown(label), stateLabel: `${prefix}voted ${label}` };
 }
 
 interface PlayersListProps {

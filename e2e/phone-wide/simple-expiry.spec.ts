@@ -54,7 +54,7 @@ test("the time runs out, and a round without teams", async ({ browser }) => {
         await expect(silent.page.getByTestId("reveal-cards")).toBeEnabled();
         await revealCards(silent.page);
         leaver.socket.emit("leave_lobby");
-        await expect(status(silent.page)).toHaveText("Pick the ticket's number");
+        await expect(status(silent.page)).toHaveText("Pick one number");
         for (const { page } of [guest, guestWatcher]) {
           await expect(status(page)).toHaveText("Waiting for the host");
           await expect(page.getByTestId("ticket-result")).toContainText("No team is taking part");
@@ -85,7 +85,7 @@ test("the time runs out, and a round without teams", async ({ browser }) => {
         await expect(page.getByTestId("vote-button"), "open cards close").toHaveCount(0);
       }
       expect(voter.wire.sent.filter((s) => s.event === "submit_score")).toEqual([]);
-      for (const { page } of [voter, watcher]) await expect(status(page)).toHaveText("Time's up. Cards revealed.");
+      for (const { page } of [voter, watcher]) await expect(status(page)).toHaveText("Time's up. Discuss.");
       // A split comes first for whoever has to settle it (67-UI-SPEC "Copywriting Contract").
       await expect(status(timed.page)).toHaveText("Pick a number per team");
       await expect(voter.page.getByTestId("change-vote")).toHaveText("Cast Vote");
