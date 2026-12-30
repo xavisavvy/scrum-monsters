@@ -145,16 +145,17 @@ describe('ClassMoveFx pose', () => {
     }
   });
 
-  it('renders all ten classes and the four pairs', () => {
-    const cases = [...CLASSES.flatMap((c) => ITEMS.map((i) => [c, i] as const)), ...PAIRS];
-    for (const [blocker, item] of cases) {
+  // One test each: all of them in a single test ran past the time limit on a busy CI runner.
+  it.each([...CLASSES.flatMap((c) => ITEMS.map((i) => [c, i] as const)), ...PAIRS])(
+    'renders %s blocking %s, with and without reduced motion',
+    (blocker, item) => {
       for (const reduced of [false, true]) {
         render(<Box blocker={blocker} item={item} reduced={reduced} />);
         expect(moves()).toHaveLength(1);
         cleanup();
       }
-    }
-  });
+    },
+  );
 });
 
 describe('ClassMoveFx effects', () => {
