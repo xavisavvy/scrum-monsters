@@ -231,9 +231,9 @@ describe('PhoneCards', () => {
   it('makes room for the connection icon only as the lowest row', () => {
     seed(player('me'));
     const { rerender } = render(<Cards />);
-    expect(submit().parentElement).not.toHaveAttribute('data-lowest');
+    expect(submit().closest('.psc-row')).not.toHaveAttribute('data-lowest');
     rerender(<Cards lowest />);
-    expect(submit().parentElement).toHaveAttribute('data-lowest', 'true');
+    expect(submit().closest('.psc-row')).toHaveAttribute('data-lowest', 'true');
   });
 });
 
