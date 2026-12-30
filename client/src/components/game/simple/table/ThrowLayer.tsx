@@ -43,8 +43,12 @@ const measureRect: MeasureRect = (el, layer) => {
 
 /** What was measured when an entry appeared, or when the table last changed size. */
 interface Scene {
-  /** The target's avatar box. */
+  /** The target's avatar box, or the "+N" box of their team. */
   box: HTMLElement;
+  /** The box is a "+N" button's, which stands for several people. */
+  overflow: boolean;
+  /** Fixed for a "+N" box: a key that changed when an entry ends would restart the other splats. */
+  portalKey: string;
   avatarPx: number;
   size: SeatSize;
   /** Centres of the thrower's and the target's avatar, relative to the layer. */
@@ -57,43 +61,68 @@ interface Scene {
   stop: Point;
 }
 
-/** What has landed on one avatar, oldest first. */
+/** What has landed in one box, oldest first. */
 interface Target {
-  id: string;
   scene: Scene;
   splats: ThrowEntry[];
   marks: ThrowEntry[];
+}
+
+/** What a hit wobbles and throws are drawn in. The box around it stays put and clips it. */
+const contentOf = (box: HTMLElement) =>
+  box.querySelector<HTMLElement>(':scope > [data-testid="seat-avatar-content"]');
+
+/** A box without its content child has nowhere to draw, so it counts as not found. */
+function usableBox(holder: Element): HTMLElement | null {
+  const box = holder.querySelector<HTMLElement>('[data-testid="seat-avatar-box"]');
+  return box && contentOf(box) ? box : null;
 }
 
 /** Ids are compared as data, never put into a selector (T-58-28). */
 function findAvatarBox(root: Element, playerId: string): HTMLElement | null {
   for (const seat of root.querySelectorAll<HTMLElement>('[data-player-id]')) {
     if (seat.dataset.playerId !== playerId) continue;
-    const box = seat.querySelector<HTMLElement>('[data-testid="seat-avatar-box"]');
+    const box = usableBox(seat);
     if (box) return box;
   }
   return null;
 }
 
-/** What a hit wobbles and throws are drawn in. The box around it stays put and clips it. */
-const contentOf = (box: HTMLElement): HTMLElement =>
-  box.querySelector<HTMLElement>(':scope > [data-testid="seat-avatar-content"]')!;
+/** The "+N" button of a team on a phone. Without a team the player has left the lobby. */
+function findOverflowBox(root: Element, team: string | undefined): HTMLElement | null {
+  if (!team) return null;
+  for (const button of root.querySelectorAll<HTMLElement>('[data-throw-overflow]')) {
+    if (button.dataset.throwOverflow !== team) continue;
+    const box = usableBox(button);
+    if (box) return box;
+  }
+  return null;
+}
+
+const findAnchor = (root: Element, name: string) =>
+  Array.from(root.querySelectorAll<HTMLElement>('[data-throw-anchor]')).find(
+    (anchor) => anchor.dataset.throwAnchor === name,
+  );
 
 const centreOf = (r: LayerRect): Point => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
 
-/** A seat's avatar, else a spectator's bench sprite, else the bottom of the layer. */
+/**
+ * The thrower's own avatar or bench sprite, else what stands for them on a
+ * phone ("+N" or the watching button), else the bottom of the layer.
+ */
 function findStart(
   root: Element,
   playerId: string,
+  team: string | undefined,
   layer: Element,
   measure: MeasureRect,
   itemPx: number,
 ): Point {
   const el =
     findAvatarBox(root, playerId) ??
-    Array.from(root.querySelectorAll<HTMLElement>('[data-throw-anchor]')).find(
-      (anchor) => anchor.dataset.throwAnchor === playerId,
-    );
+    findAnchor(root, playerId) ??
+    findOverflowBox(root, team) ??
+    (team === 'spectators' ? findAnchor(root, 'spectators') : undefined);
   if (el) return centreOf(measure(el, layer));
   const { width, height } = measure(layer, layer);
   return { x: width / 2, y: height - itemPx / 2 };
@@ -192,7 +221,8 @@ function buildFlight(entry: ThrowEntry, scene: Scene, spins: boolean) {
     (entry.kind === 'hit' ? THROW_TIMING.flightMs : THROW_TIMING.blockFlightMs) / 1000;
   const spin = turn(to, duration);
   return {
-    bob: bardBob(entry),
+    // The music is part of the class move, which "+N" doesn't show.
+    bob: scene.overflow ? undefined : bardBob(entry),
     initial,
     animate: {
       x: [from.x - half, to.x - half],
@@ -237,8 +267,17 @@ const WOBBLE_DEG = [0, -6, 5, -3, 0];
 /** The card is only 2px from a compact avatar. */
 const WOBBLE_COMPACT_DEG = [0, -3, 2, -1, 0];
 const WOBBLE_MS = 300;
+/** The store limits splats per player, but several share a "+N" box. */
+const MAX_OVERFLOW_SPLATS = 3;
 
-export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect }) {
+export function ThrowLayer({
+  measure = measureRect,
+  layoutKey,
+}: {
+  measure?: MeasureRect;
+  /** Changes when seats change size or place while the parent keeps its size. */
+  layoutKey?: string;
+}) {
   const layerRef = useRef<HTMLDivElement>(null);
   const entries = useThrowStore((s) => s.entries);
   const players = useGameState((s) => s.currentLobby?.players);
@@ -282,20 +321,24 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
     return () => observer.disconnect();
   }, []);
 
-  // Measure each entry when it appears and after a resize, and drop any whose
+  // Measure each entry when it appears and after a resize or a new layout, and drop any whose
   // target has left the table. Seats come before this layer, so they are in the
   // DOM by now.
-  const measuredAt = useRef(resizes);
+  const measuredAt = useRef({ resizes, layoutKey });
   useLayoutEffect(() => {
     const layer = layerRef.current;
     const root = layer?.parentElement;
     if (!layer || !root) return;
-    const resized = measuredAt.current !== resizes;
-    measuredAt.current = resizes;
+    const last = measuredAt.current;
+    const resized = last.resizes !== resizes || last.layoutKey !== layoutKey;
+    measuredAt.current = { resizes, layoutKey };
+    const teamOf = (id: string) => players?.find((p) => p.id === id)?.team;
     const next = new Map<string, Scene>();
     let changed = false;
     for (const entry of entries) {
-      const box = findAvatarBox(root, entry.targetId);
+      const team = teamOf(entry.targetId);
+      const seat = findAvatarBox(root, entry.targetId);
+      const box = seat ?? findOverflowBox(root, team);
       if (!box) {
         useThrowStore.getState().drop(entry.throwId);
         continue;
@@ -307,11 +350,19 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
         const avatarPx = box.offsetWidth || rect.width;
         const size = seatSizeFromAvatarPx(avatarPx);
         const { width, height } = measure(layer, layer);
-        const from = findStart(root, entry.fromId, layer, measure, THROW_SIZES[size].item);
+        const from = findStart(
+          root,
+          entry.fromId,
+          teamOf(entry.fromId),
+          layer,
+          measure,
+          THROW_SIZES[size].item,
+        );
         const centre = centreOf(rect);
-        const team = players?.find((p) => p.id === entry.targetId)?.team;
         const measured = {
           box,
+          overflow: !seat,
+          portalKey: seat ? entry.targetId : `more-${team}`,
           avatarPx,
           size,
           from,
@@ -325,7 +376,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
       next.set(entry.throwId, scene);
     }
     if (changed || next.size !== scenes.size) setScenes(next);
-  }, [entries, players, scenes, measure, resizes]);
+  }, [entries, players, scenes, measure, resizes, layoutKey]);
 
   // D-14: only the avatar moves. A new hit on it restarts the wobble.
   const wobbled = useRef(new Set<string>());
@@ -336,10 +387,12 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
       if (!scene || entry.kind !== 'hit' || entry.stage !== 'result') continue;
       if (wobbled.current.has(entry.throwId)) continue;
       wobbled.current.add(entry.throwId);
-      if (reduced || lowQuality) continue;
+      // "+N" is a button for several people, so it stays still.
+      if (reduced || lowQuality || scene.overflow) continue;
       const { box, size } = scene;
-      wobbles.current.get(box)?.cancel();
       const content = contentOf(box);
+      if (!content) continue;
+      wobbles.current.get(box)?.cancel();
       content.style.transformOrigin = '50% 100%';
       const angles = size === 'compact' ? WOBBLE_COMPACT_DEG : WOBBLE_DEG;
       wobbles.current.set(
@@ -356,7 +409,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
   for (const entry of entries) {
     const scene = scenes.get(entry.throwId);
     if (!scene || entry.stage !== 'result') continue;
-    const target = targets.get(scene.box) ?? { id: entry.targetId, scene, splats: [], marks: [] };
+    const target = targets.get(scene.box) ?? { scene, splats: [], marks: [] };
     (entry.kind === 'hit' ? target.splats : target.marks).push(entry);
     targets.set(scene.box, target);
   }
@@ -374,10 +427,13 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
           <Flight key={entry.throwId} entry={entry} scene={scene} spins={!lowQuality} />
         ) : null;
       })}
-      {Array.from(targets, ([box, { id, scene, splats, marks }]) =>
-        createPortal(
+      {Array.from(targets, ([box, { scene, splats, marks }]) => {
+        const content = contentOf(box);
+        if (!content) return null;
+        const shown = scene.overflow ? splats.slice(-MAX_OVERFLOW_SPLATS) : splats;
+        return createPortal(
           <>
-            {splats.map((entry) => (
+            {shown.map((entry) => (
               <Splat
                 key={entry.throwId}
                 entry={entry}
@@ -387,7 +443,7 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
               />
             ))}
             {marks.map((entry) =>
-              entry.kind === 'blocked' ? (
+              entry.kind === 'blocked' && !scene.overflow ? (
                 <ClassMoveFx
                   key={`move-${entry.throwId}`}
                   entry={entry}
@@ -417,10 +473,10 @@ export function ThrowLayer({ measure = measureRect }: { measure?: MeasureRect })
               ),
             )}
           </>,
-          contentOf(box),
-          id,
-        ),
-      )}
+          content,
+          scene.portalKey,
+        );
+      })}
     </div>
   );
 }
