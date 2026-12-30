@@ -150,7 +150,7 @@ export interface SimpleGame extends SimplePhone {
 export async function openSimpleGame(
   browser: Browser,
   {
-    developers, qa, watchers = 1, hostWatches = false, minutes, estimation, ticket, tickets = 2, longNames = true, joining, ...options
+    developers, qa, watchers = 1, hostWatches = false, minutes, estimation, ticket, tickets = 2, longNames = true, nameOf, joining, ...options
   }: PhoneOptions & {
     developers: number;
     qa: number;
@@ -163,6 +163,8 @@ export async function openSimpleGame(
     ticket?: Partial<JiraTicket>;
     tickets?: number;
     longNames?: boolean;
+    /** Names for the bots at the table instead. */
+    nameOf?: (index: number) => string;
     /** Opens other phones in the lobby, before the bots take their seats. */
     joining?: (lobbyId: string) => Promise<{ phones: SimplePhone[]; developers: number; qa: number }>;
   },
@@ -199,6 +201,7 @@ export async function openSimpleGame(
     const devBots = developers - joined.developers + (hostWatches ? 1 : 0);
     const qaBots = qa - joined.qa;
     const specs = botSpecs(devBots + qaBots, false, longNames, { developers: devBots, qa: qaBots });
+    if (nameOf) specs.forEach((spec, i) => (spec.name = nameOf(i)));
     for (let i = 0; i < watchers; i++) specs.push({ name: `Watcher${i + 1}`, team: "spectators" });
     bots.push(...(await addBots(BASE(), lobbyId, specs)));
     await startRound(page);
