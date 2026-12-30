@@ -13,6 +13,7 @@ const doubling = { scaleType: 'doubling' } as EstimationSettings;
 describe('estimationScale', () => {
   it('getScoringOptions defaults to Fibonacci, follows the scale otherwise', () => {
     expect(getScoringOptions(undefined)).toEqual([1, 2, 3, 5, 8, 13, 21, 34, 55]);
+    expect(getScoringOptions({ throwingEnabled: false } as EstimationSettings)).toEqual([1, 2, 3, 5, 8, 13, 21, 34, 55]);
     expect(getScoringOptions({ scaleType: 'fibonacci' } as EstimationSettings)).toEqual([1, 2, 3, 5, 8, 13, 21, 34, 55]);
     expect(getScoringOptions(doubling)).toEqual([1, 2, 4, 8, 16, 32, 64, 128, 256]);
     expect(getScoringOptions(tshirt)).toEqual(['XS', 'S', 'M', 'L', 'XL']);

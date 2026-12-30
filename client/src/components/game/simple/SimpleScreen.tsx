@@ -1,11 +1,9 @@
-import { useRef } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useGameState, selectOwnHasSubmitted } from '@/lib/stores/useGameState';
 import { useCanPerform } from '@/lib/permissions';
 import { useViewport } from '@/lib/hooks/useViewport';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 import { useQuietConnectedPill } from '@/lib/hooks/usePillBar';
-import { usePhoneToastArea } from '@/lib/hooks/usePhoneToastArea';
 import { MusicControls } from '@/components/ui/MusicControls';
 import { ScoreSubmission } from '../ScoreSubmission';
 import { TimerDisplay } from '../TimerDisplay';
@@ -14,10 +12,12 @@ import { ErrorBoundary } from '@/components/ui/ErrorBoundary';
 import { useRevealCountdown } from '@/lib/hooks/useRevealCountdown';
 import { SimpleTable } from './table/SimpleTable';
 import { SimpleHostBar } from './SimpleHostBar';
+import { PhoneSimple } from './phone/PhoneSimple';
+import { ThrowAnnouncement } from './ThrowAnnouncement';
 import { useSimpleAnnouncements } from './useSimpleAnnouncements';
+import { useSimpleHand, type SimpleHandState } from './useSimpleHand';
 import { useThrowPrefs } from '@/lib/settings/throwPrefs';
 import { hasVoted } from './table/throwEligibility';
-import { useThrowStore } from './table/throwStore';
 
 /** CSS-only tavern backdrop (no WebGL, so no second GL context on phones). */
 function TavernBackdrop({ short }: { short: boolean }) {
@@ -52,46 +52,27 @@ function TavernBackdrop({ short }: { short: boolean }) {
   );
 }
 
-/** Where toasts go on a phone: under the timer and sound buttons, at any scroll. */
-function PhoneToastArea() {
-  const ref = useRef<HTMLDivElement>(null);
-  usePhoneToastArea(ref);
-  return (
-    <div
-      ref={ref}
-      aria-hidden="true"
-      className="fixed pointer-events-none"
-      style={{
-        top: 'calc(var(--safe-top, 0px) + 80px)',
-        left: 'var(--safe-left, 0px)',
-        right: 'var(--safe-right, 0px)',
-      }}
-    />
-  );
-}
-
 /**
- * What the viewer's own throw did (Phase 58, UI-SPEC Surface 11). Its own
- * component, so an announcement doesn't re-render the screen, and its own live
- * region, so it never overwrites the vote or reveal announcements.
- */
-function ThrowAnnouncement() {
-  const announcement = useThrowStore((s) => s.announcement);
-  return (
-    <p className="sr-only" aria-live="polite" data-testid="throw-announcement">
-      {announcement}
-    </p>
-  );
-}
-
-/**
- * Simple-mode round screen (Phase 56 D-02, Phase 57 D-14/D-17). Plain DOM,
- * scrolls as a page, no combat widgets. The round table carries the vote,
- * reveal and finalize flow; the hand sits below it for voters.
- * Music is owned by GamePage so the track does not restart per phase.
+ * Simple-mode round screen (Phase 56 D-02). Runs what both layouts need, then
+ * draws one of them. The vote state lives here, so a pick survives a window
+ * that crosses the phone width.
  */
 export function SimpleScreen() {
+  const isMobile = useIsMobile();
   useQuietConnectedPill();
+  const hand = useSimpleHand({ keepPickOnTimeout: isMobile });
+  const announcement = useSimpleAnnouncements();
+  const Layout = isMobile ? PhoneSimple : DesktopSimple;
+  return <Layout hand={hand} announcement={announcement} />;
+}
+
+/**
+ * The desktop layout (Phase 57 D-14/D-17). Plain DOM, scrolls as a page, no
+ * combat widgets. The round table carries the vote, reveal and finalize flow;
+ * the hand sits below it for voters.
+ * Music is owned by GamePage so the track does not restart per phase.
+ */
+function DesktopSimple({ hand, announcement }: { hand: SimpleHandState; announcement: string }) {
   const phase = useGameState((s) => s.currentLobby?.gamePhase);
   const players = useGameState((s) => s.currentLobby?.players);
   const offlinePlayerIds = useGameState((s) => s.currentLobby?.offlinePlayerIds);
@@ -104,12 +85,10 @@ export function SimpleScreen() {
   const autoReveal = useGameState((s) => !!s.currentLobby?.estimationSettings?.autoReveal);
   const canRunRound = useCanPerform('run_round');
   const countdown = useRevealCountdown();
-  const announcement = useSimpleAnnouncements();
   const { viewportHeight } = useViewport();
   const reduceMotion = useReducedMotion();
 
   const short = viewportHeight < 500;
-  const isMobile = useIsMobile();
   const isSpectator = team === 'spectators';
   const voting = phase === 'battle' || phase === 'scoring';
   const showHand = !isSpectator && (voting || phase === 'discussion');
@@ -147,28 +126,13 @@ export function SimpleScreen() {
   }
 
   return (
-    // On phones the page itself must be what scrolls, or the host bar cannot
-    // stick: an overflow-y box around it never scrolls and holds it at the end.
-    <main
-      data-testid="simple-screen"
-      className={`relative min-h-dvh ${isMobile ? 'overflow-x-clip' : 'overflow-y-auto'}`}
-    >
+    <main data-testid="simple-screen" className="relative min-h-dvh overflow-y-auto">
       <TavernBackdrop short={short} />
-      {isMobile && <PhoneToastArea />}
       <motion.div
         className={`relative z-20 max-w-3xl lg:max-w-5xl mx-auto space-y-4 pb-32 ${short ? 'p-4' : 'p-4 sm:p-6'}`}
         initial={{ opacity: reduceMotion ? 1 : 0 }}
         animate={{ opacity: 1 }}
         transition={{ duration: reduceMotion ? 0 : 0.25 }}
-        // A sideways phone: keep the table and hand out of the notch.
-        style={
-          isMobile && short
-            ? {
-                paddingLeft: 'max(16px, var(--safe-left, 0px))',
-                paddingRight: 'max(16px, var(--safe-right, 0px))',
-              }
-            : undefined
-        }
       >
         {/* In the page flow, so neither covers the ticket card on a phone.
             The music status line is about Battle's custom boss music. */}
@@ -208,7 +172,7 @@ export function SimpleScreen() {
         >
           <SimpleTable />
         </ErrorBoundary>
-        {showHand && <ScoreSubmission variant="simple" layout="hand" />}
+        {showHand && <ScoreSubmission variant="simple" layout="hand" hand={hand} />}
       </motion.div>
       <SimpleHostBar />
     </main>
