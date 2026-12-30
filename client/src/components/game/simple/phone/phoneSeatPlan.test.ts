@@ -327,6 +327,8 @@ describe('fitName', () => {
     ['Alexandria (2)', 7, 3, ['Alexand', 'ria (2)']],
     ['Bartholomew Longfellow (2)', 7, 2, ['Barthol', 'om… (2)']],
     ['Bartholomew Longfellow (12)', 6, 3, ['Bartho', 'lomew', '… (12)']],
+    ['Stephanie', 8, 2, ['Stephan', 'ie']],
+    ['Anna-Katarzyna', 13, 2, ['Anna-Katarzy', 'na']],
     // A space is used where the whole name still fits, and skipped where it would not.
     ['Mia Miller', 8, 2, ['Mia', 'Miller']],
     ['Jo Bartholomew', 7, 2, ['Jo Bart', 'holomew']],
@@ -338,7 +340,7 @@ describe('fitName', () => {
   it('never splits an emoji or an accented letter', () => {
     const family = '\u{1F468}\u200D\u{1F469}\u200D\u{1F467}';
     const accented = 'e\u0301';
-    expect(fitName(family.repeat(4), 3, 2)).toEqual([family.repeat(3), family]);
+    expect(fitName(family.repeat(4), 3, 2)).toEqual([family.repeat(2), family.repeat(2)]);
     expect(fitName(family.repeat(9), 3, 1)).toEqual([`${family.repeat(2)}…`]);
     expect(fitName(accented.repeat(9), 3, 2)).toEqual([accented.repeat(3), `${accented.repeat(2)}…`]);
   });

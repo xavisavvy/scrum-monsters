@@ -38,6 +38,7 @@ export const MoreSeat = memo(function MoreSeat({
   onOpen,
 }: MoreSeatProps) {
   const pairs = shape === 'pairs';
+  // The label starts with the visible words, so voice control finds the button by them.
   const text = revealed
     ? pairs ? 'votes' : 'see votes'
     : pairs ? `${voted}/${hidden}` : `${voted} voted`;
@@ -51,9 +52,9 @@ export const MoreSeat = memo(function MoreSeat({
       data-side={side}
       className="pst-place pst-more phone-focus phone-tap"
       style={{ width, height, transform: `translate(${x}px, ${y}px)` }}
-      aria-label={`${hidden} more ${TEAM_NOUN[team][hidden === 1 ? 0 : 1]}, ${voted} ${
-        voted === 1 ? 'has' : 'have'
-      } voted. Show all players`}
+      aria-label={`+${hidden} ${text}${pairs && !revealed ? ' voted' : ''}, more ${
+        TEAM_NOUN[team][hidden === 1 ? 0 : 1]
+      }. Show all players`}
       onClick={(e) => {
         // iOS does not focus a tapped button, and the panel gives focus back to what had it.
         e.currentTarget.focus({ preventScroll: true });

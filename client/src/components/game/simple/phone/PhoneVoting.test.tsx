@@ -390,11 +390,11 @@ describe('PhoneStatus', () => {
   it.each([
     ['host, split', [3, 8], [5], discussion, 'Pick a number per team'],
     ['host, split after time ran out', [3, 8], [5], { ...discussion, revealReason: 'timeout' }, 'Pick a number per team'],
-    ['host, no team', [undefined], [], discussion, "Pick the ticket's number"],
+    ['host, no team', [undefined], [], discussion, 'Pick one number'],
     ['others, no team', [undefined], [], guest, 'Waiting for the host'],
     ['host, agreed', [5, 5], [3], discussion, 'Everyone agrees'],
     ['others, agreed', [5, 5], [3], { ...guest, revealReason: 'timeout' }, 'Everyone agrees'],
-    ['others, time ran out', [3, 8], [], { ...guest, revealReason: 'timeout' }, "Time's up. Cards revealed."],
+    ['others, time ran out', [3, 8], [], { ...guest, revealReason: 'timeout' }, "Time's up. Discuss."],
     ['others, split', [3, 8], [], guest, 'Votes are in. Discuss.'],
   ] as const)('discussion, %s', (_name, dev, qa, lobby, text) => {
     seed(watcher, votes([...dev], [...qa]), lobby);

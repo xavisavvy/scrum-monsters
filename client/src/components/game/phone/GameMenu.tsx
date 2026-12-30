@@ -110,7 +110,8 @@ export function GameMenu({
           <DialogHeader>
             <DialogTitle>Menu</DialogTitle>
           </DialogHeader>
-          <DialogBody className="flex flex-col gap-2">
+          {/* Sideways the last row must not hide below the edge. */}
+          <DialogBody className="flex flex-col gap-2 [@media(max-height:400px)]:gap-0 [@media(max-height:400px)]:py-2">
             <CloseThenContext.Provider value={closeThen}>{children}</CloseThenContext.Provider>
           </DialogBody>
         </DialogContent>

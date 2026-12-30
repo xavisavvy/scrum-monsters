@@ -242,7 +242,7 @@ The whole seat is **one button**. It holds hero, name and card, and opens the pl
 ### "+N"
 
 - Same size as a seat, solid border. Rows: `+9` and `7 voted`. Pairs: `+9` over `7/9`. After the reveal: `see votes`, or `votes` in pairs.
-- Label: `9 more Developers, 7 have voted. Show all players`.
+- Label: `+9 7 voted, more Developers. Show all players`. It starts with the visible words.
 - A tap opens the Players list.
 
 ### Throws on small seats
@@ -354,7 +354,7 @@ Buttons in a sheet lie over the host's row, so call `ignoreTapsBriefly()` whenev
 ### Players list ("+N")
 
 - Title `Players`. Both teams, tapped team scrolled into view, each headed `Developers 12/16`. Seat order.
-- 48px rows, the whole row a button: 32px hero, name on up to 3 lines, then `Voted`, `Not yet` or `Offline`. After the reveal: the vote, or `No vote`.
+- 48px rows, the whole row a button: 32px hero, name on up to 3 lines, then `Voted`, `Not yet` or `Offline`. After the reveal: the vote, or `No vote`; `Offline, 8` or `Offline` for someone offline.
 - A row closes the list and opens that player's panel.
 
 ### Watching list
@@ -406,7 +406,7 @@ Copy written here in sentence case may render in capitals where `.retro-button` 
 | Watching line | `Watching, waiting for 2`; `Watching, everyone is in` for a host; `Watching, waiting for the host` for others; `Watching, nobody is online` for both when every voter is offline |
 | Countdown | `Revealing in 3` |
 | Throwing hint | `Waiting? Tap a player to throw something.` |
-| Status, discussion | First that applies: `Pick a number per team` (host, split); `Pick the ticket's number` (host, no team); `Waiting for the host` (others, no team); `Everyone agrees`; `Time's up. Cards revealed.`; `Votes are in. Discuss.` |
+| Status, discussion | First that applies: `Pick a number per team` (host, split); `Pick one number` (host, no team); `Waiting for the host` (others, no team); `Everyone agrees`; `Time's up. Discuss.`; `Votes are in. Discuss.` |
 | Host buttons | `Reveal Cards`, `Advance Now`, `Finalize`, `Finalize 11`, `Use 8` |
 | Joined late | `Vote from next ticket` |
 | Empty state heading | `Nobody is at the table yet` |

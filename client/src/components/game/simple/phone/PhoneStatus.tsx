@@ -18,10 +18,10 @@ export function PhoneStatus({
   let text = '';
   if (round.phase === 'discussion') {
     if (round.ticketPick) {
-      text = round.canRunRound ? "Pick the ticket's number" : 'Waiting for the host';
+      text = round.canRunRound ? 'Pick one number' : 'Waiting for the host';
     } else if (round.allAgreed) text = 'Everyone agrees';
     else if (round.canRunRound) text = 'Pick a number per team';
-    else if (revealReason === 'timeout') text = "Time's up. Cards revealed.";
+    else if (revealReason === 'timeout') text = "Time's up. Discuss.";
     else text = 'Votes are in. Discuss.';
   } else if (round.phase === 'battle' && cardsOpen && hand.playing) {
     text = 'Pick a card to vote';
