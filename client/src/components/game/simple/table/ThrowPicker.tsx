@@ -1,13 +1,8 @@
 import { useId, type KeyboardEvent } from 'react';
-import { toast } from 'sonner';
-import { THROWABLE_IDS, THROWABLE_NAMES, type ThrowableId } from '@shared/throwableTypes';
-import { useGameState } from '@/lib/stores/useGameState';
-import { useWebSocket } from '@/lib/stores/useWebSocket';
-import { useThrowPrefs } from '@/lib/settings/throwPrefs';
+import { THROWABLE_IDS, THROWABLE_NAMES } from '@shared/throwableTypes';
 import { PixelArt } from './PixelArt';
 import { ITEM_ART } from './throwArt';
-import { getThrowReason } from './throwEligibility';
-import { useThrowStore } from './throwStore';
+import { useThrowItems } from './useThrowItems';
 
 const ITEM_PX = 24;
 
@@ -25,33 +20,10 @@ function moveFocus(e: KeyboardEvent<HTMLDivElement>) {
  * popover is open, so reading the stores here never re-renders the table.
  */
 export function ThrowPicker({ targetId, onThrown }: { targetId: string; onThrown: () => void }) {
-  const lobby = useGameState((s) => s.currentLobby);
-  // Only the id: votes update lobby.players, never currentPlayer.
-  const viewerId = useGameState((s) => s.currentPlayer?.id);
-  const coolingDown = useThrowStore((s) => s.coolingDown);
-  const flipLocked = useThrowStore((s) => s.flipLocked);
-  const emit = useWebSocket((s) => s.emit);
-  const isConnected = useWebSocket((s) => s.isConnected);
+  const items = useThrowItems(targetId, onThrown);
   const reasonId = useId();
-
-  const viewer = lobby?.players.find((p) => p.id === viewerId);
-  const target = lobby?.players.find((p) => p.id === targetId);
-  if (!lobby || !viewer || !target) return null;
-
-  const reason = getThrowReason({ lobby, viewer, target, flipLocked, coolingDown });
-
-  const throwItem = (throwableId: ThrowableId) => {
-    if (reason) return;
-    // emit() drops the event silently while disconnected, so check here.
-    if (!isConnected) {
-      toast.error("Couldn't throw that. Check your connection and try again.");
-      return;
-    }
-    emit('throw_item', { targetId, throwableId });
-    useThrowStore.getState().startCooldown();
-    useThrowPrefs.getState().dismissHint();
-    onThrown();
-  };
+  if (!items) return null;
+  const { targetName, reason, throwItem } = items;
 
   return (
     <div>
@@ -60,7 +32,7 @@ export function ThrowPicker({ targetId, onThrown }: { targetId: string; onThrown
           <button
             key={id}
             type="button"
-            aria-label={`Throw ${THROWABLE_NAMES[id].toLowerCase()} at ${target.name}`}
+            aria-label={`Throw ${THROWABLE_NAMES[id].toLowerCase()} at ${targetName}`}
             aria-disabled={reason ? true : undefined}
             aria-describedby={reason ? reasonId : undefined}
             title={THROWABLE_NAMES[id]}
