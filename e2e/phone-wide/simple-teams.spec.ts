@@ -36,10 +36,12 @@ test("16 Developers and nobody in QA, T-shirt sizes", async ({ browser }) => {
 
 test("16 and 16 voters, and the panels", async ({ browser }) => {
   test.setTimeout(240_000);
-  const host = await openSimpleGame(browser, { developers: 16, qa: 16, watchers: 10 });
+  const host = await openSimpleGame(browser, { developers: 16, qa: 16, watchers: 10, minutes: 15 });
   const { page, voters } = host;
   const nine = { voters: 32, seats: () => ({ seats: 14, more: ["+9", "+9"] }) };
   try {
+    // The widest header there is: five characters of time, two digits of watchers.
+    await expect(page.getByTestId("phone-timer")).toHaveText(/^14:\d\d$/);
     voters.forEach((b) => b.vote(5));
     await expect(page.locator('[data-testid="team-label"][data-team="qa"]')).toHaveText("QA 16/16", { timeout: 15_000 });
     await expectFits(page, "16 and 16 voting", nine);
