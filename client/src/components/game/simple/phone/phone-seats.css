@@ -1,0 +1,249 @@
+/* The phone's Simple table (67-UI-SPEC "The table"). Places and sizes come from
+   phoneSeatPlan.ts, so nothing here depends on the screen. */
+
+.pst-table {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.pst-labels {
+  display: flex;
+  flex: none;
+  justify-content: space-between;
+  height: 16px;
+  color: #d1d5db;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Size from outside only: the seats in it are placed from its measured size. */
+.pst-area {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.pst-board {
+  position: absolute;
+  pointer-events: none;
+  background: #16213e;
+  border: 2px solid #333366;
+  border-radius: 24px;
+}
+
+.pst-board::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 50%;
+  width: 1px;
+  background: #4b5563;
+}
+
+.pst-empty {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  padding: 8px;
+  transform: translateY(-50%);
+  text-align: center;
+  color: #d1d5db;
+  background: #16213e;
+  border: 2px solid #333366;
+  border-radius: 24px;
+}
+
+.pst-empty-title {
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.pst-place {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  transition: transform 200ms;
+}
+
+.pst-table[data-reduced='true'] .pst-place {
+  transition: none;
+}
+
+/* Doubled to beat .phone-focus: outside its place the outline would lie under the next seat. */
+.pst-place.pst-place:focus-visible {
+  outline-offset: -2px;
+}
+
+/* --- A seat --- */
+
+.pst-seat {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  text-align: left;
+}
+
+.pst-seat[data-side='right'] {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.pst-hero {
+  position: relative;
+  display: flex;
+  flex: none;
+}
+
+.pst-role {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 14px;
+  height: 14px;
+  padding: 1px 0 0 1px;
+  color: #ffd700;
+  background: #16213e;
+  border-radius: 4px;
+  text-align: left;
+}
+
+.pst-seat[data-side='right'] .pst-role {
+  right: 0;
+  left: auto;
+}
+
+.pst-name {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0 4px;
+}
+
+/* Each line clips by itself, for scripts the pixel font lacks. */
+.pst-line {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pst-own .pst-name {
+  color: #ffd700;
+}
+
+.pst-offline .pst-name {
+  color: #b0b0b0;
+}
+
+.pst-card {
+  display: block;
+  flex: none;
+  margin-right: 8px;
+}
+
+.pst-seat[data-side='right'] .pst-card {
+  margin: 0 0 0 8px;
+}
+
+.pst-card [data-state='empty'] {
+  border-color: #6b7280;
+}
+
+/* Pairs: the outer columns take the spare width, so a name never widens the middle. */
+.pst-seat[data-shape='pairs'] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto minmax(0, 1fr);
+  grid-template-areas: '. hero card .' 'name name name name';
+  padding: 0 2px;
+  text-align: center;
+}
+
+.pst-seat[data-shape='pairs'][data-side='right'] {
+  grid-template-areas: '. card hero .' 'name name name name';
+}
+
+.pst-seat[data-shape='pairs'] .pst-hero {
+  grid-area: hero;
+}
+
+.pst-seat[data-shape='pairs'] .pst-card {
+  grid-area: card;
+  margin: 0 0 0 4px;
+}
+
+.pst-seat[data-shape='pairs'][data-side='right'] .pst-card {
+  margin: 0 4px 0 0;
+}
+
+.pst-seat[data-shape='pairs'] .pst-name {
+  grid-area: name;
+  align-self: start;
+  margin: 0;
+}
+
+/* --- "+N" --- */
+
+.pst-more {
+  padding: 2px;
+}
+
+.pst-more-face {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 0 6px;
+  height: 100%;
+  background: #16213e;
+  border: 2px solid #4b5563;
+  border-radius: 6px;
+}
+
+.pst-more[data-shape='pairs'] .pst-more-face {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  justify-content: center;
+}
+
+.pst-more-count {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pst-more-text {
+  white-space: nowrap;
+}
+
+.pst-more-box {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pst-more[data-side='right'] .pst-more-box {
+  right: 0;
+  left: auto;
+}
+
+.pst-more-content {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
