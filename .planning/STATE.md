@@ -3,14 +3,14 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
-stopped_at: Phase 67 planned, building
+stopped_at: Phase 67 complete, pull request open
 last_updated: "2026-12-30T04:19:45.661Z"
-last_activity: 2026-12-29 -- Phase 64 complete
+last_activity: 2026-12-30 -- Phase 67 complete
 progress:
   total_phases: 16
-  completed_phases: 12
+  completed_phases: 13
   total_plans: 188
-  completed_plans: 174
+  completed_plans: 188
   percent: 75
 ---
 
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 64 (kick disconnected players) is complete, not live yet; next is 67 (Simple table on phones)
+**Current focus:** Phase 67 (Simple table on phones) is complete, not live yet
 
 ## Current Position
 
-Phase: 64 (Kick Disconnected Players)
-Plan: 5 of 5
+Phase: 67 (Simple Table on Phones)
+Plan: 14 of 14
 Status: Complete
 Progress: [██████████] 96%
-Last activity: 2026-12-29 -- Phase 64 complete
+Last activity: 2026-12-30 -- Phase 67 complete
 
 ## Performance Metrics
 
@@ -107,9 +107,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 ## Session Continuity
 
 Last session: 2026-12-30T04:19:45.421Z
-Stopped at: Phase 67 planned, building
-Resume file: .planning/phases/67-simple-table-on-phones/67-01-PLAN.md
-Next action: Build Phase 67 (14 plans)
+Stopped at: Phase 67 complete, pull request open
+Resume file: .planning/phases/67-simple-table-on-phones/67-WALKTHROUGH.md
+Next action: Merge the Phase 67 pull request (the user decides)
 
 ---
 *State initialized: 2026-02-11*

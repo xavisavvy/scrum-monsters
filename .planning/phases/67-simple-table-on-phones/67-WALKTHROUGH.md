@@ -62,4 +62,4 @@ Answer: Checked by Claude, as above. No visible change beside the reference pict
 
 C4, C5. Ask before opening the public link.
 
-Answer:
+Answer: "all worked, close the link and open the PR" (accepted). Android phone, Chrome 159 (from the connection; Chrome hides the model). The server log shows joining as host, a vote, a nudge and the reveal with 16 voters. It cannot show turning the phone or opening panels; changing a vote and Finalize are not in it. Safari is still untested.
