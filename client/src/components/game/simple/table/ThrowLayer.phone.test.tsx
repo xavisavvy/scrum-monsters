@@ -57,9 +57,10 @@ interface TableProps {
   more?: Rects;
   anchors?: Rects;
   content?: boolean;
+  layoutKey?: string;
 }
 
-function Table({ seats = SEATS, more = MORE, anchors = ANCHORS, content }: TableProps) {
+function Table({ seats = SEATS, more = MORE, anchors = ANCHORS, content, layoutKey }: TableProps) {
   return (
     <div>
       {Object.entries(seats).map(([id, rect]) => (
@@ -75,7 +76,7 @@ function Table({ seats = SEATS, more = MORE, anchors = ANCHORS, content }: Table
       {Object.entries(anchors).map(([name, rect]) => (
         <span key={name} data-throw-anchor={name} data-rect={rect} />
       ))}
-      <ThrowLayer measure={measure} />
+      <ThrowLayer measure={measure} layoutKey={layoutKey} />
     </div>
   );
 }
@@ -287,6 +288,71 @@ describe('where a throw starts on a phone', () => {
     thrown({ fromId: 'd2', targetId: 'q1' });
     const half = THROW_SIZES.compact.item / 2;
     expect(itemAt('start', 'compact')).toEqual({ x: LAYER.width / 2, y: LAYER.height - half });
+  });
+});
+
+describe('a changed layoutKey', () => {
+  const PLACED = { ...SEATS, q2: '300,200,40,40' };
+
+  it('fits a splat to the new size of its seat', () => {
+    const { rerender } = render(<Table layoutKey="a" />);
+    thrown({ targetId: 'q1' });
+    advance(650);
+    const width = () => all('throw-splat', inSeat('q1'))[0].style.width;
+    expect(width()).toBe(`${THROW_SIZES.compact.splat}px`);
+    rerender(<Table layoutKey="b" seats={{ ...SEATS, q1: '300,100,32,32' }} />);
+    expect(width()).toBe(`${THROW_SIZES.portrait.splat}px`);
+  });
+
+  it('moves a splat along when its seat goes behind "+N"', () => {
+    const { rerender } = render(<Table layoutKey="a" seats={PLACED} />);
+    const id = thrown();
+    advance(650);
+    const old = inSeat('q2');
+    expect(splatIds(old)).toEqual([id]);
+    rerender(<Table layoutKey="b" />);
+    expect(splatIds(inMore())).toEqual([id]);
+    expect(splatIds(old)).toEqual([]);
+  });
+
+  it('moves a splat from "+N" to the seat its target gets, without a late wobble', () => {
+    const { rerender } = render(<Table layoutKey="a" />);
+    const id = thrown();
+    advance(650);
+    expect(splatIds(inMore())).toEqual([id]);
+    rerender(<Table layoutKey="b" seats={PLACED} />);
+    expect(splatIds(inSeat('q2'))).toEqual([id]);
+    expect(splatIds(inMore())).toEqual([]);
+    expect(animateSpy).not.toHaveBeenCalled();
+  });
+
+  it('leaves an item in the air on its path', () => {
+    const { rerender } = render(<Table layoutKey="a" />);
+    const id = thrown({ targetId: 'q1' });
+    const item = all('throw-item')[0];
+    const path = item.dataset.animate;
+    rerender(<Table layoutKey="b" seats={{ ...SEATS, q1: '200,300,32,32' }} />);
+    expect(all('throw-item')[0]).toBe(item);
+    expect(item.dataset.animate).toBe(path);
+    // It lands where the seat is now.
+    advance(650);
+    expect(splatIds(inSeat('q1'))).toEqual([id]);
+    expect(all('throw-splat')[0].style.width).toBe(`${THROW_SIZES.portrait.splat}px`);
+  });
+
+  it.each([['a'], [undefined]])('measures nothing on a plain re-render with key %s', (key) => {
+    const { rerender } = render(<Table layoutKey={key} />);
+    thrown({ targetId: 'q1' });
+    advance(650);
+    measure.mockClear();
+    rerender(<Table layoutKey={key} />);
+    expect(measure).not.toHaveBeenCalled();
+  });
+
+  it('measures nothing without entries', () => {
+    const { rerender } = render(<Table layoutKey="a" />);
+    rerender(<Table layoutKey="b" />);
+    expect(measure).not.toHaveBeenCalled();
   });
 });
 
