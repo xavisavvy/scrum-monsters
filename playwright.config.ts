@@ -77,7 +77,8 @@ export default defineConfig({
       },
 
   // Timeouts
-  timeout: 30 * 1000,
+  // CI runners share one machine: a test that takes 17 s alone can need 50 s there.
+  timeout: (process.env.CI ? 90 : 30) * 1000,
   expect: {
     timeout: 5 * 1000,
     // Visual regression testing configuration
