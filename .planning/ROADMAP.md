@@ -796,7 +796,7 @@ Plans:
 
 **Goal**: Voting at the Simple table on a phone needs no scrolling, upright or sideways
 **Depends on**: Phase 66
-**Requirements**: TBD
+**Requirements**: C1 to C5 (success criteria below)
 **Origin**: Phase 66 walkthrough Stop 12 (2026-12-27). Phase 66 fixed only overlaps there (D-21); the user accepted that and asked for this phase
 **Success Criteria** (what must be TRUE):
 
@@ -808,7 +808,45 @@ Plans:
 
 **Known problems**: the cards sit below the ticket and the table; sideways the host bar hides most of the table; names are cut to a few letters; nameplates are 18px tall
 **To settle in discuss-phase**: what shows when there are more voters than fit around the table, and whether the host's buttons move into the menu as in battle
-**Plans**: TBD
+**Plans**: 14 plans in 7 waves
+
+Plans:
+
+**Wave 1**
+
+- [ ] 67-01-PLAN.md — desktop reference of the Simple screens, before any code changes
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 67-02-PLAN.md — vote, host, throwing-switch and announcement rules as hooks (D-07, D-08, D-09)
+- [ ] 67-03-PLAN.md — host actions, their question and the four items as shared parts (D-03)
+- [ ] 67-04-PLAN.md — hero, card and offline state at any size (D-01)
+- [ ] 67-05-PLAN.md — seat plan: rows, pairs, "+N", name lines, tested as pure functions (D-01)
+- [ ] 67-06-PLAN.md — throws at "+N" and from the watching button (D-01, D-02)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 67-07-PLAN.md — phone table with seats and "+N" (D-01, D-03)
+- [ ] 67-08-PLAN.md — cards, voted line, results, the host's next step (D-07, D-08, D-09)
+- [ ] 67-09-PLAN.md — ticket line, timer, watching button, menu, ticket panel (D-02, D-04, D-06, D-09)
+- [ ] 67-10-PLAN.md — player panel, Players list, watching list (D-01, D-02, D-03)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 67-11-PLAN.md — the phone screen put together and switched on (D-04, D-05, D-07, D-08)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 67-12-PLAN.md — wide phone checks: sizes, team splits, viewers, states, turning
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 67-13-PLAN.md — existing browser specs moved to the new screen, CI green
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 67-14-PLAN.md — full run, review, walkthrough with the user and a real phone
+
 **UI hint**: yes
 
 ## Progress
@@ -844,7 +882,7 @@ Plans:
 | 64. Kick Disconnected Players | 5/5 | Complete    | 2026-12-29 |
 | 65. Link Previews | 4/4 | Complete | 2026-12-29 |
 | 66. Mobile Screens | 28/28 | Complete | 2026-12-28 |
-| 67. Simple Table on Phones | 0/TBD | Not started | - |
+| 67. Simple Table on Phones | 0/14 | In progress | - |
 
 **Total: 10 milestones shipped, 53 phases complete, 182 plans (1 deferred)**
 

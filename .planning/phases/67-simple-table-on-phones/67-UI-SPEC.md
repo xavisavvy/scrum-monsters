@@ -1,7 +1,7 @@
 ---
 phase: 67
 slug: simple-table-on-phones
-status: checked
+status: approved
 shadcn_initialized: false
 preset: none
 created: 2026-12-29
@@ -471,4 +471,4 @@ In `drawings/` beside this file: `mock.html`, `measurements.txt` and three overv
 - [x] Dimension 5 Spacing: PASS
 - [x] Dimension 6 Registry Safety: PASS
 
-**Approval:** checked 2026-12-29. The checker's three blocking and eight other findings were fixed in the text; it did not run a second time. The user's look at the drawings is pending.
+**Approval:** checked 2026-12-29. The checker's three blocking and eight other findings were fixed in the text; it did not run a second time. The user accepted the drawings on 2026-12-29 ("Looks right, plan it").
