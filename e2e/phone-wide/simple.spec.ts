@@ -66,6 +66,7 @@ test("a round with 8 voters", async ({ browser }) => {
           return { text: text.getBoundingClientRect().bottom, body: Math.min(body.getBoundingClientRect().bottom, window.innerHeight) };
         });
         expect(end.text, `${size.name}: the end of the text`).toBeLessThanOrEqual(end.body + 0.5);
+        await tapsCount(page);
         await panel.getByRole("button", { name: /close/i }).tap();
         await expect(panel).toBeHidden();
       }
