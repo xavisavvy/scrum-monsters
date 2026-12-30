@@ -8,13 +8,6 @@ import {
   type RefObject,
   type SyntheticEvent,
 } from 'react';
-import { toast } from 'sonner';
-import { useGameState } from '@/lib/stores/useGameState';
-import { useWebSocket } from '@/lib/stores/useWebSocket';
-import { useCanPerform } from '@/lib/permissions';
-import { useIsMobile } from '@/hooks/use-is-mobile';
-import { ignoreTapsBriefly } from '@/lib/utils/ignoreTaps';
-import { canRemovePlayer, isCoHost, removalAllowedNow } from '@shared/permissions';
 import type { Player } from '@shared/gameEvents';
 import {
   DropdownMenu,
@@ -23,19 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-  AlertDialog,
-  AlertDialogBody,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
-import { RetroButton } from '@/components/ui/retro-button';
-
-type Confirm = 'transfer_host' | 'remove_co_host' | 'remove_player' | null;
+import { PlayerActionConfirm } from './PlayerActionConfirm';
+import { usePlayerActions, type PlayerQuestion } from './usePlayerActions';
 
 interface PlayerActionsMenuProps {
   player: Pick<Player, 'id' | 'name'>;
@@ -113,44 +95,13 @@ function MenuRoot({
  * No optimistic UI.
  */
 export function PlayerActionsMenu({ player, className, onRemoveConfirmChange }: PlayerActionsMenuProps) {
-  const canManage = useCanPerform('manage_co_hosts');
-  const viewerId = useGameState((s) => s.currentPlayer?.id);
-  const targetIsCoHost = useGameState((s) => isCoHost(s.currentLobby, player.id));
-  const targetOffline = useGameState((s) => !!s.currentLobby?.offlinePlayerIds?.includes(player.id));
-  // Only for display: the server checks the same rules again.
-  const canRemove = useGameState(
-    (s) =>
-      !!s.currentLobby?.offlinePlayerIds?.includes(player.id) &&
-      removalAllowedNow(s.currentLobby) &&
-      canRemovePlayer(s.currentLobby, s.currentPlayer?.id, player.id),
-  );
-  const backOnline = useGameState(
-    (s) =>
-      !!s.currentLobby?.players.some((p) => p.id === player.id) &&
-      !s.currentLobby.offlinePlayerIds?.includes(player.id),
-  );
-  const { emit } = useWebSocket();
-  const [confirm, setConfirm] = useState<Confirm>(null);
-  // The dialog still renders while it fades out, so it keeps the last question.
-  const lastConfirm = useRef<NonNullable<Confirm>>('remove_co_host');
-  if (confirm) lastConfirm.current = confirm;
-  const shown = confirm ?? lastConfirm.current;
+  const { canManage, canRemove, targetIsCoHost, targetOffline, isSelf, send } = usePlayerActions(player.id);
+  const [confirm, setConfirm] = useState<PlayerQuestion | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const listsRef = useRef<HTMLElement[]>([]);
-  const isMobile = useIsMobile();
   const removeOpen = confirm === 'remove_player';
-
-  // The question no longer applies. Say why only if the player came back.
-  useEffect(() => {
-    if (!removeOpen || canRemove) return;
-    setConfirm(null);
-    if (backOnline) {
-      // Same id as the server's refusal, so it shows once.
-      toast.info(`${player.name} is back online.`, { id: 'game-error-target_online' });
-    }
-  }, [removeOpen, canRemove, backOnline, player.name]);
 
   const notifyRef = useRef(onRemoveConfirmChange);
   notifyRef.current = onRemoveConfirmChange;
@@ -160,42 +111,14 @@ export function PlayerActionsMenu({ player, className, onRemoveConfirmChange }: 
     return () => notifyRef.current?.(false);
   }, [removeOpen]);
 
-  // An open remove question keeps the menu mounted until the effect closes it.
-  if (!viewerId || player.id === viewerId || !(canManage || canRemove || removeOpen)) return null;
-
-  const send = (event: 'transfer_host' | 'add_co_host' | 'remove_co_host' | 'remove_player') =>
-    emit(event, { targetPlayerId: player.id });
-
-  // On a phone these buttons lie over the host's Reveal cards and End session.
-  const guardDoubleTap = () => {
-    if (isMobile) ignoreTapsBriefly();
-  };
-
-  const isHostConfirm = shown === 'transfer_host';
+  // An open remove question keeps the menu mounted until the dialog closes it.
+  if (isSelf || !(canManage || canRemove || removeOpen)) return null;
 
   // The menu and its confirm dialog render in portals, but React still bubbles
   // their events to this component's parents. On a lobby chip that parent
   // changes the viewer's team, so picking an item moved the host. Stop every
   // click and pointerdown from the trigger, the menu and the dialog here.
   const stop = (e: SyntheticEvent) => e.stopPropagation();
-
-  const copy = {
-    transfer_host: {
-      title: `Make ${player.name} the host?`,
-      body: `${player.name} becomes the host and you become a regular player. Only the host can hand off the role or manage co-hosts.`,
-      action: 'Make host',
-    },
-    remove_co_host: {
-      title: `Remove ${player.name} as co-host?`,
-      body: 'They will lose the host controls they were given. They stay in the game.',
-      action: 'Remove co-host',
-    },
-    remove_player: {
-      title: `Remove ${player.name}?`,
-      body: 'They can rejoin with the invite link or code. Their votes and any co-host role are not kept.',
-      action: 'Remove player',
-    },
-  }[shown];
 
   return (
     <MenuRoot portals={[menuRef, dialogRef]} listsRef={listsRef} onEvent={stop}>
@@ -259,40 +182,17 @@ export function PlayerActionsMenu({ player, className, onRemoveConfirmChange }: 
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <AlertDialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
-        <AlertDialogContent
-          ref={dialogRef}
-          onCloseAutoFocus={(e) => {
-            e.preventDefault();
-            if (triggerRef.current?.isConnected) triggerRef.current.focus();
-            else focusList(listsRef.current);
-          }}
-        >
-          <AlertDialogHeader>
-            <AlertDialogTitle className="break-words">{copy.title}</AlertDialogTitle>
-          </AlertDialogHeader>
-          <AlertDialogBody>
-            <AlertDialogDescription>{copy.body}</AlertDialogDescription>
-          </AlertDialogBody>
-          <AlertDialogFooter>
-            <AlertDialogCancel asChild>
-              <RetroButton variant="secondary" className="min-h-[44px]" onClick={guardDoubleTap}>Cancel</RetroButton>
-            </AlertDialogCancel>
-            <RetroButton
-              // Red is kept for ending the game on phones (D-22).
-              variant={isHostConfirm ? 'primary' : isMobile ? 'secondary' : 'accent'}
-              className="min-h-[44px]"
-              onClick={() => {
-                guardDoubleTap();
-                if (confirm) send(confirm);
-                setConfirm(null);
-              }}
-            >
-              {copy.action}
-            </RetroButton>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <PlayerActionConfirm
+        player={player}
+        question={confirm}
+        onClose={() => setConfirm(null)}
+        contentRef={dialogRef}
+        onCloseAutoFocus={(e) => {
+          e.preventDefault();
+          if (triggerRef.current?.isConnected) triggerRef.current.focus();
+          else focusList(listsRef.current);
+        }}
+      />
     </MenuRoot>
   );
 }
