@@ -8,6 +8,7 @@ import { useCanPerform } from '@/lib/permissions';
 import { useVoteSubmission } from '@/lib/hooks/useVoteSubmission';
 import { isSafeJiraBaseUrl } from '@shared/jiraUrl';
 import { SimpleHand } from './simple/SimpleHand';
+import type { SimpleHandState } from './simple/useSimpleHand';
 
 const voteCardSpring = { type: 'spring' as const, stiffness: 300, damping: 20 };
 const selectedGlow = { scale: 1.05, boxShadow: '0 0 20px rgba(234, 179, 8, 0.6)' };
@@ -18,7 +19,12 @@ const unselectedGlow = { scale: 1, boxShadow: '0 0 0px rgba(0, 0, 0, 0)' };
  * has its own ticket card, voter list and host bar. Default 'battle' is unchanged.
  */
 export function ScoreSubmission(
-  { variant = 'battle', layout = 'grid' }: { variant?: 'battle' | 'simple'; layout?: 'grid' | 'hand' } = {},
+  { variant = 'battle', layout = 'grid', hand }: {
+    variant?: 'battle' | 'simple';
+    layout?: 'grid' | 'hand';
+    /** Simple's vote state, when the screen holds it. Battle does not use it. */
+    hand?: SimpleHandState;
+  } = {},
 ) {
   const {
     options,
@@ -45,7 +51,7 @@ export function ScoreSubmission(
   if (!currentTicket || !hasPlayer) return null;
   const simple = variant === 'simple';
   // Phase 57 D-15: Simple's hand is its own component; Battle's deck stays as is.
-  if (simple && layout === 'hand') return <SimpleHand />;
+  if (simple && layout === 'hand') return <SimpleHand hand={hand} />;
   // D-06: spectators have no deck in Simple mode.
   if (simple && playerTeam === 'spectators') return null;
 
