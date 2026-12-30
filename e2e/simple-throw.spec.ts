@@ -2,12 +2,17 @@ import type { Browser, Locator, Page } from "@playwright/test";
 import { test, expect } from "./helpers/a11y-fixture";
 import { filterBlockingViolations, formatViolation } from "./helpers/a11y-helpers";
 import { seedName, seedTutorialSeen } from "./helpers/solo-battle";
+import { SIDEWAYS, turnTo, UPRIGHT } from "./helpers/simple-measure";
+import type { PhoneSize } from "./helpers/layout-checks";
 import {
   addBots,
+  botSpecs,
   botsVote,
+  castVote,
   disconnectAll,
   startRound,
   startSimpleTable,
+  tapsCount,
   type Bot,
   type BotSpec,
   toastsGone,
@@ -40,6 +45,16 @@ async function openThrow(page: Page, target: Bot): Promise<Locator> {
 async function closePopover(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+}
+
+/**
+ * A raw mouse click on a point of a seat. Unlike a locator's click it does not wait
+ * for the point to be free, and hits whatever lies there. On a busy computer that can
+ * be the game's own message "Quality lowered to keep the game smooth".
+ */
+async function clickPoint(page: Page, x: number, y: number): Promise<void> {
+  await toastsGone(page);
+  await page.mouse.click(x, y);
 }
 
 async function throwFromPopover(page: Page, target: Bot, item: string): Promise<void> {
@@ -116,16 +131,8 @@ async function joinAsSpectator(browser: Browser, lobbyId: string, name: string) 
   return { context, page, frames };
 }
 
-/**
- * Every size runs locally. This file takes over 10 minutes on two browsers with
- * one worker, so CI (a 30-minute job) keeps the narrowest and widest.
- */
-const VIEWPORTS = [
-  { w: 320, h: 640, phone: true },
-  { w: 375, h: 812, phone: true },
-  { w: 667, h: 375, phone: true },
-  { w: 1280, h: 800, phone: false },
-].filter((vp) => !process.env.CI || vp.w === 320 || vp.w === 1280);
+/** Phones have a screen of their own; see "on a phone" at the end. */
+const VIEWPORTS = [{ w: 1280, h: 800 }];
 /** The host and eleven bots: the twelve voters of the layout checks. */
 const TWELVE = voterSpecs(11);
 
@@ -189,7 +196,7 @@ interface Watched {
 }
 
 /** Looks at the table on every animation frame while `during` runs and until the table is clear. */
-async function watchTable(page: Page, still: boolean, during: () => void): Promise<Watched> {
+async function watchTable(page: Page, still: boolean, during: () => unknown): Promise<Watched> {
   await page.evaluate((still) => {
     const seen = {
       overlaps: new Set<string>(),
@@ -204,17 +211,17 @@ async function watchTable(page: Page, still: boolean, during: () => void): Promi
     const first = new WeakMap<Element, string>();
     const pieces = { items: "throw-item", moves: "throw-move", splats: "throw-splat", marks: "throw-mark" } as const;
     const counted = new WeakSet<Element>();
-    const table = document.querySelector('[data-testid="simple-table"]')!;
+    const table = document.querySelector('[data-testid="simple-table"], [data-testid="phone-table"]')!;
     const screen = document.querySelector('[data-testid="simple-screen"]')!;
     let running = true;
     const look = () => {
-      const seats = [...table.querySelectorAll('[data-testid="table-seat"]')];
+      const seats = [...table.querySelectorAll('[data-testid="table-seat"], [data-testid="phone-seat"]')];
       const solids = seats.flatMap((s) => {
         const name = s.getAttribute("aria-label");
         const card = s.querySelector('[data-testid="seat-card-slot"]')?.firstElementChild;
         return [
           { what: `card of ${name}`, r: card?.getBoundingClientRect() },
-          { what: `name of ${name}`, r: s.children[1].getBoundingClientRect() },
+          { what: `name of ${name}`, r: (s.querySelector('[data-testid="seat-name"]') ?? s.children[1]).getBoundingClientRect() },
         ];
       });
       for (const s of seats) {
@@ -281,13 +288,39 @@ async function watchTable(page: Page, still: boolean, during: () => void): Promi
     };
   }, still);
 
-  during();
+  await during();
   const drawn = page.locator(
     '[data-testid="throw-item"], [data-testid="throw-move"], [data-testid="throw-splat"], [data-testid="throw-mark"]',
   );
   await expect(drawn.first()).toBeAttached();
   await expect(drawn).toHaveCount(0, { timeout: 8000 });
   return page.evaluate(() => (window as unknown as { stopWatching: () => Watched }).stopWatching());
+}
+
+/** Every class move, then a hit on the rest, then misses, on a table of twelve. */
+function throwsAtTwelve(send: Awaited<ReturnType<typeof injectable>>, seatIds: string[]) {
+  let n = 0;
+  /** Thrown from across the table, so throws come from both sides. */
+  const thrown = (target: number, outcome: "hit" | "blocked", throwableId: ThrowableId, blockerClass?: AvatarClass) =>
+    send("simple:item_thrown", {
+      throwId: `e2e-${n++}`,
+      fromId: seatIds[(target + 6) % 12],
+      targetId: seatIds[target % 12],
+      throwableId,
+      outcome,
+      blockerClass,
+    });
+  return {
+    /** One block on every seat. */
+    blocks: () => BLOCKS.slice(0, 12).forEach(([cls, item], i) => thrown(i, "blocked", item, cls)),
+    /** The other two blocks, and a hit on each of the other ten seats. */
+    rest: () => {
+      BLOCKS.slice(12).forEach(([cls, item], i) => thrown(i, "blocked", item, cls));
+      for (let i = 2; i < 12; i++) thrown(i, "hit", ITEM_IDS[i % 4]);
+    },
+    misses: () =>
+      seatIds.forEach((targetId, i) => send("simple:throw_missed", { targetId, throwableId: ITEM_IDS[i % 4] })),
+  };
 }
 
 /** A settled popover box: it zooms in as it opens. */
@@ -524,6 +557,42 @@ test.describe("Simple table throwing", () => {
     }
   });
 
+  // Check (small avatars): tapping anywhere in the avatar hit area opens that
+  // seat's popover; tapping the card or "⋯" does not.
+  test("a narrow desktop window: the whole tap area of a small avatar opens the popover", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 780, height: 800 });
+    await table(page, "TapArea", TWELVE);
+    botsVote(bots, 5);
+    await hostVotes(page);
+    await expect(page.getByTestId("seat-card-slot").locator('[data-state="hidden"]')).toHaveCount(12);
+    const anyThrow = page.getByRole("dialog", { name: /^Throw at/ });
+    for (const bot of bots) {
+      const hit = seat(page, bot.playerId).getByTestId("seat-avatar-hit");
+      // Centred, so the sticky host bar never covers the seat.
+      await hit.evaluate((el) => el.scrollIntoView({ block: "center" }));
+      const area = (await hit.boundingBox())!;
+      // Firefox reports 43.99998 for 44.
+      expect(area.width).toBeCloseTo(44, 1);
+      expect(area.height).toBeCloseTo(44, 1);
+      // 4px in: a compact card starts 42px along, and Chromium snaps a point
+      // 1px short of an edge onto it (UI-SPEC: the compact target is 42 x 44).
+      for (const [dx, dy] of [[4, 4], [40, 4], [4, 40], [40, 40]]) {
+        await clickPoint(page, area.x + dx, area.y + dy);
+        await expect(popover(page, bot.name), `${bot.name} corner ${dx},${dy}`).toBeVisible();
+        await closePopover(page);
+      }
+      const card = (await seat(page, bot.playerId).locator('[data-testid="seat-card-slot"] [data-state]').boundingBox())!;
+      await clickPoint(page, card.x + card.width / 2, card.y + card.height / 2);
+      await expect(anyThrow, `${bot.name} card`).toHaveCount(0);
+      await seat(page, bot.playerId).getByTestId("seat-actions").getByRole("button").click();
+      await expect(page.getByRole("menu")).toBeVisible();
+      await expect(anyThrow, `${bot.name} actions`).toHaveCount(0);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
+  });
+
   for (const vp of VIEWPORTS) {
     const size = `${vp.w}x${vp.h}`;
 
@@ -622,35 +691,8 @@ test.describe("Simple table throwing", () => {
       await expect(splats(page)).toHaveCount(1);
       expect(await rects(page, still), "nothing moves when the hint goes").toEqual(before[0]);
 
-      // Check (phones): tapping anywhere in the avatar hit area opens that
-      // seat's popover; tapping the card or "⋯" does not.
       botsVote(bots.slice(1), 5);
       await expect(page.getByTestId("seat-card-slot").locator('[data-state="hidden"]')).toHaveCount(12);
-      const anyThrow = page.getByRole("dialog", { name: /^Throw at/ });
-      for (const bot of vp.phone ? bots : []) {
-        const hit = seat(page, bot.playerId).getByTestId("seat-avatar-hit");
-        // Centred, so the sticky host bar never covers the seat.
-        await hit.evaluate((el) => el.scrollIntoView({ block: "center" }));
-        const area = (await hit.boundingBox())!;
-        // Firefox reports 43.99998 for 44.
-        expect(area.width).toBeCloseTo(44, 1);
-        expect(area.height).toBeCloseTo(44, 1);
-        // 4px in: a compact card starts 42px along, and Chromium snaps a point
-        // 1px short of an edge onto it (UI-SPEC: the compact target is 42 x 44).
-        for (const [dx, dy] of [[4, 4], [40, 4], [4, 40], [40, 40]]) {
-          await page.mouse.click(area.x + dx, area.y + dy);
-          await expect(popover(page, bot.name), `${bot.name} corner ${dx},${dy}`).toBeVisible();
-          await closePopover(page);
-        }
-        const card = (await seat(page, bot.playerId).locator('[data-testid="seat-card-slot"] [data-state]').boundingBox())!;
-        await page.mouse.click(card.x + card.width / 2, card.y + card.height / 2);
-        await expect(anyThrow, `${bot.name} card`).toHaveCount(0);
-        await seat(page, bot.playerId).getByTestId("seat-actions").getByRole("button").click();
-        await expect(page.getByRole("menu")).toBeVisible();
-        await expect(anyThrow, `${bot.name} actions`).toHaveCount(0);
-        await page.keyboard.press("Escape");
-        await expect(page.getByRole("menu")).toHaveCount(0);
-      }
 
       // The host's widest view: revealed, with Finalize ticket in the bar.
       await reveal(page);
@@ -670,28 +712,7 @@ test.describe("Simple table throwing", () => {
       const seatIds = await page
         .locator("[data-player-id]")
         .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.playerId!));
-      let n = 0;
-      /** Thrown from across the table, so throws come from both sides. */
-      const thrown = (target: number, outcome: "hit" | "blocked", throwableId: ThrowableId, blockerClass?: AvatarClass) =>
-        send("simple:item_thrown", {
-          throwId: `e2e-${n++}`,
-          fromId: seatIds[(target + 6) % 12],
-          targetId: seatIds[target % 12],
-          throwableId,
-          outcome,
-          blockerClass,
-        });
-      return {
-        /** One block on every seat. */
-        blocks: () => BLOCKS.slice(0, 12).forEach(([cls, item], i) => thrown(i, "blocked", item, cls)),
-        /** The other two blocks, and a hit on each of the other ten seats. */
-        rest: () => {
-          BLOCKS.slice(12).forEach(([cls, item], i) => thrown(i, "blocked", item, cls));
-          for (let i = 2; i < 12; i++) thrown(i, "hit", ITEM_IDS[i % 4]);
-        },
-        misses: () =>
-          seatIds.forEach((targetId, i) => send("simple:throw_missed", { targetId, throwableId: ITEM_IDS[i % 4] })),
-      };
+      return throwsAtTwelve(send, seatIds);
     }
 
     // Check: no splat, pose, effect, item fate, stopped item or mark overlaps a
@@ -787,4 +808,281 @@ test.describe("Simple table throwing", () => {
       expect(await blocking(), "switch off").toEqual([]);
     });
   }
+
+  // Phase 67: phones have their own table, one panel for each player, and "+N" for
+  // whoever has no seat.
+  test.describe("on a phone", () => {
+    const phoneSeat = (page: Page, bot: Bot) => page.locator(`[data-testid="phone-seat"][data-player-id="${bot.playerId}"]`);
+    const heroBox = (page: Page, bot: Bot) => phoneSeat(page, bot).getByTestId("seat-avatar-box");
+    const why = (panel: Locator) => panel.getByTestId("throw-reason");
+
+    /** A started round on a phone, with everyone's seat or "+N" in place. */
+    async function phoneTable(page: Page, size: PhoneSize, specs: BotSpec[], seats = specs.length + 1): Promise<void> {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      const { lobbyId } = await startSimpleTable(page, { hostName: "Host", lobbyName: "Phone" });
+      bots = await addBots(BASE, lobbyId, specs);
+      await startRound(page);
+      await turnTo(page, size);
+      await expect(page.getByTestId("phone-seat")).toHaveCount(seats, { timeout: 15000 });
+    }
+
+    async function openPanel(page: Page, bot: Bot): Promise<Locator> {
+      await tapsCount(page);
+      await phoneSeat(page, bot).click();
+      const panel = page.getByRole("dialog", { name: bot.name, exact: true });
+      await expect(panel).toBeVisible();
+      await tapsCount(page);
+      return panel;
+    }
+
+    /** Whether every splat lies inside its hero box, or the 28px box of a "+N". */
+    const splatsOutside = (page: Page) =>
+      splats(page).evaluateAll((all) =>
+        all.flatMap((splat) => {
+          const box = splat.closest('[data-testid="seat-avatar-box"]');
+          if (!box) return ["a splat outside every box"];
+          const [s, b] = [splat.getBoundingClientRect(), box.getBoundingClientRect()];
+          const by = Math.max(b.left - s.left, b.top - s.top, s.right - b.right, s.bottom - b.bottom);
+          return by > 1 ? [`a splat sticks out by ${by}px`] : [];
+        }),
+      );
+
+    for (const size of [UPRIGHT, SIDEWAYS]) {
+      test(`${size.name}: the player panel, the hint, and a throw by hand and by keyboard`, async ({ page, makeAxeBuilder }) => {
+        test.setTimeout(120_000);
+        await withMotion(page);
+        await phoneTable(page, size, voterSpecs(3).map((spec) => ({ ...spec, name: `${spec.name} Longname Here` })));
+        const [voted, unvoted] = bots;
+        const hint = page.getByTestId("throw-hint");
+        voted.vote(5);
+        await expect(hint).toHaveCount(0);
+        await castVote(page, "5");
+        await expect(hint).toHaveText("Waiting? Tap a player to throw something.");
+
+        let panel = await openPanel(page, unvoted);
+        await expect(why(panel)).toHaveText("Still voting");
+        for (const item of await items(panel).all()) await expect(item).toHaveAttribute("aria-disabled", "true");
+        await page.keyboard.press("Escape");
+        await expect(panel).toHaveCount(0);
+        await expect(hint).toBeVisible();
+
+        panel = await openPanel(page, voted);
+        await expect(panel.getByRole("heading")).toHaveText(voted.name);
+        await expect(why(panel)).toHaveText("");
+        await expect(items(panel)).toHaveCount(4);
+        await settledBox(panel);
+        for (const item of await items(panel).all()) {
+          await expect(item).not.toHaveAttribute("aria-disabled", "true");
+          const box = (await item.boundingBox())!;
+          // Firefox reports 43.99998 for 44.
+          expect(box.width).toBeGreaterThanOrEqual(55.95);
+          expect(box.height).toBeGreaterThanOrEqual(43.95);
+          expect(box.x).toBeGreaterThanOrEqual(0);
+          expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+          expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+        }
+        const axe = await makeAxeBuilder().include('[data-testid="player-panel"]').analyze();
+        expect(filterBlockingViolations(axe.violations).map(formatViolation), "panel open").toEqual([]);
+
+        // Watch for the item before the tap: it is only in the air for 650 ms.
+        const inFlight = page.getByTestId("throw-layer").getByTestId("throw-item").waitFor({ state: "attached" });
+        await panel.getByRole("button", { name: `Throw tomato at ${voted.name}` }).click();
+        await inFlight;
+        await expect(panel).toHaveCount(0);
+        await expect(heroBox(page, voted).getByTestId("throw-splat")).toBeVisible();
+        expect(await splatsOutside(page)).toEqual([]);
+        await expect(splats(page)).toHaveCount(1);
+        await expect(announcement(page)).toHaveText(`Your tomato hit ${voted.name}.`);
+        await expect(hint).toHaveCount(0);
+
+        // By keyboard, once the pause between throws is over.
+        await phoneSeat(page, voted).focus();
+        await page.keyboard.press("Enter");
+        await expect(panel).toBeVisible();
+        await expect(why(panel)).toHaveText("");
+        await items(panel).first().focus();
+        for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+        await expect(panel.getByRole("button", { name: `Throw mug at ${voted.name}` })).toBeFocused();
+        await page.keyboard.press("Enter");
+        await expect(panel).toHaveCount(0);
+        await expect(announcement(page)).toHaveText(`Your mug hit ${voted.name}.`);
+        await expect(phoneSeat(page, voted)).toBeFocused();
+        await expect(hint).toHaveCount(0);
+      });
+
+      // CI has 30 minutes for every spec in both browsers, so it runs these two upright only.
+      const local = !process.env.CI || size === UPRIGHT;
+
+      async function twelve(page: Page) {
+        const send = await injectable(page);
+        await phoneTable(page, size, TWELVE);
+        await castVote(page, "5");
+        botsVote(bots, 5);
+        await expect(page.getByTestId("seat-card-slot").locator('[data-state="hidden"]')).toHaveCount(12);
+        const seatIds = await page
+          .getByTestId("phone-seat")
+          .evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.playerId!));
+        return throwsAtTwelve(send, seatIds);
+      }
+
+      test(`${size.name}: every hit, block and miss stays on its hero`, async ({ page }) => {
+        test.skip(!local, "CI runs the upright size only");
+        test.setTimeout(120_000);
+        await withMotion(page);
+        const inject = await twelve(page);
+        const blocks = await watchTable(page, false, inject.blocks);
+        expect(blocks.moves, "moves seen").toBe(12);
+        const rest = await watchTable(page, false, inject.rest);
+        expect(rest.moves).toBe(2);
+        expect(rest.splats).toBe(10);
+        const misses = await watchTable(page, false, inject.misses);
+        expect(misses.items, "misses in the air").toBe(12);
+        for (const seen of [blocks, rest, misses]) {
+          expect(seen.overlaps).toEqual([]);
+          expect(seen.unclipped).toBe(0);
+          expect(seen.sideScroll).toBe(0);
+        }
+      });
+
+      test(`${size.name}, reduced motion: hits, blocks and misses appear and go without moving`, async ({ page }) => {
+        test.skip(!local, "CI runs the upright size only");
+        test.setTimeout(120_000);
+        // High, because Low draws only some of the ten splats; then reduced motion.
+        await withMotion(page);
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        const inject = await twelve(page);
+        const blocks = await watchTable(page, true, inject.blocks);
+        expect(blocks.moves).toBe(12);
+        expect(blocks.marks).toBe(12);
+        const rest = await watchTable(page, true, inject.rest);
+        expect(rest.splats).toBe(10);
+        const misses = await watchTable(page, true, inject.misses);
+        expect(misses.marks, "miss marks").toBe(12);
+        for (const seen of [blocks, rest, misses]) {
+          expect(seen.items, "nothing flies").toBe(0);
+          expect(seen.motion).toEqual([]);
+          expect(seen.unclipped).toBe(0);
+        }
+      });
+    }
+
+    test('16 and 16: a throw at a player behind "+N" lands on that button', async ({ page }) => {
+      test.setTimeout(150_000);
+      await withMotion(page);
+      await phoneTable(page, UPRIGHT, botSpecs(32, false, false, { developers: 16, qa: 16 }), 14);
+      const [shy, hidden] = bots.slice(-2);
+      for (const bot of [shy, hidden]) await expect(phoneSeat(page, bot)).toHaveCount(0);
+      shy.setAllowThrows(false);
+      botsVote(bots, 5);
+      await castVote(page, "5");
+      await expect(page.locator('[data-testid="team-label"][data-team="qa"]')).toHaveText("QA 16/16");
+      const more = page.locator('[data-testid="more-seat"][data-throw-overflow="qa"]');
+
+      const throwAtHidden = async (bot: Bot, item: string) => {
+        await tapsCount(page);
+        await more.click();
+        const list = page.getByTestId("players-list");
+        await expect(list).toBeVisible();
+        await tapsCount(page);
+        await list.getByRole("button", { name: `${bot.name}, Voted`, exact: true }).click();
+        const panel = page.getByRole("dialog", { name: bot.name, exact: true });
+        await expect(panel).toBeVisible();
+        await expect(why(panel)).toHaveText("");
+        await tapsCount(page);
+        await panel.getByRole("button", { name: `Throw ${item} at ${bot.name}` }).click();
+      };
+
+      for (const size of [UPRIGHT, SIDEWAYS]) {
+        await turnTo(page, size);
+        await throwAtHidden(hidden, "tomato");
+        await expect(more.getByTestId("throw-splat"), size.name).toHaveCount(1);
+        await expect(splats(page), "nowhere else").toHaveCount(1);
+        expect(await splatsOutside(page)).toEqual([]);
+        await expect(announcement(page)).toHaveText(`Your tomato hit ${hidden.name}.`);
+        await expect(splats(page)).toHaveCount(0, { timeout: 8000 });
+      }
+
+      // An opted-out player looks like any other miss: the item flies past, or with
+      // reduced motion shows the miss mark, and nothing else.
+      const missAtShy = async (piece: "throw-item" | "throw-mark") => {
+        const seen = await watchTable(page, false, async () => {
+          const shown = page.getByTestId(piece).waitFor({ state: "attached" });
+          await throwAtHidden(shy, "pie");
+          await shown;
+        });
+        const { items: flying, moves, splats: hits, marks } = seen;
+        return { flying, moves, hits, marks };
+      };
+      expect(await missAtShy("throw-item")).toEqual({ flying: 1, moves: 0, hits: 0, marks: 0 });
+      await expect(announcement(page)).toHaveText(`Your pie missed ${shy.name}.`);
+      // The page reads this preference once, when it loads.
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.reload();
+      await expect(page.getByTestId("phone-seat")).toHaveCount(14, { timeout: 15000 });
+      const inMore = more.locator('[data-testid="throw-mark"][data-mark="miss"]').waitFor({ state: "attached" });
+      expect(await missAtShy("throw-mark")).toEqual({ flying: 0, moves: 0, hits: 0, marks: 1 });
+      await inMore;
+    });
+
+    test("a spectator's throw starts at the watching button", async ({ page }) => {
+      test.setTimeout(120_000);
+      await withMotion(page);
+      await phoneTable(page, UPRIGHT, [...voterSpecs(3), { name: "Watcher", team: "spectators" }], 4);
+      const watcher = bots[3];
+      const target = bots[0];
+      target.vote(5);
+      await expect(phoneSeat(page, target)).toHaveAccessibleName(/has voted/);
+      for (const size of [UPRIGHT, SIDEWAYS]) {
+        await turnTo(page, size);
+        // The item's place in the moment it is added, before its first step.
+        const start = page.evaluate(
+          () =>
+            new Promise<{ x: number; y: number }>((resolve) => {
+              const observer = new MutationObserver(() => {
+                const item = document.querySelector('[data-testid="throw-item"]');
+                if (!item) return;
+                observer.disconnect();
+                const r = item.getBoundingClientRect();
+                resolve({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+              });
+              observer.observe(document.body, { childList: true, subtree: true });
+            }),
+        );
+        // Answered only once the observer is there.
+        await page.evaluate(() => true);
+        watcher.throwAt(target.playerId, "tomato");
+        const from = await start;
+        const button = (await page.getByTestId("watching-button").boundingBox())!;
+        expect(Math.abs(from.x - (button.x + button.width / 2)), `${size.name} x`).toBeLessThanOrEqual(3);
+        expect(Math.abs(from.y - (button.y + button.height / 2)), `${size.name} y`).toBeLessThanOrEqual(3);
+        await expect(heroBox(page, target).getByTestId("throw-splat")).toBeVisible();
+        await expect(splats(page)).toHaveCount(0, { timeout: 8000 });
+      }
+    });
+
+    test("a splat stays on its hero when the cards close and the table grows", async ({ page }) => {
+      test.setTimeout(120_000);
+      await withMotion(page);
+      await phoneTable(page, UPRIGHT, voterSpecs(7));
+      const target = bots[0];
+      target.vote(5);
+      await castVote(page, "5");
+      await page.getByTestId("voted-line").click();
+      const keep = page.getByTestId("keep-vote");
+      await expect(keep).toBeVisible();
+      const table = page.getByTestId("table-area");
+      const before = (await table.boundingBox())!.height;
+
+      const panel = await openPanel(page, target);
+      await panel.getByRole("button", { name: `Throw snowball at ${target.name}` }).click();
+      const splat = heroBox(page, target).getByTestId("throw-splat");
+      await expect(splat).toBeVisible();
+      const id = await splat.getAttribute("data-throw-id");
+      // A key press, because taps do not count for half a second after the panel.
+      await keep.press("Enter");
+      await expect.poll(async () => (await table.boundingBox())!.height).toBeGreaterThan(before + 10);
+      await expect(splat).toHaveAttribute("data-throw-id", id!);
+      expect(await splatsOutside(page)).toEqual([]);
+    });
+  });
 });
