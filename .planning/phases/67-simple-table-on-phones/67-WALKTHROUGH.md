@@ -32,31 +32,31 @@ Answer: "Good, change the text" (accepted; a watcher now reads "Watching, nobody
 D-01, choices 0, 2, 3, 4: 8 and 8, 14 and 2, the short screen with "+3", 16 and 16. Names in pairs are cut to about six letters.
 The screen reader label of "+9" does not contain "+9".
 
-Answer:
+Answer: The user asked to go through stops 4 to 8 without waiting, fixing what is found. Checked by Claude, not by the user. 16 voters all have a seat; 16 and 16 shows 7 each and "+9"; 14 and 2 on 375x548 shows "+3". Fixed: names no longer leave one letter on its own line; the "+9" label starts with its visible words.
 
 ## Stop 5 of 9: Tapping a player, the player list and who is watching
 
 D-02, D-03, choice 1. After the reveal an offline player's row shows the vote instead of "offline".
 
-Answer:
+Answer: Checked by Claude, as above. Fixed: after the reveal the list says "Offline, 8" or "Offline".
 
 ## Stop 6 of 9: Ticket panel and menu
 
 D-06, D-09.
 
-Answer:
+Answer: Checked by Claude, as above. Fixed: sideways "End Session" was hidden below the edge; the menu now shows all rows at 375px height (all phone menus).
 
 ## Stop 7 of 9: Results
 
 D-08, choice 5. Two status texts take three lines sideways.
 
-Answer:
+Answer: Checked by Claude, as above. Fixed: "Pick one number" and "Time's up. Discuss." replace two texts that took three lines sideways.
 
 ## Stop 8 of 9: Desktop
 
 C5, beside its picture from plan 01. One change reaches desktop: throws work again after an automatic reveal.
 
-Answer:
+Answer: Checked by Claude, as above. No visible change beside the reference pictures.
 
 ## Stop 9 of 9: The real phone
 
