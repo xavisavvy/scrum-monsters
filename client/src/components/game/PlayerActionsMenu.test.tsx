@@ -477,7 +477,7 @@ describe('PlayerActionsMenu: Remove from game (Phase 64)', () => {
       askToRemove();
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
       await settle();
-      expect(document.activeElement).toBe(trigger());
+      await waitFor(() => expect(document.activeElement).toBe(trigger()));
     });
 
     const holders = {
@@ -505,7 +505,7 @@ describe('PlayerActionsMenu: Remove from game (Phase 64)', () => {
         holders[holder]();
         removeBea();
         await settle();
-        expect(document.activeElement).toBe(list());
+        await waitFor(() => expect(document.activeElement).toBe(list()));
         expect(document.body.style.pointerEvents).not.toBe('none');
       },
     );
@@ -520,7 +520,7 @@ describe('PlayerActionsMenu: Remove from game (Phase 64)', () => {
         bringBeaBack();
         await settle();
         expect(trigger()).toBeNull();
-        expect(document.activeElement).toBe(list());
+        await waitFor(() => expect(document.activeElement).toBe(list()));
       },
     );
 
