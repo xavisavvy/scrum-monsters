@@ -29,7 +29,7 @@ Combat effects are Battle mode only. In Simple mode the Artificer is a normal se
 
 ### New items
 - **D-09:** **Four new items: Bomb, Revive token, Cold brew and Cleanse**, seven in total. This raises the roadmap's "2-3" (user, 2026-12-31).
-- **D-10:** **Bomb:** instant boss damage, about 100. The simulator may adjust it. It misses while Heisenbug is phased out.
+- **D-10:** **Bomb:** instant boss damage, about 100. The simulator may adjust it. While Heisenbug is phased out it is **refused and kept**, as in D-14 (user, 2026-12-31; this replaces "it misses").
 - **D-11:** **Revive token:** instantly brings back **the downed ally with the least time left** before they're out for good. One tap, no targeting.
 - **D-12:** **Cold brew:** finishes the user's own running ability cooldowns at once.
 - **D-13:** **Cleanse:** removes silence and Drained from the user only. This is a deliberate exception to Phase 59 D-10 (they only wear off): **a Cleanse is the only way to remove them early**. Healing still doesn't.

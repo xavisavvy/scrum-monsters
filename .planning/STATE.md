@@ -3,9 +3,9 @@ gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: planning
-stopped_at: Phase 60 context gathered
-last_updated: "2026-12-31T08:22:07.291Z"
-last_activity: 2026-12-31 -- Phase 60 context gathered
+stopped_at: Phase 60 UI-SPEC approved
+last_updated: "2026-12-31T12:06:32.513Z"
+last_activity: 2026-12-31 -- Phase 60 UI design contract approved
 progress:
   total_phases: 16
   completed_phases: 13
@@ -106,9 +106,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-31T08:22:07.274Z
-Stopped at: Phase 60 context gathered
-Resume file: .planning/phases/60-new-class-combat-items/60-CONTEXT.md
+Last session: 2026-12-31T12:06:32.481Z
+Stopped at: Phase 60 UI-SPEC approved
+Resume file: .planning/phases/60-new-class-combat-items/60-UI-SPEC.md
 Next action: Plan Phase 60
 
 ---
