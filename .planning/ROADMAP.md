@@ -561,7 +561,7 @@ Plans:
   1. A player can pick the Artificer, shown with user-approved sprite art
   2. The Artificer's two support/control abilities work, and one makes the boss take more damage for a short time
   3. Artificer combos and three mastery tiers work, and mastery persists in production through a generated migration
-  4. Players receive 2-3 new combat consumables, and any registered combat item can drop
+  4. Players receive 4 new combat consumables (Bomb, Revive token, Cold brew, Cleanse), and any registered combat item can drop
 
 **Plans**: TBD
 **UI hint**: yes

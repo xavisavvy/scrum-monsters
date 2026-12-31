@@ -69,7 +69,7 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 
 ### Combat Items
 
-- [ ] **ITEM-05**: Players can receive 2-3 new combat consumables
+- [ ] **ITEM-05**: Players can receive 4 new combat consumables: Bomb, Revive token, Cold brew and Cleanse
 - [ ] **ITEM-06**: Every registered combat item can drop (the award pool comes from the item registry, not a hardcoded list)
 
 ### Boss Reanimation
