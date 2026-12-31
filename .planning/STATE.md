@@ -2,16 +2,16 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: executing
-stopped_at: Phase 67 complete, pull request open
-last_updated: "2026-12-30T04:19:45.661Z"
-last_activity: 2026-12-30 -- Phase 67 complete
+status: planning
+stopped_at: Phase 60 context gathered
+last_updated: "2026-12-31T08:22:07.291Z"
+last_activity: 2026-12-31 -- Phase 60 context gathered
 progress:
   total_phases: 16
   completed_phases: 13
   total_plans: 188
   completed_plans: 188
-  percent: 75
+  percent: 81
 ---
 
 # Project State
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 67 (Simple table on phones) is complete, not live yet
+**Current focus:** Phase 60 (New Class & Combat Items); Phase 67 is merged and live
 
 ## Current Position
 
-Phase: 67 (Simple Table on Phones)
-Plan: 14 of 14
-Status: Complete
+Phase: 60 (New Class & Combat Items)
+Plan: not planned yet
+Status: Context gathered, ready to plan
 Progress: [██████████] 96%
-Last activity: 2026-12-30 -- Phase 67 complete
+Last activity: 2026-12-31 -- Phase 60 context gathered
 
 ## Performance Metrics
 
@@ -106,10 +106,10 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 
 ## Session Continuity
 
-Last session: 2026-12-30T04:19:45.421Z
-Stopped at: Phase 67 complete, pull request open
-Resume file: .planning/phases/67-simple-table-on-phones/67-WALKTHROUGH.md
-Next action: Merge the Phase 67 pull request (the user decides)
+Last session: 2026-12-31T08:22:07.274Z
+Stopped at: Phase 60 context gathered
+Resume file: .planning/phases/60-new-class-combat-items/60-CONTEXT.md
+Next action: Plan Phase 60
 
 ---
 *State initialized: 2026-02-11*
