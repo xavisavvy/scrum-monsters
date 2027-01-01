@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { FinalizeEstimatePayloadSchema, TargetPlayerPayloadSchema, ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema, PlayerSchema, UpdateEstimationSettingsPayloadSchema, EstimationSettingsSchema } from './socket-schemas';
+import { FinalizeEstimatePayloadSchema, TargetPlayerPayloadSchema, ClientEventSchemas, UpdateTimerSettingsPayloadSchema, UpdateJiraSettingsPayloadSchema, PlayerSchema, UpdateEstimationSettingsPayloadSchema, EstimationSettingsSchema, AvatarClassSchema } from './socket-schemas';
+import { AVATAR_CLASSES } from './gameEvents';
 import { isSafeJiraBaseUrl } from './jiraUrl';
 
 describe('ClientEventSchemas', () => {
@@ -255,5 +256,16 @@ describe('EstimationSettingsSchema throwingEnabled (D-22)', () => {
       estimationSettings: { ...base, throwingEnabled: false },
     });
     expect(r.estimationSettings.throwingEnabled).toBe(false);
+  });
+});
+
+describe('AvatarClassSchema', () => {
+  it('accepts every registered class', () => {
+    for (const id of Object.keys(AVATAR_CLASSES)) {
+      expect(AvatarClassSchema.safeParse(id).success, id).toBe(true);
+    }
+  });
+  it.each(['toString', '__proto__', 'necromancer'])('rejects %s', (id) => {
+    expect(AvatarClassSchema.safeParse(id).success).toBe(false);
   });
 });
