@@ -3,7 +3,8 @@ import { useParams, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
-import { useItemSync, useItemStore } from '@/lib/stores/useItemStore';
+import { useItemSync, useItemStore, shouldResetInventory } from '@/lib/stores/useItemStore';
+import { ITEM_REFUSED_CODE } from '@shared/itemCopy';
 import { useComboSync } from '@/lib/stores/useComboState';
 import { useAudio } from '@/lib/stores/useAudio';
 import type { GamePhase, ServerToClientEvents } from '@shared/gameEvents';
@@ -89,6 +90,9 @@ function removedFrom(removal: { lobbyId: string } | null | undefined, lobbyId: s
  * Manages all game phases: avatar_selection, lobby, battle
  * URL stays stable during phase transitions (server state drives rendering)
  */
+/** The lobby the item counts belong to; outlives the page, so another lobby clears them. */
+let inventoryLobbyId: string | undefined;
+
 export default function GamePage() {
   const { lobbyId } = useParams<{ lobbyId: string }>();
   const navigate = useNavigate();
@@ -138,7 +142,8 @@ export default function GamePage() {
 
   // Inventories are per lobby on the server; don't carry one into another lobby.
   useEffect(() => {
-    useItemStore.getState().resetInventory();
+    if (shouldResetInventory(inventoryLobbyId, currentLobbyId)) useItemStore.getState().resetInventory();
+    inventoryLobbyId = currentLobbyId;
   }, [currentLobbyId]);
 
   // Refs that mirror state used inside the socket-listener handlers. Handlers
@@ -375,7 +380,10 @@ export default function GamePage() {
       // per code, so repeats replace it instead of stacking.
       // A refused revive tap on a phone says it in its own words (D-09).
       // A player who came back before the removal is good news, not an error.
-      if (code === 'target_online') {
+      if (code === ITEM_REFUSED_CODE) {
+        // D-14: the same id as the item's own toasts, so there is only ever one.
+        toast.error(message, { id: 'item', duration: 2500 });
+      } else if (code === 'target_online') {
         toast.info(message, { id: `game-error-${code}` });
       } else if (!claimReviveRefusal(message)) {
         toast.error(message, code ? { id: `game-error-${code}` } : undefined);
