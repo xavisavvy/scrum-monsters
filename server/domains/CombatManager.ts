@@ -207,6 +207,7 @@ export class CombatManager {
   private readonly BATTLE_ENTRY_TRANSITION_MS = 1500;
   private readonly DOWN_TIMER_MS = 10000;           // 10 seconds
   private readonly REVIVAL_CHANNEL_DURATION_MS = 2500;
+  private readonly REVIVAL_HP_SHARE = 0.5;
   /** Phase 45-04: throttle combat:revival_progress to every 500ms (5 emits per channel). */
   private readonly REVIVAL_PROGRESS_EMIT_INTERVAL_MS = 500;
   private readonly REVIVAL_DISTANCE_THRESHOLD = 10;
@@ -1891,37 +1892,87 @@ export class CombatManager {
       return;
     }
 
-    // Clear down timer (prevent ghost transition)
-    if (targetState.downTimerHandle) {
-      clearTimeout(targetState.downTimerHandle);
-      targetState.downTimerHandle = undefined;
-    }
-
-    // Restore target to fighting state at 50% HP
-    targetState.hp = Math.floor(targetState.maxHp * 0.5);
-    targetState.combatState = 'fighting';
-    targetState.isDowned = false;
-    targetState.hasBeenRevived = true;
-
     // Clear interval
     clearInterval(session.intervalHandle);
 
     // Remove session
     this.revivalSessions.delete(sessionKey);
 
-    // Emit revival completed event
+    this.revivePlayer(session.lobbyId, combatState, targetState, session.reviverId, this.REVIVAL_HP_SHARE);
+  }
+
+  /** Puts a downed player back in the fight. The channel and the Revive token both end here. */
+  private revivePlayer(
+    lobbyId: string,
+    combatState: LobbyCombatState,
+    target: PlayerCombat,
+    reviverId: string,
+    hpShare: number,
+  ): void {
+    // Clear down timer (prevent ghost transition)
+    if (target.downTimerHandle) {
+      clearTimeout(target.downTimerHandle);
+      target.downTimerHandle = undefined;
+    }
+
+    target.hp = Math.floor(target.maxHp * hpShare);
+    target.combatState = 'fighting';
+    target.isDowned = false;
+    target.hasBeenRevived = true;
+
     this.eventBus.emit('combat:player_revived', {
-      lobbyId: session.lobbyId,
-      playerId: session.targetId,
-      reviverId: session.reviverId,
-      newHp: targetState.hp,
+      lobbyId,
+      playerId: target.playerId,
+      reviverId,
+      newHp: target.hp,
     });
 
     // Record revival threat
-    const bossAI = this.bossAIs.get(session.lobbyId);
+    const bossAI = this.bossAIs.get(lobbyId);
     if (bossAI && combatState.boss) {
-      bossAI.recordThreat(combatState.boss.threatTable, session.reviverId, 'revival', 1);
+      bossAI.recordThreat(combatState.boss.threatTable, reviverId, 'revival', 1);
     }
+  }
+
+  /**
+   * Who a Revive token would bring back (Phase 60 D-11): the downed ally with the least time
+   * left, ties by lobby order. Like the channel, it refuses anyone already revived this fight.
+   */
+  tokenReviveCandidate(
+    lobbyId: string,
+    userId: string,
+  ): { targetId: string } | { refusal: 'nobody_down' | 'none_revivable' } {
+    const players = this.combatStates.get(lobbyId)?.players.values() ?? [];
+    const down = Array.from(players).filter(p => p.playerId !== userId && p.combatState !== 'fighting');
+    if (down.length === 0) return { refusal: 'nobody_down' };
+
+    let next: PlayerCombat | undefined;
+    for (const p of down) {
+      if (p.combatState !== 'downed' || p.hasBeenRevived) continue;
+      if (!next || (p.downedAt ?? 0) < (next.downedAt ?? 0)) next = p;
+    }
+    return next ? { targetId: next.playerId } : { refusal: 'none_revivable' };
+  }
+
+  /**
+   * Bring that ally back at once. A channel on them is cancelled first.
+   * @returns the revived player's id, or null when nobody can be revived
+   */
+  reviveByToken(lobbyId: string, userId: string): string | null {
+    const candidate = this.tokenReviveCandidate(lobbyId, userId);
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState || !('targetId' in candidate)) return null;
+    const target = combatState.players.get(candidate.targetId);
+    if (!target) return null;
+
+    for (const [sessionKey, session] of this.revivalSessions) {
+      if (session.lobbyId === lobbyId && session.targetId === target.playerId) {
+        this.cancelRevivalSession(sessionKey, 'target_state_changed');
+      }
+    }
+
+    this.revivePlayer(lobbyId, combatState, target, userId, this.REVIVAL_HP_SHARE);
+    return target.playerId;
   }
 
   /**
@@ -2191,6 +2242,16 @@ export class CombatManager {
     // Defeat check (one-shot; see markBossDefeated)
     this.markBossDefeated(lobbyId, combatState);
     return damage;
+  }
+
+  /**
+   * A Bomb's hit (Phase 60 D-10), on the same path as other damage. A phased-out boss takes
+   * nothing and shows no miss: the caller refuses the item and the player keeps it.
+   * @returns the damage dealt; 0 on a phased-out or dead boss
+   */
+  applyItemDamageToBoss(lobbyId: string, playerId: string, damage: number): number {
+    if (this.isPhasedOut(lobbyId)) return 0;
+    return this.applyAbilityDamageToBoss(lobbyId, playerId, damage, { source: 'item' });
   }
 
   /**
