@@ -1300,6 +1300,7 @@ components:
         - cleric
         - oathbreaker
         - monk
+        - artificer
 
     GamePhase:
       type: string

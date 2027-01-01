@@ -317,6 +317,7 @@ const CLASS_WORDS: Record<AvatarClass, string> = {
   sorcerer: "A fireball burns it up.",
   wizard: "Blinks it away with magic.",
   monk: "Strikes it aside with an open palm.",
+  artificer: "A mechanical claw grabs it and tosses it away.",
 };
 
 const PAIR_WORDS: Record<string, string> = {
