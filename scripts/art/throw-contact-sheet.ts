@@ -287,7 +287,7 @@ const SLIDE_PX = 8;
 
 /** These are drawn for a thrower on the right; the shadow follows its pose instead. */
 const flipsEffect = (move: ClassMove, throwerOnLeft: boolean) =>
-  (move.effect === "arrow" || move.effect === "shield") && throwerOnLeft;
+  (move.effect === "arrow" || move.effect === "shield" || move.effect === "claw") && throwerOnLeft;
 
 const FATE_WORDS: Record<ItemFate, string> = {
   bounce: "bounces back and drops",
@@ -297,6 +297,7 @@ const FATE_WORDS: Record<ItemFate, string> = {
   pin: "is pinned by the arrow, and both drop",
   consume: "is taken to the mouth and disappears",
   puddle: "melts into a puddle at their feet",
+  toss: "is held, lifted and flung back at the thrower",
 };
 
 const FACES_WORDS = {
@@ -335,7 +336,7 @@ function withItem(cls: AvatarClass, item: ThrowableId, move: ClassMove): string 
   const seat = seatFor(px);
   const stop = side * seat.stopPx;
   const itemLayer: Layer = { grid: ITEM_ART[item], size: seat.item, dx: stop };
-  const atItem = move.effect === "fireball" || move.effect === "magicPuff";
+  const atItem = move.effect === "fireball" || move.effect === "magicPuff" || move.effect === "claw";
   const effect: Layer = {
     grid: EFFECT_ART[move.effect],
     size: effectSize(move, px),
@@ -515,6 +516,7 @@ const EFFECT_WORDS: Record<EffectId, string> = {
   strike: "Monk's palm strike",
   ash: "Ash (a burned item)",
   puddle: "Puddle (a melted snowball)",
+  claw: "Artificer's mechanical claw",
 };
 
 const STYLE = `
