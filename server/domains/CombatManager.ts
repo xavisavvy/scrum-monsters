@@ -576,6 +576,7 @@ export class CombatManager {
       classes: activePlayers.map(p => this.getPlayerClass?.(lobbyId, p.id) ?? null),
       expectedRoundMs: opts?.expectedRoundMs ?? expectedRoundMsFor(undefined),
       bossHpMultiplier: getBossBehavior(bossType).hpMultiplier,
+      exposers: activePlayers.filter(p => this.canExposeBoss(lobbyId, p.id)).length,
     });
 
     // Create boss combat state
@@ -2039,6 +2040,15 @@ export class CombatManager {
     if (!slot) return false;
     const unlockedAbilities = this.classMasteryManager.getUnlockedAbilities(lobbyId, playerId, playerClass);
     return unlockedAbilities.includes(slot);
+  }
+
+  /** Whether this player's class has an ability that exposes the boss, and they have unlocked it. */
+  private canExposeBoss(lobbyId: string, playerId: string): boolean {
+    const playerClass = this.getPlayerClass?.(lobbyId, playerId);
+    const abilities = playerClass ? CLASS_ABILITY_CONFIGS[playerClass] : undefined;
+    return Object.values(abilities ?? {}).some(
+      a => a.debuffType === 'exposed' && this.canUseClassAbility(lobbyId, playerId, a.id),
+    );
   }
 
   /**

@@ -7,6 +7,7 @@
  *   maxHp = sum over voters of CLASS_DPS[class] x sizeFactor(voterCount)
  *           x expectedRoundSeconds / targetLossFraction
  *           x (bossHpMultiplier / referenceHpMultiplier)
+ *           x exposedFactor(exposers)
  *
  * so the HP bar visibly drops during a round and a longer voting timer gives a
  * proportionally tougher boss. CLASS_DPS and SIZE_FACTORS are the
@@ -22,8 +23,13 @@
  * level) HP multipliers are dropped from boss HP. Player damage scales with
  * neither, so they would leave more HP on later tickets and for higher-level
  * teams. Boss damage to players still scales with level.
+ *
+ * A class whose worth is mostly in other players' damage (the Artificer's Weak Point) is not covered by
+ * its solo CLASS_DPS, so each player who can expose the boss also raises its HP (60-15, measured in
+ * 60-BALANCE.md).
  */
 import type { AvatarClass, TimerSettings } from '../../shared/gameEvents';
+import { CLASS_ABILITY_CONFIGS } from '../../shared/abilityTypes';
 import { getVotingTimeoutMs } from './EstimationManager';
 
 /**
@@ -88,15 +94,30 @@ export function expectedRoundMsFor(timerSettings?: TimerSettings): number {
   return Math.min(BOSS_HP_TUNING.maxRoundMs, Math.max(BOSS_HP_TUNING.minRoundMs, ms));
 }
 
-/** `classes` lists the voters only (spectators excluded); null/unknown classes use the median class dps. */
+/**
+ * What `exposers` players who can expose the boss add to its HP: the ability's extra damage for the share
+ * of the time they can keep it up between them. Read from the definition, so retuning the ability moves
+ * the boss too.
+ */
+export function exposedFactor(exposers: number): number {
+  const { power, durationMs, cooldownMs } = CLASS_ABILITY_CONFIGS.artificer.ability_1;
+  return 1 + (power! / 100) * Math.min(1, (exposers * durationMs!) / cooldownMs);
+}
+
+/**
+ * `classes` lists the voters only (spectators excluded); null/unknown classes use the median class dps.
+ * `exposers` is how many of them have unlocked an ability that exposes the boss.
+ */
 export function computeBossMaxHp(input: {
   classes: ReadonlyArray<AvatarClass | null | undefined>;
   expectedRoundMs: number;
   bossHpMultiplier?: number;
+  exposers?: number;
 }): number {
   const t = BOSS_HP_TUNING;
   const mult = (input.bossHpMultiplier ?? t.referenceHpMultiplier) / t.referenceHpMultiplier;
   const dps = input.classes.reduce<number>((sum, c) => sum + ((c && CLASS_DPS[c]) || MEDIAN_DPS), 0);
-  const hp = (dps * sizeFactor(input.classes.length) * (input.expectedRoundMs / 1000)) / t.targetLossFraction * mult;
+  const base = (dps * sizeFactor(input.classes.length) * (input.expectedRoundMs / 1000)) / t.targetLossFraction * mult;
+  const hp = base * exposedFactor(input.exposers ?? 0);
   return Math.max(1, Math.floor(hp));
 }

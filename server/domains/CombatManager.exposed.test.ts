@@ -10,6 +10,8 @@ import { ScopedEventBus, type DomainEventMap, type DomainEventName } from '../ev
 import { AVATAR_CLASSES, type AvatarClass } from '../../shared/gameEvents';
 import { createBossHarness, type BossHarness } from '../test/bossHarness';
 import { CombatManager } from './CombatManager';
+import { computeBossMaxHp, expectedRoundMsFor } from './bossHp';
+import { getBossBehavior } from './boss-ai';
 import { ComboManager } from './ComboManager';
 import { EffectStore } from './EffectStore';
 import { createCombatEffectDeps, wireCombatEffects } from './combatEffects';
@@ -217,5 +219,53 @@ describe('an exposed boss in a harness fight', () => {
     expect(fight.boss().hp).toBe(hp);
     expect(fight.events('combat:boss_damaged')).toEqual([]);
     expect(fight.events('combat:attack_missed')).toEqual([{ lobbyId: fight.lobbyId, playerId: 'p0' }]);
+  });
+});
+
+describe('boss HP with an exposer in the party (60-15)', () => {
+  /** The boss a fight starts with, and what computeBossMaxHp gives for a number of exposers. */
+  const bossFor = (
+    party: Array<{ cls: AvatarClass; team?: 'developers' | 'spectators' }>,
+    unlocked: string[],
+  ) => {
+    const players = party.map((p, i) => ({ id: `p${i}`, team: p.team ?? ('developers' as const) }));
+    const manager = new CombatManager({
+      eventBus: new ScopedEventBus(),
+      getPlayerClass: (_lobbyId, id) => party[Number(id.slice(1))].cls,
+      classMasteryManager: {
+        getMasteryMultiplier: () => 1,
+        getUnlockedAbilities: () => unlocked,
+      },
+    });
+    manager.initializeCombat('hp-lobby', players, 0, 'bug-hydra.png');
+    const maxHp = manager.getCombatState('hp-lobby')!.boss!.maxHp;
+    manager.cleanupLobby('hp-lobby');
+    const expected = (exposers: number) =>
+      computeBossMaxHp({
+        classes: party.filter((p) => p.team !== 'spectators').map((p) => p.cls),
+        expectedRoundMs: expectedRoundMsFor(undefined),
+        bossHpMultiplier: getBossBehavior('bug-hydra').hpMultiplier,
+        exposers,
+      });
+    return { maxHp, expected };
+  };
+
+  it('counts an Expert Artificer', () => {
+    const { maxHp, expected } = bossFor([{ cls: 'artificer' }, { cls: 'paladin' }], ['class_ability_1']);
+    expect(maxHp).toBe(expected(1));
+    expect(maxHp).toBeGreaterThan(expected(0));
+  });
+
+  it('does not count a Novice Artificer', () => {
+    const { maxHp, expected } = bossFor([{ cls: 'artificer' }, { cls: 'paladin' }], []);
+    expect(maxHp).toBe(expected(0));
+  });
+
+  it('does not count an Artificer who is a spectator', () => {
+    const { maxHp, expected } = bossFor(
+      [{ cls: 'artificer', team: 'spectators' }, { cls: 'paladin' }],
+      ['class_ability_1'],
+    );
+    expect(maxHp).toBe(expected(0));
   });
 });
