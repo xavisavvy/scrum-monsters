@@ -60,8 +60,21 @@ export const BOSS_HP_TUNING = {
   referenceHpMultiplier: 5.8,
 } as const;
 
-const sortedDps = Object.values(CLASS_DPS).sort((a, b) => a - b);
-const MEDIAN_DPS = (sortedDps[Math.floor((sortedDps.length - 1) / 2)] + sortedDps[Math.ceil((sortedDps.length - 1) / 2)]) / 2;
+/**
+ * The median stands for a player with no known class. It covers only the original ten classes, so that a
+ * later support class with low damage can't pull it down and shrink the boss.
+ */
+const MEDIAN_CLASS_IDS: ReadonlyArray<AvatarClass> = [
+  'bard', 'cleric', 'monk', 'oathbreaker', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warrior', 'wizard',
+];
+
+/** Median dps of the original ten; any other entry in `dps` is ignored. */
+export function medianClassDps(dps: Readonly<Record<AvatarClass, number>>): number {
+  const sorted = MEDIAN_CLASS_IDS.map((id) => dps[id]).sort((a, b) => a - b);
+  return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.ceil((sorted.length - 1) / 2)]) / 2;
+}
+
+const MEDIAN_DPS = medianClassDps(CLASS_DPS);
 
 export function sizeFactor(voterCount: number): number {
   const n = Math.min(Math.max(Math.round(voterCount), 0), SIZE_FACTORS.length - 1);

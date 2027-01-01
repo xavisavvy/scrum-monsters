@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeBossMaxHp, expectedRoundMsFor, sizeFactor, BOSS_HP_TUNING, CLASS_DPS } from './bossHp';
+import { computeBossMaxHp, expectedRoundMsFor, sizeFactor, medianClassDps, BOSS_HP_TUNING, CLASS_DPS } from './bossHp';
 
 describe('expectedRoundMsFor', () => {
   it('defaults to 90 s', () => {
@@ -27,6 +27,14 @@ describe('computeBossMaxHp', () => {
     const a = computeBossMaxHp({ classes: [null, undefined], expectedRoundMs: 90_000 });
     expect(a).toBeGreaterThan(computeBossMaxHp({ classes: ['cleric', 'cleric'], expectedRoundMs: 90_000 }));
     expect(a).toBeLessThan(computeBossMaxHp({ classes: ['sorcerer', 'sorcerer'], expectedRoundMs: 90_000 }));
+  });
+  it('sizes an unknown class as the median of the original ten', () => {
+    expect(computeBossMaxHp({ classes: [null], expectedRoundMs: expectedRoundMsFor(undefined) })).toBe(1752);
+  });
+  it('ignores classes outside the original ten when taking the median', () => {
+    const withNewSupport = { ...CLASS_DPS, newsupport: 1 };
+    expect(medianClassDps(withNewSupport)).toBe(medianClassDps(CLASS_DPS));
+    expect(medianClassDps(CLASS_DPS)).toBeCloseTo(15.575, 6);
   });
   it('normalises the boss multiplier to 5.8', () => {
     const hp = computeBossMaxHp(base);
