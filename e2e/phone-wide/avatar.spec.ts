@@ -1,3 +1,4 @@
+/* global getComputedStyle */
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { checkLayout, PHONE_SIZES, SHORT_SIZES, type PhoneSize } from "../helpers/layout-checks";
 import { openCreateLobbyForm, openPlayScreen, submitCreateLobby, confirmAvatar } from "../helpers/lobby-flow";
