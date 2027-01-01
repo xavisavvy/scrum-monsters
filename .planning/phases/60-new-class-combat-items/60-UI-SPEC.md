@@ -148,7 +148,7 @@ All are far apart (the closest is 27). Copper `#C87941` is only 14.4 from Sorcer
 
 | Case | Rule |
 |------|------|
-| "Allies" | Every non-spectator except the caster. Fighting allies first, then downed ones. Ties go to lobby order |
+| "Allies" | Every connected non-spectator except the caster. Fighting allies first, then downed ones. Ties go to lobby order |
 | Anyone, caster included, is at 5 of the rolled item | Roll another type they have room for. An ally full of all seven is skipped for the next ally |
 | Fewer than two allies can take one | The spare items go to the caster, so the total stays 3 (D-04) |
 | The caster is full of all seven | Allies still get one each; the caster's share is lost |

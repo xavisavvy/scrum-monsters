@@ -16,7 +16,7 @@ Combat effects are Battle mode only. In Simple mode the Artificer is a normal se
 ## Implementation Decisions
 
 ### Artificer abilities
-- **D-01:** Ability 1 (Expert) exposes the boss: **all player damage is increased**, from everyone's basic attacks, abilities and combos (and the Bomb). **The consensus team attack is not boosted**, so a vote's payoff doesn't depend on having an Artificer.
+- **D-01:** Ability 1 (Expert) exposes the boss: **all player damage is increased**, from everyone's basic attacks, abilities and combos (and the Bomb). **The consensus team attack is not boosted**, so a vote's payoff doesn't depend on having an Artificer. Consensus causes two hits, the team attack and the `consensus_ultimate` combo; neither is boosted.
 - **D-02:** Starting numbers: **+25% for 8 seconds, 20 second cooldown**. The simulator may adjust them. A recast refreshes and never stacks (Phase 54 D-07).
 - **D-03:** Ability 2 (Master) **hands out random combat items**, with a long cooldown of about 60 seconds. It draws from the same pool as ticket drops.
 - **D-04:** Each use gives **three items: one to the Artificer and one each to the two allies holding the fewest items**. The total is the same for any team size.
@@ -45,6 +45,9 @@ Combat effects are Battle mode only. In Simple mode the Artificer is a normal se
 - **D-19:** **The art is copper with a teal glow; labels and effects in the UI use teal.** Copper labels would be too close to Sorcerer (#FF4500) and Monk (#8B4513).
 - **D-20:** **Block move at the Simple table: a mechanical claw** springs from the backpack, grabs the item and tosses it away. The sprite sheet needs a pose for it.
 - **D-21:** Same art process as Phase 59 D-16: **Claude writes the prompts, the user generates and picks the images, Claude cleans them up.** Two 1024x1024 images: a portrait and a 4 x 4 sheet of 16 poses. The user approves them before merge. Plan code work so it doesn't wait for art.
+
+### Mastery
+- **D-22:** **No migration, and no sign-in work in this phase** (user, 2026-12-31). `avatar_class` is plain text, so Artificer rows save with the existing schema. A test against real Postgres, run in CI, proves it. Production saves mastery for nobody until sign-in (Auth0) is turned on there; summaries must say so and not claim it was seen working in production.
 
 ### Claude's Discretion
 - Names of the two abilities, icons, and the exact copper and teal shades. The user sees them before merge. Player-facing text states the real effect (Phase 54 D-15) and follows the writing rules in Phase 59 D-22.
@@ -98,7 +101,7 @@ Combat effects are Battle mode only. In Simple mode the Artificer is a normal se
 - Gameplay rolls go through an injectable random function. `selectRandomItemType` still calls `Math.random` directly
 
 ### Integration Points
-- **Persistence:** `class_mastery_progress.avatar_class` is a plain `text` column with no enum or check in `shared/schema.ts` or `migrations/`. An Artificer row should save without a schema change, so `drizzle-kit generate` would probably produce nothing. AVAT-04 and success criterion 3 ask for a generated migration: confirm this, prove persistence with a test, and don't add an empty migration
+- **Persistence:** `class_mastery_progress.avatar_class` is a plain `text` column with no enum or check in `shared/schema.ts` or `migrations/`. An Artificer row should save without a schema change, so `drizzle-kit generate` would probably produce nothing. Confirmed in research; see D-22
 - `AvatarClassSchema` in `shared/socket-schemas.ts` is a hand-written list; derive it from `AVATAR_CLASSES`
 - **`role: 'healer'` grants reviving** (`CombatManager.HEALER_CLASSES`), and `useSpecialAttack.ts` and `DownedOverlay.tsx` read it too. The Artificer must not use that role
 - `shared/itemTypes.ts` `selectRandomItemType` is a hard-coded list (ITEM-06). `ItemBar.tsx` and `phone/ActionButtons.tsx` repeat the same list
