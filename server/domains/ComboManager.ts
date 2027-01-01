@@ -229,7 +229,8 @@ export class ComboManager {
       comboName: combo.name,
       triggeringPlayerId,
       participantPlayerIds,
-      damage: missed ? 0 : damage,
+      // What the boss took, which is more than the combo's own number while it is exposed.
+      damage: missed ? 0 : (result?.damage ?? damage),
       damageMultiplier: combo.damageMultiplier,
       visualEffect: combo.visualEffect,
       ...(missed ? { missed: true } : {}),
