@@ -24,6 +24,7 @@ import { createModeProfiles, selectModeProfile } from './modes';
 import { Server } from 'socket.io';
 import type { GamePhase, ServerToClientEvents, TeamType } from '../../shared/gameEvents';
 import { storage } from '../storage';
+import { resolveStartItems } from '../devStartItems';
 
 // Create shared event bus instance
 const eventBus = new ScopedEventBus();
@@ -208,6 +209,8 @@ const abilityManager = new AbilityManager({
     const player = lobby.players.find(p => p.id === playerId);
     return player?.avatar ?? null;
   },
+  // Phase 60 D-03. itemManager is created below; nothing asks before then.
+  supplyRefusal: (lobbyId: string, playerId: string): string | null => itemManager.supplyRefusal(lobbyId, playerId),
 });
 
 const comboManager = new ComboManager({
@@ -234,12 +237,38 @@ const itemManager = new ItemManager({
   eventBus,
   combatManager: {
     getCombatState: (lobbyId: string) => combatManager.getCombatState(lobbyId),
+    isPhasedOut: (lobbyId: string) => combatManager.isPhasedOut(lobbyId),
+    applyItemDamageToBoss: (lobbyId: string, playerId: string, damage: number) =>
+      combatManager.applyItemDamageToBoss(lobbyId, playerId, damage),
+    tokenReviveCandidate: (lobbyId: string, userId: string) =>
+      combatManager.tokenReviveCandidate(lobbyId, userId),
+    reviveByToken: (lobbyId: string, userId: string) => combatManager.reviveByToken(lobbyId, userId),
   },
   getPlayerClass: (lobbyId: string, playerId: string) => {
     const lobby = sessionManager.getLobby(lobbyId);
     if (!lobby) return null;
     const player = lobby.players.find(p => p.id === playerId);
     return player?.avatar ?? null;
+  },
+  abilities: {
+    hasActiveCooldown: (lobbyId: string, playerId: string): boolean =>
+      abilityManager.getActiveCooldowns(lobbyId, playerId).length > 0,
+    finishCooldowns: (lobbyId: string, playerId: string) =>
+      abilityManager.finishCooldowns(lobbyId, playerId),
+  },
+  effects: {
+    isSilenced: (lobbyId: string, playerId: string) => effectStore.isSilenced(lobbyId, playerId),
+    getDrainPercent: (lobbyId: string, playerId: string) => effectStore.getDrainPercent(lobbyId, playerId),
+    clearDebuffsFor: (lobbyId: string, playerId: string) => effectStore.clearDebuffsFor(lobbyId, playerId),
+  },
+  // Offline comes from the lobby, not isPlayerDisconnected: that turns false when the grace
+  // period ends, and a player who is still away must not get Supply Drop items.
+  getParty: (lobbyId: string) => {
+    const lobby = sessionManager.getLobby(lobbyId);
+    if (!lobby) return [];
+    return lobby.players
+      .filter(p => p.team !== 'spectators')
+      .map(p => ({ id: p.id, isConnected: !lobby.offlinePlayerIds?.includes(p.id) }));
   },
 });
 
@@ -383,6 +412,27 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
   };
   bus.on('estimation:discussion_ended', onDiscussionEndedItems);
 
+  // Supply Drop (Phase 60 D-03). Subscribed here, not in wireCombatEffects, so the
+  // simulator ignores it.
+  const onSupplyDrop = (payload: { lobbyId: string; playerId: string; effectType: string; value: number }) => {
+    if (payload.effectType !== 'supply') return;
+    ctx.itemManager.supplyDrop(payload.lobbyId, payload.playerId, payload.value);
+  };
+  bus.on('ability:effect_applied', onSupplyDrop);
+
+  // Local development only: DEV_START_ITEMS. No listener anywhere else.
+  const startItems = resolveStartItems(process.env);
+  const onBattleInitStartItems = startItems
+    ? (payload: { lobbyId: string }) => {
+        const lobby = ctx.sessionManager.getLobby(payload.lobbyId);
+        for (const player of lobby?.players ?? []) {
+          if (player.team === 'spectators') continue;
+          ctx.itemManager.topUp(payload.lobbyId, player.id, startItems);
+        }
+      }
+    : null;
+  if (onBattleInitStartItems) bus.on('combat:battle_initialized', onBattleInitStartItems);
+
   // 10. Keep lobby.boss.currentHealth (the copy system:full_state sends on a
   // reload or rejoin) in step with the combat boss, which owns HP. Only the
   // basic-attack path in gameState wrote it before, so ability hits, the
@@ -418,6 +468,8 @@ export function wireDomains(ctx: WireDomainsContext): { dispose(): void } {
       bus.off('combat:countdown_started', onTeamAttackStartedEstimation);
       bus.off('combat:battle_complete', onTeamAttackResolvedEstimation);
       bus.off('estimation:discussion_ended', onDiscussionEndedItems);
+      bus.off('ability:effect_applied', onSupplyDrop);
+      if (onBattleInitStartItems) bus.off('combat:battle_initialized', onBattleInitStartItems);
       for (const ev of bossHpEvents) bus.off(ev, syncBossHpProjection);
       combatEffects.dispose();
     },
