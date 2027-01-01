@@ -241,19 +241,32 @@ export class EffectStore {
    */
   clearPlayerDebuffs(lobbyId: string): void {
     const prefix = `${lobbyId}:`;
-    for (const [k, byType] of this.buffs) {
+    for (const k of this.buffs.keys()) {
       if (!k.startsWith(prefix)) continue;
-      const playerId = k.slice(prefix.length);
-      for (const type of PLAYER_DEBUFFS) {
-        const sources = byType.get(type);
-        if (!sources) continue;
-        const wasLive = this.buffSummary(lobbyId, playerId, type) !== undefined;
-        for (const e of sources.values()) clearTimeout(e.timer);
-        sources.clear();
-        this.pruneBuffMaps(k, type);
-        if (wasLive) this.emitExpired(lobbyId, 'player', playerId, type);
+      this.clearDebuffsFor(lobbyId, k.slice(prefix.length));
+    }
+  }
+
+  /**
+   * End one player's debuffs (Phase 60 D-13: Cleanse), emitting effect_expired for each live
+   * one and returning their types. Buffs and shields are left alone.
+   */
+  clearDebuffsFor(lobbyId: string, playerId: string): PlayerDebuffType[] {
+    const k = this.key(lobbyId, playerId);
+    const ended: PlayerDebuffType[] = [];
+    for (const type of PLAYER_DEBUFFS) {
+      const sources = this.buffs.get(k)?.get(type);
+      if (!sources) continue;
+      const wasLive = this.buffSummary(lobbyId, playerId, type) !== undefined;
+      for (const e of sources.values()) clearTimeout(e.timer);
+      sources.clear();
+      this.pruneBuffMaps(k, type);
+      if (wasLive) {
+        ended.push(type);
+        this.emitExpired(lobbyId, 'player', playerId, type);
       }
     }
+    return ended;
   }
 
   // ---------------------------------------------------------------------------
