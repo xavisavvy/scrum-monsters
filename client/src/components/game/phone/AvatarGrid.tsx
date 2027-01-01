@@ -10,7 +10,7 @@ interface AvatarGridProps {
   getTier: (avatarClass: AvatarClass) => MasteryTier | undefined;
 }
 
-/** The phone class picker: all ten portraits at once, 5 columns by 2 rows. */
+/** The phone class picker: every portrait at once, in wrapping rows (6 + 5 upright, 4 + 4 + 3 sideways). */
 export function AvatarGrid({ value, onValueChange, getTier }: AvatarGridProps) {
   return (
     <RadioGroupPrimitive.Root
