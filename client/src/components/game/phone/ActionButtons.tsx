@@ -1,26 +1,25 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { HeartPulse, Lock, Star } from 'lucide-react';
+import { Backpack, HeartPulse, Lock, Star } from 'lucide-react';
 import { CLASS_ABILITY_CONFIGS, type AbilityDefinition } from '@shared/abilityTypes';
 import type { MasteryTier } from '@shared/classMasteryTypes';
-import type { ItemType } from '@shared/itemTypes';
+import { useCountPulse } from '@/lib/hooks/useCountPulse';
 import { useOwnEffect } from '@/lib/hooks/useOwnEffect';
 import { useSpecialAttack } from '@/lib/hooks/useSpecialAttack';
 import { useAbilities } from '@/lib/stores/useAbilities';
 import { useAudio } from '@/lib/stores/useAudio';
 import { useClassMastery } from '@/lib/stores/useClassMastery';
 import { useGameState } from '@/lib/stores/useGameState';
-import { getItemDisplayInfo, useItemStore } from '@/lib/stores/useItemStore';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import type { AvatarClass } from '@/lib/gameTypes';
 import { AbilityButton, RoundButton } from '../AbilityButton';
 import { useSpokenOnce } from '../AbilityBar';
+import { ItemsPanel, useHeldItems } from './ItemsPanel';
 import './phone-actions.css';
 
 const CAPTION_MS = 1500;
 /** The length of useSpecialAttack's cooldown, for the sweep. */
 const SPECIAL_COOLDOWN_MS = 5000;
 const TIERS: MasteryTier[] = ['Novice', 'Expert', 'Master'];
-export const ITEM_TYPES: ItemType[] = ['heal_potion', 'damage_boost', 'shield'];
 
 /** Your class's two abilities, with whether your mastery has unlocked each. */
 export function useYourAbilities(avatar: AvatarClass | undefined) {
@@ -84,44 +83,31 @@ function SpecialButton({ avatar, onPress, onTip }: ButtonProps & { avatar: Avata
   );
 }
 
-function ItemButtons({ onPress, onTip }: ButtonProps) {
-  const inventory = useItemStore(s => s.inventory);
-  const pendingItem = useItemStore(s => s.pendingItem);
-  const sendItem = useItemStore(s => s.useItem);
+/** One button for all your items (60 D-16); it opens the panel. */
+function ItemsButton({ onPress, onTip, onOpen }: ButtonProps & { onOpen: () => void }) {
+  const total = useHeldItems().reduce((sum, [, count]) => sum + count, 0);
+  const pulsing = useCountPulse(total);
 
-  return ITEM_TYPES.map(itemType => {
-    const count = inventory.get(itemType) ?? 0;
-    const { name, icon, description } = getItemDisplayInfo(itemType);
-    const disabled = count === 0 || pendingItem === itemType;
-    return (
-      <RoundButton
-        key={itemType}
-        label={`${name}, ${count} left`}
-        borderColor={ITEM_BORDERS[itemType]}
-        disabled={disabled}
-        onClick={() => {
-          onPress(name);
-          if (!disabled) sendItem(itemType);
-        }}
-        onHold={held => onTip(held ? { name, description } : null)}
-      >
-        <span className="pa-item-icon" aria-hidden="true">{icon}</span>
-        <span className="pa-item-count" aria-hidden="true">x{count}</span>
-      </RoundButton>
-    );
-  });
+  return (
+    <RoundButton
+      label={`Items, ${total || 'none'} held`}
+      borderColor="border-[#9ca3af]"
+      // Never disabled: at none it opens the empty panel.
+      disabled={false}
+      dimmed={total === 0}
+      className={pulsing ? 'pa-pulse' : ''}
+      aria-haspopup="dialog"
+      onClick={() => {
+        onPress('Items');
+        onOpen();
+      }}
+      onHold={held => onTip(held ? { name: 'Items', description: 'Tap to see and use your items.' } : null)}
+    >
+      <Backpack className="h-5 w-5" aria-hidden="true" />
+      <span className="pa-item-count" aria-hidden="true">x{total}</span>
+    </RoundButton>
+  );
 }
-
-// Whole class names, so Tailwind finds them.
-const ITEM_BORDERS: Record<ItemType, string> = {
-  heal_potion: 'border-green-500/80',
-  damage_boost: 'border-red-500/80',
-  shield: 'border-blue-500/80',
-  bomb: 'border-[#FB923C]/80',
-  revive_token: 'border-[#FACC15]/80',
-  cold_brew: 'border-[#E7D3B8]/80',
-  cleanse: 'border-[#F0ABFC]/80',
-};
 
 /** The name of the button you pressed last, for a moment. */
 function useCaption(): [string, (name: string) => void] {
@@ -137,8 +123,8 @@ function useCaption(): [string, (name: string) => void] {
 }
 
 /**
- * Abilities, Special and items. Shown only once you have voted. Always six
- * buttons in the same places: a row upright, a 3 by 2 grid sideways. Its box
+ * Abilities, Special and Items. Shown only once you have voted. Always four
+ * buttons in the same places: a row upright, three over Items sideways. Its box
  * already has the 8px side padding. Holding a button shows what it does.
  */
 export function ActionButtons() {
@@ -160,14 +146,15 @@ export function ActionButtons() {
   );
   const [caption, showCaption] = useCaption();
   const [tip, setTip] = useState<Tip | null>(null);
+  const [itemsOpen, setItemsOpen] = useState(false);
 
-  if (!avatar || team === 'spectators' || gamePhase !== 'battle') return null;
+  const shown = !!avatar && team !== 'spectators' && gamePhase === 'battle';
 
   const group = (hint: string, children: ReactNode) => (
     <div className="pa-group" data-hint-target={hint}>{children}</div>
   );
 
-  return (
+  const actions = shown && (
     <>
       <div className="pa-actions">
         {tip && (
@@ -207,11 +194,26 @@ export function ActionButtons() {
               <SpecialButton avatar={avatar} onPress={showCaption} onTip={setTip} />
             </>
           ))}
-          {group('item-bar', <ItemButtons onPress={showCaption} onTip={setTip} />)}
+          <div
+            className="pa-group"
+            data-hint-target="item-bar"
+            // iOS does not focus a tapped button; the panel returns focus to it.
+            onClickCapture={e => (e.target as Element).closest('button')?.focus({ preventScroll: true })}
+          >
+            <ItemsButton onPress={showCaption} onTip={setTip} onOpen={() => setItemsOpen(true)} />
+          </div>
         </div>
       </div>
       <span role="status" className="sr-only">{silencedMessage}</span>
       <span role="status" className="sr-only">{drainedMessage}</span>
+    </>
+  );
+
+  return (
+    <>
+      {actions}
+      {/* Kept when the buttons go, so that it closes itself. */}
+      <ItemsPanel open={itemsOpen} onOpenChange={setItemsOpen} />
     </>
   );
 }

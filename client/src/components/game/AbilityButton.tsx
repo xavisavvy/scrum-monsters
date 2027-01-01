@@ -63,6 +63,10 @@ interface RoundButtonProps {
   cooldown?: { progress: number; remainingMs: number } | null;
   locked?: boolean;
   onHold?: (held: boolean) => void;
+  /** Faded like a disabled button, but still works. */
+  dimmed?: boolean;
+  className?: string;
+  'aria-haspopup'?: 'dialog';
 }
 
 /**
@@ -80,6 +84,9 @@ export function RoundButton({
   cooldown = null,
   locked = false,
   onHold,
+  dimmed = false,
+  className = '',
+  'aria-haspopup': hasPopup,
 }: RoundButtonProps) {
   const press = useHold(onHold, onClick);
   const silenced = silencedSeconds > 0;
@@ -89,10 +96,11 @@ export function RoundButton({
     <button
       type="button"
       data-testid="action-button"
-      className={`pa-button phone-focus phone-tap relative flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-full border-2 bg-black/80 p-0 text-white ${borderColor} ${disabled && !silenced ? 'opacity-50' : ''}`}
+      className={`pa-button phone-focus phone-tap relative flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-full border-2 bg-black/80 p-0 text-white ${borderColor} ${(disabled && !silenced) || dimmed ? 'opacity-50' : ''} ${className}`}
       {...press}
       aria-disabled={disabled || undefined}
       aria-label={label}
+      aria-haspopup={hasPopup}
     >
       {!counting && children}
       {cooldown && !silenced && (
