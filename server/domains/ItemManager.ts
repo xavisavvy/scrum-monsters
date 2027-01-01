@@ -7,31 +7,48 @@
  * Responsibilities:
  * - Track item inventory per player per lobby
  * - Award items with stack limit enforcement
- * - Validate item use (inventory, combat state, player state)
- * - Apply item effects via event emission
+ * - Use an item in one order: check, take, apply (Phase 60 D-14)
+ * - Apply item effects through the injected operations and announce them
  * - Reset and cleanup inventories
  */
 
 import { ScopedEventBus } from '../events';
-import type { LobbyCombatState } from './CombatManager';
+import type { CombatManager, LobbyCombatState } from './CombatManager';
+import type { EffectStore } from './EffectStore';
 import { AvatarClass } from '../../shared/gameEvents';
+import { ITEM_REFUSALS } from '../../shared/itemCopy';
 import {
   ItemType,
   ITEM_DEFINITIONS,
+  ITEM_ORDER,
   MAX_ITEMS_PER_TYPE,
   selectRandomItemType,
+  type ItemEffectAppliedPayload,
 } from '../../shared/itemTypes';
 
 /**
- * Dependencies required by ItemManager
+ * Dependencies required by ItemManager. An item whose dependency is missing is refused,
+ * so it is never taken without doing anything.
  */
 export interface ItemManagerDeps {
   eventBus: ScopedEventBus;
   combatManager: {
     getCombatState: (lobbyId: string) => LobbyCombatState | undefined;
-  };
+  } & Partial<
+    Pick<CombatManager, 'isPhasedOut' | 'applyItemDamageToBoss' | 'tokenReviveCandidate' | 'reviveByToken'>
+  >;
   getPlayerClass: (lobbyId: string, playerId: string) => AvatarClass | null;
+  abilities?: {
+    hasActiveCooldown: (lobbyId: string, playerId: string) => boolean;
+    finishCooldowns: (lobbyId: string, playerId: string) => number;
+  };
+  effects?: Pick<EffectStore, 'isSilenced' | 'getDrainPercent' | 'clearDebuffsFor'>;
+  /** Rolls random items; returns a number in [0, 1). */
+  rng?: () => number;
 }
+
+/** What using an item actually did. */
+type ItemOutcome = Pick<ItemEffectAppliedPayload, 'value' | 'targetIds' | 'removed'>;
 
 /**
  * ItemManager manages session-scoped item inventory
@@ -60,7 +77,7 @@ export class ItemManager {
     playerId: string,
     itemType?: ItemType
   ): { awarded: boolean; itemType: ItemType } {
-    const selectedType = itemType || selectRandomItemType();
+    const selectedType = itemType || selectRandomItemType(this.deps.rng);
 
     // Get or create player inventory
     const playerInventory = this.getOrCreateInventory(lobbyId, playerId);
@@ -87,46 +104,31 @@ export class ItemManager {
   }
 
   /**
-   * Player attempts to use an item
-   * Validates: inventory, combat state, player state
+   * Player attempts to use an item. Checked, taken and applied in one synchronous call, so
+   * a refused item is kept and two requests can't spend one item twice (D-14).
    * @param lobbyId Lobby identifier
    * @param playerId Player identifier
    * @param itemType Item type to use
-   * @returns Result with success flag and optional error message
+   * @returns Result with success flag and, when refused, the sentence for the player
    */
   public useItem(
     lobbyId: string,
     playerId: string,
     itemType: ItemType
   ): { success: boolean; error?: string } {
-    // 1. Validate inventory has item
+    const refusal = this.refusalFor(lobbyId, playerId, itemType);
+    if (refusal !== null) {
+      return { success: false, error: refusal };
+    }
+
     const playerInventory = this.getOrCreateInventory(lobbyId, playerId);
-    const currentCount = playerInventory.get(itemType) || 0;
-    if (currentCount === 0) {
-      return { success: false, error: 'Item not in inventory' };
-    }
-
-    // 2. Validate combat state exists
-    const combatState = this.deps.combatManager.getCombatState(lobbyId);
-    if (!combatState) {
-      return { success: false, error: 'Combat not active' };
-    }
-
-    // 3. Validate player is fighting
-    const playerState = combatState.players.get(playerId);
-    if (!playerState || playerState.combatState !== 'fighting') {
-      return { success: false, error: 'Player not in combat' };
-    }
-
-    // 4. Decrement item count
-    const newCount = currentCount - 1;
+    const newCount = (playerInventory.get(itemType) ?? 0) - 1;
     if (newCount === 0) {
       playerInventory.delete(itemType);
     } else {
       playerInventory.set(itemType, newCount);
     }
 
-    // 5. Emit item:used event
     this.eventBus.emit('item:used', {
       lobbyId,
       playerId,
@@ -134,10 +136,22 @@ export class ItemManager {
       remainingCount: newCount,
     });
 
-    // 6. Apply item effect
     this.applyItemEffect(lobbyId, playerId, itemType);
 
     return { success: true };
+  }
+
+  /**
+   * Raise a player's counts to the given numbers, up to the stack limit. For the local
+   * development grant.
+   */
+  public topUp(lobbyId: string, playerId: string, counts: Partial<Record<ItemType, number>>): void {
+    for (const itemType of ITEM_ORDER) {
+      const target = Math.min(counts[itemType] ?? 0, MAX_ITEMS_PER_TYPE);
+      for (let held = this.countOf(lobbyId, playerId, itemType); held < target; held++) {
+        this.awardItem(lobbyId, playerId, itemType);
+      }
+    }
   }
 
   /**
@@ -184,6 +198,56 @@ export class ItemManager {
   // Private Methods
   // =============================================================================
 
+  private countOf(lobbyId: string, playerId: string, itemType: ItemType): number {
+    return this.inventories.get(lobbyId)?.get(playerId)?.get(itemType) ?? 0;
+  }
+
+  /**
+   * Why this item can't be used now, or null when it can. Changes nothing.
+   */
+  private refusalFor(lobbyId: string, playerId: string, itemType: ItemType): string | null {
+    const combatState = this.deps.combatManager.getCombatState(lobbyId);
+    const player = combatState?.players.get(playerId);
+    if (player && player.combatState !== 'fighting') return ITEM_REFUSALS.downed;
+    // Spectators and players who joined mid-ticket are not in the fight.
+    if (!combatState || !player) return ITEM_REFUSALS.notInBattle;
+    if (this.countOf(lobbyId, playerId, itemType) === 0) return ITEM_REFUSALS.noneHeld;
+
+    const { combatManager, abilities, effects } = this.deps;
+    switch (itemType) {
+      case 'heal_potion':
+        return player.hp >= player.maxHp ? ITEM_REFUSALS.hpFull : null;
+      case 'damage_boost':
+      case 'shield':
+        // Never without effect: a second use restarts the timer.
+        return null;
+      case 'bomb':
+        if (!combatManager.isPhasedOut || !combatManager.applyItemDamageToBoss) {
+          return ITEM_REFUSALS.notInBattle;
+        }
+        if (!combatState.boss || combatState.boss.hp <= 0) return ITEM_REFUSALS.bossDefeated;
+        return combatManager.isPhasedOut(lobbyId) ? ITEM_REFUSALS.bossPhasedOut : null;
+      case 'revive_token': {
+        if (!combatManager.tokenReviveCandidate || !combatManager.reviveByToken) {
+          return ITEM_REFUSALS.notInBattle;
+        }
+        const candidate = combatManager.tokenReviveCandidate(lobbyId, playerId);
+        if ('targetId' in candidate) return null;
+        return candidate.refusal === 'nobody_down'
+          ? ITEM_REFUSALS.nobodyDown
+          : ITEM_REFUSALS.noneRevivable;
+      }
+      case 'cold_brew':
+        if (!abilities) return ITEM_REFUSALS.notInBattle;
+        return abilities.hasActiveCooldown(lobbyId, playerId) ? null : ITEM_REFUSALS.noCooldown;
+      case 'cleanse':
+        if (!effects) return ITEM_REFUSALS.notInBattle;
+        return effects.isSilenced(lobbyId, playerId) || effects.getDrainPercent(lobbyId, playerId) > 0
+          ? null
+          : ITEM_REFUSALS.nothingToCleanse;
+    }
+  }
+
   /**
    * Get or create inventory for a player
    */
@@ -201,24 +265,43 @@ export class ItemManager {
   }
 
   /**
-   * Apply item effect based on item definition
-   * Emits item:effect_applied event
+   * Do what the item does and announce the real result. Heal, buff and shield are applied
+   * by the combat effect wiring, which reacts to item:effect_applied.
    */
   private applyItemEffect(lobbyId: string, playerId: string, itemType: ItemType): void {
-    const itemDef = ITEM_DEFINITIONS[itemType];
+    const { effectType, durationMs } = ITEM_DEFINITIONS[itemType];
+    const outcome = this.performItem(lobbyId, playerId, itemType);
 
-    // Determine target IDs (all items target self for now)
-    const targetIds = [playerId];
-
-    // Emit effect_applied event
     this.eventBus.emit('item:effect_applied', {
       lobbyId,
       playerId,
       itemType,
-      effectType: itemDef.effectType,
-      value: itemDef.power,
-      durationMs: itemDef.durationMs,
-      targetIds,
+      effectType,
+      durationMs,
+      ...outcome,
     });
+  }
+
+  /** refusalFor has already checked that the operations used here exist. */
+  private performItem(lobbyId: string, playerId: string, itemType: ItemType): ItemOutcome {
+    const { combatManager, abilities, effects } = this.deps;
+    const { power } = ITEM_DEFINITIONS[itemType];
+    const self: ItemOutcome = { value: power, targetIds: [playerId] };
+
+    switch (itemType) {
+      case 'bomb':
+        return { ...self, value: combatManager.applyItemDamageToBoss?.(lobbyId, playerId, power) ?? 0 };
+      case 'revive_token': {
+        const revivedId = combatManager.reviveByToken?.(lobbyId, playerId);
+        return { ...self, targetIds: revivedId ? [revivedId] : [] };
+      }
+      case 'cold_brew':
+        abilities?.finishCooldowns(lobbyId, playerId);
+        return self;
+      case 'cleanse':
+        return { ...self, removed: effects?.clearDebuffsFor(lobbyId, playerId) ?? [] };
+      default:
+        return self;
+    }
   }
 }
