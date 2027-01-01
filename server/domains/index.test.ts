@@ -13,10 +13,12 @@
 
 import { EffectStore } from './EffectStore';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { wireDomains } from './index';
+import { wireDomains, abilityManager, itemManager, sessionManager } from './index';
 import { ScopedEventBus, type DomainEventName } from '../events';
 import { createBossHarness, type BossHarness } from '../test/bossHarness';
 import type { GamePhase } from '../../shared/gameEvents';
+import type { AbilityManagerDeps } from './AbilityManager';
+import type { ItemManagerDeps } from './ItemManager';
 
 // Minimal mocks for WireDomainsContext dependencies — only the methods called
 // by the 9 listener bodies are needed.
@@ -94,7 +96,8 @@ describe('wireDomains — dispose removes all 11 listeners', () => {
     expect(testBus.listenerCount('item:effect_applied')).toBe(1);
     // damage-boost bonus + boss HP projection sync
     expect(testBus.listenerCount('combat:boss_damaged')).toBe(2);
-    expect(testBus.listenerCount('ability:effect_applied')).toBe(1);
+    // combat effects + Supply Drop
+    expect(testBus.listenerCount('ability:effect_applied')).toBe(2);
     expect(testBus.listenerCount('combat:team_attack')).toBe(1);
     expect(testBus.listenerCount('combat:boss_healed')).toBe(1);
     expect(testBus.listenerCount('combat:minion_heal_boss')).toBe(1);
@@ -343,5 +346,121 @@ describe('Phase 59: the boss stops with the fight', () => {
     dispose = undefined;
     change('lobby');
     expect(stop).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Phase 60: Supply Drop and the item dependencies', () => {
+  let dispose: (() => void) | undefined;
+
+  afterEach(() => {
+    dispose?.();
+    dispose = undefined;
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('hands out items for a supply effect only', () => {
+    const testBus = new ScopedEventBus();
+    const deps = makeMockDeps(testBus);
+    const supplyDrop = vi.fn();
+    (deps.itemManager as unknown as { supplyDrop: typeof supplyDrop }).supplyDrop = supplyDrop;
+    dispose = wireDomains(deps).dispose;
+
+    const effect = { lobbyId: 'L', playerId: 'p', abilityId: 'a', targetIds: [], value: 3 };
+    testBus.emit('ability:effect_applied', { ...effect, effectType: 'supply' });
+    for (const effectType of ['heal', 'debuff', 'damage', 'buff', 'shield'] as const) {
+      testBus.emit('ability:effect_applied', { ...effect, effectType, targetIds: [] });
+    }
+
+    expect(supplyDrop).toHaveBeenCalledTimes(1);
+    expect(supplyDrop).toHaveBeenCalledWith('L', 'p', 3);
+  });
+
+  it('asks ItemManager for the supply refusal, although it is created later', () => {
+    const spy = vi.spyOn(itemManager, 'supplyRefusal').mockReturnValue('full');
+    const { supplyRefusal } = (abilityManager as unknown as { deps: AbilityManagerDeps }).deps;
+
+    expect(supplyRefusal?.('L', 'p')).toBe('full');
+    expect(spy).toHaveBeenCalledWith('L', 'p');
+  });
+
+  it('lists non-spectators in lobby order, and an offline player stays offline after the grace period', () => {
+    vi.useFakeTimers();
+    const lobby = sessionManager.createLobby('Host', 'Party');
+    const away = sessionManager.joinLobby(lobby.id, 'Away').player;
+    const watcher = sessionManager.joinLobby(lobby.id, 'Watcher').player;
+    const here = sessionManager.joinLobby(lobby.id, 'Here').player;
+    sessionManager.changeOwnTeam(lobby.hostId, 'developers');
+    sessionManager.changeOwnTeam(watcher.id, 'spectators');
+    sessionManager.handlePlayerDisconnect(away.id);
+    const { getParty } = (itemManager as unknown as { deps: ItemManagerDeps }).deps;
+    const expected = [
+      { id: lobby.hostId, isConnected: true },
+      { id: away.id, isConnected: false },
+      { id: here.id, isConnected: true },
+    ];
+
+    expect(getParty?.(lobby.id)).toEqual(expected);
+    vi.setSystemTime(Date.now() + 24 * 60 * 60 * 1000);
+    expect(sessionManager.isPlayerDisconnected(away.id)).toBe(false);
+    expect(getParty?.(lobby.id)).toEqual(expected);
+    expect(getParty?.('nope')).toEqual([]);
+  });
+});
+
+describe('Phase 60: DEV_START_ITEMS', () => {
+  let dispose: (() => void) | undefined;
+
+  afterEach(() => {
+    dispose?.();
+    dispose = undefined;
+    vi.unstubAllEnvs();
+  });
+
+  function wire() {
+    const testBus = new ScopedEventBus();
+    const deps = makeMockDeps(testBus);
+    const topUp = vi.fn();
+    (deps.itemManager as unknown as { topUp: typeof topUp }).topUp = topUp;
+    (deps.sessionManager.getLobby as ReturnType<typeof vi.fn>).mockImplementation(() => ({
+      id: 'L',
+      players: [
+        { id: 'p1', team: 'developers' },
+        { id: 's1', team: 'spectators' },
+        { id: 'p2', team: 'qa' },
+      ],
+    }));
+    const handle = wireDomains(deps);
+    dispose = handle.dispose;
+    return { testBus, topUp, handle };
+  }
+
+  it('tops up every non-spectator when a battle starts', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('DEV_START_ITEMS', 'bomb:2');
+    const { testBus, topUp, handle } = wire();
+
+    testBus.emit('combat:battle_initialized', { lobbyId: 'L' } as never);
+
+    expect(topUp.mock.calls).toEqual([['L', 'p1', { bomb: 2 }], ['L', 'p2', { bomb: 2 }]]);
+    handle.dispose();
+    expect(testBus.listenerCount('combat:battle_initialized')).toBe(0);
+  });
+
+  it.each([
+    ['production', 'bomb:2'],
+    [undefined, 'bomb:2'],
+    ['staging', 'bomb:2'],
+    ['development', undefined],
+  ])('adds no listener with NODE_ENV %s and DEV_START_ITEMS %s', (nodeEnv, value) => {
+    vi.stubEnv('NODE_ENV', nodeEnv);
+    vi.stubEnv('DEV_START_ITEMS', value);
+    const { testBus, topUp, handle } = wire();
+
+    expect(testBus.listenerCount('combat:battle_initialized')).toBe(3);
+    testBus.emit('combat:battle_initialized', { lobbyId: 'L' } as never);
+    expect(topUp).not.toHaveBeenCalled();
+    handle.dispose();
+    expect(testBus.listenerCount('combat:battle_initialized')).toBe(0);
   });
 });
