@@ -10,7 +10,16 @@ import type { ThrowableId } from '@shared/throwableTypes';
 import type { EffectId } from './throwArt';
 
 /** What happens to the blocked item. */
-export type ItemFate = 'bounce' | 'burn' | 'light' | 'slip' | 'pin' | 'consume' | 'puddle';
+export type ItemFate =
+  | 'bounce'
+  | 'burn'
+  | 'light'
+  | 'slip'
+  | 'pin'
+  | 'consume'
+  | 'puddle'
+  /** Held, lifted, then flung up and toward the thrower. */
+  | 'toss';
 
 export interface ClassMove {
   /** Zero-based cell of the pose in the class's 4 x 4 sprite sheet. */

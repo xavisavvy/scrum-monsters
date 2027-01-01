@@ -33,7 +33,7 @@ describe('throwing pixel art', () => {
   it('draws every item, splat, effect and both marks', () => {
     expect(Object.keys(EFFECT_ART)).toEqual([
       'shield', 'holyShield', 'darkFlame', 'lightRays', 'notes', 'arrow',
-      'shadow', 'fireball', 'magicPuff', 'strike', 'ash', 'puddle',
+      'shadow', 'fireball', 'magicPuff', 'strike', 'ash', 'puddle', 'claw',
     ]);
     expect(Object.keys(ITEM_ART)).toEqual([...THROWABLE_IDS]);
     expect(Object.keys(SPLAT_ART)).toEqual([...THROWABLE_IDS]);
@@ -69,7 +69,7 @@ describe('throwing pixel art', () => {
 
   it('outlines the solid props, and leaves glows, ash and puddle without one', () => {
     for (const [key, g] of Object.entries(EFFECT_ART)) {
-      expect(colours(g).includes(OUTLINE), key).toBe(key === 'shield' || key === 'arrow');
+      expect(colours(g).includes(OUTLINE), key).toBe(['shield', 'arrow', 'claw'].includes(key));
     }
   });
 
