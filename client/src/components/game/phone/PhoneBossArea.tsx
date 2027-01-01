@@ -30,9 +30,12 @@ function OwnDown() {
   const reviveEndsAt = useGameState(
     s => s.currentLobby?.playerCombatStates?.[s.currentPlayer?.id ?? '']?.reviveEndsAt,
   );
+  const alreadyRevived = useGameState(
+    s => !!s.currentLobby?.playerCombatStates?.[s.currentPlayer?.id ?? '']?.revivedBy,
+  );
   return down ? (
     <div className="pb-downed">
-      <DownedOverlay reviveEndsAt={reviveEndsAt} compact />
+      <DownedOverlay reviveEndsAt={reviveEndsAt} alreadyRevived={alreadyRevived} compact />
     </div>
   ) : null;
 }

@@ -240,3 +240,29 @@ describe('PhoneBossArea while the boss is exposed (Phase 60)', () => {
     expect(wrapper().style.outline).toBe('');
   });
 });
+
+describe('PhoneBossArea while you are down (Phase 60)', () => {
+  const down = (revivedBy?: string) =>
+    act(() =>
+      useGameState.setState(state => ({
+        currentLobby: {
+          ...state.currentLobby!,
+          playerCombatStates: { p1: { hp: 0, maxHp: 100, isDowned: true, revivedBy } },
+        } as any,
+      })),
+    );
+
+  it('says a healer or a Revive token can revive you', () => {
+    seed();
+    show();
+    down();
+    expect(screen.getByTestId('downed-cue').textContent).toBe('Healers and Revive tokens can revive you.');
+  });
+
+  it('names only the healers once you have been revived', () => {
+    seed();
+    show();
+    down('p2');
+    expect(screen.getByTestId('downed-cue').textContent).toBe('A healer can revive you: Bard, Paladin or Cleric');
+  });
+});

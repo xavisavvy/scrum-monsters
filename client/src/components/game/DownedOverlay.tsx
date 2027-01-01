@@ -6,6 +6,8 @@ interface DownedOverlayProps {
   reviveEndsAt?: number;
   /** The phone's smaller banner: at most 96px tall, at the top of its box. */
   compact?: boolean;
+  /** Revived once already this fight, so a Revive token would refuse you. */
+  alreadyRevived?: boolean;
 }
 
 const TICK_MS = 250;
@@ -28,7 +30,7 @@ function secondsLeft(reviveEndsAt: number | undefined): number | null {
  * Banner for the local downed player: how long the revive window has left and who can
  * revive them. Owns its own tick so PlayerController does not re-render every 250ms.
  */
-export function DownedOverlay({ reviveEndsAt, compact }: DownedOverlayProps) {
+export function DownedOverlay({ reviveEndsAt, compact, alreadyRevived }: DownedOverlayProps) {
   const [remaining, setRemaining] = useState<number | null>(() => secondsLeft(reviveEndsAt));
 
   useEffect(() => {
@@ -44,6 +46,13 @@ export function DownedOverlay({ reviveEndsAt, compact }: DownedOverlayProps) {
   }, [reviveEndsAt]);
 
   const expired = remaining === 0;
+  const healers = `A healer can revive you: ${joinWithOr(HEALER_NAMES)}`;
+  // The phone's sentence is short enough to keep the banner within 96px at 320 wide.
+  const cue = alreadyRevived
+    ? healers
+    : compact
+      ? 'Healers and Revive tokens can revive you.'
+      : `${healers}. So can a Revive token.`;
 
   return (
     <div
@@ -66,9 +75,7 @@ export function DownedOverlay({ reviveEndsAt, compact }: DownedOverlayProps) {
               Revive window: <span data-testid="downed-countdown">{remaining}</span>s
             </div>
           )}
-          <div className="text-gray-300 text-xs">
-            A healer can revive you: {joinWithOr(HEALER_NAMES)}
-          </div>
+          <div className="text-gray-300 text-xs" data-testid="downed-cue">{cue}</div>
         </>
       )}
     </div>

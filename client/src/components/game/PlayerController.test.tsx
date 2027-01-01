@@ -729,6 +729,22 @@ describe('Q and spectator targeting find players where they are drawn', () => {
     mockSocket = null;
   });
 
+  it.each([
+    [undefined, 'A healer can revive you: Bard, Paladin or Cleric. So can a Revive token.'],
+    ['p2', 'A healer can revive you: Bard, Paladin or Cleric'],
+  ])('tells me who can revive me when I am down (revived by %s before)', (revivedBy, sentence) => {
+    setup({ team: 'developers', avatar: 'wizard' });
+    useGameState.setState(state => ({
+      currentLobby: {
+        ...state.currentLobby!,
+        playerCombatStates: { p1: { hp: 0, maxHp: 100, isDowned: true, revivedBy } },
+      } as any,
+    }));
+    const { getByTestId, unmount } = render(<PlayerController />);
+    expect(getByTestId('downed-cue').textContent).toBe(sentence);
+    unmount();
+  });
+
   it('Q tries to revive a downed teammate standing beside me', () => {
     setup({ team: 'developers', avatar: 'paladin' }, { downed: true });
     const { unmount } = render(<PlayerController />);

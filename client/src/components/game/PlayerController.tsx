@@ -799,7 +799,10 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       )}
 
       {isActive && currentPlayer && currentLobby?.playerCombatStates?.[currentPlayer.id]?.isDowned && (
-        <DownedOverlay reviveEndsAt={currentLobby.playerCombatStates[currentPlayer.id].reviveEndsAt} />
+        <DownedOverlay
+          reviveEndsAt={currentLobby.playerCombatStates[currentPlayer.id].reviveEndsAt}
+          alreadyRevived={!!currentLobby.playerCombatStates[currentPlayer.id].revivedBy}
+        />
       )}
 
       {/* Other players */}
