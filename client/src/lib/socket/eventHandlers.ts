@@ -4,6 +4,7 @@ import { useEventSync } from '../stores/useEventSync';
 import { useGameState, BOSS_EFFECT_KEY } from '../stores/useGameState';
 import { useAudio } from '../stores/useAudio';
 import { useItemStore } from '../stores/useItemStore';
+import { useAbilities } from '../stores/useAbilities';
 import { Lobby, Player, Boss, TeamType, AvatarClass, GamePhase, JiraTicket, TimerSettings, JiraSettings, EstimationSettings, ServerToClientEvents, ClientToServerEvents } from '@shared/gameEvents';
 import { registerSyncedLobbyHandler, registerSyncedHandler, teardownSyncedHandlers } from './eventHandlerUtils';
 import { confirmGameMode } from '../utils/gameModeRequest';
@@ -948,6 +949,13 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     useItemStore.getState().handleInventory(data.counts);
   });
 
+  // NON-STANDARD (Phase 60): your running cooldowns are sent again on rejoin, before
+  // the battle screen (and useAbilitySync) has mounted, so they are stored here too.
+  socket.on('ability:cooldown_started', (data) => {
+    if (data.playerId !== useGameState.getState().currentPlayer?.id) return;
+    useAbilities.getState().startCooldown(data.abilityId, data.durationMs, data.expiresAt);
+  });
+
   // NON-STANDARD (55.1 S4): unsequenced lobby spell snapshot, sent only to a
   // rejoining socket in the same tick as system:full_state. Lobby has not
   // mounted yet on a reload, so hold it in a buffer that Lobby subscribes to.
@@ -1028,6 +1036,7 @@ export function teardownEventHandlers(socket: Socket): void {
   socket.off('system:full_state');
   socket.off('combat:effects_snapshot');
   socket.off('item:inventory');
+  socket.off('ability:cooldown_started');
   socket.off('lobby:spell_snapshot');
   socket.off('simple:item_thrown');
   socket.off('simple:throw_missed');

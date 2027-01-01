@@ -55,6 +55,8 @@ export const useAbilities = create<AbilitiesState>((set, get) => ({
   // Actions
   startCooldown: (abilityId: string, durationMs: number, expiresAt: number) => {
     const { cooldowns } = get();
+    // The same cooldown again (two listeners, or a resend on rejoin) keeps its progress.
+    if (cooldowns.get(abilityId)?.expiresAt === expiresAt) return;
     const newCooldowns = new Map(cooldowns);
 
     newCooldowns.set(abilityId, {

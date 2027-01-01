@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Boss, Lobby, Player } from '@shared/gameEvents';
 import { useItemStore } from '../stores/useItemStore';
+import { useAbilities } from '../stores/useAbilities';
 import { setupEventHandlers, teardownEventHandlers } from './eventHandlers';
 import { teardownSyncedHandlers } from './eventHandlerUtils';
 import { useEventSync } from '../stores/useEventSync';
@@ -1798,5 +1799,52 @@ describe('Phase 60: item:inventory', () => {
     setupEventHandlers(socket);
     teardownEventHandlers(socket);
     expect(socket.off).toHaveBeenCalledWith('item:inventory');
+  });
+});
+
+describe('Phase 60: cooldowns sent again on rejoin', () => {
+  const T0 = 1_000_000;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(T0);
+    useAbilities.setState({ cooldowns: new Map(), pendingAbility: null });
+    useEventSync.setState({ lastSeq: 7, pendingEvents: new Map(), isRecovering: false });
+    useGameState.setState({ currentPlayer: { id: 'me' } as Player });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const resend = (playerId: string, durationMs: number, seq = 7) => ({
+    playerId, abilityId: 'artificer_weak_point', durationMs, expiresAt: T0 + 12_000, seq, timestamp: T0,
+  });
+
+  it('stores your own before the battle screen has mounted, without opening a gap', () => {
+    const { socket, deliver } = makeMockSocket();
+    setupEventHandlers(socket);
+
+    deliver('ability:cooldown_started', resend('mate', 12_000));
+    expect(useAbilities.getState().cooldowns.size).toBe(0);
+
+    deliver('ability:cooldown_started', resend('me', 12_000));
+    expect(useAbilities.getState().getRemainingMs('artificer_weak_point')).toBe(12_000);
+    expect(useEventSync.getState().lastSeq).toBe(7);
+    expect(socket.emit).not.toHaveBeenCalled();
+  });
+
+  it('leaves a cooldown it already has where it was', () => {
+    const { socket, deliver } = makeMockSocket();
+    setupEventHandlers(socket);
+    useAbilities.getState().startCooldown('artificer_weak_point', 20_000, T0 + 12_000);
+    vi.setSystemTime(T0 + 5_000);
+
+    deliver('ability:cooldown_started', resend('me', 7_000));
+
+    expect(useAbilities.getState().cooldowns.get('artificer_weak_point')).toMatchObject({
+      startedAt: T0,
+      durationMs: 20_000,
+    });
   });
 });
