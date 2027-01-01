@@ -575,10 +575,10 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 60-05-PLAN.md — the Artificer registered everywhere, with stand-in images (D-02 to D-05, D-19, D-20)
-- [ ] 60-06-PLAN.md — Exposed on the server: each damage path boosted once or not at all (D-01, D-02)
-- [ ] 60-07-PLAN.md — Exposed on screen: chip, warning line, HP bar outline (D-01, D-19)
-- [ ] 60-08-PLAN.md — client item and ability stores: refusals, gifts, reloads, cooldown reset (D-12, D-14)
+- [x] 60-05-PLAN.md — the Artificer registered everywhere, with stand-in images (D-02 to D-05, D-19, D-20)
+- [x] 60-06-PLAN.md — Exposed on the server: each damage path boosted once or not at all (D-01, D-02)
+- [x] 60-07-PLAN.md — Exposed on screen: chip, warning line, HP bar outline (D-01, D-19)
+- [x] 60-08-PLAN.md — client item and ability stores: refusals, gifts, reloads, cooldown reset (D-12, D-14)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -920,7 +920,7 @@ Plans:
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
 | 59. New Bosses | 18/18 | Complete    | 2026-12-27 |
-| 60. New Class & Combat Items | 4/19 | In Progress|  |
+| 60. New Class & Combat Items | 8/19 | In Progress|  |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
