@@ -127,7 +127,7 @@ vi.mock('@/components/game/AbilityBar', async importOriginal => ({
   ...(await importOriginal<object>()),
   AbilityBar: () => null,
 }));
-vi.mock('@/components/game/combat/ItemBar', () => ({ ItemBar: () => null }));
+vi.mock('@/components/game/combat/ItemBar', () => ({ ItemBar: () => null, ItemAnnouncement: () => null }));
 vi.mock('@/components/game/CountdownOverlay', () => ({ CountdownOverlay: () => null }));
 vi.mock('@/components/game/ComboNotification', () => ({ ComboNotification: () => null }));
 vi.mock('@/components/game/AbandonQuestModal', () => ({ AbandonQuestModal: () => null }));
