@@ -397,10 +397,20 @@ html[data-animations="reduced"] .retro-text-glow-light {
   padding: 16px;
 }
 
-.avatar-selection-grid {
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 12px;
+/* From 700px up: four cards a row with the last row centred, so none stands
+   alone. The exact opposite of the carousel query below, which it can't reach. */
+@media not all and (max-width: 699px) {
+  .avatar-selection-grid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .avatar-selection-grid > .avatar-card {
+    flex: 0 0 calc((100% - 36px) / 4);
+    min-width: 0;
+  }
 }
 
 /* Horizontal carousel for screens less than 700px */

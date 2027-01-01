@@ -103,9 +103,11 @@
   padding: 0 max(8px, var(--safe-right)) 0 max(8px, var(--safe-left));
 }
 
+/* Wrapping rows with the last one centred, so no portrait stands alone. */
 .phone-avatar-grid {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(56px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 8px;
   max-width: 420px;
   margin: 0 auto;
@@ -113,10 +115,11 @@
 
 .phone-avatar-cell {
   position: relative;
+  /* Six to a row. */
+  flex: 0 0 calc((100% - 40px) / 6);
   aspect-ratio: 1;
-  width: 100%;
-  min-width: 56px;
-  min-height: 56px;
+  min-width: 44px;
+  min-height: 44px;
   padding: 0;
   overflow: hidden;
   border: 3px solid #333366;
@@ -222,7 +225,12 @@
     padding-left: 8px;
   }
 
+  /* Four 72px cells to a row. Larger ones would make three rows too tall. */
   .phone-avatar-grid {
-    width: clamp(312px, 46vw, 376px);
+    width: 312px;
+  }
+
+  .phone-avatar-cell {
+    flex-basis: 72px;
   }
 }

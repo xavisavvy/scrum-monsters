@@ -83,18 +83,35 @@ describe('AvatarSelection on a phone', () => {
     expect(radio('Monk').querySelector('.phone-avatar-star')).toBeNull();
   });
 
-  it('moves the pick with the arrow keys', async () => {
+  it('moves the pick through all eleven with the arrow keys, wrapping at both ends', async () => {
     render(<AvatarSelection />);
     const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(11);
+    expect(radios[10]).toBe(radio('Artificer'));
+
+    const press = async (key: 'ArrowRight' | 'ArrowLeft', from: HTMLElement, to: HTMLElement) => {
+      fireEvent.keyDown(from, { key });
+      await waitFor(() => expect(to).toBeChecked());
+      expect(to).toHaveFocus();
+      fireEvent.keyUp(to, { key });
+    };
+
     const start = radios.indexOf(radio('Warrior'));
-    const next = radios[(start + 1) % radios.length];
-    act(() => radio('Warrior').focus());
-    fireEvent.keyDown(radio('Warrior'), { key: 'ArrowRight' });
-    await waitFor(() => expect(next).toBeChecked());
-    expect(next).toHaveFocus();
-    fireEvent.keyUp(next, { key: 'ArrowRight' });
-    fireEvent.keyDown(next, { key: 'ArrowLeft' });
-    await waitFor(() => expect(radio('Warrior')).toBeChecked());
+    act(() => radios[start].focus());
+    const visited = new Set<HTMLElement>();
+    for (let step = 0; step < radios.length; step++) {
+      const to = radios[(start + step + 1) % radios.length];
+      await press('ArrowRight', radios[(start + step) % radios.length], to);
+      visited.add(to);
+    }
+    expect(visited.size).toBe(11);
+    expect(radio('Warrior')).toBeChecked();
+
+    // Backwards off the first goes to the last, and forwards off it returns.
+    act(() => radios[0].focus());
+    await waitFor(() => expect(radios[0]).toHaveFocus());
+    await press('ArrowLeft', radios[0], radio('Artificer'));
+    await press('ArrowRight', radio('Artificer'), radios[0]);
   });
 
   it('sends select_avatar once, with the picked class', () => {
