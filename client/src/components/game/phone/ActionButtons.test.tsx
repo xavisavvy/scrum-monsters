@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLASS_ABILITY_CONFIGS } from '@shared/abilityTypes';
 import { useAbilities } from '@/lib/stores/useAbilities';
+import { useQuality } from '@/lib/settings/qualitySettings';
 import { useClassMastery } from '@/lib/stores/useClassMastery';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useItemStore } from '@/lib/stores/useItemStore';
@@ -50,13 +51,14 @@ beforeEach(() => {
   useAbilities.setState({ cooldowns: new Map(), pendingAbility: null });
   useClassMastery.setState({ masteryData: {} });
   useItemStore.setState({ inventory: new Map(), pendingItem: null });
+  useQuality.setState({ animations: 'full' });
 });
 afterEach(() => {
   vi.useRealTimers();
 });
 
 describe('ActionButtons', () => {
-  it.each(Object.keys(CLASS_ABILITY_CONFIGS))('shows six buttons in one order for a %s', avatar => {
+  it.each(Object.keys(CLASS_ABILITY_CONFIGS))('shows four buttons in one order for a %s', avatar => {
     seed(avatar);
     render(<ActionButtons />);
     const { ability_1, ability_2 } = CLASS_ABILITY_CONFIGS[avatar as keyof typeof CLASS_ABILITY_CONFIGS];
@@ -64,9 +66,7 @@ describe('ActionButtons', () => {
       `${ability_1.name}. Locked until ${ability_1.tier}`,
       `${ability_2.name}. Locked until ${ability_2.tier}`,
       avatar === 'cleric' ? 'Heal party' : 'Special attack',
-      'Heal Potion, 0 left',
-      'Damage Boost, 0 left',
-      'Shield Charm, 0 left',
+      'Items, none held',
     ]);
   });
 
@@ -76,7 +76,7 @@ describe('ActionButtons', () => {
     const inside = (hint: string) =>
       container.querySelectorAll(`[data-hint-target="${hint}"] [data-testid="action-button"]`).length;
     expect(inside('ability-bar')).toBe(3);
-    expect(inside('item-bar')).toBe(3);
+    expect(inside('item-bar')).toBe(1);
   });
 
   it('is not there for a spectator or outside battle', () => {
@@ -109,26 +109,64 @@ describe('ActionButtons', () => {
     expect(off(bash)).toBe(true);
   });
 
-  it('keeps an empty item in place and sends nothing', () => {
+  it.each([
+    [[], 'Items, none held', 'x0'],
+    [[['shield', 2], ['bomb', 5]], 'Items, 7 held', 'x7'],
+  ])('names the Items button by what is held: %j', (items, label, count) => {
+    useItemStore.setState({ inventory: new Map(items as any) });
     seed();
     render(<ActionButtons />);
-    const potion = button(/^Heal Potion, 0 left$/);
-    expect(off(potion)).toBe(true);
-    expect(potion.textContent).toContain('x0');
-    fireEvent.click(potion);
-    expect(caption()).toBe('Heal Potion');
+    const itemsButton = button(/^Items,/);
+    expect(itemsButton.getAttribute('aria-label')).toBe(label);
+    expect(itemsButton.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(itemsButton.textContent).toBe(count);
+    expect(itemsButton.className.includes('opacity-50')).toBe(count === 'x0');
+    expect(off(itemsButton)).toBe(false);
+    fireEvent.click(itemsButton);
+    expect(screen.getByRole('dialog', { name: 'Items' })).toBeTruthy();
+    expect(caption()).toBe('Items');
     expect(socketEmit).not.toHaveBeenCalled();
   });
 
-  it('sends an item once on a double tap', () => {
-    useItemStore.setState({ inventory: new Map([['shield', 2]]) });
+  it('opens the items while silenced and downed', () => {
+    seed();
+    useGameState.setState(s => ({
+      currentLobby: { ...s.currentLobby!, playerCombatStates: { p1: { hp: 0, maxHp: 100, isDowned: true } } } as any,
+    }));
+    render(<ActionButtons />);
+    silence();
+    const items = button(/^Items,/);
+    expect(off(items)).toBe(false);
+    fireEvent.click(items);
+    expect(screen.getByRole('dialog', { name: 'Items' })).toBeTruthy();
+  });
+
+  it('closes the items panel when the fight ends, and keeps it closed', () => {
     seed();
     render(<ActionButtons />);
-    const shield = button(/^Shield Charm, 2 left$/);
-    fireEvent.click(shield);
-    fireEvent.click(shield);
-    expect(socketEmit.mock.calls).toEqual([['use_item', { itemType: 'shield' }]]);
-    expect(off(shield)).toBe(true);
+    fireEvent.click(button(/^Items,/));
+    act(() => seed('warrior', { phase: 'reveal' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => seed());
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('pulses for 200 ms when the total rises', () => {
+    seed();
+    render(<ActionButtons />);
+    expect(button(/^Items,/).className).not.toContain('pa-pulse');
+    act(() => { useItemStore.setState({ inventory: new Map([['bomb', 1]]) }); });
+    expect(button(/^Items,/).className).toContain('pa-pulse');
+    advance(200);
+    expect(button(/^Items,/).className).not.toContain('pa-pulse');
+  });
+
+  it('does not pulse with reduced motion', () => {
+    useQuality.setState({ animations: 'reduced' });
+    seed();
+    render(<ActionButtons />);
+    act(() => { useItemStore.setState({ inventory: new Map([['bomb', 1]]) }); });
+    expect(button(/^Items,/).className).not.toContain('pa-pulse');
   });
 
   it('shows the name for 1.5 seconds, counted from the last press', () => {
@@ -137,31 +175,32 @@ describe('ActionButtons', () => {
     expect(caption()).toBe('');
     fireEvent.click(button(/^Special attack$/));
     advance(1000);
-    fireEvent.click(button(/^Heal Potion/));
+    fireEvent.click(button(/^Shield Bash/));
     advance(1400);
-    expect(caption()).toBe('Heal Potion');
+    expect(caption()).toBe('Shield Bash');
     advance(100);
     expect(caption()).toBe('');
   });
 
-  it('says what a held button does, without using it', () => {
+  it('says what a held Items button does, without opening the panel', () => {
     useItemStore.setState({ inventory: new Map([['shield', 2]]) });
     seed();
     render(<ActionButtons />);
-    const shield = button(/^Shield Charm, 2 left$/);
-    fireEvent.pointerDown(shield, { button: 0 });
+    const items = button(/^Items, 2 held$/);
+    fireEvent.pointerDown(items, { button: 0 });
     advance(399);
     expect(screen.queryByRole('tooltip')).toBeNull();
     advance(1);
-    expect(screen.getByRole('tooltip').textContent).toMatch(/^Shield Charm./);
-    fireEvent.pointerUp(shield);
-    fireEvent.click(shield, { detail: 1 });
+    expect(screen.getByRole('tooltip').textContent).toBe('ItemsTap to see and use your items.');
+    fireEvent.pointerUp(items);
+    fireEvent.click(items, { detail: 1 });
     expect(screen.queryByRole('tooltip')).toBeNull();
-    expect(socketEmit).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
 
     // The next tap and the keyboard work as usual.
-    fireEvent.click(shield, { detail: 0 });
-    expect(socketEmit).toHaveBeenCalledTimes(1);
+    fireEvent.click(items, { detail: 0 });
+    expect(screen.getByRole('dialog', { name: 'Items' })).toBeTruthy();
+    expect(socketEmit).not.toHaveBeenCalled();
   });
 
   it('says when a held ability unlocks, and shows nothing on a quick tap', () => {
@@ -251,18 +290,26 @@ describe('ActionButtons', () => {
 });
 
 describe('YourButtons', () => {
-  it('lists the six with descriptions and the tier a locked ability needs', () => {
+  const rows = () => screen.getAllByRole('listitem').map(li => li.textContent ?? '');
+
+  it('lists the abilities, the special and the held items with counts', () => {
     useClassMastery.setState({ masteryData: { wizard: { classXP: 0, currentTier: 'Expert' } } });
-    useItemStore.setState({ inventory: new Map([['heal_potion', 1]]) });
+    useItemStore.setState({ inventory: new Map([['cleanse', 2], ['heal_potion', 1]]) });
     seed('wizard');
     render(<YourButtons />);
-    const rows = screen.getAllByRole('listitem').map(li => li.textContent ?? '');
-    expect(rows).toHaveLength(6);
-    expect(rows[0]).toContain(CLASS_ABILITY_CONFIGS.wizard.ability_1.description);
-    expect(rows[0]).not.toContain('Locked');
-    expect(rows[1]).toContain('Locked until Master');
-    expect(rows[2]).toContain('Special attack');
-    expect(rows[3]).toContain('Heal Potion x1');
-    expect(rows[5]).toContain('Shield Charm x0');
+    expect(rows()).toHaveLength(5);
+    expect(rows()[0]).toContain(CLASS_ABILITY_CONFIGS.wizard.ability_1.description);
+    expect(rows()[0]).not.toContain('Locked');
+    expect(rows()[1]).toContain('Locked until Master');
+    expect(rows()[2]).toContain('Special attack');
+    expect(rows()[3]).toContain('Heal Potion x1');
+    expect(rows()[4]).toContain('Cleanse x2');
+  });
+
+  it('says how to get an item when you hold none', () => {
+    seed('wizard');
+    render(<YourButtons />);
+    expect(rows()).toHaveLength(4);
+    expect(rows()[3]).toBe('ItemsYou get one when a ticket closes.');
   });
 });

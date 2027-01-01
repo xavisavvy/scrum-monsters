@@ -1,9 +1,10 @@
-import { Lock } from 'lucide-react';
+import { Backpack, Lock } from 'lucide-react';
 import { useGameState } from '@/lib/stores/useGameState';
-import { getItemDisplayInfo, useItemStore } from '@/lib/stores/useItemStore';
+import { getItemDisplayInfo } from '@/lib/stores/useItemStore';
 import type { ReactNode } from 'react';
-import { ITEM_TYPES, specialOf, useYourAbilities } from './ActionButtons';
+import { specialOf, useYourAbilities } from './ActionButtons';
 import { ABILITY_ICONS, type AbilityId } from './abilityIcons';
+import { NO_ITEMS_HINT, useHeldItems } from './ItemsPanel';
 import './phone-actions.css';
 
 function Row({ icon, name, children }: { icon: ReactNode; name: string; children: ReactNode }) {
@@ -18,11 +19,11 @@ function Row({ icon, name, children }: { icon: ReactNode; name: string; children
   );
 }
 
-/** Icon, name and description of your six buttons, inside TicketDetails. */
+/** Your abilities, Special and held items, inside TicketDetails. */
 export function YourButtons() {
   const avatar = useGameState(s => s.currentPlayer?.avatar);
   const abilities = useYourAbilities(avatar);
-  const inventory = useItemStore(s => s.inventory);
+  const held = useHeldItems();
   if (!avatar) return null;
   const special = specialOf(avatar);
 
@@ -48,14 +49,19 @@ export function YourButtons() {
         <Row icon={<special.Icon className="h-6 w-6" />} name={special.name}>
           <p>{special.description}</p>
         </Row>
-        {ITEM_TYPES.map(itemType => {
+        {held.map(([itemType, count]) => {
           const { name, icon, description } = getItemDisplayInfo(itemType);
           return (
-            <Row key={itemType} icon={icon} name={`${name} x${inventory.get(itemType) ?? 0}`}>
+            <Row key={itemType} icon={icon} name={`${name} x${count}`}>
               <p>{description}</p>
             </Row>
           );
         })}
+        {held.length === 0 && (
+          <Row icon={<Backpack className="h-6 w-6" />} name="Items">
+            <p>{NO_ITEMS_HINT}</p>
+          </Row>
+        )}
       </ul>
     </section>
   );

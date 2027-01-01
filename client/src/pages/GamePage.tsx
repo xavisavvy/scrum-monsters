@@ -5,6 +5,7 @@ import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
 import { useItemSync, useItemStore, shouldResetInventory } from '@/lib/stores/useItemStore';
 import { ITEM_REFUSED_CODE } from '@shared/itemCopy';
+import { ItemAnnouncer } from '@/components/game/phone/ItemAnnouncer';
 import { useComboSync } from '@/lib/stores/useComboState';
 import { useAudio } from '@/lib/stores/useAudio';
 import type { GamePhase, ServerToClientEvents } from '@shared/gameEvents';
@@ -668,6 +669,7 @@ export default function GamePage() {
           <YoutubeAudioPlayer />
         </>
       )}
+      <ItemAnnouncer />
       <QualityRuntime />
     </>
   );

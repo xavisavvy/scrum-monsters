@@ -49,14 +49,20 @@
   gap: 8px;
 }
 
-.pa-item-icon {
-  font-size: 16px;
-  line-height: 16px;
-}
-
 .pa-item-count {
   font-size: 12px;
   line-height: 12px;
+}
+
+/* The Items total went up. The class is not set with reduced motion. */
+.pa-pulse {
+  animation: pa-pulse 200ms ease-in-out;
+}
+
+@keyframes pa-pulse {
+  50% {
+    transform: scale(1.15);
+  }
 }
 
 @container phone-battle (max-width: 343.98px) {
