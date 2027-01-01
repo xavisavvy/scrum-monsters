@@ -152,3 +152,68 @@
   font-size: 12px;
   line-height: 16px;
 }
+
+/* ---- The items panel (ItemsPanel) ---- */
+
+.items-panel {
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.items-panel .items-banner {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.items-panel .items-empty {
+  margin: 0 0 8px;
+  font-weight: 700;
+}
+
+.items-panel .items-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.items-panel .items-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 0 solid;
+  border-left-width: 2px;
+  background: rgb(255 255 255 / 5%);
+  text-align: left;
+}
+
+.items-panel .items-icon {
+  flex: none;
+  width: 24px;
+  font-size: 20px;
+  line-height: 24px;
+  text-align: center;
+}
+
+.items-panel .items-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.items-panel .items-name {
+  font-weight: 700;
+}
+
+@media (orientation: landscape) {
+  .items-panel .items-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
