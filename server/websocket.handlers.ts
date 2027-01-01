@@ -63,7 +63,9 @@ export interface HandlerDeps {
 // ---------------------------------------------------------------------------
 
 /**
- * Send one socket its own running cooldowns and item counts, which a reload loses.
+ * Send one socket its own class mastery, running cooldowns and item counts, which a
+ * reload loses. Guests have no saved mastery to load, so this is the only place they
+ * get it back, and without it their unlocked abilities show as locked.
  * Call after sendFullState: the client takes its player id and sequence from it.
  * `playerId` must be the server's own id for this session, never a client's.
  */
@@ -71,9 +73,14 @@ export function sendPlayerCombatItems(
   socket: AppSocket,
   lobby: Lobby,
   playerId: string,
-  deps: Pick<HandlerDeps, 'itemManager' | 'abilityManager'>,
+  deps: Pick<HandlerDeps, 'itemManager' | 'abilityManager' | 'classMasteryManager'>,
 ): void {
   if (isSimpleMode(lobby)) return;
+
+  const masteryData = deps.classMasteryManager.getAllMasteryData(lobby.id, playerId);
+  if (Object.keys(masteryData).length > 0) {
+    socket.emit('class_mastery:sync', { playerId, masteryData, seq: 0, timestamp: Date.now() });
+  }
 
   // The client keeps cooldowns only during a battle: it clears them on leaving one.
   if (lobby.gamePhase === 'battle') {

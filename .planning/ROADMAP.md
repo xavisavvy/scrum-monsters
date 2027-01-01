@@ -595,7 +595,7 @@ Plans:
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
-- [ ] 60-16-PLAN.md — live wiring, coded refusals, inventory resend, local-only item grant (D-03, D-09, D-14)
+- [x] 60-16-PLAN.md — live wiring, coded refusals, inventory resend, local-only item grant (D-03, D-09, D-14)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 
@@ -920,7 +920,7 @@ Plans:
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
 | 59. New Bosses | 18/18 | Complete    | 2026-12-27 |
-| 60. New Class & Combat Items | 15/19 | In Progress|  |
+| 60. New Class & Combat Items | 16/19 | In Progress|  |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
