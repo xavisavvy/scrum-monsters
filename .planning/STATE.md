@@ -4,8 +4,8 @@ milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
 status: executing
 stopped_at: Phase 60 planned, 19 plans
-last_updated: "2027-01-01T00:40:55.684Z"
-last_activity: 2027-01-01 -- Phase 60 planning complete
+last_updated: "2027-01-01T01:10:11.512Z"
+last_activity: 2027-01-01 -- Phase 60 execution started
 progress:
   total_phases: 16
   completed_phases: 13
@@ -21,15 +21,15 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-12)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 60 (New Class & Combat Items); Phase 67 is merged and live
+**Current focus:** Phase 60 — New Class & Combat Items
 
 ## Current Position
 
-Phase: 60 (New Class & Combat Items)
-Plan: 0 of 19 executed
-Status: Ready to execute
+Phase: 60 (New Class & Combat Items) — EXECUTING
+Plan: 1 of 19
+Status: Executing Phase 60
 Progress: [██████████] 96%
-Last activity: 2027-01-01 -- Phase 60 planning complete
+Last activity: 2027-01-01 -- Phase 60 execution started
 
 ## Performance Metrics
 
