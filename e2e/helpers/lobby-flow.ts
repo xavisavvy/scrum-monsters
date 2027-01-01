@@ -62,7 +62,8 @@ export async function confirmAvatar(
     | 'paladin'
     | 'cleric'
     | 'oathbreaker'
-    | 'monk' = 'warrior'
+    | 'monk'
+    | 'artificer' = 'warrior'
 ): Promise<void> {
   // Phones show a radio group of portraits, named by class (with the tier for
   // Expert and Master). Desktop shows cards with the class name as a heading.

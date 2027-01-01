@@ -17,7 +17,7 @@ import { dirname } from "node:path";
 
 const AVATARS = [
   "ranger", "rogue", "bard", "sorcerer", "wizard",
-  "warrior", "paladin", "cleric", "oathbreaker", "monk",
+  "warrior", "paladin", "cleric", "oathbreaker", "monk", "artificer",
 ];
 const EMOJIS = ["🗡️", "🏹", "🔥", "❄️"];
 const QUALITY_KEY = "scrum-monsters-quality-settings";

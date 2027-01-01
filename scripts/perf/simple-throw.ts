@@ -18,7 +18,7 @@ import { THROWABLE_IDS } from "../../shared/throwableTypes";
 
 const CLASSES = [
   "ranger", "rogue", "bard", "sorcerer", "wizard",
-  "warrior", "paladin", "cleric", "oathbreaker", "monk",
+  "warrior", "paladin", "cleric", "oathbreaker", "monk", "artificer",
 ];
 const QUALITY_KEY = "scrum-monsters-quality-settings";
 /** Everyone the phone's table has a seat for. The rest are behind "+N", with no hero to throw at. */

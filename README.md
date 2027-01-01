@@ -16,7 +16,7 @@ A multiplayer scrum poker estimation game with a nostalgic JRPG aesthetic that g
 ### 🎯 Core Gameplay
 - **Multiplayer Lobbies**: Support for up to 32 players with unique invite codes
 - **Recurring Meeting Rooms**: Bookmarkable URLs for daily standups and recurring scrum sessions
-- **Avatar Classes**: Choose from 10 classes — Ranger, Rogue, Bard, Sorcerer, Wizard, Warrior, Paladin, Cleric, Oathbreaker, and Monk
+- **Avatar Classes**: Choose from 11 classes — Ranger, Rogue, Bard, Sorcerer, Wizard, Warrior, Paladin, Cleric, Oathbreaker, Monk, and Artificer
 - **Boss Battles**: Fight pixel art bosses that scale with ticket complexity
 - **Real-time Combat**: Live projectile attacks with visual effects and sound
 - **Team-based Mechanics**: Developers, QA, and Spectators with different roles
@@ -139,7 +139,7 @@ The application will be available at `http://localhost:5000`
 - **Teams**: Choose between Developer, QA, or Spectator roles
 
 ### 2. Avatar Selection
-- Select your fantasy class — Ranger, Rogue, Bard, Sorcerer, Wizard, Warrior, Paladin, Cleric, Oathbreaker, or Monk
+- Select your fantasy class — Ranger, Rogue, Bard, Sorcerer, Wizard, Warrior, Paladin, Cleric, Oathbreaker, Monk, or Artificer
 - Each class has unique projectile types and visual styles
 - 3D avatar preview with character details
 
