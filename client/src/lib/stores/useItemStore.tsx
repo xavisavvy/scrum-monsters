@@ -10,8 +10,12 @@ import { ItemType, ITEM_DEFINITIONS } from '@shared/itemTypes';
 interface ItemDisplayInfo {
   name: string;
   icon: string;
+  /** Tailwind text class for the count. */
   color: string;
+  /** Tailwind border class. */
   borderColor: string;
+  /** The same colour, for inline styles. */
+  hex: string;
   description: string;
 }
 
@@ -39,18 +43,45 @@ export function getItemDisplayInfo(itemType: ItemType): ItemDisplayInfo {
   const displayInfo: Record<ItemType, Omit<ItemDisplayInfo, 'name' | 'description'>> = {
     heal_potion: {
       icon: '💚', // Green heart
-      color: 'text-green-400',
-      borderColor: 'green-500',
+      color: 'text-[#4ADE80]',
+      borderColor: 'border-[#4ADE80]',
+      hex: '#4ADE80',
     },
     damage_boost: {
       icon: '⚔️', // Sword
-      color: 'text-red-400',
-      borderColor: 'red-500',
+      color: 'text-[#F87171]',
+      borderColor: 'border-[#F87171]',
+      hex: '#F87171',
     },
     shield: {
       icon: '🛡️', // Shield
-      color: 'text-blue-400',
-      borderColor: 'blue-500',
+      color: 'text-[#60A5FA]',
+      borderColor: 'border-[#60A5FA]',
+      hex: '#60A5FA',
+    },
+    bomb: {
+      icon: '💣', // Bomb
+      color: 'text-[#FB923C]',
+      borderColor: 'border-[#FB923C]',
+      hex: '#FB923C',
+    },
+    revive_token: {
+      icon: '🕊️', // Dove
+      color: 'text-[#FACC15]',
+      borderColor: 'border-[#FACC15]',
+      hex: '#FACC15',
+    },
+    cold_brew: {
+      icon: '🥤', // Cup with straw
+      color: 'text-[#E7D3B8]',
+      borderColor: 'border-[#E7D3B8]',
+      hex: '#E7D3B8',
+    },
+    cleanse: {
+      icon: '🧼', // Soap
+      color: 'text-[#F0ABFC]',
+      borderColor: 'border-[#F0ABFC]',
+      hex: '#F0ABFC',
     },
   };
 

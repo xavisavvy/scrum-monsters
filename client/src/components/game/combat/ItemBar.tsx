@@ -35,7 +35,7 @@ export function ItemBar() {
               w-14 h-14 rounded-lg border-2
               ${disabled
                 ? 'opacity-40 border-gray-600 bg-gray-800 cursor-not-allowed'
-                : `border-${info.borderColor} bg-gray-900 hover:bg-gray-800 cursor-pointer transition-all duration-150`
+                : `${info.borderColor} bg-gray-900 hover:bg-gray-800 cursor-pointer transition-all duration-150`
               }
               ${isPending ? 'animate-pulse' : ''}
             `}
