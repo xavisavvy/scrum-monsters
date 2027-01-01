@@ -190,6 +190,9 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       
       setKeys(prev => new Set(prev).add(event.code));
       
+      // Space presses the button that Tab moved focus to, and jumps otherwise.
+      if (event.code === 'Space' && event.target === tabbedTo) return;
+
       // Handle jump
       if (event.code === 'Space' && !isJumping) {
         event.preventDefault();

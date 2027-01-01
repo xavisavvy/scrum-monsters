@@ -152,6 +152,10 @@ for (const [width, height] of [[1280, 720], [1024, 768], [768, 800]]) {
       await expect(grid).toBeVisible({ timeout: 20_000 });
       const cards = grid.locator(".avatar-card");
       await expectRows(cards, [4, 4, 3]);
+      // Three rows still leave room for the button in a laptop window.
+      if (width >= 1024) {
+        await expect(page.getByRole("button", { name: "Confirm Avatar" })).toBeInViewport({ ratio: 1 });
+      }
 
       await cards.filter({ hasText: "Artificer" }).click();
       await expect(page.getByRole("heading", { level: 2, name: "Artificer" }).filter({ visible: true })).toHaveCSS(
