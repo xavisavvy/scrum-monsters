@@ -685,7 +685,7 @@ describe('UAT bug #2: Tab opens the controls', () => {
   });
 
   // 60 UI-SPEC: the item cells are reachable by Tab, so some Tab presses have to move focus.
-  const pressTab = (target: EventTarget, init: KeyboardEventInit = {}) => {
+  const pressTab = (target: EventTarget, init: { shiftKey?: boolean } = {}) => {
     const event = new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', bubbles: true, cancelable: true, ...init });
     act(() => {
       target.dispatchEvent(event);
