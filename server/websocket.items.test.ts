@@ -296,6 +296,30 @@ describe('the inventory is sent again', () => {
   });
 });
 
+describe('class mastery is sent again', () => {
+  it("a guest's own session mastery, to that socket only", async () => {
+    const { lobbyId, caster, ann } = await battle('artificer');
+    vi.spyOn(classMasteryManager, 'getAllMasteryData').mockImplementation((lobby, player): ReturnType<typeof classMasteryManager.getAllMasteryData> =>
+      lobby === lobbyId && player === caster.id ? { artificer: { classXP: 1200, currentTier: 'Expert' } } : {});
+    const back = await reconnect(caster);
+    expect(await waitFor(back, 'class_mastery:sync')).toMatchObject({
+      playerId: caster.id,
+      masteryData: { artificer: { classXP: 1200, currentTier: 'Expert' } },
+    });
+    await settle();
+    expect(of(back, 'class_mastery:sync')).toHaveLength(1);
+    expect(of(ann, 'class_mastery:sync')).toEqual([]);
+  });
+
+  it('sends nothing for a player who has none', async () => {
+    const { ann } = await battle();
+    vi.spyOn(classMasteryManager, 'getAllMasteryData').mockReturnValue({});
+    const back = await reconnect(ann);
+    await waitFor(back, 'item:inventory');
+    expect(of(back, 'class_mastery:sync')).toEqual([]);
+  });
+});
+
 describe('running cooldowns are sent again', () => {
   /** Ann cools one ability down and Bob another; returns Ann's expiry. */
   async function cooling() {
