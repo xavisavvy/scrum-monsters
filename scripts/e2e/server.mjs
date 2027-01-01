@@ -85,10 +85,12 @@ export async function stopProcess(proc) {
   proc.release?.();
 }
 
-function serverEnv(port, boss) {
+function serverEnv(port, boss, items) {
   const env = { ...process.env, NODE_ENV: 'development', PORT: String(port), LOG_LEVEL: 'warn' };
   if (boss) env.DEV_FORCE_BOSS = boss;
   else delete env.DEV_FORCE_BOSS;
+  if (items) env.DEV_START_ITEMS = items;
+  else delete env.DEV_START_ITEMS;
   // No database, cache or login service, whatever this shell has set.
   for (const key of Object.keys(env)) {
     if (/^(DATABASE_URL|UPSTASH_|AUTH0_)/i.test(key)) delete env[key];
@@ -114,10 +116,11 @@ async function waitForHealth(server, signal) {
 
 /**
  * Starts the app on `port` and resolves once /api/health answers. Without `boss`
- * no boss is forced. Aborting `signal` during the start stops the server again.
+ * no boss is forced, and without `items` (DEV_START_ITEMS) none are granted, whatever
+ * this shell has set. Aborting `signal` during the start stops the server again.
  * Stop it with stopProcess.
  */
-export async function startServer({ port, boss, signal }) {
+export async function startServer({ port, boss, items, signal }) {
   const release = await claim(port);
   if (!release) throw busy(port);
   if (await portInUse(port)) {
@@ -125,7 +128,7 @@ export async function startServer({ port, boss, signal }) {
     throw busy(port);
   }
   const server = {
-    ...startProcess(['--import', 'tsx', 'server/index.ts'], serverEnv(port, boss)),
+    ...startProcess(['--import', 'tsx', 'server/index.ts'], serverEnv(port, boss, items)),
     port,
     baseURL: `http://127.0.0.1:${port}`,
     release,

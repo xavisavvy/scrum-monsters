@@ -12,7 +12,9 @@
  *   test.skip(!process.env.E2E_PHONE_WIDE);
  *
  * A file may start with a line such as `// bosses: heisenbug, meeting-lich`.
- * Without one the boss is bug-hydra. Each file and boss pair is one part with a
+ * A second line such as `// items: bomb:2,cleanse:1` starts its servers with
+ * DEV_START_ITEMS: every player is topped up to those counts when a battle starts.
+ * Without one no items are granted. Without a bosses line the boss is bug-hydra. Each file and boss pair is one part with a
  * server and a Playwright output folder of its own (chromium, one worker). Up to
  * 4 parts run at once (--jobs N). Keep a part around a minute; one over 90 s is
  * marked `long`. Names pick parts by file name; arguments after `--` go to
@@ -81,9 +83,17 @@ function bossesOf(file) {
   return bosses;
 }
 
+/** The value of the `// items:` line among the leading comment lines, or undefined. */
+function itemsOf(file) {
+  const header = /^\uFEFF?(?:\/\/[^\n]*\n)*/.exec(readFileSync(path.join(folder, file), 'utf8'))[0];
+  return /^\uFEFF?\/\/ *items:(.*)$/m.exec(header)?.[1].replace(/\s/g, '') || undefined;
+}
+
 const parts = files
   .filter((file) => !wanted.length || wanted.includes(stem(file)))
-  .flatMap((file) => bossesOf(file).map((boss) => ({ file, boss, name: `${stem(file)} ${boss}` })));
+  .flatMap((file) =>
+    bossesOf(file).map((boss) => ({ file, boss, items: itemsOf(file), name: `${stem(file)} ${boss}` })),
+  );
 
 const run = `test-results/phone-wide-${Date.now()}-${process.pid}`;
 const interrupted = new AbortController();
@@ -118,7 +128,7 @@ async function runPart(part) {
   let tests;
   let ok = false;
   try {
-    server = await startOnFreePort(FIRST_PORT, { boss: part.boss, signal: interrupted.signal });
+    server = await startOnFreePort(FIRST_PORT, { boss: part.boss, items: part.items, signal: interrupted.signal });
     live.add(server);
     part.port = server.port;
     if (!interrupted.signal.aborted) {
