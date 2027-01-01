@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useGameState } from '@/lib/stores/useGameState';
+import { useGameState, BOSS_EFFECT_KEY } from '@/lib/stores/useGameState';
 import { createPhoneArena, PhoneArenaContext } from './phoneArena';
 import { PhoneBossArea } from './PhoneBossArea';
 import { BOSS_INTRO_TEXT } from '@shared/bossCopy';
@@ -187,5 +187,56 @@ describe('PhoneBossArea', () => {
       vi.advanceTimersByTime(1000);
     });
     expect(audio.playExplosion).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe('PhoneBossArea while the boss is exposed (Phase 60)', () => {
+  const wrapper = () => screen.getByTestId('boss-hp');
+  const apply = (effectType: string, ms = 8000) =>
+    act(() =>
+      useGameState.setState({
+        activeEffects: {
+          [BOSS_EFFECT_KEY]: [
+            { effectType, value: 25, durationMs: ms, startedAt: Date.now(), expiresAt: Date.now() + ms } as any,
+          ],
+        },
+      }),
+    );
+  const outlined = () => {
+    expect(wrapper().style.outlineOffset).toBe('1px');
+    for (const part of ['2px', 'solid', '#2DD4BF']) expect(wrapper().style.outline).toContain(part);
+  };
+
+  it('outlines the HP bar in teal until the window closes', () => {
+    seed();
+    show();
+    apply('attack_slow');
+    expect(wrapper().style.outline).toBe('');
+    apply('exposed');
+    outlined();
+    act(() => void vi.advanceTimersByTime(8500));
+    expect(wrapper().style.outline).toBe('');
+  });
+
+  it('keeps the outline while the line shows something else', () => {
+    seed();
+    show();
+    apply('exposed');
+    act(() =>
+      useGameState.setState({
+        specialWarning: {
+          id: 'w1', kind: 'phase_out', targetIds: [], percent: 0, effectDurationMs: 3000, bossType: 'bug-hydra',
+        } as any,
+      }),
+    );
+    expect(screen.getByTestId('warning-line').textContent).not.toContain('Exposed');
+    outlined();
+  });
+
+  it('has no outline on a defeated boss', () => {
+    seed('battle', { boss: { ...boss, currentHealth: 0, defeated: true } });
+    show();
+    apply('exposed');
+    expect(wrapper().style.outline).toBe('');
   });
 });

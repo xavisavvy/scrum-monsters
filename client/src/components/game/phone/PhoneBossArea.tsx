@@ -3,6 +3,7 @@ import { useReducedMotion } from 'framer-motion';
 import { HealthBar } from '@/components/ui/HealthBar';
 import { getBossImage } from '@/lib/bossAssets';
 import { useBossEffects } from '@/lib/hooks/useBossEffects';
+import { useBossEffect } from '@/lib/hooks/useBossEffectSeconds';
 import { usePhaseLook } from '@/lib/hooks/usePhaseLook';
 import type { Boss } from '@/lib/gameTypes';
 import { useQuality } from '@/lib/settings/qualitySettings';
@@ -34,6 +35,20 @@ function OwnDown() {
       <DownedOverlay reviveEndsAt={reviveEndsAt} compact />
     </div>
   ) : null;
+}
+
+/** The HP bar, outlined in teal while the boss is exposed. Apart, so a tick redraws only this. */
+function BossHp({ boss, name }: { boss: Boss; name: string }) {
+  const exposed = useBossEffect('exposed') !== null;
+  return (
+    <div
+      data-testid="boss-hp"
+      data-hint-target="boss-health"
+      style={exposed ? { outline: '2px solid #2DD4BF', outlineOffset: '1px' } : undefined}
+    >
+      <HealthBar value={boss.currentHealth} max={boss.maxHealth} showValue size="md" label={`${name} HP`} />
+    </div>
+  );
 }
 
 /**
@@ -185,9 +200,7 @@ function BossArea({ boss }: { boss: Boss }) {
         </div>
         {/* The intro card closes too soon for some screen readers, so its text stays here. */}
         {intro && <p className="sr-only">{intro}</p>}
-        <div data-testid="boss-hp" data-hint-target="boss-health">
-          <HealthBar value={boss.currentHealth} max={boss.maxHealth} showValue size="md" label={`${name} HP`} />
-        </div>
+        <BossHp boss={boss} name={name} />
         <WarningLine />
       </div>
       {gamePhase === 'battle' ? (

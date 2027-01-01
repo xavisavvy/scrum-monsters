@@ -115,3 +115,71 @@ describe('WarningLine', () => {
     expect(screen.getByRole('status').textContent).toMatch(/Heisenbug/);
   });
 });
+
+describe('WarningLine with an exposed boss (Phase 60)', () => {
+  const SPOKEN = 'Boss exposed for 8 seconds. It takes 25% more damage.';
+  const exposed = (ms = 8000) => ({ ...effect('exposed', ms), value: 25 });
+  const element = () => screen.getByTestId('warning-line');
+  const apply = (boss: object[], own: object[] = []) =>
+    act(() => useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: boss as any, p1: own as any } }));
+
+  it('shows Exposed alone, in teal', () => {
+    seed();
+    render(<WarningLine />);
+    apply([exposed(6000)]);
+    expect(line()).toBe('Exposed 6s');
+    expect(element().style.color).toMatch(/#2dd4bf|rgb\(45, 212, 191\)/i);
+  });
+
+  it('shares one short line with Slowed, teal then indigo', () => {
+    seed();
+    render(<WarningLine />);
+    apply([effect('attack_slow', 4000), exposed(6000)]);
+    expect(line()).toBe('Exposed 6s \u00b7 Slowed 4s');
+    expect(line()!.length).toBeLessThanOrEqual(22);
+    const [first, second] = element().querySelectorAll<HTMLElement>('span');
+    expect(first.textContent).toBe('Exposed 6s');
+    expect(first.style.color).toMatch(/#2dd4bf|rgb\(45, 212, 191\)/i);
+    expect(second.textContent).toBe('Slowed 4s');
+    expect(second.style.color).toMatch(/#c7d2fe|rgb\(199, 210, 254\)/i);
+  });
+
+  it('gives way to a special warning, Silenced and Phased out', () => {
+    seed();
+    render(<WarningLine />);
+    const boss = [exposed(6000), effect('attack_slow', 4000)];
+    apply([...boss, effect('phased_out', 3000)]);
+    expect(line()).toBe('Phased out 3s');
+    apply(boss, [effect('silenced', 4000)]);
+    expect(line()).toBe('Silenced 4s');
+    apply(boss);
+    act(() => useGameState.setState({ specialWarning: warning }));
+    expect(line()).not.toMatch(/Exposed|Slowed/);
+  });
+
+  it('announces each start once, apart from the other', () => {
+    seed();
+    render(<WarningLine />);
+    apply([effect('attack_slow', 4000), exposed()]);
+    const spoken = screen.getByText(SPOKEN);
+    const slowed = screen.getByText('Boss slowed for 4 seconds');
+    expect(spoken.getAttribute('aria-live')).toBe('polite');
+    expect(slowed.getAttribute('aria-live')).toBe('polite');
+    expect(spoken).not.toBe(slowed);
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(spoken.textContent).toBe(SPOKEN);
+    expect(element().closest('[aria-live]')).toBeNull();
+    act(() => void vi.advanceTimersByTime(5500));
+    expect(line()).toBe('Phase 1 of 2');
+    expect(spoken.textContent).toBe('');
+  });
+
+  it('shows neither effect on a defeated boss', () => {
+    seed({ defeated: true });
+    render(<WarningLine />);
+    apply([effect('attack_slow', 4000), exposed()]);
+    expect(line()).toBe('Phase 1 of 2');
+    expect(screen.queryByText(SPOKEN)).toBeNull();
+    expect(screen.queryByText(/Boss slowed for/)).toBeNull();
+  });
+});
