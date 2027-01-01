@@ -568,10 +568,10 @@ Plans:
 Plans:
 **Wave 1**
 
-- [ ] 60-01-PLAN.md — item registry with weighted drops, refusal text, new event fields (D-09, D-14, D-15)
-- [ ] 60-02-PLAN.md — the claw block move as a new effect and fate (D-20)
-- [ ] 60-03-PLAN.md — simulator party pool and median DPS frozen to the original ten classes
-- [ ] 60-04-PLAN.md — image prompts for the user, cleanup script, approval page (D-18, D-19, D-21)
+- [x] 60-01-PLAN.md — item registry with weighted drops, refusal text, new event fields (D-09, D-14, D-15)
+- [x] 60-02-PLAN.md — the claw block move as a new effect and fate (D-20)
+- [x] 60-03-PLAN.md — simulator party pool and median DPS frozen to the original ten classes
+- [x] 60-04-PLAN.md — image prompts for the user, cleanup script, approval page (D-18, D-19, D-21)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -920,7 +920,7 @@ Plans:
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
 | 59. New Bosses | 18/18 | Complete    | 2026-12-27 |
-| 60. New Class & Combat Items | 0/19 | Not started | - |
+| 60. New Class & Combat Items | 4/19 | In Progress|  |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
