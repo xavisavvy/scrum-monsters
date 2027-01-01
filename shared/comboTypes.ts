@@ -147,6 +147,23 @@ export const CLASS_COMBOS: ComboDefinition[] = [
     baseDamage: 200,
     visualEffect: 'divine_storm',
   },
+
+  // ========== ARTIFICER COMBOS ==========
+  // Last, so the combos above keep priority (first match wins)
+  {
+    id: 'field_upgrade',
+    name: 'Field Upgrade',
+    description: 'The Artificer builds the gear and the fighters use it.',
+    triggers: [
+      { classA: 'artificer', classB: 'rogue', requireBothClasses: true },
+      { classA: 'artificer', classB: 'monk', requireBothClasses: true },
+      { classA: 'artificer', classB: 'warrior', requireBothClasses: true },
+    ],
+    damageMultiplier: 1.6,
+    cooldownMs: 25000, // 25 seconds
+    baseDamage: 130,
+    visualEffect: 'gear_burst',
+  },
 ];
 
 /**

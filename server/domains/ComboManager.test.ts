@@ -7,7 +7,9 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { ComboManager, ComboManagerDeps } from './ComboManager';
 import { ScopedEventBus } from '../events/ScopedEventBus';
-import { AvatarClass } from '../../shared/gameEvents';
+import { AVATAR_CLASSES, AvatarClass } from '../../shared/gameEvents';
+
+const AVATAR_CLASS_IDS = Object.keys(AVATAR_CLASSES) as AvatarClass[];
 import { AbilityUsedPayload } from '../../shared/abilityTypes';
 import { EstimationFullConsensusReachedPayload } from '../events/eventTypes';
 
@@ -819,6 +821,80 @@ describe('ComboManager', () => {
         targetType: 'single',
       } as AbilityUsedPayload);
       expect(emittedEvents.get('combo:triggered') || []).toHaveLength(0);
+    });
+  });
+
+  describe('Field Upgrade (Phase 60 D-06 to D-08)', () => {
+    const FIELD_UPGRADE_PARTNERS: AvatarClass[] = ['rogue', 'monk', 'warrior'];
+
+    /** Seats the classes as p0, p1, ... and returns a way to use one player's ability. */
+    const party = (...classes: AvatarClass[]) => {
+      (mockGetPlayerClass as any).mockImplementation(
+        (_lobbyId: string, playerId: string) => classes[Number(playerId.slice(1))] ?? null,
+      );
+      return (seat: number, abilityId = 'any_ability') =>
+        eventBus.emit('ability:used', {
+          lobbyId: 'test-lobby',
+          playerId: `p${seat}`,
+          abilityId,
+        } as AbilityUsedPayload);
+    };
+    const combos = () => emittedEvents.get('combo:triggered') ?? [];
+    const comboIds = () => combos().map((c) => c.comboId);
+
+    it.each(FIELD_UPGRADE_PARTNERS)('fires for an Artificer and a %s within 3 s', (partner) => {
+      const use = party('artificer', partner);
+
+      use(0);
+      vi.advanceTimersByTime(3000);
+      use(1);
+
+      expect(combos()).toHaveLength(1);
+      expect(combos()[0]).toMatchObject({ comboId: 'field_upgrade', comboName: 'Field Upgrade', damage: 208 });
+      expect(mockCombatManager.applyComboMultiplier).toHaveBeenCalledWith('test-lobby', 'field_upgrade', 208);
+    });
+
+    const others = AVATAR_CLASS_IDS.filter((c) => c !== 'artificer' && !FIELD_UPGRADE_PARTNERS.includes(c));
+
+    it('does not fire for any of the other seven classes, or for two Artificers', () => {
+      expect(others).toHaveLength(7);
+
+      for (const partner of [...others, 'artificer' as AvatarClass]) {
+        comboManager.resetCombos('test-lobby');
+        const use = party('artificer', partner);
+        use(0);
+        use(1);
+        expect(comboIds(), partner).not.toContain('field_upgrade');
+      }
+    });
+
+    it('leaves Rogue and Warrior without an Artificer as Crushing Assault', () => {
+      const use = party('rogue', 'warrior');
+
+      use(0);
+      use(1);
+
+      expect(comboIds()).toEqual(['crushing_assault']);
+    });
+
+    it('lets Crushing Assault win, then fires while it cools down', () => {
+      const use = party('artificer', 'warrior', 'rogue');
+
+      use(1);
+      use(2);
+      expect(comboIds()).toEqual(['crushing_assault']);
+
+      use(0);
+      expect(comboIds()).toEqual(['crushing_assault', 'field_upgrade']);
+    });
+
+    it('counts Supply Drop as an ability', () => {
+      const use = party('artificer', 'monk');
+
+      use(0, 'artificer_supply_drop');
+      use(1);
+
+      expect(comboIds()).toEqual(['field_upgrade']);
     });
   });
 

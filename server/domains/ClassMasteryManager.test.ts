@@ -6,6 +6,7 @@
 
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { ClassMasteryManager } from './ClassMasteryManager';
+import { CombatManager } from './CombatManager';
 import { ScopedEventBus } from '../events';
 import { ClassMasteryXPCurve } from '../../shared/classMasteryTypes';
 import type { AvatarClass } from '../../shared/gameEvents';
@@ -463,5 +464,31 @@ describe('ClassMasteryManager', () => {
       // Should not error
       expect(manager.getClassXP('lobby1', 'player1', 'warrior')).toBe(0);
     });
+  });
+});
+
+describe('Artificer mastery tiers (Phase 60)', () => {
+  it.each([
+    [999, 'Novice', false, false],
+    [1000, 'Expert', true, false],
+    [5000, 'Master', true, true],
+  ])('at %i XP is %s', (xp, tier, weakPoint, supplyDrop) => {
+    const eventBus = new ScopedEventBus();
+    const getPlayerClass = (): AvatarClass => 'artificer';
+    const manager = new ClassMasteryManager({ eventBus, getPlayerClass, getVoters: () => [] });
+    const combat = new CombatManager({
+      eventBus,
+      getPlayerClass,
+      classMasteryManager: {
+        getMasteryMultiplier: (l, p) => manager.getMasteryMultiplier(l, p, 'artificer'),
+        getUnlockedAbilities: (l, p) => manager.getUnlockedAbilities(l, p, 'artificer'),
+      },
+    });
+
+    manager.awardClassXP('lobby1', 'player1', 'artificer', xp, 'vote');
+
+    expect(manager.getMasteryTier('lobby1', 'player1', 'artificer')).toBe(tier);
+    expect(combat.canUseClassAbility('lobby1', 'player1', 'artificer_weak_point')).toBe(weakPoint);
+    expect(combat.canUseClassAbility('lobby1', 'player1', 'artificer_supply_drop')).toBe(supplyDrop);
   });
 });
