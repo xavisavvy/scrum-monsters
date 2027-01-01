@@ -117,6 +117,10 @@ const ITEM_BORDERS: Record<ItemType, string> = {
   heal_potion: 'border-green-500/80',
   damage_boost: 'border-red-500/80',
   shield: 'border-blue-500/80',
+  bomb: 'border-[#FB923C]/80',
+  revive_token: 'border-[#FACC15]/80',
+  cold_brew: 'border-[#E7D3B8]/80',
+  cleanse: 'border-[#F0ABFC]/80',
 };
 
 /** The name of the button you pressed last, for a moment. */
