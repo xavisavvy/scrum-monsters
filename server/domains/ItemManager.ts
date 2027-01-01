@@ -7,6 +7,7 @@
  * Responsibilities:
  * - Track item inventory per player per lobby
  * - Award items with stack limit enforcement
+ * - Hand out Supply Drops (Phase 60 D-03, D-04)
  * - Use an item in one order: check, take, apply (Phase 60 D-14)
  * - Apply item effects through the injected operations and announce them
  * - Reset and cleanup inventories
@@ -43,6 +44,8 @@ export interface ItemManagerDeps {
     finishCooldowns: (lobbyId: string, playerId: string) => number;
   };
   effects?: Pick<EffectStore, 'isSilenced' | 'getDrainPercent' | 'clearDebuffsFor'>;
+  /** Everyone but spectators, in lobby order. */
+  getParty?: (lobbyId: string) => Array<{ id: string; isConnected: boolean }>;
   /** Rolls random items; returns a number in [0, 1). */
   rng?: () => number;
 }
@@ -70,12 +73,14 @@ export class ItemManager {
    * @param lobbyId Lobby identifier
    * @param playerId Player identifier
    * @param itemType Item type to award (if omitted, random)
+   * @param fromPlayerId Set when another player gave the item
    * @returns Result with awarded flag and itemType
    */
   public awardItem(
     lobbyId: string,
     playerId: string,
-    itemType?: ItemType
+    itemType?: ItemType,
+    fromPlayerId?: string
   ): { awarded: boolean; itemType: ItemType } {
     const selectedType = itemType || selectRandomItemType(this.deps.rng);
 
@@ -98,6 +103,7 @@ export class ItemManager {
       playerId,
       itemType: selectedType,
       newCount,
+      ...(fromPlayerId !== undefined && { fromPlayerId }),
     });
 
     return { awarded: true, itemType: selectedType };
@@ -139,6 +145,30 @@ export class ItemManager {
     this.applyItemEffect(lobbyId, playerId, itemType);
 
     return { success: true };
+  }
+
+  /**
+   * Why Supply Drop can't be cast now, or null when someone can take an item. Rolls nothing.
+   */
+  public supplyRefusal(lobbyId: string, casterId: string): string | null {
+    const someoneHasRoom =
+      this.typesWithRoom(lobbyId, casterId).length > 0 ||
+      this.supplyAllies(lobbyId, casterId).length > 0;
+    return someoneHasRoom ? null : ITEM_REFUSALS.bagsFull;
+  }
+
+  /**
+   * Give `total` random items (D-04): one each to total - 1 allies, and the rest to the
+   * caster, who loses what they have no room for.
+   */
+  public supplyDrop(lobbyId: string, casterId: string, total: number): void {
+    const allies = this.supplyAllies(lobbyId, casterId).slice(0, Math.max(0, total - 1));
+    for (const allyId of allies) {
+      this.giveRandomItem(lobbyId, allyId, casterId);
+    }
+    for (let given = allies.length; given < total; given++) {
+      this.giveRandomItem(lobbyId, casterId, casterId);
+    }
   }
 
   /**
@@ -200,6 +230,39 @@ export class ItemManager {
 
   private countOf(lobbyId: string, playerId: string, itemType: ItemType): number {
     return this.inventories.get(lobbyId)?.get(playerId)?.get(itemType) ?? 0;
+  }
+
+  /** The item types this player can take one more of. */
+  private typesWithRoom(lobbyId: string, playerId: string): ItemType[] {
+    return ITEM_ORDER.filter((type) => this.countOf(lobbyId, playerId, type) < MAX_ITEMS_PER_TYPE);
+  }
+
+  /**
+   * The connected allies who can take an item, first in line first: fighting, then downed,
+   * then out or not in this fight. Within each, the fewest items held, then lobby order.
+   */
+  private supplyAllies(lobbyId: string, casterId: string): string[] {
+    const fighters = this.deps.combatManager.getCombatState(lobbyId)?.players;
+    const rank = (playerId: string): number => {
+      const state = fighters?.get(playerId)?.combatState;
+      if (state === 'fighting') return 0;
+      return state === 'downed' ? 1 : 2;
+    };
+    const held = (playerId: string): number =>
+      ITEM_ORDER.reduce((sum, type) => sum + this.countOf(lobbyId, playerId, type), 0);
+
+    return (this.deps.getParty?.(lobbyId) ?? [])
+      .filter((p) => p.id !== casterId && p.isConnected)
+      .map((p) => p.id)
+      .filter((id) => this.typesWithRoom(lobbyId, id).length > 0)
+      .sort((a, b) => rank(a) - rank(b) || held(a) - held(b));
+  }
+
+  /** One random item the player has room for; nothing when they are full of every type. */
+  private giveRandomItem(lobbyId: string, playerId: string, fromPlayerId: string): void {
+    const allowed = this.typesWithRoom(lobbyId, playerId);
+    if (allowed.length === 0) return;
+    this.awardItem(lobbyId, playerId, selectRandomItemType(this.deps.rng, allowed), fromPlayerId);
   }
 
   /**
