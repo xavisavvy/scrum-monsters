@@ -48,7 +48,7 @@ export const CLASS_DPS: Record<AvatarClass, number> = {
   cleric: 4.76,
   oathbreaker: 12.36,
   monk: 19.22,
-  artificer: 8.0, // prototype value; plan 60-15 measures it
+  artificer: 6.8, // measured solo at 7.96, lowered by 60-15 so two-player parties land on target (60-BALANCE.md)
 };
 
 /**
