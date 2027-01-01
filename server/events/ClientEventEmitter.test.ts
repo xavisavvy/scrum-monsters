@@ -1147,6 +1147,62 @@ describe('ClientEventEmitter', () => {
       ]);
     });
   });
+  describe('item and cooldown events (Phase 60)', () => {
+    const awarded = { lobbyId: 'L1', playerId: 'p1', itemType: 'bomb' as const, newCount: 1 };
+    const applied = {
+      lobbyId: 'L1', playerId: 'p1', itemType: 'cleanse' as const, effectType: 'cleanse',
+      value: 0, durationMs: null, targetIds: ['p1'],
+    };
+
+    it('sends item:awarded without a fromPlayerId property when nobody gave it', () => {
+      eventBus.emit('item:awarded', awarded);
+
+      expect(Object.prototype.hasOwnProperty.call(emittedEvents[0].data, 'fromPlayerId')).toBe(false);
+      expect(Object.keys(emittedEvents[0].data).sort()).toEqual(
+        ['itemType', 'newCount', 'playerId', 'seq', 'timestamp'],
+      );
+    });
+
+    it('sends the giver on item:awarded', () => {
+      eventBus.emit('item:awarded', { ...awarded, fromPlayerId: 'p2' });
+
+      expect(emittedEvents[0].data).toMatchObject({ playerId: 'p1', fromPlayerId: 'p2' });
+    });
+
+    it('sends removed on item:effect_applied only when set', () => {
+      eventBus.emit('item:effect_applied', applied);
+      eventBus.emit('item:effect_applied', { ...applied, removed: ['silenced'] });
+
+      expect(emittedEvents[0].data).not.toHaveProperty('removed');
+      expect(emittedEvents[1].data.removed).toEqual(['silenced']);
+    });
+
+    it('copies item fields by name (T-60-01)', () => {
+      eventBus.emit('item:awarded', { ...awarded, extra: 'never' } as any);
+      eventBus.emit('item:effect_applied', { ...applied, extra: 'never' } as any);
+
+      for (const { data } of emittedEvents) expect(data).not.toHaveProperty('extra');
+    });
+
+    it('sends ability:cooldowns_reset to the lobby with seq and timestamp', () => {
+      eventBus.emit('ability:cooldowns_reset', { lobbyId: 'L1', playerId: 'p1' });
+
+      expect(emittedEvents).toEqual([{
+        room: 'L1',
+        event: 'ability:cooldowns_reset',
+        data: { playerId: 'p1', seq: 1, timestamp: expect.any(Number) },
+      }]);
+    });
+
+    it('keeps the source of a boss hit off the wire', () => {
+      eventBus.emit('combat:boss_damaged', {
+        lobbyId: 'L1', playerId: 'p1', damage: 100, bossHealth: 900, source: 'item',
+      });
+
+      expect(emittedEvents[0].data).not.toHaveProperty('source');
+    });
+  });
+
   describe('seatIndex (D-35)', () => {
     it('bridges seatIndex on session:player_joined', () => {
       eventBus.emit('session:player_joined', {

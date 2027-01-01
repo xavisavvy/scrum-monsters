@@ -5,6 +5,8 @@
  * Items are temporary inventory that exists only during a game session.
  */
 
+import type { PlayerDebuffType } from './abilityTypes';
+
 /**
  * Available item types in the game
  */
@@ -136,6 +138,8 @@ export interface ItemAwardedPayload {
   playerId: string;
   itemType: ItemType;
   newCount: number;
+  /** Set when another player gave the item. */
+  fromPlayerId?: string;
 }
 
 /**
@@ -159,6 +163,8 @@ export interface ItemEffectAppliedPayload {
   value: number;
   durationMs: number | null;
   targetIds: string[];
+  /** Debuffs a Cleanse removed. */
+  removed?: PlayerDebuffType[];
 }
 
 // =============================================================================

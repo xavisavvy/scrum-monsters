@@ -27,6 +27,7 @@ import type {
   AbilityUsedPayload as AbilityUsedPayloadImport,
   AbilityCooldownStartedPayload as AbilityCooldownStartedPayloadImport,
   AbilityEffectAppliedPayload as AbilityEffectAppliedPayloadImport,
+  AbilityCooldownsResetPayload as AbilityCooldownsResetPayloadImport,
 } from '../../shared/abilityTypes';
 import type {
   ComboTriggeredPayload as ComboTriggeredPayloadImport,
@@ -49,6 +50,7 @@ import type { ActiveEffectSnapshot } from '../../shared/gameEvents';
 export type AbilityUsedPayload = AbilityUsedPayloadImport;
 export type AbilityCooldownStartedPayload = AbilityCooldownStartedPayloadImport;
 export type AbilityEffectAppliedPayload = AbilityEffectAppliedPayloadImport;
+export type AbilityCooldownsResetPayload = AbilityCooldownsResetPayloadImport;
 
 // Re-export combo types for server event usage
 export type ComboTriggeredPayload = ComboTriggeredPayloadImport;
@@ -204,6 +206,8 @@ export interface CombatBossDamagedPayload {
   bossHealth: number;
   /** D-11: set only when the hit was a critical (x CRIT_DAMAGE_MULTIPLIER already applied to damage) */
   isCrit?: boolean;
+  /** Set when an item dealt the damage. For server hooks only; not sent to clients. */
+  source?: 'item';
 }
 
 /** Emitted when the boss heals (e.g., due to disagreement or timeout) */
@@ -575,6 +579,7 @@ export interface DomainEventMap {
   // Ability events
   'ability:used': AbilityUsedPayload;
   'ability:cooldown_started': AbilityCooldownStartedPayload;
+  'ability:cooldowns_reset': AbilityCooldownsResetPayload;
   'ability:effect_applied': AbilityEffectAppliedPayload;
 
   // Combo events

@@ -567,6 +567,12 @@ export class ClientEventEmitter {
       });
     });
 
+    this.eventBus.on('ability:cooldowns_reset', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'ability:cooldowns_reset', {
+        playerId: payload.playerId,
+      });
+    });
+
     // ability:effect_applied is server-internal (the effect handler in
     // domains/index.ts consumes it); no client listened, so it is no longer
     // bridged (v6.0 audit INT-4). Clients see results via ability:used and combat:*.
@@ -605,6 +611,7 @@ export class ClientEventEmitter {
         playerId: payload.playerId,
         itemType: payload.itemType,
         newCount: payload.newCount,
+        ...(payload.fromPlayerId !== undefined && { fromPlayerId: payload.fromPlayerId }),
       });
     });
 
@@ -624,6 +631,7 @@ export class ClientEventEmitter {
         value: payload.value,
         durationMs: payload.durationMs,
         targetIds: payload.targetIds,
+        ...(payload.removed !== undefined && { removed: payload.removed }),
       });
     });
 
@@ -843,6 +851,7 @@ const _BRIDGE_COVERAGE = {
   'class_mastery:tier_up': true,
   'ability:used': true,
   'ability:cooldown_started': true,
+  'ability:cooldowns_reset': true,
   'combo:triggered': true,
   'combo:consensus_ultimate': true,
   'item:awarded': true,
