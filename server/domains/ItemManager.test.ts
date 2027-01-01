@@ -5,6 +5,7 @@
  * Tests inventory management, item use validation, effect emission, and cleanup.
  */
 
+import { ITEM_ORDER } from '../../shared/itemTypes';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ItemManager, ItemManagerDeps } from './ItemManager';
 import { ScopedEventBus } from '../events';
@@ -95,7 +96,7 @@ describe('ItemManager - Inventory Management', () => {
     const result = itemManager.awardItem('lobby-1', 'player-1');
 
     expect(result.awarded).toBe(true);
-    expect(['heal_potion', 'damage_boost', 'shield']).toContain(result.itemType);
+    expect(ITEM_ORDER).toContain(result.itemType);
 
     const inventory = itemManager.getInventory('lobby-1', 'player-1');
     expect(inventory.get(result.itemType)).toBe(1);
