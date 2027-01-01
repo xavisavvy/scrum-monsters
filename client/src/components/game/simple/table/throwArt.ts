@@ -27,7 +27,8 @@ export type EffectId =
   | 'magicPuff'
   | 'strike'
   | 'ash'
-  | 'puddle';
+  | 'puddle'
+  | 'claw';
 
 export type MarkId = 'block' | 'miss';
 
@@ -59,6 +60,8 @@ export const PALETTE = {
   shadow: '#2b2140',
   magic: '#4cc9f0',
   ash: '#6c6c74',
+  copper: '#c87941',
+  teal: '#2dd4bf',
 } as const;
 
 /** The grid character for each colour. */
@@ -89,6 +92,8 @@ const KEYS: Readonly<Record<string, keyof typeof PALETTE>> = {
   V: 'shadow',
   b: 'magic',
   x: 'ash',
+  p: 'copper',
+  q: 'teal',
 };
 
 /** Builds a grid whose palette holds only the colours its rows use. */
@@ -245,9 +250,9 @@ export const SPLAT_ART: Record<ThrowableId, PixelGrid> = {
 };
 
 /**
- * Class-move effects and item fates, 16 x 16. The arrow points right (flip it
- * for the other way). The puddle sits on the bottom rows of its grid, so align
- * the grid's bottom edge with the foot of the avatar.
+ * Class-move effects and item fates, 16 x 16. The arrow and claw point right
+ * (flip them for the other way). The puddle sits on the bottom rows of its
+ * grid, so align the grid's bottom edge with the foot of the avatar.
  */
 export const EFFECT_ART: Record<EffectId, PixelGrid> = {
   // Warrior: a round steel shield held out on the right, seen from the side.
@@ -477,6 +482,25 @@ export const EFFECT_ART: Record<EffectId, PixelGrid> = {
     'iWWWWWWWWwwwWWWi',
     '.iiiWWWWWWWWiii.',
     '....iiiiiiii....',
+  ),
+  // Artificer: a three-fingered claw on a short arm, open on the right.
+  claw: grid(
+    '................',
+    '................',
+    '.....oooooooo...',
+    '....ottttttttoo.',
+    '....otooooooTto.',
+    '....oto.....oTo.',
+    '.ooopppo.....o..',
+    'oTTTpqqpttoo....',
+    'oTTTpqqpTTTo....',
+    '.ooopppo.oo..o..',
+    '....oTo.....oto.',
+    '....oTooooooTto.',
+    '....oTTTTTTTToo.',
+    '.....oooooooo...',
+    '................',
+    '................',
   ),
 };
 
