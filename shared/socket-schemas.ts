@@ -22,7 +22,7 @@
  */
 
 import { z } from 'zod';
-import type { ClientToServerEvents } from './gameEvents';
+import { AVATAR_CLASSES, type AvatarClass as RegisteredClass, type ClientToServerEvents } from './gameEvents';
 import { isSafeJiraBaseUrl } from './jiraUrl';
 import { GAME_MODES } from './gameMode';
 import { THROWABLE_IDS } from './throwableTypes';
@@ -50,18 +50,9 @@ export const TeamTypeSchema = z.enum(['developers', 'qa', 'spectators']);
 /**
  * Character avatar class
  */
-export const AvatarClassSchema = z.enum([
-  'ranger',
-  'rogue',
-  'bard',
-  'sorcerer',
-  'wizard',
-  'warrior',
-  'paladin',
-  'cleric',
-  'oathbreaker',
-  'monk',
-]);
+export const AvatarClassSchema = z.enum(
+  Object.keys(AVATAR_CLASSES) as [RegisteredClass, ...RegisteredClass[]],
+);
 
 /**
  * Current game phase
