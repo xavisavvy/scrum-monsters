@@ -96,6 +96,9 @@ interface FateContext {
 /** How far a half moves along the arrow, as a share of the item. */
 const HALF_GAP = 0.2;
 
+/** How far the claw lifts the item, as a share of the avatar; both move by it. */
+const TOSS_LIFT = 0.3;
+
 /** What happens to the blocked item (UI-SPEC "Item fates"). */
 const FATES: Record<ItemFate, (c: FateContext) => Piece[]> = {
   bounce: ({ px, side, item }) => [
@@ -233,6 +236,31 @@ const FATES: Record<ItemFate, (c: FateContext) => Piece[]> = {
     },
   ],
 
+  // Held while the claw arrives and closes, lifted with it, then flung up and
+  // back. The claw is the class effect (EFFECT_TRACKS.claw).
+  toss: ({ px, side, item }) => {
+    const lift = TOSS_LIFT * px;
+    return [
+      {
+        ...item,
+        tracks: {
+          x: [
+            [0, 0],
+            [500, 0],
+            [700, side * 0.3 * px],
+          ],
+          y: [
+            [0, 0],
+            [300, 0],
+            [500, -lift],
+            [700, -2 * lift],
+          ],
+          opacity: fade(550, 700),
+        },
+      },
+    ];
+  },
+
   puddle: ({ px, item, effectPx }) => [
     { ...item, tracks: { opacity: shownUntil(200) } },
     {
@@ -270,10 +298,40 @@ const EFFECT_TRACKS: Partial<
   fireball: ({ small }) => ({ opacity: shownUntil(small ? 200 : 400) }),
   magicPuff: () => ({ opacity: shownUntil(400) }),
   strike: ({ small }) => ({ opacity: shownUntil(small ? 150 : 250) }),
+  // Offsets from the stop point: in over the shoulder in two steps, a hold,
+  // the lift it shares with the item, then back the way it came.
+  claw: ({ px, side }) => {
+    const far = -side * 0.5 * px;
+    const near = -side * 0.25 * px;
+    return {
+      x: [
+        [0, far],
+        [100, far],
+        [100, near],
+        [200, near],
+        [200, 0],
+        [500, 0],
+        [700, -side * 0.3 * px],
+      ],
+      y: [
+        [0, -0.1 * px],
+        [100, -0.1 * px],
+        [100, -0.2 * px],
+        [200, -0.2 * px],
+        [200, 0],
+        [300, 0],
+        [500, -TOSS_LIFT * px],
+      ],
+      opacity: fade(500, 700),
+      // Behind the sprite on the way in, over the item once it grips.
+      zIndex: step(200, 0, 3),
+    };
+  },
 };
 
 /** These are aimed at the item, so they are drawn at it and over it. */
-const atItem = (effect: EffectId) => effect === 'fireball' || effect === 'magicPuff';
+const atItem = (effect: EffectId) =>
+  effect === 'fireball' || effect === 'magicPuff' || effect === 'claw';
 
 /** The rogue steps out of the way, faint while moving, and comes back. */
 const rogueTracks = (dx: number): Tracks => ({
@@ -407,20 +465,23 @@ function Move({
   // A full-motion pin draws the arrow itself, and Low quality keeps that one.
   const drawnByFate = !reduced && move.fate === 'pin' && move.effect === 'arrow';
   let effect: Piece | null = null;
-  if (!drawnByFate && (reduced || !lowQuality)) {
+  // The toss needs its claw, so Low quality keeps it.
+  if (!drawnByFate && (reduced || !lowQuality || move.fate === 'toss')) {
     const small = !!move.effectSmall;
     effect = {
       part: 'effect',
       grid: EFFECT_ART[move.effect],
       size: small ? Math.round((sizes.effect * 2) / 3) : sizes.effect,
       at: atItem(move.effect) ? stop : { x: px / 2, y: px / 2 },
-      // The arrow and shield are drawn for a thrower on the right; the shadow
-      // follows its pose.
-      flip: behind ? mirrored : (move.effect === 'arrow' || move.effect === 'shield') && side < 0,
+      // The arrow, shield and claw are drawn for a thrower on the right; the
+      // shadow follows its pose.
+      flip: behind ? mirrored : ['arrow', 'shield', 'claw'].includes(move.effect) && side < 0,
       tracks: EFFECT_TRACKS[move.effect]?.({ px, side, small }),
     };
   }
   const effectView = effect && <PieceView piece={effect} z={top} still={reduced} />;
+  // The claw springs from behind the sprite, so it comes before the pose.
+  const fromBehind = !reduced && move.effect === 'claw';
 
   const items = reduced
     ? []
@@ -446,9 +507,10 @@ function Move({
         </>
       ) : (
         <>
+          {fromBehind && effectView}
           {pose}
           {atItem(move.effect) ? itemViews : effectView}
-          {atItem(move.effect) ? effectView : itemViews}
+          {!fromBehind && (atItem(move.effect) ? effectView : itemViews)}
         </>
       )}
     </div>
