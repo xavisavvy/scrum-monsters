@@ -11,6 +11,7 @@ const PROJECTILE_EMOJIS: Record<AvatarClass, string> = {
   cleric: '💫',
   oathbreaker: '🖤',
   monk: '👊',
+  artificer: '⚙️',
 };
 
 export function getProjectileEmoji(avatarClass: AvatarClass): string {

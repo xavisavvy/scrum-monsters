@@ -6,8 +6,8 @@ describe('ABILITY_ICONS', () => {
   const classes = Object.entries(CLASS_ABILITY_CONFIGS);
   const icon = (id: string) => ABILITY_ICONS[id as AbilityId];
 
-  it('has an icon for every ability of the ten classes and none besides', () => {
-    expect(classes).toHaveLength(10);
+  it('has an icon for every ability of the eleven classes and none besides', () => {
+    expect(classes).toHaveLength(11);
     const ids = classes.flatMap(([, c]) => [c.ability_1.id, c.ability_2.id]);
     for (const id of ids) expect(icon(id), id).toBeDefined();
     expect(Object.keys(ABILITY_ICONS).sort()).toEqual([...ids].sort());

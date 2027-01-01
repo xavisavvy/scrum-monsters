@@ -1,6 +1,7 @@
 import {
   Eye, Flame, Footprints, Hand, Heart, Hourglass, ListMusic, Music, Shield, ShieldAlert,
-  ShieldPlus, Skull, Sunrise, Sword, Swords, Wand2, Wind, Zap, ChevronsUp, type LucideIcon,
+  ShieldPlus, Skull, Sunrise, Sword, Swords, Wand2, Wind, Zap, ChevronsUp, ScanSearch, PackagePlus,
+  type LucideIcon,
 } from 'lucide-react';
 
 /** The ids of CLASS_ABILITY_CONFIGS; the test checks that none is missing. */
@@ -14,7 +15,8 @@ export type AbilityId =
   | 'rogue_backstab' | 'rogue_shadow_step'
   | 'sorcerer_fireball' | 'sorcerer_meteor_strike'
   | 'wizard_arcane_missile' | 'wizard_time_warp'
-  | 'monk_flurry_of_blows' | 'monk_inner_peace';
+  | 'monk_flurry_of_blows' | 'monk_inner_peace'
+  | 'artificer_weak_point' | 'artificer_supply_drop';
 
 /** One icon per ability, for the round buttons of phones (UI-SPEC icon table). */
 export const ABILITY_ICONS: Record<AbilityId, LucideIcon> = {
@@ -38,4 +40,6 @@ export const ABILITY_ICONS: Record<AbilityId, LucideIcon> = {
   wizard_time_warp: Hourglass,
   monk_flurry_of_blows: Hand,
   monk_inner_peace: Wind,
+  artificer_weak_point: ScanSearch,
+  artificer_supply_drop: PackagePlus,
 };

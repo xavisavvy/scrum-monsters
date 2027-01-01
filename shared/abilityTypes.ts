@@ -151,7 +151,7 @@ export function describeAbility(def: AbilityDefinitionInput): string {
 }
 
 /**
- * Raw ability numbers for all 10 classes (descriptions are generated from them).
+ * Raw ability numbers for all 11 classes (descriptions are generated from them).
  * Each class has exactly 2 abilities (ability_1, ability_2)
  */
 const ABILITY_DEFINITIONS: Record<AvatarClass, {
@@ -384,10 +384,33 @@ const ABILITY_DEFINITIONS: Record<AvatarClass, {
       power: 40,                   // Self-heal amount
     },
   },
+
+  artificer: {
+    ability_1: {
+      id: 'artificer_weak_point',
+      name: 'Weak Point',
+      tier: 'Expert',
+      cooldownMs: 20000,           // 20 seconds
+      effectType: 'debuff',
+      targetType: 'boss',
+      power: 25,                   // +25% damage taken (D-02)
+      debuffType: 'exposed',
+      durationMs: 8000,            // 8 second active debuff duration
+    },
+    ability_2: {
+      id: 'artificer_supply_drop',
+      name: 'Supply Drop',
+      tier: 'Master',
+      cooldownMs: 60000,           // 60 seconds (D-03)
+      effectType: 'supply',
+      targetType: 'party',
+      power: 3,                    // items handed out (D-04)
+    },
+  },
 };
 
 /**
- * Complete ability configurations for all 10 classes, with descriptions
+ * Complete ability configurations for all 11 classes, with descriptions
  * generated from each definition's numbers (D-15).
  */
 export const CLASS_ABILITY_CONFIGS = Object.fromEntries(

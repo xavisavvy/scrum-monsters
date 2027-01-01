@@ -48,6 +48,6 @@ describe('computeBossMaxHp', () => {
     expect(sizeFactor(8)).toBeGreaterThan(sizeFactor(5));
     expect(sizeFactor(5)).toBeGreaterThan(sizeFactor(2));
     expect(sizeFactor(20)).toBe(sizeFactor(8));
-    expect(Object.keys(CLASS_DPS)).toHaveLength(10);
+    expect(Object.keys(CLASS_DPS)).toHaveLength(11);
   });
 });

@@ -2,8 +2,25 @@ import { describe, it, expect } from 'vitest';
 import { AVATAR_CLASSES, AvatarClass } from './gameEvents';
 
 describe('AVATAR_CLASSES registry', () => {
-  it('contains exactly 10 classes', () => {
-    expect(Object.keys(AVATAR_CLASSES).length).toBe(10);
+  it('contains exactly 11 classes with the Artificer last', () => {
+    const ids = Object.keys(AVATAR_CLASSES);
+    expect(ids).toHaveLength(11);
+    expect(ids.at(-1)).toBe('artificer');
+  });
+
+  it('gives the Artificer the UI-SPEC identity', () => {
+    const def = AVATAR_CLASSES.artificer;
+    expect(def).toMatchObject({
+      name: 'Artificer',
+      description: 'Tinkerer who keeps the party stocked',
+      color: '#2DD4BF',
+      specialties: ['Gadgets', 'Weak Spots', 'Supplies'],
+      role: 'dps',
+      baseDamage: 18,
+      icon: '🔧',
+    });
+    expect(def.stats).toEqual({ str: 10, dex: 14, con: 12, wis: 12, int: 20, cha: 10 });
+    expect(Object.values(def.stats).reduce((a, b) => a + b, 0)).toBe(78);
   });
 
   it('carries role, baseDamage, and icon for every class', () => {
