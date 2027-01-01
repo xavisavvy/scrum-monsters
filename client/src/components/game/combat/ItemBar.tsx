@@ -22,6 +22,10 @@ function ItemCell({ itemType, count, refusal, pending, onUse }: {
   const held = `${info.name}, ${count} held. ${info.description}`;
   const label = refusal ? `${held}. ${refusalReason(refusal)}` : held;
 
+  // Dims what is inside, not the cell: a faded cell lets the arena show through
+  // and takes its focus outline with it.
+  const dim = refusal ? 'opacity-50' : '';
+
   return (
     <button
       type="button"
@@ -33,14 +37,14 @@ function ItemCell({ itemType, count, refusal, pending, onUse }: {
         'flex h-14 w-14 flex-col items-center justify-center rounded-lg border-2 bg-gray-900 transition-transform duration-150',
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffd700]',
         '[@media(max-height:600px)]:h-11 [@media(max-height:600px)]:w-11',
-        refusal ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:bg-gray-800',
+        refusal ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-gray-800',
         pending ? 'animate-pulse' : '',
         pulse ? 'scale-110' : '',
       ].join(' ')}
-      style={{ borderColor: info.hex }}
+      style={{ borderColor: refusal ? `${info.hex}66` : info.hex }}
     >
-      <span className="text-lg" aria-hidden="true">{info.icon}</span>
-      <span className="text-xs font-bold" style={{ color: info.hex }}>x{count}</span>
+      <span className={`text-lg ${dim}`} aria-hidden="true">{info.icon}</span>
+      <span className={`text-xs font-bold ${dim}`} style={{ color: info.hex }}>x{count}</span>
     </button>
   );
 }

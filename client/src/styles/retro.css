@@ -422,6 +422,18 @@ html[data-animations="reduced"] .retro-text-glow-light {
   }
 }
 
+/* Short desktop windows (1280x720, 1024x768): three rows push Confirm Avatar off the bottom. */
+@media (min-width: 700px) and (max-height: 800px) {
+  .avatar-selection-grid {
+    padding-block: 0;
+    row-gap: 8px;
+  }
+
+  .avatar-selection-grid > .avatar-card {
+    padding-block: 6px;
+  }
+}
+
 /* Horizontal carousel for screens less than 700px */
 @media (max-width: 699px) {
   .avatar-selection-grid {

@@ -710,6 +710,31 @@ describe('UAT bug #2: Tab opens the controls', () => {
     unmount();
   });
 
+  it('leaves Space to a button reached by Tab, and jumps from one that was only clicked', () => {
+    const { unmount } = render(<PlayerController />);
+    const button = document.body.appendChild(document.createElement('button'));
+    const pressSpace = () => {
+      const event = new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true, cancelable: true });
+      act(() => { button.dispatchEvent(event); });
+      return event;
+    };
+    const jumps = () => mockEmit.mock.calls.filter(([name]) => name === 'player_jump').length;
+    mockEmit.mockClear();
+
+    pressTab(window, { shiftKey: true });
+    focusArrives(button);
+    expect(pressSpace().defaultPrevented).toBe(false);
+    expect(jumps()).toBe(0);
+
+    focusArrives(document.body); // focus leaves, then a click brings it back
+    focusArrives(button);
+    expect(pressSpace().defaultPrevented).toBe(true);
+    expect(jumps()).toBe(1);
+
+    button.remove();
+    unmount();
+  });
+
   it('still opens the controls on Tab after a button was only clicked', () => {
     const { queryByText, unmount } = render(<PlayerController />);
     const button = document.body.appendChild(document.createElement('button'));
