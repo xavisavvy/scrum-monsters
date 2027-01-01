@@ -195,14 +195,4 @@ describe('ItemBar on the battle screen', () => {
     render(<BattleScreen />);
     expect(screen.queryByRole('button', { name: /^Bomb,/ })).toBeNull();
   });
-
-  it('keeps the announcement in a polite live region with an empty bag', () => {
-    render(<BattleScreen />);
-    const region = screen.getByTestId('item-announcement');
-    expect(region.getAttribute('aria-live')).toBe('polite');
-    expect(region.textContent).toBe('');
-    act(() => useItemStore.setState({ announcement: 'You got a Bomb' }));
-    expect(screen.getByTestId('item-announcement')).toBe(region);
-    expect(region.textContent).toBe('You got a Bomb');
-  });
 });

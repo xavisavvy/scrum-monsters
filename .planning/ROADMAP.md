@@ -582,11 +582,11 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 60-09-PLAN.md — Field Upgrade, mastery tiers, Postgres proof in CI (D-06 to D-08, D-22)
-- [ ] 60-10-PLAN.md — avatar screen for 11 classes
-- [ ] 60-11-PLAN.md — Cleanse, cooldown, Bomb and revive operations (D-03, D-10 to D-13)
-- [ ] 60-12-PLAN.md — phone Items button and panel (D-16)
-- [ ] 60-13-PLAN.md — desktop item bar, downed banner (D-17)
+- [x] 60-09-PLAN.md — Field Upgrade, mastery tiers, Postgres proof in CI (D-06 to D-08, D-22)
+- [x] 60-10-PLAN.md — avatar screen for 11 classes
+- [x] 60-11-PLAN.md — Cleanse, cooldown, Bomb and revive operations (D-03, D-10 to D-13)
+- [x] 60-12-PLAN.md — phone Items button and panel (D-16)
+- [x] 60-13-PLAN.md — desktop item bar, downed banner (D-17)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -920,7 +920,7 @@ Plans:
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
 | 59. New Bosses | 18/18 | Complete    | 2026-12-27 |
-| 60. New Class & Combat Items | 8/19 | In Progress|  |
+| 60. New Class & Combat Items | 13/19 | In Progress|  |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |

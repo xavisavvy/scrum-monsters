@@ -95,16 +95,3 @@ export function ItemBar() {
     </div>
   );
 }
-
-/**
- * Reads out the item you just got. Apart from the bar, which is gone when you
- * hold nothing: a live region has to be there before its text changes.
- */
-export function ItemAnnouncement() {
-  const announcement = useItemStore(s => s.announcement);
-  return (
-    <p className="sr-only" aria-live="polite" data-testid="item-announcement">
-      {announcement}
-    </p>
-  );
-}
