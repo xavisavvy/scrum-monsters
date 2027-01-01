@@ -65,10 +65,12 @@ function BossEffectChip({ effectType }: { effectType: keyof typeof BOSS_CHIPS })
           data-testid={chip.testId}
           role="img"
           aria-label={chip.name(effect.secondsLeft, effect.value)}
-          className={`inline-block shrink-0 whitespace-nowrap bg-black bg-opacity-70 border-2 rounded px-2 py-1 leading-4 ${chip.colors}`}
+          className={`inline-block shrink-0 whitespace-nowrap bg-black bg-opacity-70 border-2 rounded px-2 py-1 leading-4 [@media(max-height:500px)]:px-1 ${chip.colors}`}
           style={{ fontFamily: '"Press Start 2P", monospace', fontSize: '0.75rem' }}
         >
-          {chip.glyph} {chip.word} {effect.secondsLeft}s
+          {/* No room for the glyph left of the bar in a short, narrow window. */}
+          <span className="[@media(max-height:500px)]:hidden">{chip.glyph} </span>
+          {chip.word} {effect.secondsLeft}s
         </span>
       )}
     </>
@@ -98,10 +100,11 @@ function BossHpBar({ boss }: { boss: Boss }) {
             className="mx-auto"
           />
         </div>
-        {/* As high as the bar: two chips overflow it evenly above and below. */}
+        {/* As high as the bar: two chips overflow it evenly above and below.
+            In a short window the voting panel covers the right, so they go left. */}
         <div
           data-testid="boss-effect-chips"
-          className="absolute left-full top-0 ml-2 h-7 flex flex-col items-start justify-center gap-1"
+          className="absolute left-full top-0 ml-2 h-7 flex flex-col items-start justify-center gap-1 [@media(max-height:500px)]:left-auto [@media(max-height:500px)]:right-full [@media(max-height:500px)]:ml-0 [@media(max-height:500px)]:mr-2 [@media(max-height:500px)]:items-end"
         >
           <BossEffectChip effectType="exposed" />
           <BossEffectChip effectType="attack_slow" />

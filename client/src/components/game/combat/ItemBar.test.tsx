@@ -98,14 +98,14 @@ describe('ItemBar', () => {
     expect(shown()).toEqual(['Heal Potion', 'Cleanse']);
   });
 
-  it('colours the border and count inline and lays out 3 columns, 4 in a short window', () => {
+  it('colours the border and count inline and lays out 3 columns, 4 in a window 600px high or less', () => {
     const { container } = render(<ItemBar />);
     hold({ bomb: 1 });
     expect(cell('Bomb').style.borderColor).toMatch(/#FB923C|rgb\(251, 146, 60\)/i);
     expect(screen.getByText('x1').style.color).toMatch(/#FB923C|rgb\(251, 146, 60\)/i);
     const grid = container.querySelector('[data-hint-target="item-bar"]')!.className;
     expect(grid).toContain('grid-cols-[repeat(3,56px)]');
-    expect(grid).toContain('[@media(max-height:500px)]:grid-cols-[repeat(4,44px)]');
+    expect(grid).toContain('[@media(max-height:600px)]:grid-cols-[repeat(4,44px)]');
   });
 
   it('names each cell, adding why an unavailable one is', () => {

@@ -163,6 +163,16 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
   // Handle keyboard input
   useEffect(() => {
+    // The control a Tab moved focus to. Not :focus-visible, which a clicked button
+    // also matches once a key is pressed or a closing window gives it focus back.
+    let tabbing = false;
+    let tabbedTo: EventTarget | null = null;
+    const handleFocusIn = ({ target }: FocusEvent) => {
+      if (tabbing) tabbedTo = target;
+      else if (target !== tabbedTo) tabbedTo = null;
+      tabbing = false;
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
       // Prevent game controls when typing in input fields
       if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
@@ -199,8 +209,13 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
         return;
       }
 
-      // Handle debug modal toggle with Tab key
+      // Handle debug modal toggle with Tab key. Shift+Tab, and Tab from a control
+      // reached that way, move focus as usual, so the buttons can be tabbed to.
       if (event.code === 'Tab') {
+        if (event.shiftKey || event.target === tabbedTo) {
+          tabbing = true;
+          return;
+        }
         event.preventDefault();
         setShowDebugModal(prev => !prev);
         return;
@@ -275,10 +290,12 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     };
 
     window.addEventListener('keydown', handleKeyDown);
+    window.addEventListener('focusin', handleFocusIn);
     window.addEventListener('keyup', handleKeyUp);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('focusin', handleFocusIn);
       window.removeEventListener('keyup', handleKeyUp);
     };
     // Keyboard listeners register per jump/viewport change; ctrl/Q state, emit, and special-attack handlers read latest values via closure refs.

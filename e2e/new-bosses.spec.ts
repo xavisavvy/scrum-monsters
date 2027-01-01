@@ -798,8 +798,10 @@ test.describe("Meeting Lich silence and drain", () => {
                 return node.contains(hit);
               });
               expect(captionOnTop, "nothing is drawn over the silenced caption").toBe(true);
-              const items = await box(page.locator('[data-hint-target="item-bar"]'));
-              if (!game.phone) {
+              // The desktop item bar is not there while you hold nothing (60 D-17).
+              const itemBar = page.locator('[data-hint-target="item-bar"]');
+              const items = (await itemBar.count()) ? await box(itemBar) : null;
+              if (!game.phone && items) {
                 expect(captionBox.y + captionBox.height, "caption sits above the item bar").toBeLessThanOrEqual(items.y + 0.5);
               }
               for (const button of await abilities.all()) {
@@ -807,7 +809,7 @@ test.describe("Meeting Lich silence and drain", () => {
                 if (!game.phone) {
                   expect(captionBox.y, "caption sits under the buttons").toBeGreaterThanOrEqual(b.y + b.height - 0.5);
                 }
-                expect(overlap(b, items), "ability button over the item bar").toBe(false);
+                if (items) expect(overlap(b, items), "ability button over the item bar").toBe(false);
                 const onTop = await button.evaluate((el) => {
                   const r = el.getBoundingClientRect();
                   return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
