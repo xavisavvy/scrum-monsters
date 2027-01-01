@@ -2,7 +2,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { BOSS_NAMES } from "../../shared/bossCopy";
 import { ITEM_DEFINITIONS } from "../../shared/itemTypes";
-import { PHONE_SIZES, SHORT_SIZES, type PhoneSize } from "../helpers/layout-checks";
+import { SHORT_SIZES, type PhoneSize } from "../helpers/layout-checks";
 import { confirmAvatar, openCreateLobbyForm, openPlayScreen, submitCreateLobby } from "../helpers/lobby-flow";
 import { openLobbyTab, openPhonePage, resizePhone, type PhonePage } from "../helpers/phone";
 import { beginBattle, dropRingShots, emitFrom, shoot } from "../helpers/phone-battle";
