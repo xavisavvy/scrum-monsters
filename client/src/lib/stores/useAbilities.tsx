@@ -135,20 +135,30 @@ export function useAbilitySync() {
   useEffect(() => {
     if (!socket) return;
 
+    // These events go to the whole lobby; only your own change your display.
+    const isOwn = (playerId: string) => playerId === useGameState.getState().currentPlayer?.id;
+
     const handleCooldownStarted = (data: {
       playerId: string;
       abilityId: string;
       durationMs: number;
       expiresAt: number;
     }) => {
+      if (!isOwn(data.playerId)) return;
       // Track cooldown and clear optimistic disable
       startCooldown(data.abilityId, data.durationMs, data.expiresAt);
       setPendingAbility(null);
     };
 
-    const handleAbilityUsed = (data: { playerId: string; abilityId: string; abilityName?: string }) => {
+    const handleCooldownsReset = (data: { playerId: string }) => {
+      if (isOwn(data.playerId)) clearCooldowns();
+    };
+
+    const handleAbilityUsed = (data: { playerId: string; abilityId: string; abilityName?: string; effectType?: string }) => {
       // Clear pending state if it's our ability
-      setPendingAbility(null);
+      if (isOwn(data.playerId)) setPendingAbility(null);
+      // Supply Drop's toast says who got what (useItemStore).
+      if (data.effectType === 'supply') return;
       toast(`${data.abilityName || 'Ability'} Activated!`, {
         description: 'Ability is now in effect',
         duration: 2500,
@@ -169,12 +179,14 @@ export function useAbilitySync() {
     };
 
     socket.on('ability:cooldown_started', handleCooldownStarted);
+    socket.on('ability:cooldowns_reset', handleCooldownsReset);
     socket.on('ability:used', handleAbilityUsed);
     socket.on('game_error', handleGameError);
     socket.on('session:phase_changed', handlePhaseChanged);
 
     return () => {
       socket.off('ability:cooldown_started', handleCooldownStarted);
+      socket.off('ability:cooldowns_reset', handleCooldownsReset);
       socket.off('ability:used', handleAbilityUsed);
       socket.off('game_error', handleGameError);
       socket.off('session:phase_changed', handlePhaseChanged);
