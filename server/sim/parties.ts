@@ -2,7 +2,7 @@
  * Fixed, seeded party mixes for the fight simulator (D-18). A size always gets the
  * same two parties: one hand-picked balanced mix and one seeded random mix.
  */
-import { AVATAR_CLASSES, type AvatarClass } from '../../shared/gameEvents';
+import type { AvatarClass } from '../../shared/gameEvents';
 import { mulberry32, deriveSeed } from './rng';
 
 export const SIM_PARTY_SIZES = [2, 5, 8] as const;
@@ -15,9 +15,17 @@ export const BALANCED_PARTIES: Record<SimPartySize, AvatarClass[]> = {
   8: ['paladin', 'oathbreaker', 'cleric', 'bard', 'ranger', 'rogue', 'wizard', 'sorcerer'],
 };
 
-/** Fisher-Yates over the sorted class ids, seeded by size only (a fixed mix per size). */
+/**
+ * The original ten classes, sorted. Frozen on purpose: the pinned medians were measured with these ten,
+ * and an extra id would reshuffle every seeded party. Newer classes are measured in a test of their own.
+ */
+export const SIM_CLASS_POOL: ReadonlyArray<AvatarClass> = [
+  'bard', 'cleric', 'monk', 'oathbreaker', 'paladin', 'ranger', 'rogue', 'sorcerer', 'warrior', 'wizard',
+];
+
+/** Fisher-Yates over SIM_CLASS_POOL, seeded by size only (a fixed mix per size). */
 export function randomParty(size: SimPartySize): AvatarClass[] {
-  const ids = (Object.keys(AVATAR_CLASSES) as AvatarClass[]).sort();
+  const ids = [...SIM_CLASS_POOL];
   const rng = mulberry32(deriveSeed('party', size));
   for (let i = ids.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1));
