@@ -256,6 +256,7 @@ export class CombatManager {
   private readonly rng: () => number;
   private readonly getCritChance?: (lobbyId: string, playerId: string) => number;
   private readonly getAttackSlowPercent?: (lobbyId: string) => number;
+  private readonly getExposedPercent?: (lobbyId: string) => number;
   private readonly mechanics?: BossMechanicDeps;
 
   constructor(deps: CombatManagerDeps) {
@@ -263,6 +264,7 @@ export class CombatManager {
     this.rng = deps.rng ?? (() => Math.random());
     this.getCritChance = deps.getCritChance;
     this.getAttackSlowPercent = deps.getAttackSlowPercent;
+    this.getExposedPercent = deps.getExposedPercent;
     this.mechanics = deps.mechanics;
     this.getPlayerTeam = deps.getPlayerTeam;
     this.getPlayerClass = deps.getPlayerClass;
@@ -724,7 +726,7 @@ export class CombatManager {
     const rawDamage = this.drained(lobbyId, playerId, Math.floor(baseDamage * combatState.battleModifier));
     // Phase 54 D-01/D-02: crit multiplies the base hit before the event is emitted
     const isCrit = this.rollCrit(lobbyId, playerId);
-    const damage = isCrit ? rawDamage * CRIT_DAMAGE_MULTIPLIER : rawDamage;
+    const damage = this.exposed(lobbyId, isCrit ? rawDamage * CRIT_DAMAGE_MULTIPLIER : rawDamage);
 
     // Reduce boss HP
     const boss = combatState.boss;
@@ -2111,6 +2113,15 @@ export class CombatManager {
     return percent > 0 ? applyDrain(damage, percent) : damage;
   }
 
+  /**
+   * A hit on an exposed boss (Phase 60 D-01), after drain and crit. Each counted hit passes
+   * through here once. The team attack, consensus_ultimate and the Damage Boost bonus don't.
+   */
+  private exposed(lobbyId: string, damage: number): number {
+    const percent = this.getExposedPercent?.(lobbyId) ?? 0;
+    return percent > 0 ? Math.floor((damage * (100 + percent)) / 100) : damage;
+  }
+
   /** D-01: roll a crit for this player. Does not touch the rng when chance is 0. */
   private rollCrit(lobbyId: string, playerId: string): boolean {
     const pct = this.getCritChance?.(lobbyId, playerId) ?? 0;
@@ -2124,25 +2135,29 @@ export class CombatManager {
    * @param playerId Player identifier
    * @param baseDamage Damage amount
    * @param opts canCrit: true only for an ability's own damage (hook #9); the damage-boost
-   *   bonus hit (hook #8) and combo damage never crit (Phase 54 D-02).
+   *   bonus hit (hook #8) and combo damage never crit (Phase 54 D-02). source: 'item' for an
+   *   item's hit, which an exposed boss also takes more of.
+   * @returns the damage dealt; 0 on a miss or a dead boss
    */
   public applyAbilityDamageToBoss(
     lobbyId: string,
     playerId: string,
     baseDamage: number,
-    opts?: { canCrit?: boolean }
-  ): void {
+    opts?: { canCrit?: boolean; source?: 'item' }
+  ): number {
     const combatState = this.combatStates.get(lobbyId);
     // A dead boss takes no ability damage: no crit roll, no damage event, no threat (WR-02).
-    if (!combatState?.boss || combatState.boss.hp <= 0) return;
-    if (this.missIfPhasedOut(lobbyId, playerId)) return;
+    if (!combatState?.boss || combatState.boss.hp <= 0) return 0;
+    if (this.missIfPhasedOut(lobbyId, playerId)) return 0;
 
     // canCrit marks the ability's own hit, the only one here that a drain reduces (D-09):
     // the damage-boost bonus is worked out from a hit that was already reduced.
     const ownHit = opts?.canCrit === true;
     const rawDamage = ownHit ? this.drained(lobbyId, playerId, baseDamage) : baseDamage;
     const isCrit = ownHit && this.rollCrit(lobbyId, playerId);
-    const damage = isCrit ? rawDamage * CRIT_DAMAGE_MULTIPLIER : rawDamage;
+    const critted = isCrit ? rawDamage * CRIT_DAMAGE_MULTIPLIER : rawDamage;
+    // A call with neither is the damage-boost bonus, worked out from an already boosted hit.
+    const damage = ownHit || opts?.source === 'item' ? this.exposed(lobbyId, critted) : critted;
 
     combatState.boss.hp = Math.max(0, combatState.boss.hp - damage);
 
@@ -2152,6 +2167,7 @@ export class CombatManager {
       damage,
       bossHealth: combatState.boss.hp,
       ...(isCrit ? { isCrit: true } : {}),
+      ...(opts?.source ? { source: opts.source } : {}),
     });
 
     const bossAI = this.bossAIs.get(lobbyId);
@@ -2174,6 +2190,7 @@ export class CombatManager {
 
     // Defeat check (one-shot; see markBossDefeated)
     this.markBossDefeated(lobbyId, combatState);
+    return damage;
   }
 
   /**
@@ -2187,14 +2204,17 @@ export class CombatManager {
     if (!combatState?.boss || combatState.boss.hp <= 0) return { damage: 0, missed: false };
     if (this.missIfPhasedOut(lobbyId)) return { damage: 0, missed: true };
 
+    // Phase 60 D-01: a vote's payoff doesn't depend on having an Artificer in the party.
+    const dealt = comboId === 'consensus_ultimate' ? damage : this.exposed(lobbyId, damage);
+
     // Apply combo damage to boss
-    combatState.boss.hp = Math.max(0, combatState.boss.hp - damage);
+    combatState.boss.hp = Math.max(0, combatState.boss.hp - dealt);
 
     // Emit boss damaged event for XP tracking
     this.eventBus.emit('combat:boss_damaged', {
       lobbyId,
       playerId: 'combo:' + comboId, // Special prefix for combo damage source
-      damage,
+      damage: dealt,
       bossHealth: combatState.boss.hp,
     });
 
@@ -2217,7 +2237,7 @@ export class CombatManager {
 
     // Check if boss defeated
     this.markBossDefeated(lobbyId, combatState);
-    return { damage, missed: false };
+    return { damage: dealt, missed: false };
   }
 
   /**

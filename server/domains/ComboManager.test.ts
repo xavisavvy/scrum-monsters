@@ -84,6 +84,15 @@ describe('ComboManager', () => {
       expect(useShieldWall()).toMatchObject({ comboId: 'shield_wall', missed: true, damage: 0 });
     });
 
+    it('announces the damage CombatManager dealt, such as an exposed boss takes (Phase 60)', () => {
+      mockCombatManager.applyComboMultiplier.mockReturnValue({ damage: 243, missed: false });
+      expect(useShieldWall()).toMatchObject({ comboId: 'shield_wall', damage: 243 });
+    });
+
+    it('announces its own number when the call returns nothing', () => {
+      expect(useShieldWall()).toMatchObject({ comboId: 'shield_wall', damage: 195 });
+    });
+
     it('has no missed key on a hit', () => {
       mockCombatManager.applyComboMultiplier.mockReturnValue({ damage: 100, missed: false });
       const combo = useShieldWall();
