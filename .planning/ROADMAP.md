@@ -590,8 +590,8 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 60-14-PLAN.md — ItemManager: check, take, apply; Supply Drop (D-03, D-04, D-10 to D-14)
-- [ ] 60-15-PLAN.md — boss HP for Exposed, measured balance (D-02)
+- [x] 60-14-PLAN.md — ItemManager: check, take, apply; Supply Drop (D-03, D-04, D-10 to D-14)
+- [x] 60-15-PLAN.md — boss HP for Exposed, measured balance (D-02)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 
@@ -920,7 +920,7 @@ Plans:
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
 | 59. New Bosses | 18/18 | Complete    | 2026-12-27 |
-| 60. New Class & Combat Items | 13/19 | In Progress|  |
+| 60. New Class & Combat Items | 15/19 | In Progress|  |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
