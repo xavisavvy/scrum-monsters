@@ -12,7 +12,7 @@ Style references, if the tool accepts uploads:
 - Portrait: `client/public/images/avatars/monk.png` and `client/public/images/avatars/warrior.png`.
 - Sprite sheet: `client/public/images/sprites/monk.png` and `client/public/images/sprites/warrior.png`, plus your chosen Artificer portrait so both images show the same person.
 
-The existing portraits have a soft blurred backdrop. Do not copy that part. Both new images need the flat magenta background, which is removed afterwards.
+The existing portraits are transparent, but an image tool may show a soft blurred backdrop behind them. Do not copy that part. Both new images need the flat magenta background, which is removed afterwards.
 
 ## 1. Portrait
 
