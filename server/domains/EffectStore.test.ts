@@ -361,6 +361,48 @@ describe('EffectStore', () => {
     });
   });
 
+  describe('clearDebuffsFor (Phase 60 D-13)', () => {
+    it('ends both debuffs of one player, returns them, and leaves shield and boost', () => {
+      store.addBuff(L, P, 'damage_boost', 1.5, 10_000);
+      store.addShield(L, P, HOLY, 40, 10_000);
+      store.addPlayerDebuff(L, P, 'silenced', 1, 5000);
+      store.addPlayerDebuff(L, P, 'drained', 25, 5000);
+      emit.mockClear();
+
+      expect(store.clearDebuffsFor(L, P)).toEqual(['silenced', 'drained']);
+
+      expect(store.isSilenced(L, P)).toBe(false);
+      expect(store.getDrainPercent(L, P)).toBe(0);
+      expect(store.getDamageMultiplier(L, P)).toBe(1.5);
+      expect(store.getShieldTotal(L, P)).toBe(40);
+      expect(emit.mock.calls).toEqual([
+        ['combat:effect_expired', { lobbyId: L, targetKind: 'player', playerId: P, effectType: 'silenced' }],
+        ['combat:effect_expired', { lobbyId: L, targetKind: 'player', playerId: P, effectType: 'drained' }],
+      ]);
+    });
+
+    it('leaves a teammate silenced, and does nothing for a player with neither', () => {
+      store.addPlayerDebuff(L, 'mate', 'silenced', 1, 5000);
+      store.addBuff(L, P, 'dodge', 30, 10_000);
+      emit.mockClear();
+
+      expect(store.clearDebuffsFor(L, P)).toEqual([]);
+
+      expect(store.isSilenced(L, 'mate')).toBe(true);
+      expect(emit).not.toHaveBeenCalled();
+    });
+
+    it('does not expire a removed debuff a second time', () => {
+      store.addPlayerDebuff(L, P, 'silenced', 1, 5000);
+      store.clearDebuffsFor(L, P);
+      emit.mockClear();
+
+      expect(vi.getTimerCount()).toBe(0);
+      vi.advanceTimersByTime(10_000);
+      expect(emit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('cleanupLobby (T-54-04)', () => {
     it('clears every timer for the lobby and emits nothing', () => {
       store.addBuff(L, P, 'crit_boost', 40, 10000);

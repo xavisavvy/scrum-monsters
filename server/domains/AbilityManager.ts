@@ -36,6 +36,8 @@ export interface AbilityManagerDeps {
   getCooldownReductionPercent?: (lobbyId: string, playerId: string) => number;
   /** Phase 59 D-08: a silenced player can't use abilities. Default false. */
   isSilenced?: (lobbyId: string, playerId: string) => boolean;
+  /** Phase 60 D-03: why a supply ability would do nothing right now, or null to allow it. */
+  supplyRefusal?: (lobbyId: string, playerId: string) => string | null;
 }
 
 /**
@@ -65,7 +67,7 @@ export class AbilityManager {
 
   /**
    * Player attempts to use an ability
-   * Validates: combat state, mastery unlock, silence, cooldown
+   * Validates: combat state, mastery unlock, silence, cooldown, supply refusal
    * Applies effect and starts cooldown on success
    *
    * @param lobbyId Lobby identifier
@@ -120,6 +122,14 @@ export class AbilityManager {
     if (this.isOnCooldown(lobbyId, playerId, abilityId)) {
       const remaining = this.getRemainingCooldown(lobbyId, playerId, abilityId);
       return { success: false, error: `On cooldown (${remaining}s remaining)` };
+    }
+
+    // A refused supply ability starts no cooldown (Phase 60 D-03)
+    if (abilityDef.effectType === 'supply') {
+      const refusal = this.deps.supplyRefusal?.(lobbyId, playerId);
+      if (refusal) {
+        return { success: false, error: refusal };
+      }
     }
 
     // Read before the effect is applied so Time Warp never discounts its own
@@ -191,6 +201,20 @@ export class AbilityManager {
 
     const now = Date.now();
     return Array.from(playerCooldowns.values()).filter(cd => cd.expiresAt > now);
+  }
+
+  /**
+   * Finish one player's running cooldowns at once (Phase 60 D-12: Cold brew). The Special
+   * has no cooldown here, so it is untouched.
+   * @returns the number of cooldowns ended
+   */
+  public finishCooldowns(lobbyId: string, playerId: string): number {
+    const ended = this.getActiveCooldowns(lobbyId, playerId).length;
+    if (ended === 0) return 0;
+
+    this.cooldowns.get(lobbyId)?.get(playerId)?.clear();
+    this.eventBus.emit('ability:cooldowns_reset', { lobbyId, playerId });
+    return ended;
   }
 
   /**

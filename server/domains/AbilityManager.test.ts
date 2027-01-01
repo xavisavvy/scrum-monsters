@@ -660,3 +660,112 @@ describe('Phase 59: silence (D-08)', () => {
     expect(events).toEqual(['effect', 'cooldown']);
   });
 });
+
+describe('Phase 60: finishing cooldowns (D-12)', () => {
+  const setup = () => {
+    const eventBus = new ScopedEventBus();
+    const reset = vi.fn();
+    eventBus.on('ability:cooldowns_reset', reset);
+    const manager = new AbilityManager({
+      eventBus,
+      combatManager: {
+        getCombatState: () =>
+          ({
+            lobbyId: 'lobby-1',
+            boss: { bossId: 'boss-1', hp: 1000, maxHp: 1000 },
+            players: new Map([
+              ['player-1', { playerId: 'player-1', combatState: 'fighting' }],
+              ['player-2', { playerId: 'player-2', combatState: 'fighting' }],
+            ]),
+          }) as any,
+        canUseClassAbility: () => true,
+      },
+      getPlayerClass: () => 'warrior' as AvatarClass,
+    });
+    return { manager, reset };
+  };
+
+  it('ends both running cooldowns of that player only, and the ability works at once', () => {
+    const { manager, reset } = setup();
+    manager.useAbility('lobby-1', 'player-1', 'warrior_shield_bash');
+    manager.useAbility('lobby-1', 'player-1', 'warrior_berserker_rage');
+    manager.useAbility('lobby-1', 'player-2', 'warrior_shield_bash');
+
+    expect(manager.finishCooldowns('lobby-1', 'player-1')).toBe(2);
+
+    expect(reset.mock.calls).toEqual([[{ lobbyId: 'lobby-1', playerId: 'player-1' }]]);
+    expect(manager.getActiveCooldowns('lobby-1', 'player-2')).toHaveLength(1);
+    expect(manager.useAbility('lobby-1', 'player-1', 'warrior_shield_bash')).toEqual({ success: true });
+  });
+
+  it('returns 0 and emits nothing when none is running', () => {
+    const { manager, reset } = setup();
+    expect(manager.finishCooldowns('lobby-1', 'player-1')).toBe(0);
+    expect(reset).not.toHaveBeenCalled();
+  });
+});
+
+describe('Phase 60: refusing a supply ability (D-03)', () => {
+  const REFUSAL = 'Everyone is full up on items.';
+  const setup = (playerClass: AvatarClass, silenced = false) => {
+    const eventBus = new ScopedEventBus();
+    const events: string[] = [];
+    eventBus.on('ability:effect_applied', () => { events.push('effect'); });
+    eventBus.on('ability:cooldown_started', () => { events.push('cooldown'); });
+    const supplyRefusal = vi.fn((): string | null => REFUSAL);
+    const manager = new AbilityManager({
+      eventBus,
+      combatManager: {
+        getCombatState: () =>
+          ({
+            lobbyId: 'lobby-1',
+            boss: { bossId: 'boss-1', hp: 1000, maxHp: 1000 },
+            players: new Map([['player-1', { playerId: 'player-1', combatState: 'fighting' }]]),
+          }) as any,
+        canUseClassAbility: () => true,
+      },
+      getPlayerClass: () => playerClass,
+      isSilenced: () => silenced,
+      supplyRefusal,
+    });
+    return { manager, events, supplyRefusal };
+  };
+  const drop = (manager: AbilityManager) =>
+    manager.useAbility('lobby-1', 'player-1', 'artificer_supply_drop');
+
+  it('fails with the sentence, applies nothing and starts no cooldown', () => {
+    const { manager, events, supplyRefusal } = setup('artificer');
+    expect(drop(manager)).toEqual({ success: false, error: REFUSAL });
+    expect(supplyRefusal).toHaveBeenCalledWith('lobby-1', 'player-1');
+    expect(events).toEqual([]);
+    expect(manager.getActiveCooldowns('lobby-1', 'player-1')).toEqual([]);
+  });
+
+  it('casts when there is no refusal', () => {
+    const { manager, events, supplyRefusal } = setup('artificer');
+    supplyRefusal.mockReturnValue(null);
+    expect(drop(manager)).toEqual({ success: true });
+    expect(events).toEqual(['effect', 'cooldown']);
+  });
+
+  it('is not asked for other abilities', () => {
+    const { manager, supplyRefusal } = setup('warrior');
+    expect(manager.useAbility('lobby-1', 'player-1', 'warrior_shield_bash')).toEqual({ success: true });
+    expect(supplyRefusal).not.toHaveBeenCalled();
+  });
+
+  it('is not asked of a silenced player', () => {
+    const { manager, supplyRefusal } = setup('artificer', true);
+    expect(drop(manager).success).toBe(false);
+    expect(supplyRefusal).not.toHaveBeenCalled();
+  });
+
+  it('is not asked while the ability is cooling down', () => {
+    const { manager, supplyRefusal } = setup('artificer');
+    supplyRefusal.mockReturnValueOnce(null);
+    drop(manager);
+    supplyRefusal.mockClear();
+    expect(drop(manager).error).toContain('cooldown');
+    expect(supplyRefusal).not.toHaveBeenCalled();
+  });
+});
