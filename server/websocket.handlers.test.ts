@@ -70,6 +70,8 @@ function makeMockDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
       getAllMasteryData: vi.fn(() => ({})),
     } as unknown as HandlerDeps['classMasteryManager'],
     registerPlayerUserId: vi.fn(),
+    itemManager: { getInventory: vi.fn(() => new Map()) },
+    abilityManager: { getActiveCooldowns: vi.fn(() => []) },
     activeConnections: { value: 5 },
     disconnectReasons: new Map(),
     ...overrides,
@@ -433,6 +435,34 @@ describe('handleReconnectWithToken', () => {
     const response = emitted.find(e => e.event === 'reconnect_response');
     expect(response).toBeDefined();
     expect((response!.data as { result: string }).result).toBe('success');
+  });
+
+  it.each([
+    ['battle', [{ playerId: 'p-1', counts: { bomb: 2 } }]],
+    ['simple', []],
+  ])('in a %s lobby sends the item counts of the session player (Phase 60)', async (gameMode, expected) => {
+    const { socket, emitted } = makeMockSocket();
+    const getInventory = vi.fn(() => new Map([['bomb', 2]]));
+    const deps = makeMockDeps({
+      itemManager: { getInventory } as unknown as HandlerDeps['itemManager'],
+      sessionManager: {
+        attemptPlayerReconnect: vi.fn().mockReturnValue({
+          result: 'success',
+          lobbySync: {
+            lobby: { id: 'L-9', hostId: 'h', gameMode },
+            yourPlayer: { id: 'p-1', name: 'Alice' },
+          },
+        }),
+      } as unknown as HandlerDeps['sessionManager'],
+    });
+
+    await handleReconnectWithToken(
+      socket as unknown as Parameters<typeof handleReconnectWithToken>[0],
+      { reconnectToken: 't', playerId: 'someone-else' } as { reconnectToken: string },
+      deps,
+    );
+
+    expect(emitted.filter(e => e.event === 'item:inventory').map(e => e.data)).toEqual(expected);
   });
 
   it('emits reconnect_response server_error when an exception occurs', async () => {

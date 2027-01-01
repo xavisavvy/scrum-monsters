@@ -224,6 +224,8 @@ describe('estimation characterization (53-02)', () => {
         progressionManager: {},
         classMasteryManager: {},
         registerPlayerUserId: () => undefined,
+        itemManager: { getInventory: () => new Map() },
+        abilityManager: { getActiveCooldowns: () => [] },
         activeConnections: { value: 0 },
         disconnectReasons: new Map(),
       } as unknown as HandlerDeps;
