@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import type { Boss, Lobby } from '@shared/gameEvents';
+import type { Boss, Lobby, Player } from '@shared/gameEvents';
+import { useItemStore } from '../stores/useItemStore';
 import { setupEventHandlers, teardownEventHandlers } from './eventHandlers';
 import { teardownSyncedHandlers } from './eventHandlerUtils';
 import { useEventSync } from '../stores/useEventSync';
@@ -1780,5 +1781,31 @@ describe('team attack countdown across phases', () => {
 
   it.each(['reveal', 'discussion'])('keeps running into %s', (newPhase) => {
     expect(enter('battle', newPhase)).toEqual(countdown);
+  });
+});
+
+describe('Phase 60: item:inventory', () => {
+  beforeEach(() => {
+    useItemStore.getState().resetInventory();
+    useGameState.setState({ currentPlayer: { id: 'me' } as Player });
+  });
+
+  it("replaces your counts and ignores another player's", () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    useItemStore.setState({ inventory: new Map([['bomb', 2]]) });
+
+    handlers.get('item:inventory')!({ playerId: 'mate', counts: { shield: 1 } });
+    expect([...useItemStore.getState().inventory]).toEqual([['bomb', 2]]);
+
+    handlers.get('item:inventory')!({ playerId: 'me', counts: { shield: 1 } });
+    expect([...useItemStore.getState().inventory]).toEqual([['shield', 1]]);
+  });
+
+  it('is removed on teardown', () => {
+    const { socket } = makeMockSocket();
+    setupEventHandlers(socket);
+    teardownEventHandlers(socket);
+    expect(socket.off).toHaveBeenCalledWith('item:inventory');
   });
 });
