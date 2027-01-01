@@ -249,7 +249,8 @@ export type AvatarClass =
   | "paladin"
   | "cleric"
   | "oathbreaker"
-  | "monk";
+  | "monk"
+  | "artificer";
 
 // Ring-attack wire shape — used by boss_ring_attack (server emits the in-memory
 // shape from gameState.createRingAttack directly to clients with no
@@ -933,6 +934,16 @@ export const AVATAR_CLASSES: Record<AvatarClass, ClassDef> = {
     role: 'dps',
     baseDamage: 20,
     icon: '🥋',
+  },
+  artificer: {
+    name: "Artificer",
+    description: "Tinkerer who keeps the party stocked",
+    color: "#2DD4BF",
+    stats: { str: 10, dex: 14, con: 12, wis: 12, int: 20, cha: 10 },
+    specialties: ["Gadgets", "Weak Spots", "Supplies"],
+    role: 'dps',
+    baseDamage: 18,
+    icon: '🔧',
   },
 };
 

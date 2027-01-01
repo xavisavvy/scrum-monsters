@@ -40,7 +40,7 @@ describe('BuffType / DebuffType unions', () => {
   });
 
   it('DebuffType covers all debuff values used in CLASS_ABILITY_CONFIGS', () => {
-    const expectedDebuffTypes: DebuffType[] = ['attack_slow'];
+    const expectedDebuffTypes: DebuffType[] = ['attack_slow', 'exposed'];
     const actualDebuffTypes = new Set<string>();
     for (const classDef of Object.values(CLASS_ABILITY_CONFIGS)) {
       for (const ability of [classDef.ability_1, classDef.ability_2]) {
@@ -160,8 +160,8 @@ describe('AbilityEffectAppliedPayload extended fields', () => {
 const allAbilities = Object.values(CLASS_ABILITY_CONFIGS).flatMap((c) => [c.ability_1, c.ability_2]);
 
 describe('describeAbility (D-15)', () => {
-  it('covers all 20 abilities with generated, number-bearing descriptions', () => {
-    expect(allAbilities).toHaveLength(20);
+  it('covers all 22 abilities with generated, number-bearing descriptions', () => {
+    expect(allAbilities).toHaveLength(22);
     for (const def of allAbilities) {
       expect(def.description).toBe(describeAbility(def));
       expect(def.description.length).toBeGreaterThan(0);
@@ -184,6 +184,25 @@ describe('describeAbility (D-15)', () => {
     expect(c.cleric.ability_2.description).toBe('Heals the lowest-HP fighting ally for 50 HP');
     expect(c.monk.ability_2.description).toBe('Heals you for 40 HP');
     expect(c.warrior.ability_1.description).toBe('Deals 80 damage to the boss');
+    expect(c.artificer.ability_1.description).toBe(
+      'The boss takes 25% more damage for 8s. The team attack is not boosted.',
+    );
+    expect(c.artificer.ability_2.description).toBe(
+      'Gives 3 random items. You get one, and so do the 2 allies holding the fewest.',
+    );
+  });
+
+  it('defines the two Artificer abilities (D-02, D-03, D-04)', () => {
+    const { ability_1, ability_2 } = CLASS_ABILITY_CONFIGS.artificer;
+    expect(ability_1).toMatchObject({
+      id: 'artificer_weak_point', name: 'Weak Point', tier: 'Expert', cooldownMs: 20000,
+      effectType: 'debuff', debuffType: 'exposed', targetType: 'boss', power: 25, durationMs: 8000,
+    });
+    expect(ability_2).toMatchObject({
+      id: 'artificer_supply_drop', name: 'Supply Drop', tier: 'Master', cooldownMs: 60000,
+      effectType: 'supply', targetType: 'party', power: 3,
+    });
+    expect(ability_2.durationMs).toBeUndefined();
   });
 
   it('retuning a number changes the text', () => {
@@ -213,7 +232,7 @@ describe('Phase 54 effect values', () => {
 });
 
 describe('ability registry parity (D-15)', () => {
-  it('CLASS_ABILITIES matches CLASS_ABILITY_CONFIGS for all 20 abilities', async () => {
+  it('CLASS_ABILITIES matches CLASS_ABILITY_CONFIGS for all 22 abilities', async () => {
     const { CLASS_ABILITIES } = await import('./classMasteryTypes');
     for (const [cls, defs] of Object.entries(CLASS_ABILITY_CONFIGS)) {
       for (const slot of ['ability_1', 'ability_2'] as const) {

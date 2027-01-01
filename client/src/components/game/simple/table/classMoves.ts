@@ -2,8 +2,8 @@
  * The cosmetic move each class makes when it blocks a throw (D-19), copied from
  * the table in 58-UI-SPEC.md Surface 5. The user approves it with the art.
  *
- * CLASS_MOVES is a full Record on purpose: a new class (the Artificer in
- * Phase 60) fails the type check until it has a move.
+ * CLASS_MOVES is a full Record on purpose: a new class fails the type check
+ * until it has a move.
  */
 import type { AvatarClass } from '@shared/gameEvents';
 import type { ThrowableId } from '@shared/throwableTypes';
@@ -43,6 +43,7 @@ export const CLASS_MOVES: Record<AvatarClass, ClassMove> = {
   sorcerer: { cell: { row: 3, col: 1 }, faces: 'front', effect: 'fireball', fate: 'burn' },
   wizard: { cell: { row: 3, col: 2 }, faces: 'left', effect: 'magicPuff', fate: 'light' },
   monk: { cell: { row: 2, col: 2 }, faces: 'right', effect: 'strike', fate: 'bounce' },
+  artificer: { cell: { row: 3, col: 2 }, faces: 'right', effect: 'claw', fate: 'toss' },
 };
 
 /** The pairs that have their own joke. */

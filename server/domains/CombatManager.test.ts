@@ -2218,7 +2218,7 @@ describe('CombatManager', () => {
 
   describe('getClassBaseDamage registry parity (Plan 47-03)', () => {
     /**
-     * All 10 AvatarClass values and their expected baseDamage from AVATAR_CLASSES.
+     * All 11 AvatarClass values and their expected baseDamage from AVATAR_CLASSES.
      * These values must match the old switch in CombatManager exactly.
      */
     const CLASS_BASE_DAMAGES: Array<[AvatarClass, number]> = [
@@ -2232,6 +2232,7 @@ describe('CombatManager', () => {
       ['wizard',      25],
       ['cleric',      12],
       ['bard',        12],
+      ['artificer',   18],
     ];
 
     it.each(CLASS_BASE_DAMAGES)(
@@ -2260,7 +2261,7 @@ describe('CombatManager', () => {
      * heal teammates; non-healers should throw NotHealerClassError.
      */
     const HEALER_CLASS_IDS: AvatarClass[] = ['cleric', 'paladin', 'bard'];
-    const NON_HEALER_CLASS_IDS: AvatarClass[] = ['warrior', 'ranger', 'rogue', 'monk', 'sorcerer', 'wizard', 'oathbreaker'];
+    const NON_HEALER_CLASS_IDS: AvatarClass[] = ['warrior', 'ranger', 'rogue', 'monk', 'sorcerer', 'wizard', 'oathbreaker', 'artificer'];
 
     it.each(HEALER_CLASS_IDS)(
       '%s (healer role) does NOT throw NotHealerClassError when healing',

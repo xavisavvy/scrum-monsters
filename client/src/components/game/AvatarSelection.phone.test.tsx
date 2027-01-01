@@ -63,10 +63,10 @@ describe('AvatarSelection on a phone', () => {
     expect(onDone).toHaveBeenCalledTimes(1);
   });
 
-  it('shows all ten classes in a named radio group with Warrior picked', () => {
+  it('shows all eleven classes in a named radio group with Warrior picked', () => {
     render(<AvatarSelection />);
     const group = screen.getByRole('radiogroup', { name: 'Choose your class' });
-    expect(within(group).getAllByRole('radio')).toHaveLength(10);
+    expect(within(group).getAllByRole('radio')).toHaveLength(11);
     expect(radio('Warrior')).toBeChecked();
     expect(screen.getByRole('heading', { level: 2, name: 'Warrior' })).toBeInTheDocument();
     expect(screen.getByText('Welcome, Host')).toBeInTheDocument();

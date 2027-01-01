@@ -19,6 +19,8 @@ const CLASSES: Array<[AvatarClass, number, number, string, string, string]> = [
   ['sorcerer', 3, 1, 'front', 'fireball', 'burn'],
   ['wizard', 3, 2, 'left', 'magicPuff', 'light'],
   ['monk', 2, 2, 'right', 'strike', 'bounce'],
+  // 60-UI-SPEC.md Surface 6.
+  ['artificer', 3, 2, 'right', 'claw', 'toss'],
 ];
 
 const PAIRS = [
@@ -29,7 +31,7 @@ const PAIRS = [
 ] as const;
 
 describe('class moves', () => {
-  it('has a move for all ten classes', () => {
+  it('has a move for all eleven classes', () => {
     expect(Object.keys(CLASS_MOVES).sort()).toEqual(CLASSES.map(([c]) => c).sort());
   });
 

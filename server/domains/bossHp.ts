@@ -42,6 +42,7 @@ export const CLASS_DPS: Record<AvatarClass, number> = {
   cleric: 4.76,
   oathbreaker: 12.36,
   monk: 19.22,
+  artificer: 8.0, // prototype value; plan 60-15 measures it
 };
 
 /**

@@ -20,18 +20,6 @@ vi.mock('framer-motion', () => ({
   },
 }));
 
-// No class uses the claw yet, so one test block borrows the wizard for it.
-const claw = vi.hoisted(() => ({ on: false }));
-vi.mock('./resolveMove', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./resolveMove')>();
-  return {
-    resolveMove: (...args: Parameters<typeof actual.resolveMove>) =>
-      claw.on && args[0] === 'wizard'
-        ? { cell: { row: 3, col: 2 }, faces: 'right', effect: 'claw', fate: 'toss' }
-        : actual.resolveMove(...args),
-  };
-});
-
 const CLASSES = Object.keys(CLASS_MOVES) as AvatarClass[];
 const ITEMS: ThrowableId[] = ['tomato', 'pie', 'snowball', 'mug'];
 const PAIRS: Array<[AvatarClass, ThrowableId]> = [
@@ -149,7 +137,7 @@ describe('ClassMoveFx pose', () => {
   });
 
   it('leaves the sprite alone for a missing or unknown class', () => {
-    for (const blocker of [undefined, 'artificer', 'constructor'] as unknown as AvatarClass[]) {
+    for (const blocker of [undefined, 'necromancer', 'constructor'] as unknown as AvatarClass[]) {
       render(<Box blocker={blocker} />);
       expect(moves()).toHaveLength(0);
       expect(sprite().style.visibility).toBe('');
@@ -251,10 +239,12 @@ describe('ClassMoveFx effects', () => {
     expect(sprite().style.visibility).toBe('hidden');
   });
 
-  it.each(CLASSES)('%s on Low leaves out the effect art and keeps the pose', (blocker) => {
+  it.each(CLASSES)('%s on Low keeps the pose, and effect art only for a toss', (blocker) => {
     render(<Box blocker={blocker} lowQuality />);
     expect(part('pose')).not.toBeNull();
-    expect(part('effect')).toBeNull();
+    // The toss needs its claw.
+    if (CLASS_MOVES[blocker].fate === 'toss') expect(part('effect')).not.toBeNull();
+    else expect(part('effect')).toBeNull();
   });
 });
 // --- item fates ---
@@ -414,23 +404,19 @@ describe('ClassMoveFx item fates', () => {
       }
     }
     expect([...seen].sort()).toEqual(
-      ['bounce', 'burn', 'consume', 'light', 'pin', 'puddle', 'slip'],
+      ['bounce', 'burn', 'consume', 'light', 'pin', 'puddle', 'slip', 'toss'],
     );
   });
 });
 
-// --- the claw (D-20), on a borrowed class ---
+// --- the claw (D-20) ---
 
 describe('ClassMoveFx claw and toss', () => {
-  // The wizard also blinks its pose; only the claw and the item are asserted.
   const item = () => part('item')!;
   const effect = () => part('effect')!;
 
-  beforeEach(() => void (claw.on = true));
-  afterEach(() => void (claw.on = false));
-
   it.each([1, -1] as const)('the claw arrives in two steps, holds, lifts and retracts (side %i)', (side) => {
-    render(<Box blocker="wizard" side={side} />);
+    render(<Box blocker="artificer" side={side} />);
     const { animate } = tracks(effect());
     // Centred on the stop point, so the offsets end at zero there.
     expect(effect().style.left).toBe(`${24 + side * 12 - 24}px`);
@@ -448,7 +434,7 @@ describe('ClassMoveFx claw and toss', () => {
   });
 
   it.each([1, -1] as const)('the item is held, lifted, then flung at the thrower (side %i)', (side) => {
-    render(<Box blocker="wizard" side={side} />);
+    render(<Box blocker="artificer" side={side} />);
     const { animate } = tracks(item());
     expect(msOf(item(), 'x')).toEqual([0, 500, 700]);
     [0, 0, side * 14.4].forEach((x, i) => expect(animate.x[i]).toBeCloseTo(x));
@@ -459,7 +445,7 @@ describe('ClassMoveFx claw and toss', () => {
   });
 
   it('springs from behind the sprite and closes over the item', () => {
-    render(<Box blocker="wizard" />);
+    render(<Box blocker="artificer" />);
     expect(parts()).toEqual(['effect', 'pose', 'item']);
     expect(msOf(effect(), 'zIndex')).toEqual([0, 200, 200, 700]);
     expect(tracks(effect()).animate.zIndex).toEqual([0, 0, 3, 3]);
@@ -467,13 +453,13 @@ describe('ClassMoveFx claw and toss', () => {
   });
 
   it('stays inside the box that clips the other effects', () => {
-    render(<Box blocker="wizard" />);
+    render(<Box blocker="artificer" />);
     const root = q('[data-testid="throw-move"]')!;
     for (const el of [effect(), item()]) expect(el.parentElement).toBe(root);
   });
 
   it.each([1, -1] as const)('with reduced motion is one still claw (side %i)', (side) => {
-    render(<Box blocker="wizard" side={side} reduced />);
+    render(<Box blocker="artificer" side={side} reduced />);
     expect(parts().sort()).toEqual(['effect', 'pose']);
     expect(document.querySelectorAll('[data-animate]')).toHaveLength(0);
     expect(effect().style.left).toBe(`${24 + side * 12 - 24}px`);
@@ -487,7 +473,7 @@ describe('ClassMoveFx claw and toss', () => {
   });
 
   it.each([1, -1] as const)('keeps the claw on Low quality (side %i)', (side) => {
-    render(<Box blocker="wizard" side={side} lowQuality />);
+    render(<Box blocker="artificer" side={side} lowQuality />);
     expect(effect()).not.toBeNull();
     expect(msOf(effect(), 'x')).toEqual([0, 100, 100, 200, 200, 500, 700]);
     expect(item()).not.toBeNull();
