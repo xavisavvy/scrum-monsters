@@ -18,7 +18,7 @@ export type BuffType = 'damage_boost' | 'crit_boost' | 'dodge' | 'cooldown_reduc
  * Debuff type narrows the kind of debuff an ability applies.
  * Derived from the actual debuffType values in CLASS_ABILITY_CONFIGS.
  */
-export type DebuffType = 'attack_slow';
+export type DebuffType = 'attack_slow' | 'exposed';
 
 /** Debuffs a boss puts on players. */
 export type PlayerDebuffType = 'silenced' | 'drained';
@@ -53,7 +53,8 @@ export type AbilityEffectType =
   | 'buff'     // Increase ally stats temporarily
   | 'debuff'   // Decrease enemy stats temporarily
   | 'taunt'    // Force boss targeting
-  | 'shield';  // Flat HP absorb layer with its own timer
+  | 'shield'   // Flat HP absorb layer with its own timer
+  | 'supply';  // Hand out random items
 
 /**
  * Target type defines who/what the ability affects
@@ -80,6 +81,8 @@ export interface AbilityDefinition extends ClassAbilityDef {
    * - dodge: percent chance to dodge each incoming hit
    * - cooldown_reduction: percent shorter for cooldowns started while active
    * - attack_slow: percent added to the boss attack interval (D-06)
+   * - exposed: percent extra damage the boss takes
+   * - supply: number of items handed out
    */
   power: number;
   buffType?: BuffType;           // Buff kind (narrowed from bare string)
@@ -132,10 +135,18 @@ export function describeAbility(def: AbilityDefinitionInput): string {
     }
     case 'debuff': {
       const s = formatSeconds(def.durationMs ?? DEFAULT_BUFF_DURATION_MS);
-      return `Boss waits ${power}% longer between attacks for ${s}`;
+      switch (def.debuffType) {
+        case 'exposed':
+          return `The boss takes ${power}% more damage for ${s}. The team attack is not boosted.`;
+        default:
+          return `Boss waits ${power}% longer between attacks for ${s}`;
+      }
     }
     case 'taunt':
       return 'Makes the boss focus on you';
+    case 'supply':
+      // One item goes to the caster, the rest to one ally each.
+      return `Gives ${power} random items. You get one, and so do the ${power - 1} allies holding the fewest.`;
   }
 }
 
@@ -437,6 +448,14 @@ export interface AbilityCooldownStartedPayload {
   abilityId: string;
   durationMs: number;
   expiresAt: number;
+}
+
+/**
+ * Emitted when one player's running ability cooldowns are finished early
+ */
+export interface AbilityCooldownsResetPayload {
+  lobbyId: string;
+  playerId: string;
 }
 
 /**

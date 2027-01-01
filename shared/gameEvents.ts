@@ -1,7 +1,7 @@
 // Shared types and events for the multiplayer scrum poker game
 
 import type { ItemType } from './itemTypes';
-import type { ActiveEffectType } from './abilityTypes';
+import type { ActiveEffectType, PlayerDebuffType } from './abilityTypes';
 import type { BossMechanicKind } from './bossTypes';
 import type { LobbySpellSnapshotEntry } from './lobbySpells';
 import type { TeamStatuses } from './teamConsensus';
@@ -662,6 +662,11 @@ export interface ServerToClientEvents {
     expiresAt: number;
   }>) => void;
 
+  // This player's running ability cooldowns are finished.
+  'ability:cooldowns_reset': (data: Sequenced<{
+    playerId: string;
+  }>) => void;
+
   // Combo events
   'combo:triggered': (data: Sequenced<{
     comboId: string;
@@ -685,6 +690,8 @@ export interface ServerToClientEvents {
     playerId: string;
     itemType: ItemType;
     newCount: number;
+    /** Set when another player gave the item. */
+    fromPlayerId?: string;
   }>) => void;
 
   'item:used': (data: Sequenced<{
@@ -700,7 +707,16 @@ export interface ServerToClientEvents {
     value: number;
     durationMs: number | null;
     targetIds: string[];
+    /** Debuffs a Cleanse removed. */
+    removed?: PlayerDebuffType[];
   }>) => void;
+
+  // A player's item counts, sent straight to that player's socket. It is not a
+  // domain event, so it has no sequence number and the bridge does not carry it.
+  'item:inventory': (data: {
+    playerId: string;
+    counts: Partial<Record<ItemType, number>>;
+  }) => void;
 
   // Stats events
   'stats:session_summary': (data: Sequenced<{

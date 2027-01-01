@@ -240,3 +240,18 @@ describe('ability registry parity (D-15)', () => {
     }
   });
 });
+
+describe('describeAbility for the Artificer effects (Phase 60)', () => {
+  const base = { id: 'x', name: 'X', tier: 'Expert' as const, cooldownMs: 20000 };
+
+  it('words an exposed debuff as extra damage, not a slow', () => {
+    expect(describeAbility({
+      ...base, effectType: 'debuff', targetType: 'boss', debuffType: 'exposed', power: 25, durationMs: 8000,
+    })).toBe('The boss takes 25% more damage for 8s. The team attack is not boosted.');
+  });
+
+  it('counts the items and allies of a supply effect from its power', () => {
+    expect(describeAbility({ ...base, effectType: 'supply', targetType: 'party', power: 3 }))
+      .toBe('Gives 3 random items. You get one, and so do the 2 allies holding the fewest.');
+  });
+});
