@@ -11,14 +11,18 @@ import { isGameSocket } from "./game-socket";
 export const BASE = () => process.env.BASE_URL || "http://localhost:5000";
 
 /** A new lobby with the page as host, past the avatar screen. Returns the lobby code. */
-export async function createPhoneLobby(page: Page, team: "Developers" | "Spectators" = "Developers"): Promise<string> {
+export async function createPhoneLobby(
+  page: Page,
+  team: "Developers" | "Spectators" = "Developers",
+  avatar?: Parameters<typeof confirmAvatar>[1],
+): Promise<string> {
   await page.goto("/play");
   await page.getByRole("button", { name: "Create Battle Lobby" }).click();
   await page.locator('input[name="hostName"]').fill("Host");
   await page.locator('input[name="lobbyName"]').fill("Phone battle");
   await page.getByRole("button", { name: /create battle lobby/i }).click();
   await page.waitForURL(/\/game\/[A-Z0-9]{6}/, { timeout: 30_000 });
-  await confirmAvatar(page);
+  await confirmAvatar(page, avatar);
   await openLobbyTab(page, "Party");
   await page.getByRole("button", { name: new RegExp(`^${team}`) }).click();
   return /\/game\/([A-Z0-9]{6})/.exec(page.url())![1];
