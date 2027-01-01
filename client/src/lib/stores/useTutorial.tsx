@@ -229,7 +229,7 @@ export const TUTORIAL_STEPS: Record<string, TutorialStep[]> = {
       narrator: 'battle_advisor',
       targetId: 'item-bar',
       position: 'top',
-      text: 'Item dropped. Use it before the next phase — items expire on victory.',
+      text: 'You got an item. Use it during a battle.',
     },
   ],
   'hint:first-telegraph': [
