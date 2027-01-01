@@ -31,7 +31,10 @@ import { findNextLevelTicket } from './ticketProgression.js';
 import { canPerform } from '../shared/permissions.js';
 import type { FinalizeEstimatePayload } from '../shared/socket-schemas.js';
 import { emitGameError } from './socketErrors.js';
-import type { GameMode } from '../shared/gameMode.js';
+import { isSimpleMode, type GameMode } from '../shared/gameMode.js';
+import type { ItemManager } from './domains/ItemManager.js';
+import type { AbilityManager } from './domains/AbilityManager.js';
+import type { Lobby } from '../shared/gameEvents.js';
 import { invitePath } from '../shared/invitePath.js';
 import { PlayerNotHostError } from './errors/SessionErrors.js';
 
@@ -49,8 +52,50 @@ export interface HandlerDeps {
   progressionManager: ProgressionManager;
   classMasteryManager: ClassMasteryManager;
   registerPlayerUserId: (playerId: string, userId: number) => void;
+  itemManager: Pick<ItemManager, 'getInventory'>;
+  abilityManager: Pick<AbilityManager, 'getActiveCooldowns'>;
   activeConnections: { value: number };
   disconnectReasons: Map<string, number>;
+}
+
+// ---------------------------------------------------------------------------
+// What a rejoining socket is sent again (Phase 60)
+// ---------------------------------------------------------------------------
+
+/**
+ * Send one socket its own running cooldowns and item counts, which a reload loses.
+ * Call after sendFullState: the client takes its player id and sequence from it.
+ * `playerId` must be the server's own id for this session, never a client's.
+ */
+export function sendPlayerCombatItems(
+  socket: AppSocket,
+  lobby: Lobby,
+  playerId: string,
+  deps: Pick<HandlerDeps, 'itemManager' | 'abilityManager'>,
+): void {
+  if (isSimpleMode(lobby)) return;
+
+  // The client keeps cooldowns only during a battle: it clears them on leaving one.
+  if (lobby.gamePhase === 'battle') {
+    // The seq the full state carried, so the client sees no gap.
+    const seq = getClientEventEmitter().getCurrentSeq(lobby.id);
+    const timestamp = Date.now();
+    for (const { abilityId, expiresAt } of deps.abilityManager.getActiveCooldowns(lobby.id, playerId)) {
+      socket.emit('ability:cooldown_started', {
+        playerId,
+        abilityId,
+        durationMs: Math.max(0, expiresAt - timestamp),
+        expiresAt,
+        seq,
+        timestamp,
+      });
+    }
+  }
+
+  socket.emit('item:inventory', {
+    playerId,
+    counts: Object.fromEntries(deps.itemManager.getInventory(lobby.id, playerId)),
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -199,6 +244,7 @@ export async function handleReconnectWithToken(
       // Reinitialize fine-grained event sequence for reconnected player
       const emitter = getClientEventEmitter();
       emitter.sendFullState(lobbyId, lobbySync.lobby, socket.id);
+      sendPlayerCombatItems(socket, lobbySync.lobby, playerId, deps);
 
       // Register player-user mapping and emit progression sync for authenticated users
       if (socket.data.userId) {

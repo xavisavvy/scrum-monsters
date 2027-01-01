@@ -42,7 +42,7 @@ import { createProjectileRelayLimiter } from './projectileRelayThrottle.js';
 import { createThrowLimiter } from './throwThrottle.js';
 import { handleThrowItem, handleSetThrowPreference } from './websocket.throwHandlers.js';
 import { isCombatEventBlocked } from '../shared/gameMode.js';
-import { handleUpdateGameMode, handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers.js';
+import { handleUpdateGameMode, handleCreateLobby, handleReconnectWithToken, handleDisconnect, handleReviveStart, handleFinalizeEstimate, handleStartBattle, handleSubmitScore, handleProceedNextLevel, handleForceReveal, sendPlayerCombatItems, type HandlerDeps, type EstimationHandlerDeps } from './websocket.handlers.js';
 import { handleTransferHost, handleAddCoHost, handleRemoveCoHost, handleRemovePlayer } from './websocket.hostHandlers.js';
 import { handleNudgePlayers } from './websocket.nudgeHandler.js';
 import { canPerform } from '../shared/permissions.js';
@@ -81,6 +81,7 @@ import {
 } from "./metrics.js";
 import { registerGameplayMetrics } from "./gameplayMetrics.js";
 import { ITEM_DEFINITIONS, type ItemType } from '../shared/itemTypes.js';
+import { ITEM_REFUSALS, ITEM_REFUSED_CODE } from '../shared/itemCopy.js';
 
 type InterServerEvents = {};
 type SocketData = {
@@ -393,6 +394,8 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       progressionManager,
       classMasteryManager,
       registerPlayerUserId,
+      itemManager,
+      abilityManager,
       activeConnections,
       disconnectReasons,
     };
@@ -458,6 +461,7 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         // Send full state event for fine-grained event system initialization
         const emitter = getClientEventEmitter();
         emitter.sendFullState(lobby.id, lobby, socket.id);
+        sendPlayerCombatItems(socket, lobby, player.id, handlerDeps);
 
         // Register player-user mapping and emit progression sync for authenticated users
         if (socket.data.userId) {
@@ -1287,6 +1291,8 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
         const lobby = sessionManager.getLobby(lobbyId);
         if (lobby) {
           emitter.sendFullState(lobbyId, lobby, socket.id);
+          const playerId = socket.data.playerId;
+          if (playerId) sendPlayerCombatItems(socket, lobby, playerId, handlerDeps);
         }
       } else if (missedEvents.length > 0) {
         // Send missed events
@@ -1364,24 +1370,29 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       const playerId = socket.data.playerId;
       if (!playerId) return;
 
+      // Every refusal carries one code, so the client shows it in one place (D-14).
+      const refuse = (message: string, reason: 'not_in_lobby' | 'wrong_phase' | 'invalid_payload' | 'rejected') =>
+        emitGameError(socket, { message, code: ITEM_REFUSED_CODE }, { event: 'use_item', reason });
+
       const lobby = sessionManager.getPlayerLobby(playerId);
       if (!lobby) {
-        emitGameError(socket, 'Not in a lobby', { event: 'use_item', reason: 'not_in_lobby' });
+        refuse('Not in a lobby', 'not_in_lobby');
         return;
       }
 
       if (lobby.gamePhase !== 'battle') {
-        emitGameError(socket, 'Items only usable in battle phase', { event: 'use_item', reason: 'wrong_phase' });
+        refuse(ITEM_REFUSALS.notInBattle, 'wrong_phase');
         return;
       }
 
-      if (!(itemType in ITEM_DEFINITIONS)) {
-        emitGameError(socket, `Unknown item type: ${itemType}`, { event: 'use_item', reason: 'invalid_payload' });
+      // Own keys only: "toString" and "__proto__" are not items.
+      if (!Object.prototype.hasOwnProperty.call(ITEM_DEFINITIONS, itemType)) {
+        refuse(`Unknown item type: ${itemType}`, 'invalid_payload');
         return;
       }
       const result = itemManager.useItem(lobby.id, playerId, itemType as ItemType);
       if (!result.success) {
-        emitGameError(socket, result.error || 'Item use failed', { event: 'use_item', reason: 'rejected' });
+        refuse(result.error || 'Item use failed', 'rejected');
         return;
       }
 
