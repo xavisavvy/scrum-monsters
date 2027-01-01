@@ -118,7 +118,7 @@ export interface CombatEffectDepsOptions {
 
 export interface CombatEffectDeps {
   combat: Pick<CombatManagerDeps, 'rng'> &
-    Required<Pick<CombatManagerDeps, 'damageInterceptor' | 'getCritChance' | 'getAttackSlowPercent'>> & {
+    Required<Pick<CombatManagerDeps, 'damageInterceptor' | 'getCritChance' | 'getAttackSlowPercent' | 'getExposedPercent'>> & {
       mechanics: BossMechanicDeps;
     };
   abilities: Required<Pick<AbilityManagerDeps, 'getCooldownReductionPercent' | 'isSilenced'>>;
@@ -141,6 +141,8 @@ export function createCombatEffectDeps({
     live ? effectStore.getDodgeChance(lobbyId, playerId) : 0;
   const getAttackSlowPercent = (lobbyId: string) =>
     live ? effectStore.getAttackSlowPercent(lobbyId) : 0;
+  const getExposedPercent = (lobbyId: string) =>
+    live ? effectStore.getExposedPercent(lobbyId) : 0;
   const getCooldownReductionPercent = (lobbyId: string, playerId: string) =>
     live ? effectStore.getCooldownReductionPercent(lobbyId, playerId) : 0;
 
@@ -153,6 +155,7 @@ export function createCombatEffectDeps({
       damageInterceptor: createDamageInterceptor({ eventBus, rng, getDodgeChance, shields: effectStore }),
       getCritChance,
       getAttackSlowPercent,
+      getExposedPercent,
       // Boss mechanics are part of the fight, so they stay on when effects are 'inert'.
       mechanics: {
         setPhasedOut: (lobbyId, remainingMs, durationMs) =>
@@ -250,6 +253,8 @@ export function wireCombatEffects(ctx: CombatEffectsContext): { dispose(): void 
     if (applyingBuffBonus) return;
     // Skip combo damage (prefixed with 'combo:')
     if (payload.playerId.startsWith('combo:')) return;
+    // An item does the number its text promises, so it gets no bonus hit (Phase 60).
+    if (payload.source === 'item') return;
     const multiplier = store.getDamageMultiplier(payload.lobbyId, payload.playerId);
     if (multiplier > 1.0) {
       const bonusDamage = Math.floor(payload.damage * (multiplier - 1.0));
@@ -312,7 +317,7 @@ export function wireCombatEffects(ctx: CombatEffectsContext): { dispose(): void 
     }
 
     if (payload.effectType === 'debuff') {
-      // attack_slow consumer: CombatManager.scheduleNextAttack
+      // Consumers: attack_slow -> CombatManager.scheduleNextAttack; exposed -> CombatManager's hits.
       store.addDebuff(
         payload.lobbyId,
         payload.playerId,

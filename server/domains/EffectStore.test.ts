@@ -184,6 +184,51 @@ describe('EffectStore', () => {
     });
   });
 
+  describe('exposed (Phase 60)', () => {
+    const expose = (lobbyId: string = L) => store.addDebuff(lobbyId, 'caster', 'exposed', 25, 8000);
+
+    it('is 25 while live, 0 before and after, and 0 in another lobby', () => {
+      expect(store.getExposedPercent(L)).toBe(0);
+      expose();
+      expect(store.getExposedPercent(L)).toBe(25);
+      expect(store.getExposedPercent('lobby-2')).toBe(0);
+      vi.advanceTimersByTime(7999);
+      expect(store.getExposedPercent(L)).toBe(25);
+      vi.advanceTimersByTime(1);
+      expect(store.getExposedPercent(L)).toBe(0);
+    });
+
+    it('restarts the 8 seconds on a recast and never stacks (D-02)', () => {
+      expose();
+      vi.advanceTimersByTime(5000);
+      expose();
+      expect(store.snapshot(L)).toHaveLength(1);
+      expect(store.getExposedPercent(L)).toBe(25);
+      vi.advanceTimersByTime(7999);
+      expect(store.getExposedPercent(L)).toBe(25);
+      vi.advanceTimersByTime(1);
+      expect(store.getExposedPercent(L)).toBe(0);
+    });
+
+    it('is in the snapshot as a boss effect with its time left', () => {
+      expose();
+      vi.advanceTimersByTime(3000);
+      expect(store.snapshot(L)).toEqual([
+        { targetKind: 'boss', effectType: 'exposed', value: 25, remainingMs: 5000, durationMs: 8000 },
+      ]);
+    });
+
+    it('lives beside attack_slow without either changing the other', () => {
+      store.addDebuff(L, 'caster', 'attack_slow', 40, 5000);
+      expose();
+      expect(store.getExposedPercent(L)).toBe(25);
+      expect(store.getAttackSlowPercent(L)).toBe(40);
+      vi.advanceTimersByTime(5000);
+      expect(store.getAttackSlowPercent(L)).toBe(0);
+      expect(store.getExposedPercent(L)).toBe(25);
+    });
+  });
+
   describe('phase-out (Phase 59)', () => {
     const phasedOut = (name: string) =>
       emit.mock.calls.filter(([n, p]) => n === name && (p as { effectType: string }).effectType === 'phased_out');

@@ -407,6 +407,12 @@ export class EffectStore {
     return this.live(entry) ? entry.value : 0;
   }
 
+  /** Percent added to players' hits while the boss is exposed (Phase 60 D-01); 0 otherwise. */
+  getExposedPercent(lobbyId: string): number {
+    const entry = this.debuffs.get(lobbyId)?.get('exposed');
+    return this.live(entry) ? entry.value : 0;
+  }
+
   // ---------------------------------------------------------------------------
   // Snapshot + cleanup
   // ---------------------------------------------------------------------------
