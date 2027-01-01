@@ -683,6 +683,45 @@ describe('UAT bug #2: Tab opens the controls', () => {
 
     unmount();
   });
+
+  // 60 UI-SPEC: the item cells are reachable by Tab, so some Tab presses have to move focus.
+  const pressTab = (target: EventTarget, init: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', bubbles: true, cancelable: true, ...init });
+    act(() => {
+      target.dispatchEvent(event);
+    });
+    return event;
+  };
+  const focusArrives = (target: HTMLElement) =>
+    act(() => {
+      target.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    });
+
+  it('moves focus on Shift+Tab, and on Tab from the control that lands on', () => {
+    const { queryByText, unmount } = render(<PlayerController />);
+    const button = document.body.appendChild(document.createElement('button'));
+
+    expect(pressTab(window, { shiftKey: true }).defaultPrevented).toBe(false);
+    focusArrives(button);
+    expect(pressTab(button).defaultPrevented).toBe(false);
+    expect(queryByText(/Debug Info & Controls/)).toBeNull();
+
+    button.remove();
+    unmount();
+  });
+
+  it('still opens the controls on Tab after a button was only clicked', () => {
+    const { queryByText, unmount } = render(<PlayerController />);
+    const button = document.body.appendChild(document.createElement('button'));
+    focusArrives(button);
+
+    pressTab(button);
+
+    expect(queryByText(/Debug Info & Controls/)).not.toBeNull();
+
+    button.remove();
+    unmount();
+  });
 });
 
 // UAT bug #9: the nearest-player checks measured lobby.playerPositions (world percentages)

@@ -47,7 +47,8 @@ export async function startSoloBattle(
   page: Page,
   hostName: string,
   lobbyName: string,
-  tickets: string[] = ["TEST-1"]
+  tickets: string[] = ["TEST-1"],
+  avatar?: Parameters<typeof confirmAvatar>[1]
 ): Promise<void> {
   await seedTutorialSeen(page);
   await page.goto("/play");
@@ -60,7 +61,7 @@ export async function startSoloBattle(
   await page.waitForURL(/\/game\/[A-Z0-9]{6}/, { timeout: 15000 });
 
   // Avatar selection → confirm.
-  await confirmAvatar(page);
+  await confirmAvatar(page, avatar);
 
   // Lobby waiting room. Ensure the host is on a voting team (Developers) —
   // the server rejects start_battle with zero active voters, and the default

@@ -31,7 +31,8 @@ function ItemCell({ itemType, count, refusal, pending, onUse }: {
       title={label}
       className={[
         'flex h-14 w-14 flex-col items-center justify-center rounded-lg border-2 bg-gray-900 transition-transform duration-150',
-        '[@media(max-height:500px)]:h-11 [@media(max-height:500px)]:w-11',
+        'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#ffd700]',
+        '[@media(max-height:600px)]:h-11 [@media(max-height:600px)]:w-11',
         refusal ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:bg-gray-800',
         pending ? 'animate-pulse' : '',
         pulse ? 'scale-110' : '',
@@ -79,7 +80,8 @@ export function ItemBar() {
 
   return (
     <div
-      className="grid grid-cols-[repeat(3,56px)] gap-2 [@media(max-height:500px)]:grid-cols-[repeat(4,44px)] [@media(max-height:500px)]:gap-1"
+      // Up to 600px high, three rows of 56px would run under the bottom HUD.
+      className="grid grid-cols-[repeat(3,56px)] gap-2 [@media(max-height:600px)]:grid-cols-[repeat(4,44px)] [@media(max-height:600px)]:gap-1"
       data-hint-target="item-bar"
     >
       {held.map(itemType => (
