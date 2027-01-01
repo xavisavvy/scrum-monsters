@@ -1,6 +1,5 @@
-import React, { useEffect, useLayoutEffect, useState, useRef } from 'react';
+import React, { useLayoutEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { useGameState, BOSS_EFFECT_KEY } from '@/lib/stores/useGameState';
 import { FloatingDamage } from './FloatingDamage';
 import { Boss } from '@/lib/gameTypes';
 import { ExplosionAnimation } from './ExplosionAnimation';
@@ -11,10 +10,10 @@ import { BossStatusRow } from './BossStatusRow';
 import { BOSS_INTRO_TEXT } from '@shared/bossCopy';
 import { bossTypeFromSprite } from '@shared/bossTypes';
 import { useBossEffects } from '@/lib/hooks/useBossEffects';
+import { useBossEffect, BOSS_EFFECT_SPOKEN } from '@/lib/hooks/useBossEffectSeconds';
 import { usePhaseLook } from '@/lib/hooks/usePhaseLook';
 
 const CRIT_POPUP_MS = 1200;
-const SLOW_TICK_MS = 250;
 /** Popups float up 80px, and on a short screen the sprite starts above the top edge. */
 const POPUP_MIN_TOP = 80;
 /** How far a popup rises (the floatUp keyframes in index.css). */
@@ -33,40 +32,82 @@ function missTop(sprite: DOMRect, cardBottom: number, top: number): number {
 }
 const noop = () => {};
 
-/** Phase 54 D-13: "Slowed Ns" chip while Aura of Dread's attack_slow is live. */
-function SlowedChip() {
-  const effects = useGameState(s => s.activeEffects[BOSS_EFFECT_KEY]);
-  const [now, setNow] = useState(() => Date.now());
-  const slow = effects?.find(e => e.effectType === 'attack_slow');
+/** How each timed boss effect looks and is named (Phase 60 UI-SPEC, Surface 4). */
+const BOSS_CHIPS = {
+  attack_slow: {
+    testId: 'boss-slowed-chip',
+    glyph: '\u{1F40C}',
+    word: 'Slowed',
+    colors: 'border-indigo-300 text-indigo-100',
+    name: (secs: number, _percent: number) => `Boss slowed, ${secs}s left`,
+  },
+  exposed: {
+    testId: 'boss-exposed-chip',
+    glyph: '\u{1F50D}',
+    word: 'Exposed',
+    colors: 'border-[#2DD4BF] text-[#CCFBF1]',
+    name: (secs: number, percent: number) => `Boss exposed, takes ${percent}% more damage, ${secs}s left`,
+  },
+};
 
-  // Tick only while an attack_slow entry exists; cleared on unmount (T-54-20).
-  useEffect(() => {
-    if (!slow) return;
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), SLOW_TICK_MS);
-    return () => clearInterval(id);
-  }, [slow]);
-
-  const live = !!slow && slow.expiresAt > now;
-  const secs = live ? Math.ceil((slow.expiresAt - now) / 1000) : 0;
+/** A "Slowed Ns" (Phase 54 D-13) or "Exposed Ns" chip while the boss effect is live. */
+function BossEffectChip({ effectType }: { effectType: keyof typeof BOSS_CHIPS }) {
+  const effect = useBossEffect(effectType);
+  const chip = BOSS_CHIPS[effectType];
   return (
     <>
-      {/* Announced once when the slow starts and once when it ends, not every second. */}
+      {/* Announced once when the effect starts and once when it ends, not every second. */}
       <span className="sr-only" aria-live="polite">
-        {live ? `Boss slowed for ${Math.ceil(slow.durationMs / 1000)} seconds` : ''}
+        {effect ? BOSS_EFFECT_SPOKEN[effectType](Math.ceil(effect.durationMs / 1000), effect.value) : ''}
       </span>
-      {live && (
+      {effect && (
         <span
-          data-testid="boss-slowed-chip"
+          data-testid={chip.testId}
           role="img"
-          aria-label={`Boss slowed, ${secs}s left`}
-          className="inline-block whitespace-nowrap bg-black bg-opacity-70 border-2 border-indigo-300 rounded px-2 py-1 text-indigo-100"
+          aria-label={chip.name(effect.secondsLeft, effect.value)}
+          className={`inline-block shrink-0 whitespace-nowrap bg-black bg-opacity-70 border-2 rounded px-2 py-1 leading-4 ${chip.colors}`}
           style={{ fontFamily: '"Press Start 2P", monospace', fontSize: '0.75rem' }}
         >
-          {'\u{1F40C}'} Slowed {secs}s
+          {chip.glyph} {chip.word} {effect.secondsLeft}s
         </span>
       )}
     </>
+  );
+}
+
+/**
+ * The boss HP bar, outlined in teal while exposed, with the effect chips beside it.
+ * The chips are out of the flow, so the bar and the card never move when one comes or goes.
+ */
+function BossHpBar({ boss }: { boss: Boss }) {
+  const exposed = useBossEffect('exposed') !== null;
+  return (
+    <div className="flex items-center justify-center">
+      <div className="relative" style={{ width: '300px' }}>
+        <div
+          data-hint-target="boss-health"
+          style={exposed ? { outline: '2px solid #2DD4BF', outlineOffset: '1px' } : undefined}
+        >
+          <HealthBar
+            value={boss.currentHealth}
+            max={boss.maxHealth}
+            showValue={true}
+            size="lg"
+            label={`${boss.name} HP`}
+            animated={true}
+            className="mx-auto"
+          />
+        </div>
+        {/* As high as the bar: two chips overflow it evenly above and below. */}
+        <div
+          data-testid="boss-effect-chips"
+          className="absolute left-full top-0 ml-2 h-7 flex flex-col items-start justify-center gap-1"
+        >
+          <BossEffectChip effectType="exposed" />
+          <BossEffectChip effectType="attack_slow" />
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -410,20 +451,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
             <BossStatusRow boss={boss} />
             
             {/* Health Bar */}
-            <div className="flex items-center justify-center gap-2">
-              <div style={{ width: '300px' }} data-hint-target="boss-health">
-                <HealthBar
-                  value={boss.currentHealth}
-                  max={boss.maxHealth}
-                  showValue={true}
-                  size="lg"
-                  label={`${boss.name} HP`}
-                  animated={true}
-                  className="mx-auto"
-                />
-              </div>
-              <SlowedChip />
-            </div>
+            <BossHpBar boss={boss} />
 
             {onAttack && (
               <div className="text-center mt-3">
@@ -455,20 +483,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
       </div>
 
       {/* Health Bar */}
-      <div className="flex items-center justify-center gap-2">
-        <div style={{ width: '300px' }} data-hint-target="boss-health">
-          <HealthBar
-            value={boss.currentHealth}
-            max={boss.maxHealth}
-            showValue={true}
-            size="lg"
-            label={`${boss.name} HP`}
-            animated={true}
-            className="mx-auto"
-          />
-        </div>
-        <SlowedChip />
-      </div>
+      <BossHpBar boss={boss} />
 
       {onAttack && (
         <div className="text-center mt-4">

@@ -86,9 +86,11 @@ describe.each([
 
   it('announces the slow once, not every second', () => {
     useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: [slow(6000)] } });
-    const { getByTestId, container } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
+    const { getByTestId, getByText } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
     expect(getByTestId('boss-slowed-chip').getAttribute('role')).toBe('img');
-    const live = container.ownerDocument.querySelector('[aria-live="polite"]');
+    // Found by its words: the Exposed chip has a live region of its own.
+    const live = getByText('Boss slowed for 10 seconds');
+    expect(live.getAttribute('aria-live')).toBe('polite');
     expect(live?.textContent).toBe('Boss slowed for 10 seconds');
     act(() => {
       vi.advanceTimersByTime(2000);
@@ -156,6 +158,104 @@ describe.each([
   it('shows no chip without attack_slow', () => {
     const { queryByTestId } = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
     expect(queryByTestId('boss-slowed-chip')).toBeNull();
+  });
+});
+
+function exposed(remainingMs: number) {
+  const now = Date.now();
+  return {
+    effectType: 'exposed',
+    value: 25,
+    durationMs: 8000,
+    startedAt: now - (8000 - remainingMs),
+    expiresAt: now + remainingMs,
+  } as any;
+}
+
+describe.each([
+  ['fullscreen', true],
+  ['non-fullscreen', false],
+])('BossDisplay exposed (%s)', (_name, fullscreen) => {
+  const SPOKEN = 'Boss exposed for 8 seconds. It takes 25% more damage.';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    useGameState.setState({ bossCrit: null, activeEffects: {}, attackAnimations: [], specialWarning: null });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const view = () => {
+    const utils = render(<BossDisplay boss={boss} fullscreen={fullscreen} />);
+    const bar = () => utils.baseElement.querySelector<HTMLElement>('[data-hint-target="boss-health"]')!;
+    return { ...utils, bar };
+  };
+  const setEffects = (effects: object[]) =>
+    act(() => useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: effects as any } }));
+
+  it('shows the chip with its seconds and accessible name, until the window closes', () => {
+    const { getByTestId, queryByTestId } = view();
+    setEffects([exposed(6000)]);
+    const chip = getByTestId('boss-exposed-chip');
+    expect(chip.textContent).toBe('\u{1F50D} Exposed 6s');
+    expect(chip.getAttribute('role')).toBe('img');
+    expect(chip.getAttribute('aria-label')).toBe('Boss exposed, takes 25% more damage, 6s left');
+    expect(chip.className).toContain('border-[#2DD4BF]');
+    expect(chip.className).toContain('text-[#CCFBF1]');
+    expect(chip.closest('[aria-live]')).toBeNull();
+    act(() => void vi.advanceTimersByTime(6500));
+    expect(queryByTestId('boss-exposed-chip')).toBeNull();
+  });
+
+  it('stacks Exposed above Slowed in an absolute column beside the bar', () => {
+    const { getByTestId, bar } = view();
+    setEffects([slow(6000), exposed(6000)]);
+    const column = getByTestId('boss-effect-chips');
+    expect([...column.querySelectorAll('[role="img"]')].map(c => c.getAttribute('data-testid'))).toEqual([
+      'boss-exposed-chip',
+      'boss-slowed-chip',
+    ]);
+    for (const name of ['absolute', 'left-full', 'h-7', 'gap-1', 'justify-center']) {
+      expect(column.classList.contains(name)).toBe(true);
+    }
+    // Beside the bar's wrapper, not in it: the outline goes around the bar alone.
+    expect(column.parentElement).toBe(bar().parentElement);
+    expect(bar().parentElement!.classList.contains('relative')).toBe(true);
+  });
+
+  it('outlines the HP bar in teal only while exposed', () => {
+    const { bar } = view();
+    expect(bar().style.outline).toBe('');
+    setEffects([slow(6000)]);
+    expect(bar().style.outline).toBe('');
+    setEffects([exposed(6000)]);
+    for (const part of ['2px', 'solid', '#2DD4BF']) expect(bar().style.outline).toContain(part);
+    expect(bar().style.outlineOffset).toBe('1px');
+    act(() => void vi.advanceTimersByTime(6500));
+    expect(bar().style.outline).toBe('');
+  });
+
+  it('speaks the start once, without the seconds left', () => {
+    const { getAllByText, queryByText } = view();
+    setEffects([exposed(8000)]);
+    const [live, ...others] = getAllByText(SPOKEN);
+    expect(others).toHaveLength(0);
+    expect(live.getAttribute('aria-live')).toBe('polite');
+    act(() => void vi.advanceTimersByTime(3000));
+    expect(live.textContent).toBe(SPOKEN);
+    act(() => void vi.advanceTimersByTime(5500));
+    expect(queryByText(SPOKEN)).toBeNull();
+  });
+
+  it('shows neither cue on a defeated boss', () => {
+    useGameState.setState({ currentLobby: { id: 'L1', boss: { ...boss, defeated: true } } as any });
+    const { queryByTestId, queryByText, bar } = view();
+    setEffects([exposed(6000)]);
+    expect(queryByTestId('boss-exposed-chip')).toBeNull();
+    expect(queryByText(SPOKEN)).toBeNull();
+    expect(bar().style.outline).toBe('');
+    act(() => useGameState.setState({ currentLobby: null }));
   });
 });
 
