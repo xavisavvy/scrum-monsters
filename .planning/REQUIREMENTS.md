@@ -65,7 +65,7 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 
 - [ ] **AVAT-02**: Players can pick the Artificer class, with its own sprite art (drafted by Claude, approved by the user)
 - [ ] **AVAT-03**: The Artificer has two support/control abilities, one of which makes the boss vulnerable (takes more damage) for a short time
-- [ ] **AVAT-04**: The Artificer has combos with the classes it pairs with and three mastery tiers, persisted in the production database through a generated migration
+- [ ] **AVAT-04**: The Artificer has combos with the classes it pairs with and three mastery tiers. Mastery is saved for signed-in players through the existing database schema (no migration needed), proven by a test against real Postgres
 
 ### Combat Items
 

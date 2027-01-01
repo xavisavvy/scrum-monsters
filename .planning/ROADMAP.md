@@ -560,12 +560,57 @@ Plans:
 
   1. A player can pick the Artificer, shown with user-approved sprite art
   2. The Artificer's two support/control abilities work, and one makes the boss take more damage for a short time
-  3. Artificer combos and three mastery tiers work, and mastery persists in production through a generated migration
+  3. Artificer combos and three mastery tiers work, and mastery saves for signed-in players through the existing schema, proven by a test against real Postgres
   4. Players receive 4 new combat consumables (Bomb, Revive token, Cold brew, Cleanse), and any registered combat item can drop
 
-**Plans**: TBD
+**Plans**: 19 plans in 8 waves
+
+Plans:
+**Wave 1**
+
+- [ ] 60-01-PLAN.md — item registry with weighted drops, refusal text, new event fields (D-09, D-14, D-15)
+- [ ] 60-02-PLAN.md — the claw block move as a new effect and fate (D-20)
+- [ ] 60-03-PLAN.md — simulator party pool and median DPS frozen to the original ten classes
+- [ ] 60-04-PLAN.md — image prompts for the user, cleanup script, approval page (D-18, D-19, D-21)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 60-05-PLAN.md — the Artificer registered everywhere, with stand-in images (D-02 to D-05, D-19, D-20)
+- [ ] 60-06-PLAN.md — Exposed on the server: each damage path boosted once or not at all (D-01, D-02)
+- [ ] 60-07-PLAN.md — Exposed on screen: chip, warning line, HP bar outline (D-01, D-19)
+- [ ] 60-08-PLAN.md — client item and ability stores: refusals, gifts, reloads, cooldown reset (D-12, D-14)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 60-09-PLAN.md — Field Upgrade, mastery tiers, Postgres proof in CI (D-06 to D-08, D-22)
+- [ ] 60-10-PLAN.md — avatar screen for 11 classes
+- [ ] 60-11-PLAN.md — Cleanse, cooldown, Bomb and revive operations (D-03, D-10 to D-13)
+- [ ] 60-12-PLAN.md — phone Items button and panel (D-16)
+- [ ] 60-13-PLAN.md — desktop item bar, downed banner (D-17)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 60-14-PLAN.md — ItemManager: check, take, apply; Supply Drop (D-03, D-04, D-10 to D-14)
+- [ ] 60-15-PLAN.md — boss HP for Exposed, measured balance (D-02)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+
+- [ ] 60-16-PLAN.md — live wiring, coded refusals, inventory resend, local-only item grant (D-03, D-09, D-14)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+
+- [ ] 60-17-PLAN.md — UI-SPEC checks in a real browser
+
+**Wave 7** *(blocked on Wave 6 completion)*
+
+- [ ] 60-18-PLAN.md — art approval by the user, approved images in (blocking checkpoint, D-18 to D-21)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+
+- [ ] 60-19-PLAN.md — full verification, walkthrough with the user (blocking checkpoint)
+
 **UI hint**: yes
-**Research flag**: Human-approval checkpoint: class sprite art. Use `drizzle-kit generate`, never `push`.
+**Research flag**: Human-approval checkpoint: class sprite art. No migration is needed (`avatar_class` is plain text).
 
 ### Phase 61: Spectator Boss Reanimation
 
@@ -875,7 +920,7 @@ Plans:
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
 | 59. New Bosses | 18/18 | Complete    | 2026-12-27 |
-| 60. New Class & Combat Items | 0/TBD | Not started | - |
+| 60. New Class & Combat Items | 0/19 | Not started | - |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |

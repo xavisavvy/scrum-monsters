@@ -2,14 +2,14 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: planning
-stopped_at: Phase 60 UI-SPEC approved
-last_updated: "2026-12-31T12:06:32.513Z"
-last_activity: 2026-12-31 -- Phase 60 UI design contract approved
+status: executing
+stopped_at: Phase 60 planned, 19 plans
+last_updated: "2027-01-01T00:40:55.684Z"
+last_activity: 2027-01-01 -- Phase 60 planning complete
 progress:
   total_phases: 16
   completed_phases: 13
-  total_plans: 188
+  total_plans: 207
   completed_plans: 188
   percent: 81
 ---
@@ -26,10 +26,10 @@ See: .planning/PROJECT.md (updated 2026-12-12)
 ## Current Position
 
 Phase: 60 (New Class & Combat Items)
-Plan: not planned yet
-Status: Context gathered, ready to plan
+Plan: 0 of 19 executed
+Status: Ready to execute
 Progress: [██████████] 96%
-Last activity: 2026-12-31 -- Phase 60 context gathered
+Last activity: 2027-01-01 -- Phase 60 planning complete
 
 ## Performance Metrics
 
@@ -107,9 +107,9 @@ All three predate v6.0 (v4.0 phases and a 2026-10-24 debug session). Revival mov
 ## Session Continuity
 
 Last session: 2026-12-31T12:06:32.481Z
-Stopped at: Phase 60 UI-SPEC approved
-Resume file: .planning/phases/60-new-class-combat-items/60-UI-SPEC.md
-Next action: Plan Phase 60
+Stopped at: Phase 60 planned, 19 plans
+Resume file: .planning/phases/60-new-class-combat-items/60-01-PLAN.md
+Next action: Execute Phase 60
 
 ---
 *State initialized: 2026-02-11*
