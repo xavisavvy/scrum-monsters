@@ -26,7 +26,7 @@ import { BossStatusStrip } from './BossStatusStrip';
 import { useAbilitySync } from '@/lib/stores/useAbilities';
 import { CountdownOverlay } from './CountdownOverlay';
 import { ComboNotification } from './ComboNotification';
-import { ItemBar } from './combat/ItemBar';
+import { ItemAnnouncement, ItemBar } from './combat/ItemBar';
 import { PhoneBattle } from './phone/PhoneBattle';
 import { useIsMobile } from '@/hooks/use-is-mobile';
 
@@ -418,6 +418,8 @@ function DesktopBattle() {
           <ItemBar />
         </div>
       )}
+      {/* Always here, so an item gained with an empty bag is read out too */}
+      <ItemAnnouncement />
 
       {/* LIMIT BREAK countdown, then combo and consensus-ultimate callouts
           (later in the DOM, so they paint over the countdown's backdrop).
