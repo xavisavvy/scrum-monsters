@@ -214,6 +214,15 @@ describe('wireCombatEffects', () => {
     expect(cm.applyAbilityDamageToBoss).not.toHaveBeenCalled();
   });
 
+  it('no damage_boost bonus on an item hit, but one on the same hit without a source', () => {
+    ability({ buffType: 'damage_boost', value: 50 });
+    const hit = { lobbyId: L, playerId: P, damage: 100 };
+    bus.emit('combat:boss_damaged', { ...hit, source: 'item' } as never);
+    expect(cm.applyAbilityDamageToBoss).not.toHaveBeenCalled();
+    bus.emit('combat:boss_damaged', hit as never);
+    expect(cm.applyAbilityDamageToBoss).toHaveBeenCalledWith(L, P, 50);
+  });
+
   it('dispose removes all listeners', () => {
     wired.dispose();
     expect(bus.listenerCount('item:effect_applied')).toBe(0);
@@ -306,6 +315,14 @@ describe('createCombatEffectDeps', () => {
 
   it("'inert' returns 0 for all four reads while the store holds live buffs", () => {
     expect(read('inert')).toEqual({ crit: 0, dodged: false, slow: 0, cooldownReduction: 0 });
+  });
+
+  it('reads the exposed percentage when live, and 0 when inert', () => {
+    store.addDebuff(L, P, 'exposed', 25, 8000);
+    const percent = (effects?: 'live' | 'inert') =>
+      createCombatEffectDeps({ eventBus: bus, effectStore: store, effects }).combat.getExposedPercent(L);
+    expect(percent()).toBe(25);
+    expect(percent('inert')).toBe(0);
   });
 
   it('passes the given rng through, and none when none is given', () => {

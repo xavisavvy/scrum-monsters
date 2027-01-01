@@ -77,6 +77,8 @@ export interface CombatManagerDeps {
   getCritChance?: (lobbyId: string, playerId: string) => number;
   /** D-06: percent added to the boss attack interval right now (Aura of Dread). Default 0. */
   getAttackSlowPercent?: (lobbyId: string) => number;
+  /** Phase 60 D-01: percent added to players' hits while the boss is exposed. Default 0. */
+  getExposedPercent?: (lobbyId: string) => number;
   /** Required by any boss with a phaseOut or onLand entry. */
   mechanics?: BossMechanicDeps;
 }
