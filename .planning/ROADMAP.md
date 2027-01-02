@@ -604,7 +604,7 @@ Plans:
 
 **Wave 7** *(blocked on Wave 6 completion)*
 
-- [ ] 60-18-PLAN.md — art approval by the user, approved images in (blocking checkpoint, D-18 to D-21)
+- [x] 60-18-PLAN.md — art approval by the user, approved images in (blocking checkpoint, D-18 to D-21)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 

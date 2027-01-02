@@ -43,7 +43,8 @@ export const CLASS_MOVES: Record<AvatarClass, ClassMove> = {
   sorcerer: { cell: { row: 3, col: 1 }, faces: 'front', effect: 'fireball', fate: 'burn' },
   wizard: { cell: { row: 3, col: 2 }, faces: 'left', effect: 'magicPuff', fate: 'light' },
   monk: { cell: { row: 2, col: 2 }, faces: 'right', effect: 'strike', fate: 'bounce' },
-  artificer: { cell: { row: 3, col: 2 }, faces: 'right', effect: 'claw', fate: 'toss' },
+  // Standing, not the sheet's claw pose: the claw effect would be a second claw.
+  artificer: { cell: { row: 2, col: 0 }, faces: 'right', effect: 'claw', fate: 'toss' },
 };
 
 /** The pairs that have their own joke. */

@@ -19,8 +19,8 @@ const CLASSES: Array<[AvatarClass, number, number, string, string, string]> = [
   ['sorcerer', 3, 1, 'front', 'fireball', 'burn'],
   ['wizard', 3, 2, 'left', 'magicPuff', 'light'],
   ['monk', 2, 2, 'right', 'strike', 'bounce'],
-  // 60-UI-SPEC.md Surface 6.
-  ['artificer', 3, 2, 'right', 'claw', 'toss'],
+  // 60-UI-SPEC.md Surface 6, with the pose from 60-APPROVALS.md.
+  ['artificer', 2, 0, 'right', 'claw', 'toss'],
 ];
 
 const PAIRS = [

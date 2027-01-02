@@ -323,11 +323,11 @@ Three cues, so it never depends on colour or on the one phone line.
 
 ### 6. Simple table block move (D-20)
 
-`CLASS_MOVES.artificer = { cell: { row: 3, col: 2 }, faces: 'right', effect: 'claw', fate: 'toss' }`. `claw` is a new effect and `toss` a new `ItemFate` value. All four throwables use it; no special pair.
+`CLASS_MOVES.artificer = { cell: { row: 2, col: 0 }, faces: 'right', effect: 'claw', fate: 'toss' }`. `claw` is a new effect and `toss` a new `ItemFate` value. All four throwables use it; no special pair.
 
 | Time (ms) | Full motion |
 |-----------|-------------|
-| 0-200 | The `claw` art reaches from behind the sprite (the side away from the thrower) over the shoulder to the stop point, in 2 steps. Pose swaps to the claw cell |
+| 0-200 | The `claw` art reaches from behind the sprite (the side away from the thrower) over the shoulder to the stop point, in 2 steps. Pose swaps to the standing side cell (changed at the art approval, 60-APPROVALS.md) |
 | 200-300 | Claw closes on the item and holds |
 | 300-500 | Claw and item lift 30% of the avatar size |
 | 500-700 | Item is flung 30% toward the thrower and upward, fading 550-700. Claw retracts and fades |
@@ -365,7 +365,7 @@ Claude writes the prompts in `60-IMAGE-PROMPTS.md` (format of 59); the user gene
 | Row 2, cols 0-3 | walk right | facing right, walking only; no action poses |
 | 3,0 | walk up | back |
 | 3,1 | attack | wrench swing |
-| 3,2 | cast **and block move** | facing right, mechanical claw sprung from the backpack |
+| 3,2 | cast (the block move uses 2,0 since the art approval) | facing right, mechanical claw sprung from the backpack |
 | 3,3 | down | crouched or hurt |
 
 Approval sheet: portrait at 160, 53 and 32px, all 16 cells at 60 and 28px, on `#16213e` beside Monk and Sorcerer.
