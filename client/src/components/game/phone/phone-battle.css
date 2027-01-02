@@ -201,12 +201,15 @@ button.pb-sprite {
   pointer-events: none;
 }
 
-.pb-hit {
+/* White with a black outline, as on desktop: orange is lost on an orange or flashing boss.
+   Two classes, to win over the color in .damage-animation. */
+.pb-hit.damage-animation {
   translate: -50% 0;
   font-family: 'Press Start 2P', monospace;
   font-size: 1.25rem;
   white-space: nowrap;
-  text-shadow: 2px 2px 4px #000;
+  color: #fff;
+  text-shadow: 2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000, 2px 2px #000, -2px -2px #000, 2px -2px #000, -2px 2px #000;
 }
 
 /* The bar reaches the screen edges; PhoneBar pads its own contents. */
