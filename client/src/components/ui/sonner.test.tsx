@@ -30,6 +30,7 @@ describe('Toaster', () => {
     expect(list.getAttribute('data-x-position')).toBe('center');
     expect(list.getAttribute('data-y-position')).toBe('top');
     expect(list.style.top).toContain('--phone-toast-top');
+    expect(list.style.top).toContain('--phone-toast-clear');
     expect(list.style.left).toContain('--phone-toast-left');
     expect(list.style.width).toContain('--phone-toast-width');
     expect(list.closest('[data-over-boss]')).not.toBeNull();

@@ -17,7 +17,7 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 | 3 | Stop 3 of 9: Battle on a phone, Weak Point (AVAT-03) | The same at 375x667, with a slow | Accepted with the "Weak Point Activated!" message as it is. The phone damage number was made white with an outline, as on desktop (`803539ab`). | fixed and accepted |
 | 4 | Stop 4 of 9: Supply Drop (AVAT-03) | Cast Supply Drop with two allies | No changes asked. Rules kept: fewest items first, fighters before downed, nothing for offline players. The user went on to Stop 5. | accepted |
 | 5 | Stop 5 of 9: Phone Items button and panel (ITEM-05) | Vote, then tap Items at 375x667 | "Change the two names": Revive token and Cold brew are now Revive Token and Cold Brew everywhere, to match the other items. | fixed and accepted |
-| 6 | Stop 6 of 9: Desktop item bar (ITEM-05) | Hold none, three and seven types; Bomb on a phased-out Heisenbug |  |  |
-| 7 | Stop 7 of 9: Revive token, Cold brew and Cleanse (ITEM-05) | Use each one, and get downed |  |  |
+| 6 | Stop 6 of 9: Desktop item bar (ITEM-05) | Hold none, three and seven types; Bomb on a phased-out Heisenbug | No changes asked. Bombs giving XP kept. The user went on to Stop 7. | accepted |
+| 7 | Stop 7 of 9: Revive token, Cold brew and Cleanse (ITEM-05) | Use each one, and get downed | No changes asked. The user went on to Stop 8. | accepted |
 | 8 | Stop 8 of 9: Field Upgrade and mastery (AVAT-04, ITEM-06) | Combo with a Rogue, Monk or Warrior; finish a ticket |  |  |
 | 9 | Stop 9 of 9: Simple table, the claw (AVAT-02) | Throw at an Artificer from both sides |  |  |
