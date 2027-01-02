@@ -78,7 +78,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 
 </details>
 
-## v6.1 Simple Mode & Content Expansion (Phases 53-66)
+## v6.1 Simple Mode & Content Expansion (Phases 53-68)
 
 **Milestone goal:** Add a no-combat Simple mode (round table, face-down cards, light item throwing) and expand combat content (ability effects, 2 bosses, 1 class, items, spectator reanimation), without breaking Battle mode.
 
@@ -104,6 +104,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 65: Link Previews** - Shared links, invites included, unfurl with an engaging image in chat and social apps (completed 2026-12-29)
 - [x] **Phase 66: Mobile Screens** - The game is usable on a phone, starting with the battle screen (completed 2026-12-28)
 - [x] **Phase 67: Simple Table on Phones** - Voting at the Simple table needs no scrolling on a phone (completed 2026-12-30)
+- [ ] **Phase 68: Masculine & Feminine Class Art** - Every class has a masculine and a feminine version, and each player picks one
 
 ### Phase Details
 
@@ -894,6 +895,25 @@ Plans:
 
 **UI hint**: yes
 
+### Phase 68: Masculine & Feminine Class Art
+
+**Goal**: A player picks a masculine or a feminine version of any of the 11 classes, and everyone sees that version everywhere
+**Depends on**: Phase 60
+**Requirements**: C1 to C5 (success criteria below)
+**Origin**: User request during the Phase 60 art step (2027-01-01). Phase 60 ships the feminine Artificer only; the user chose all 11 classes in a phase of their own
+**Success Criteria** (what must be TRUE):
+
+  1. All 11 classes have a portrait and a 16-pose sprite sheet in both versions, each approved by the user
+  2. The avatar screen lets you choose the version on desktop and on a phone
+  3. Everyone in the lobby sees your choice in the lobby, in battle, at the Simple table and on the result screens
+  4. The choice survives a reconnect and a page reload
+  5. Both versions play the same: stats, abilities and mastery don't depend on the version
+
+**Known starting point**: one image per class today (`client/src/lib/avatarImages.ts`, `useSpriteAnimation.ts`, `SpriteCell.tsx`). The art recipe is in `68-ART-NOTES.md`
+
+**Plans**: TBD
+**UI hint**: yes
+
 ## Progress
 
 | Phases | Milestone | Plans Complete | Status | Completed |
@@ -928,6 +948,7 @@ Plans:
 | 65. Link Previews | 4/4 | Complete | 2026-12-29 |
 | 66. Mobile Screens | 28/28 | Complete | 2026-12-28 |
 | 67. Simple Table on Phones | 14/14 | Complete | 2026-12-30 |
+| 68. Masculine & Feminine Class Art | 0/TBD | Not started | - |
 
 **Total: 10 milestones shipped, 53 phases complete, 182 plans (1 deferred)**
 

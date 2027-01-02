@@ -85,6 +85,7 @@ None. All 11 todos from the 2026-12-14 playtest were completed in Phases 55.1 an
 
 ### Roadmap Evolution
 
+- Phase 68 added (2027-01-01): Masculine & Feminine Class Art. Both versions of all 11 classes and a way to pick one; from a user request during the Phase 60 art step.
 - Phase 67 added (2026-12-27): Simple Table on Phones. Voting needs scrolling and the table is mostly hidden sideways; from Phase 66 walkthrough Stop 12.
 - Phase 66 added (2026-12-26): Mobile Screens. The battle screen is not usable on a phone; from Phase 59 walkthrough Stop 8.
 - Phase 65 added (2026-12-26): Link Previews. Shared links and invites unfurl with an engaging image; from a user request.
