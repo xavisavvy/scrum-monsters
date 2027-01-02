@@ -418,15 +418,15 @@ describe('ClassMoveFx claw and toss', () => {
   it.each([1, -1] as const)('the claw arrives in two steps, holds, lifts and retracts (side %i)', (side) => {
     render(<Box blocker="artificer" side={side} />);
     const { animate } = tracks(effect());
-    // Centred on the stop point, so the offsets end at zero there.
-    expect(effect().style.left).toBe(`${24 + side * 12 - 24}px`);
+    // Two thirds of an effect, centred on the grip, so the offsets end at zero there.
+    expect(effect().style.width).toBe('32px');
+    expect(parseFloat(effect().style.left)).toBeCloseTo(24 + side * 15.36 - 16);
+    expect(parseFloat(effect().style.top)).toBeCloseTo(31.68 - 16);
     expect(msOf(effect(), 'x')).toEqual([0, 100, 100, 200, 200, 500, 700]);
     const xs = [-24, -24, -12, -12, 0, 0, -14.4];
     animate.x.forEach((x: number, i: number) => expect(x).toBeCloseTo(side * xs[i]));
-    expect(msOf(effect(), 'y')).toEqual([0, 100, 100, 200, 200, 300, 500, 700]);
-    [-4.8, -4.8, -9.6, -9.6, 0, 0, -14.4, -14.4].forEach((y, i) =>
-      expect(animate.y[i]).toBeCloseTo(y),
-    );
+    expect(msOf(effect(), 'y')).toEqual([0, 300, 500, 700]);
+    [0, 0, -4.8, -4.8].forEach((y, i) => expect(animate.y[i]).toBeCloseTo(y));
     expect(msOf(effect(), 'opacity')).toEqual([0, 500, 700]);
     expect(animate.opacity).toEqual([1, 1, 0]);
     expect(flipped(effect())).toBe(side < 0);
@@ -436,10 +436,11 @@ describe('ClassMoveFx claw and toss', () => {
   it.each([1, -1] as const)('the item is held, lifted, then flung at the thrower (side %i)', (side) => {
     render(<Box blocker="artificer" side={side} />);
     const { animate } = tracks(item());
-    expect(msOf(item(), 'x')).toEqual([0, 500, 700]);
-    [0, 0, side * 14.4].forEach((x, i) => expect(animate.x[i]).toBeCloseTo(x));
-    expect(msOf(item(), 'y')).toEqual([0, 300, 500, 700]);
-    [0, 0, -14.4, -28.8].forEach((y, i) => expect(animate.y[i]).toBeCloseTo(y));
+    // From the stop point (12, 0) to the grip (15.36, 7.68), off the box's centre.
+    expect(msOf(item(), 'x')).toEqual([0, 200, 500, 700]);
+    [0, 3.36, 3.36, 17.76].forEach((x, i) => expect(animate.x[i]).toBeCloseTo(side * x));
+    expect(msOf(item(), 'y')).toEqual([0, 200, 300, 500, 700]);
+    [0, 7.68, 7.68, 2.88, -21.12].forEach((y, i) => expect(animate.y[i]).toBeCloseTo(y));
     expect(msOf(item(), 'opacity')).toEqual([0, 550, 700]);
     expect(animate.opacity).toEqual([1, 1, 0]);
   });
@@ -447,9 +448,13 @@ describe('ClassMoveFx claw and toss', () => {
   it('springs from behind the sprite and closes over the item', () => {
     render(<Box blocker="artificer" />);
     expect(parts()).toEqual(['effect', 'pose', 'item']);
-    expect(msOf(effect(), 'zIndex')).toEqual([0, 200, 200, 700]);
-    expect(tracks(effect()).animate.zIndex).toEqual([0, 0, 3, 3]);
+    // Not a track: Framer Motion would show the last value from the start.
+    expect(tracks(effect()).animate.zIndex).toBeUndefined();
     expect(item().style.zIndex).toBe('2');
+    advance(199);
+    expect(effect().style.zIndex).toBe('0');
+    advance(1);
+    expect(effect().style.zIndex).toBe('3');
   });
 
   it('stays inside the box that clips the other effects', () => {
@@ -462,8 +467,8 @@ describe('ClassMoveFx claw and toss', () => {
     render(<Box blocker="artificer" side={side} reduced />);
     expect(parts().sort()).toEqual(['effect', 'pose']);
     expect(document.querySelectorAll('[data-animate]')).toHaveLength(0);
-    expect(effect().style.left).toBe(`${24 + side * 12 - 24}px`);
-    expect(effect().style.top).toBe('0px');
+    expect(parseFloat(effect().style.left)).toBeCloseTo(24 + side * 15.36 - 16);
+    expect(parseFloat(effect().style.top)).toBeCloseTo(31.68 - 16);
     expect(effect().style.zIndex).toBe('2');
     expect(flipped(effect())).toBe(side < 0);
     // The store takes the entry away with the shield mark.

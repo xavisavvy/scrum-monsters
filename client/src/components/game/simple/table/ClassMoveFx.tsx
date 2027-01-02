@@ -97,7 +97,19 @@ interface FateContext {
 const HALF_GAP = 0.2;
 
 /** How far the claw lifts the item, as a share of the avatar; both move by it. */
-const TOSS_LIFT = 0.3;
+const TOSS_LIFT = 0.1;
+
+/** When the claw closes on the item and comes in front of the sprite. */
+const CLAW_GRIPS_MS = 200;
+
+/** How much higher than its grip the item is flung, as a share of the avatar. */
+const TOSS_FLING = 0.6;
+
+/** Where the claw grips: out in front and at the waist, so the face stays clear. */
+const gripPoint = (px: number, side: 1 | -1): Point => ({
+  x: px / 2 + side * 0.32 * px,
+  y: 0.66 * px,
+});
 
 /** What happens to the blocked item (UI-SPEC "Item fates"). */
 const FATES: Record<ItemFate, (c: FateContext) => Piece[]> = {
@@ -236,24 +248,28 @@ const FATES: Record<ItemFate, (c: FateContext) => Piece[]> = {
     },
   ],
 
-  // Held while the claw arrives and closes, lifted with it, then flung up and
-  // back. The claw is the class effect (EFFECT_TRACKS.claw).
-  toss: ({ px, side, item }) => {
-    const lift = TOSS_LIFT * px;
+  // Drops into the grip while the claw arrives, held as it closes, lifted with
+  // it, then flung up and back. The claw is the class effect (EFFECT_TRACKS.claw).
+  toss: ({ px, side, stop, item }) => {
+    const grip = gripPoint(px, side);
+    const dx = grip.x - stop.x;
+    const dy = grip.y - stop.y;
     return [
       {
         ...item,
         tracks: {
           x: [
             [0, 0],
-            [500, 0],
-            [700, side * 0.3 * px],
+            [200, dx],
+            [500, dx],
+            [700, dx + side * 0.3 * px],
           ],
           y: [
             [0, 0],
-            [300, 0],
-            [500, -lift],
-            [700, -2 * lift],
+            [200, dy],
+            [300, dy],
+            [500, dy - TOSS_LIFT * px],
+            [700, dy - TOSS_FLING * px],
           ],
           opacity: fade(550, 700),
         },
@@ -298,8 +314,8 @@ const EFFECT_TRACKS: Partial<
   fireball: ({ small }) => ({ opacity: shownUntil(small ? 200 : 400) }),
   magicPuff: () => ({ opacity: shownUntil(400) }),
   strike: ({ small }) => ({ opacity: shownUntil(small ? 150 : 250) }),
-  // Offsets from the stop point: in over the shoulder in two steps, a hold,
-  // the lift it shares with the item, then back the way it came.
+  // Offsets from the grip: in from behind the sprite in two steps, a hold, the
+  // lift it shares with the item, then back the way it came.
   claw: ({ px, side }) => {
     const far = -side * 0.5 * px;
     const near = -side * 0.25 * px;
@@ -314,17 +330,11 @@ const EFFECT_TRACKS: Partial<
         [700, -side * 0.3 * px],
       ],
       y: [
-        [0, -0.1 * px],
-        [100, -0.1 * px],
-        [100, -0.2 * px],
-        [200, -0.2 * px],
-        [200, 0],
+        [0, 0],
         [300, 0],
         [500, -TOSS_LIFT * px],
       ],
       opacity: fade(500, 700),
-      // Behind the sprite on the way in, over the item once it grips.
-      zIndex: step(200, 0, 3),
     };
   },
 };
@@ -408,12 +418,18 @@ function Move({
 }: ClassMoveFxProps & { move: ClassMove }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
+  const [gripped, setGripped] = useState(false);
 
   // Reduced motion holds its still until the store removes the entry.
   useEffect(() => {
     if (reduced) return;
     const timer = setTimeout(() => setOver(true), MOVE_MS);
-    return () => clearTimeout(timer);
+    // A timer, because Framer Motion jumps a zIndex track straight to its end.
+    const grip = setTimeout(() => setGripped(true), CLAW_GRIPS_MS);
+    return () => {
+      clearTimeout(timer);
+      clearTimeout(grip);
+    };
   }, [reduced]);
 
   // Only the sprite wrapper is hidden: the box holds this move.
@@ -467,21 +483,28 @@ function Move({
   let effect: Piece | null = null;
   // The toss needs its claw, so Low quality keeps it.
   if (!drawnByFate && (reduced || !lowQuality || move.fate === 'toss')) {
-    const small = !!move.effectSmall;
+    const claw = move.effect === 'claw';
+    const small = claw || !!move.effectSmall;
     effect = {
       part: 'effect',
       grid: EFFECT_ART[move.effect],
       size: small ? Math.round((sizes.effect * 2) / 3) : sizes.effect,
-      at: atItem(move.effect) ? stop : { x: px / 2, y: px / 2 },
+      at: claw
+        ? gripPoint(px, side)
+        : atItem(move.effect)
+          ? stop
+          : { x: px / 2, y: px / 2 },
       // The arrow, shield and claw are drawn for a thrower on the right; the
       // shadow follows its pose.
       flip: behind ? mirrored : ['arrow', 'shield', 'claw'].includes(move.effect) && side < 0,
       tracks: EFFECT_TRACKS[move.effect]?.({ px, side, small }),
     };
   }
-  const effectView = effect && <PieceView piece={effect} z={top} still={reduced} />;
-  // The claw springs from behind the sprite, so it comes before the pose.
+  // The claw springs from behind the sprite, so it comes before the pose, and
+  // covers the item once it grips.
   const fromBehind = !reduced && move.effect === 'claw';
+  const effectZ = fromBehind ? (gripped ? 3 : 0) : top;
+  const effectView = effect && <PieceView piece={effect} z={effectZ} still={reduced} />;
 
   const items = reduced
     ? []

@@ -327,15 +327,16 @@ Three cues, so it never depends on colour or on the one phone line.
 
 | Time (ms) | Full motion |
 |-----------|-------------|
-| 0-200 | The `claw` art reaches from behind the sprite (the side away from the thrower) over the shoulder to the stop point, in 2 steps. Pose swaps to the standing side cell (changed at the art approval, 60-APPROVALS.md) |
+| 0-200 | The `claw` art reaches from behind the sprite (the side away from the thrower) at waist height to the grip point, in 2 steps, while the item drops from the stop point into the grip. Pose swaps to the standing side cell (changed at the art approval, 60-APPROVALS.md) |
 | 200-300 | Claw closes on the item and holds |
-| 300-500 | Claw and item lift 30% of the avatar size |
+| 300-500 | Claw and item lift 10% of the avatar size |
 | 500-700 | Item is flung 30% toward the thrower and upward, fading 550-700. Claw retracts and fades |
 
+- **Size and place (changed at walkthrough Stop 9, so her face stays clear):** the claw is two thirds of the effect size. The grip point is 32% of the avatar size in front of the centre and 66% down the box.
 - It reads differently from `bounce`: the item goes **up** after being held.
 - Everything stays inside the avatar box and is clipped by it, as in 58 Surface 5. Shield mark for 900 ms. Mirrored when the thrower is on the other side.
 - `claw` is a new 16 x 16 grid in `throwArt.ts`, 1-cell `#14101c` outline, steel `#c0c7d1` / `#7a828f`, plus two new palette entries: copper `#c87941` and teal `#2dd4bf`.
-- **Reduced motion:** pose cell, one still frame of the claw at the stop point holding the item's spot, and the shield mark for 900 ms. No movement.
+- **Reduced motion:** pose cell, one still frame of the claw at the grip point, and the shield mark for 900 ms. No movement.
 - **Low quality:** spin and effect art are off as today; keep the claw for `toss`, since the fate needs it.
 
 ---
