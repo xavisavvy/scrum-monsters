@@ -1,7 +1,7 @@
 ---
 phase: 60
 slug: new-class-combat-items
-status: draft
+status: complete
 nyquist_compliant: true
 wave_0_complete: true
 created: 2026-12-31
@@ -82,29 +82,29 @@ One row per task, by wave. Threat refs are those of the plan. "❌ W0" means tha
 | 60-18-1 | 18 | 7 | AVAT-02 | T-60-34, T-60-35 | Three approvals recorded | blocking checkpoint | command in the task's `<verify>` | ✅ | ✅ green |
 | 60-18-2 | 18 | 7 | AVAT-02 | T-60-34, T-60-35 | Art files differ from every other class | script | command in the task's `<verify>` | ✅ | ✅ green |
 | 60-19-1 | 19 | 8 | AVAT-02, AVAT-03, AVAT-04, ITEM-05, ITEM-06 | T-60-36, T-60-37 | Full suite, strict sim, all browser specs | full suite | `npm test && npm run check && npm run lint && npm run lint:names && npm run lint:specs && npm run build && npm run sim -- --strict` | ✅ | ✅ green |
-| 60-19-2 | 19 | 8 | AVAT-02, AVAT-03, AVAT-04, ITEM-05, ITEM-06 | T-60-36, T-60-37 | Nine walkthrough stops have a user result | blocking checkpoint | command in the task's `<verify>` | ✅ | ⬜ pending |
+| 60-19-2 | 19 | 8 | AVAT-02, AVAT-03, AVAT-04, ITEM-05, ITEM-06 | T-60-36, T-60-37 | Nine walkthrough stops have a user result | blocking checkpoint | command in the task's `<verify>` | ✅ | ✅ green |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
 
 ---
 
-## Results on the whole build (60-19 Task 1, 2027-01-01)
+## Results on the final build (60-19, 2027-01-02)
 
-`origin/main` (`f5d72657`) was already in the branch. Run on `5476fad1`; the walking fix `81cb301e` came after, and what it touches was run again.
+Run on `52ae7926`: `main` merged in (`ef381575`), every walkthrough change, and the code review fixes. An earlier full run was on `5476fad1`.
 
 | Check | Result |
 |-------|--------|
-| `npm test` | 5,804 passed, 5 skipped; on `81cb301e` 5,810 passed, 5 skipped |
-| `check`, `lint`, `lint:names`, `lint:specs`, `lint:estimation`, `build` | all exit 0 (lint: 0 errors, 75 warnings) |
+| `npm test` | 5,850 passed, 5 skipped |
+| `check`, `lint`, `lint:names`, `lint:specs`, `lint:estimation`, `build` | all exit 0 |
 | `npm run sim -- --strict` | 42/42 on target |
 | Mastery in a throwaway Postgres 16 | 9 passed, 0 skipped; container removed |
-| `phone-wide.mjs`, every spec | 42 of 42 parts passed; `lobby`, `heroes` and `artificer` again on `81cb301e` |
-| `forced-boss.mjs` | 29, 27 and 5 passed |
-| `e2e/a11y`, Chromium and Firefox | no failures |
-| `e2e/visual`, home and play | 8 of 12 differ on this Windows PC. `main` differs by exactly the same pixel counts, so it is not this branch; the baselines are made in GitHub's Linux container. Nothing was updated |
-| Desktop comparison with a fresh reference from `main` | only the 11-class avatar grid, the empty item slots that are gone, and the invisible `item-announcer` line. The saved reference in the home folder predates merged phases 64 to 67 |
+| `phone-wide.mjs`, every spec | 42 of 42 parts passed |
+| `forced-boss.mjs` | 29, 27 and 5 passed. On the first run 3 of the 29 failed on where MISS appears. The check still expected the boss's centre; since Stop 2 battle numbers sit over the part the voting panel leaves in view. The check was updated and all 29 passed |
+| `e2e/a11y`, Chromium and Firefox | 8 passed, 6 skipped by the specs themselves |
+| `e2e/visual`, home and play | Only run on `5476fad1`: 8 of 12 differ on this Windows PC, and `main` differs by exactly the same pixel counts. The baselines are made in GitHub's Linux container. Nothing was updated |
+| Desktop comparison with a reference from `main` | It reports differences, all accepted in the walkthrough: the 11-class avatar grid, full ability names, no empty item slots. Also the invisible `item-announcer` line |
 
-**Not run here:** the ordinary e2e specs that GitHub runs on the pull request in Chromium and Firefox. Real phones and Safari are untested.
+**Not run here:** the ordinary e2e specs that GitHub runs on the pull request in Chromium and Firefox, and the Postgres step in GitHub's own CI. Real phones, Safari and screen readers are untested.
 
 ## UI-SPEC checks
 
@@ -138,7 +138,7 @@ Each new test file is created by the task that needs it.
 | Behavior | Requirement | Why Manual | Test Instructions |
 |----------|-------------|------------|-------------------|
 | Artificer art approved | AVAT-02 | The user picks the images (D-21) | Approval sheet: portrait at 160, 53 and 32px, all 16 cells at 60 and 28px, beside Monk and Sorcerer |
-| Thumb reach, mis-taps, emoji rendering | ITEM-05 | Needs a real phone | Items button and panel rows on iPhone and Android |
+| Thumb reach, mis-taps, emoji rendering (offered, not done) | ITEM-05 | Needs a real phone | Items button and panel rows on iPhone and Android |
 
 ---
 
@@ -151,4 +151,4 @@ Each new test file is created by the task that needs it.
 - [x] Feedback latency < 60s, except browser checks, 60-04 and 60-19-1
 - [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** the user accepted all nine stops, 2027-01-02 (60-WALKTHROUGH.md)
