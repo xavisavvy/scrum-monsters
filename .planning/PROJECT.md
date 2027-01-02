@@ -130,6 +130,7 @@ Focused estimation that doesn't bore people. Voting should be distraction-free, 
 - ✓ Game mode flag: the host picks Battle or Simple in the lobby (header toggle or Lobby Settings; locked once the game starts, remembered as the host's preset); Simple lobbies never create a boss or combat state, a single server guard drops combat events, and voting, consensus, participation and class XP plus lifetime stats still count (SIMPLE-01, 02, 08) — v6.1 Phase 56 (4/4 human checks passed 2026-12-18)
 - ✓ Simple mode round table: seated avatars, face-down cards, reveal flip and spread, usable on phones — v6.1 Phase 57
 - ✓ Throwing: voted players and spectators throw four items at the Simple table, with limits, class-move blocks, a private opt-out, a host switch and a Tomato Magnet title; no effect on XP, damage or votes (THROW-01..08) — v6.1 Phase 58 (speed goal missed in 3 of 4 set-ups and accepted; flights not seen on a real phone)
+- ✓ New class and combat items: the Artificer (Weak Point, Supply Drop, Field Upgrade combo, mastery tiers, own art) and Bomb, Revive Token, Cold Brew and Cleanse; an item that would do nothing is refused and kept; drops come from one item registry (AVAT-02..04, ITEM-05, ITEM-06) — v6.1 Phase 60 (all 9 walkthrough stops accepted 2027-01-02; mastery saving proven against a test Postgres, not in production; real phones untested)
 
 ### Active
 
@@ -319,6 +320,7 @@ v6.1 requirements are defined in `.planning/REQUIREMENTS.md`. Themes:
 | Game mode as a per-lobby profile, `Record<GameMode, GameModeProfile>` (v6.1 Phase 56) | Battle and Simple differ in one plugged-in profile on the estimation seam, plus one combat-event guard, instead of `if (simple)` checks spread through the code | ✓ Good |
 | Per-team consensus, ticket total = sum of team values (v6.1 Phase 63) | A ticket carries a Dev estimate and a QA sub-task estimate; teams may agree on different values; absent teams show N/A and add nothing | ✓ Good |
 | Quality tiers over a fixed budget (v6.1 Phase 55.1) | Low caps FPS at 30 and trims projectiles and particles; Auto steps down, never up | — Pending (dev-build stutter bar failed; user to record override or re-measure on a prod build) |
+| Items that would do nothing are refused and kept (v6.1 Phase 60) | The server decides and names the reason; the client shows the same reason early | ✓ Good |
 
 ## Evolution
 
@@ -338,4 +340,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-24 after Phase 58 (Throwing)*
+*Last updated: 2027-01-02 after Phase 60 (New Class & Combat Items)*

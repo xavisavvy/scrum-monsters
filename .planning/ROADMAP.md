@@ -96,7 +96,7 @@ See `.planning/milestones/v6.0-ROADMAP.md`
 - [x] **Phase 57: Simple Mode Round Table** - Seated avatars, face-down cards, reveal flip, spread display, mobile-ready (completed 2026-12-20)
 - [x] **Phase 58: Throwing** - Safe, rate-limited item throwing at the table with fading splats (completed 2026-12-25)
 - [x] **Phase 59: New Bosses** - Heisenbug and Meeting Lich, gated, with approved sprite art (completed 2026-12-27)
-- [ ] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery migration, new consumables, registry-driven drops
+- [x] **Phase 60: New Class & Combat Items** - Artificer class with approved art, combos, mastery saving, new consumables, registry-driven drops (completed 2027-01-02)
 - [ ] **Phase 61: Spectator Boss Reanimation** - Spectators can revive a fallen boss once per ticket; rewards wait until it stays dead
 - [ ] **Phase 62: Live Verification & Debt Sweep** - Live checks of earlier bug fixes, remote avatar sync, small debt and doc fixes
 - [x] **Phase 63: Per-team Consensus** - Developers and QA agree within their own team; both values are recorded per ticket (completed 2026-12-16)
@@ -608,7 +608,7 @@ Plans:
 
 **Wave 8** *(blocked on Wave 7 completion)*
 
-- [ ] 60-19-PLAN.md — full verification, walkthrough with the user (blocking checkpoint)
+- [x] 60-19-PLAN.md — full verification, walkthrough with the user (blocking checkpoint)
 
 **UI hint**: yes
 **Research flag**: Human-approval checkpoint: class sprite art. No migration is needed (`avatar_class` is plain text).
@@ -940,7 +940,7 @@ Plans:
 | 57. Simple Mode Round Table | 19/19 | Complete    | 2026-12-20 |
 | 58. Throwing | 16/16 | Complete    | 2026-12-25 |
 | 59. New Bosses | 18/18 | Complete    | 2026-12-27 |
-| 60. New Class & Combat Items | 17/19 | In Progress|  |
+| 60. New Class & Combat Items | 19/19 | Complete    | 2027-01-02 |
 | 61. Spectator Boss Reanimation | 0/TBD | Not started | - |
 | 62. Live Verification & Debt Sweep | 0/TBD | Not started | - |
 | 63. Per-team Consensus | 11/11 | Complete    | 2026-12-16 |
