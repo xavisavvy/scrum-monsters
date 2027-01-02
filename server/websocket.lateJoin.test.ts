@@ -122,9 +122,9 @@ describe('joining a battle that is already running (socket level)', () => {
     expect((await used).playerId).toBe(late.id);
     unlocked.mockRestore();
 
-    itemManager.awardItem(lobbyId, late.id);
-    const [item] = [...itemManager.getInventory(lobbyId, late.id).keys()];
-    expect(itemManager.useItem(lobbyId, late.id, item)).toEqual({ success: true });
+    // A fixed item: some others are refused when they would do nothing.
+    itemManager.awardItem(lobbyId, late.id, 'bomb');
+    expect(itemManager.useItem(lobbyId, late.id, 'bomb')).toEqual({ success: true });
   });
 
   it('puts a spectator who picks a team in the fight', async () => {

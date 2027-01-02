@@ -20,4 +20,4 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 | 6 | Stop 6 of 9: Desktop item bar (ITEM-05) | Hold none, three and seven types; Bomb on a phased-out Heisenbug | No changes asked. Bombs giving XP kept. The user went on to Stop 7. | accepted |
 | 7 | Stop 7 of 9: Revive token, Cold brew and Cleanse (ITEM-05) | Use each one, and get downed | No changes asked. The user went on to Stop 8. | accepted |
 | 8 | Stop 8 of 9: Field Upgrade and mastery (AVAT-04, ITEM-06) | Combo with a Rogue, Monk or Warrior; finish a ticket | "Fix both messages": the combo line is readable on phones, and promotions are announced again. | fixed and accepted |
-| 9 | Stop 9 of 9: Simple table, the claw (AVAT-02) | Throw at an Artificer from both sides |  |  |
+| 9 | Stop 9 of 9: Simple table, the claw (AVAT-02) | Throw at an Artificer from both sides | "Go ahead" on a smaller claw that keeps her face clear; it also starts behind her now (`c21f9e27`). Then: "Accepted". | fixed and accepted |
