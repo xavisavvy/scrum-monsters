@@ -545,6 +545,15 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
     });
   });
 
+  // Someone joined, or left the spectators, while the fight was already running.
+  registerSyncedLobbyHandler(socket, 'combat:player_joined_fight', (data, lobby) => ({
+    ...lobby,
+    playerCombatStates: {
+      ...lobby.playerCombatStates,
+      [data.playerId]: { hp: data.hp, maxHp: data.maxHp, isDowned: false },
+    },
+  }));
+
   // reviveEndsAt is the client's copy of the server's 10s down timer
   // (CombatManager.DOWN_TIMER_MS). Expiry while still downed means out of the
   // fight, because the server does not send a ghost event to the client.

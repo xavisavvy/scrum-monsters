@@ -588,25 +588,9 @@ export function setupWebSocket(httpServer: HTTPServer, sessionMiddleware?: Reque
       sessionManager.recordPlayerActivity(playerId);
 
       try {
-        // Get old team before change
-        const oldLobby = sessionManager.getPlayerLobby(playerId);
-        const oldPlayer = oldLobby?.players.find(p => p.id === playerId);
-        const oldTeam = oldPlayer?.team;
-
-        const lobby = sessionManager.changeOwnTeam(playerId, team);
-
-        if (oldTeam && oldTeam !== team) {
-          // If switching FROM spectator to voter during active battle
-          if (oldTeam === 'spectators' && team !== 'spectators') {
-            const combatState = combatManager.getCombatState(lobby.id);
-            if (combatState && combatState.boss && combatState.boss.hp > 0) {
-              // Kill their minion (no respawn)
-              combatManager.handleSpectatorSwitchToVoter(lobby.id, playerId);
-              gameLogger.info({ playerId, team }, 'Spectator switched to voter, minion killed');
-            }
-          }
-
-        }
+        sessionManager.changeOwnTeam(playerId, team);
+        // A spectator moving to a team mid-fight: CombatManager swaps their minion for a
+        // fighter on session:team_changed, which a host's assign_team emits too.
 
         // Removed lobby_updated: session:team_changed event emitted by sessionManager.changeOwnTeam
       } catch (error) {
