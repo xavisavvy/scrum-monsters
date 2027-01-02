@@ -530,8 +530,8 @@ describe('BossDisplay sprite placement', () => {
 describe('BossDisplay popup placement', () => {
   it.each([
     ['at the top when the sprite starts above the screen', -12, 400, 380, '80px', 80],
-    ['at the middle of the boss', 160, 400, 240, '160px', 360],
-    ['lower when the card is tall', 160, 400, 300, '160px', 380],
+    ['at the middle of the boss', 160, 400, 240, '360px', 360],
+    ['lower when the card is tall', 160, 400, 300, '420px', 380],
     ['at the top when the card covers the boss', 0, 375, 242, '80px', 80],
   ])('starts MISS %s', (_label, spriteTop, spriteHeight, cardBottom, layerTop, missTop) => {
     const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
@@ -548,6 +548,23 @@ describe('BossDisplay popup placement', () => {
     const misses = layer.querySelector<HTMLElement>('[data-testid="boss-miss-popups"]')!;
     expect(misses.textContent).toBe('MISS');
     expect(parseFloat(layer.style.top) + parseFloat(misses.style.top)).toBe(missTop);
+    rect.mockRestore();
+    act(() => useGameState.setState({ attackAnimations: [] }));
+  });
+
+  it.each([
+    ['the whole boss with the voting panel closed', 0, '300px'],
+    ['the part in view with the voting panel open', 200, '200px'],
+  ])('centres the numbers on %s', (_label, panelWidth, layerLeft) => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      if (this.classList.contains('battle-sidebar')) return { left: 300, width: panelWidth } as DOMRect;
+      return { left: 100, right: 500, top: 160, width: 400, height: 400, bottom: 560 } as DOMRect;
+    });
+    render(<><BossDisplay boss={boss} fullscreen /><div className="battle-sidebar" /></>);
+
+    act(() => useGameState.setState({ attackAnimations: [miss('m1')] }));
+
+    expect(document.querySelector<HTMLElement>('[data-testid="boss-popup-layer"]')!.style.left).toBe(layerLeft);
     rect.mockRestore();
     act(() => useGameState.setState({ attackAnimations: [] }));
   });

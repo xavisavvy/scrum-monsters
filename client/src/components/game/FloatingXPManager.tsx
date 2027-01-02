@@ -5,7 +5,7 @@ import { FloatingXP } from './FloatingXP';
 // Screen position percentages for XP sources (per CONTEXT.md: source-specific positioning)
 const SOURCE_POSITIONS: Record<XPSource, { x: string; y: string }> = {
   vote: { x: '15%', y: '40%' },       // Left side (voting area)
-  boss_damage: { x: '50%', y: '30%' }, // Center (boss area)
+  boss_damage: { x: '28%', y: '60%' }, // Left of the boss, clear of its damage numbers
   consensus: { x: '50%', y: '50%' },   // Center
   revival: { x: '75%', y: '40%' },     // Right side (team area)
 };
