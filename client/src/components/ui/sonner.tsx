@@ -23,7 +23,8 @@ const PHONE_PROPS: ToasterProps = {
   position: "top-center",
   mobileOffset: 0,
   style: {
-    top: "var(--phone-toast-top, calc(var(--safe-top, 0px) + 8px))",
+    // The clear space is the phone combo line (phone/LimitBreak), so toasts sit below it.
+    top: "calc(var(--phone-toast-top, calc(var(--safe-top, 0px) + 8px)) + var(--phone-toast-clear, 0px))",
     left: "var(--phone-toast-left, 8px)",
     right: "auto",
     width: "var(--phone-toast-width, calc(100% - 16px))",

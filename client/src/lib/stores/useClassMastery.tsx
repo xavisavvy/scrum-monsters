@@ -1,25 +1,30 @@
 import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
-import { MasteryTier, ClassMasteryXPCurve } from '@shared/classMasteryTypes';
+import { toast } from 'sonner';
+import { CLASS_ABILITY_CONFIGS } from '@shared/abilityTypes';
+import { MasteryTier, ClassMasteryXPCurve, MASTERY_TIERS } from '@shared/classMasteryTypes';
+import { isSimpleMode } from '@shared/gameMode';
+import { useGameState } from './useGameState';
 
-interface PendingTierUp {
-  avatarClass: string;
-  oldTier: MasteryTier;
-  newTier: MasteryTier;
+/** "Artificer: Weak Point unlocked", with every ability gained between the two tiers. */
+function promotionDetails(avatarClass: string, oldTier: string, newTier: string): string {
+  const xp = (tier: string) => MASTERY_TIERS[tier as MasteryTier]?.xpRequired ?? 0;
+  const abilities = CLASS_ABILITY_CONFIGS[avatarClass as keyof typeof CLASS_ABILITY_CONFIGS];
+  const gained = [abilities?.ability_1, abilities?.ability_2]
+    .filter(ability => ability && xp(ability.tier) > xp(oldTier) && xp(ability.tier) <= xp(newTier))
+    .map(ability => ability!.name);
+  const name = avatarClass.charAt(0).toUpperCase() + avatarClass.slice(1);
+  return gained.length ? `${name}: ${gained.join(' and ')} unlocked` : name;
 }
 
 interface ClassMasteryState {
   // Per-class mastery data: avatarClass → { classXP, currentTier }
   masteryData: Record<string, { classXP: number; currentTier: MasteryTier }>;
 
-  // Pending tier-up notification (for celebration/toast)
-  pendingTierUp: PendingTierUp | null;
-
   // Actions
   handleXPAwarded: (data: { playerId: string; avatarClass: string; amount: number; source: string; newTotal: number }) => void;
   handleTierUp: (data: { playerId: string; avatarClass: string; oldTier: string; newTier: string }) => void;
   handleSync: (data: { playerId: string; masteryData: Record<string, { classXP: number; currentTier: string }> }) => void;
-  clearTierUp: () => void;
   reset: () => void;
 
   // Computed helpers
@@ -34,7 +39,6 @@ export const useClassMastery = create<ClassMasteryState>()(
   subscribeWithSelector((set, get) => ({
     // Initial state
     masteryData: {},
-    pendingTierUp: null,
 
     // Actions
     handleXPAwarded: (data) => {
@@ -55,12 +59,13 @@ export const useClassMastery = create<ClassMasteryState>()(
     },
 
     handleTierUp: (data) => {
-      set({
-        pendingTierUp: {
-          avatarClass: data.avatarClass,
-          oldTier: data.oldTier as MasteryTier,
-          newTier: data.newTier as MasteryTier,
-        },
+      // Simple has no abilities, so a promotion would mean nothing there.
+      const lobby = useGameState.getState().currentLobby;
+      if (lobby && isSimpleMode(lobby)) return;
+      toast.success(`Promoted to ${data.newTier}!`, {
+        id: 'mastery-tier-up',
+        description: promotionDetails(data.avatarClass, data.oldTier, data.newTier),
+        duration: 4000,
       });
     },
 
@@ -78,14 +83,9 @@ export const useClassMastery = create<ClassMasteryState>()(
       set({ masteryData: syncedMasteryData });
     },
 
-    clearTierUp: () => {
-      set({ pendingTierUp: null });
-    },
-
     reset: () => {
       set({
         masteryData: {},
-        pendingTierUp: null,
       });
     },
 

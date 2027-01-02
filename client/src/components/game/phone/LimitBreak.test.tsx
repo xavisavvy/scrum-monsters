@@ -34,6 +34,24 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('LimitBreak', () => {
+  it('keeps toasts below a class combo while it shows, and not during the count', () => {
+    const clear = () => document.documentElement.style.getPropertyValue('--phone-toast-clear');
+    const { unmount } = render(<LimitBreak />);
+    expect(clear()).toBe('');
+    combo({ comboId: 'field_upgrade', comboName: 'Field Upgrade', damageMultiplier: 1.6, isConsensusUltimate: false });
+    expect(line().textContent).toBe('Field Upgrade! 1.6x');
+    expect(clear()).toMatch(/^\d+px$/);
+    count(9);
+    expect(clear()).toBe('');
+    act(() => useGameState.setState({ countdown: null }));
+    expect(clear()).toMatch(/px$/);
+    act(() => vi.advanceTimersByTime(2500));
+    expect(clear()).toBe('');
+    combo();
+    unmount();
+    expect(clear()).toBe('');
+  });
+
   it('draws nothing without a count or a combo', () => {
     render(<LimitBreak />);
     expect(overlay()).toBeNull();

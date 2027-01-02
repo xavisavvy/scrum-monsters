@@ -1,10 +1,16 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { toast } from 'sonner';
 import { useClassMastery } from './useClassMastery';
+import { useGameState } from './useGameState';
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn() } }));
 
 describe('useClassMastery', () => {
   beforeEach(() => {
     // Reset store before each test
     useClassMastery.getState().reset();
+    vi.mocked(toast.success).mockClear();
+    useGameState.setState({ currentLobby: null });
   });
 
   describe('handleXPAwarded', () => {
@@ -75,21 +81,27 @@ describe('useClassMastery', () => {
   });
 
   describe('handleTierUp', () => {
-    it('should set pendingTierUp', () => {
-      const store = useClassMastery.getState();
+    const tierUp = (avatarClass: string, oldTier: string, newTier: string) =>
+      useClassMastery.getState().handleTierUp({ playerId: 'player-1', avatarClass, oldTier, newTier });
+    const said = () =>
+      vi.mocked(toast.success).mock.calls.map(([title, options]) => [title, options?.description]);
 
-      store.handleTierUp({
-        playerId: 'player-1',
-        avatarClass: 'ranger',
-        oldTier: 'Novice',
-        newTier: 'Expert',
-      });
+    it.each([
+      ['Novice', 'Expert', 'Artificer: Weak Point unlocked'],
+      ['Expert', 'Master', 'Artificer: Supply Drop unlocked'],
+      ['Novice', 'Master', 'Artificer: Weak Point and Supply Drop unlocked'],
+    ])('says what going from %s to %s unlocks', (oldTier, newTier, description) => {
+      tierUp('artificer', oldTier, newTier);
+      expect(said()).toEqual([[`Promoted to ${newTier}!`, description]]);
+    });
 
-      const { pendingTierUp } = useClassMastery.getState();
-      expect(pendingTierUp).toBeDefined();
-      expect(pendingTierUp?.avatarClass).toBe('ranger');
-      expect(pendingTierUp?.oldTier).toBe('Novice');
-      expect(pendingTierUp?.newTier).toBe('Expert');
+    it('speaks in a battle lobby and stays quiet in a Simple one', () => {
+      useGameState.setState({ currentLobby: { gameMode: 'simple' } as any });
+      tierUp('ranger', 'Novice', 'Expert');
+      expect(said()).toEqual([]);
+      useGameState.setState({ currentLobby: { gameMode: 'battle' } as any });
+      tierUp('ranger', 'Novice', 'Expert');
+      expect(said()).toHaveLength(1);
     });
   });
 
@@ -126,27 +138,6 @@ describe('useClassMastery', () => {
     });
   });
 
-  describe('clearTierUp', () => {
-    it('should clear pendingTierUp', () => {
-      const store = useClassMastery.getState();
-
-      // Set pendingTierUp
-      store.handleTierUp({
-        playerId: 'player-1',
-        avatarClass: 'ranger',
-        oldTier: 'Novice',
-        newTier: 'Expert',
-      });
-
-      expect(useClassMastery.getState().pendingTierUp).not.toBeNull();
-
-      // Clear it
-      store.clearTierUp();
-
-      expect(useClassMastery.getState().pendingTierUp).toBeNull();
-    });
-  });
-
   describe('reset', () => {
     it('should clear all data', () => {
       const store = useClassMastery.getState();
@@ -159,22 +150,14 @@ describe('useClassMastery', () => {
         source: 'vote',
         newTotal: 100,
       });
-      store.handleTierUp({
-        playerId: 'player-1',
-        avatarClass: 'ranger',
-        oldTier: 'Novice',
-        newTier: 'Expert',
-      });
 
       expect(useClassMastery.getState().masteryData['ranger']).toBeDefined();
-      expect(useClassMastery.getState().pendingTierUp).not.toBeNull();
 
       // Reset
       store.reset();
 
-      const { masteryData, pendingTierUp } = useClassMastery.getState();
+      const { masteryData } = useClassMastery.getState();
       expect(Object.keys(masteryData).length).toBe(0);
-      expect(pendingTierUp).toBeNull();
     });
   });
 

@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useReducedMotion } from 'framer-motion';
 import { useComboDismiss } from '@/lib/hooks/useComboDismiss';
 import { useLimitBreak } from '@/lib/hooks/useLimitBreak';
 import { useQuality } from '@/lib/settings/qualitySettings';
 import './phone-discussion.css';
+
+/** Gap between the combo line and the first toast under it. */
+const TOAST_GAP_PX = 4;
 
 /**
  * The team attack countdown and the combo, inside the boss sprite box (D-16).
@@ -24,6 +27,19 @@ export function LimitBreak() {
   const comboText = combo
     ? `${combo.comboName}! ${combo.damageMultiplier.toFixed(1)}x${combo.missed ? ' MISS' : ''}`
     : '';
+
+  // A class combo comes with a toast for each ability in it, and toasts open at the
+  // top of this box: push them below the line while it shows.
+  const comboRef = useRef<HTMLSpanElement>(null);
+  const comboAlone = !!combo && visible && !countdown;
+  useLayoutEffect(() => {
+    if (!comboAlone || !comboRef.current) return;
+    const root = document.documentElement;
+    root.style.setProperty('--phone-toast-clear', `${comboRef.current.offsetHeight + TOAST_GAP_PX}px`);
+    return () => {
+      root.style.removeProperty('--phone-toast-clear');
+    };
+  }, [comboAlone, comboText]);
 
   return (
     <>
@@ -54,7 +70,7 @@ export function LimitBreak() {
               <span className="lb-damage">Damage {countdown.multiplier}</span>
             </span>
           ) : (
-            <span className={`lb-line lb-combo${visible ? '' : ' lb-faded'}`} data-testid="limit-break-line">
+            <span ref={comboRef} className={`lb-line lb-combo${visible ? '' : ' lb-faded'}`} data-testid="limit-break-line">
               {comboText}
             </span>
           )}
