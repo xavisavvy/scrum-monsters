@@ -2,40 +2,40 @@
 gsd_state_version: 1.0
 milestone: v6.1
 milestone_name: Simple Mode & Content Expansion
-status: executing
-stopped_at: Phase 60 planned, 19 plans
-last_updated: "2027-01-01T01:10:11.512Z"
-last_activity: 2027-01-01 -- Phase 60 execution started
+status: ready_to_plan
+stopped_at: Phase 60 complete (19/19) — Phase 61 is next
+last_updated: 2027-01-02T09:33:25.640Z
+last_activity: 2027-01-02 -- Phase 60 complete, PR 333 open
 progress:
-  total_phases: 16
-  completed_phases: 13
+  total_phases: 17
+  completed_phases: 14
   total_plans: 207
-  completed_plans: 188
-  percent: 81
+  completed_plans: 207
+  percent: 82
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-12-12)
+See: .planning/PROJECT.md (updated 2027-01-02)
 
 **Core value:** Focused estimation that doesn't bore people — voting distraction-free, waiting fun
-**Current focus:** Phase 60 — New Class & Combat Items
+**Current focus:** Phase 61 — Spectator Boss Reanimation
 
 ## Current Position
 
-Phase: 60 (New Class & Combat Items) — EXECUTING
-Plan: 1 of 19
-Status: Executing Phase 60
-Progress: [██████████] 96%
-Last activity: 2027-01-01 -- Phase 60 execution started
+Phase: 61
+Plan: Not started
+Status: Ready to plan
+Progress: [████████░░] 82%
+Last activity: 2027-01-02 -- Phase 60 complete, PR 333 open
 
 ## Performance Metrics
 
 **Velocity (all shipped milestones):**
 
-- Total plans completed: 304 (1 deferred)
+- Total plans completed: 323 (1 deferred)
 - Total milestones shipped: 10
 
 **By Milestone:**
