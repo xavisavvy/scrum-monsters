@@ -60,17 +60,45 @@ describe('useSpriteAnimation', () => {
   it.each([
     ['artificer', 'left', true],
     ['warrior', 'left', true],
-    // Their walk-left row is drawn facing left already.
+    // Their side row is drawn facing left.
     ['bard', 'left', false],
     ['rogue', 'left', false],
     ['wizard', 'left', false],
     ['artificer', 'right', false],
-    ['bard', 'right', false],
+    ['bard', 'right', true],
+    ['rogue', 'right', true],
+    ['wizard', 'right', true],
+    ['warrior', 'right', false],
   ] as const)('%s walking %s is mirrored: %s', (avatarClass, direction, mirrored) => {
     const { result } = renderHook(() =>
       useSpriteAnimation(props({ avatarClass, animation: 'walk', isMoving: true, direction })),
     );
     expect(result.current.shouldFlip).toBe(mirrored);
+    expect(result.current.spriteFrame.y / 64).toBe(1);
+  });
+
+  it('does not mirror a standing or attacking bard who last walked right', () => {
+    for (const over of [{ animation: 'idle' as const }, { animation: 'attack' as const }]) {
+      const { result } = renderHook(() =>
+        useSpriteAnimation(props({ avatarClass: 'bard', direction: 'right', ...over })),
+      );
+      expect(result.current.shouldFlip).toBe(false);
+    }
+  });
+
+  it.each([
+    ['oathbreaker', [2, 3, 2]],
+    ['monk', [1, 2, 3]],
+  ] as const)('%s skips the side frames that face the wrong way', (avatarClass, frames) => {
+    const { result } = renderHook(() =>
+      useSpriteAnimation(props({ avatarClass, animation: 'walk', isMoving: true, direction: 'left' })),
+    );
+    const seen = [result.current.spriteFrame.x / 64];
+    for (const t of [200, 400]) {
+      runFrame(t);
+      seen.push(result.current.spriteFrame.x / 64);
+    }
+    expect(seen).toEqual(frames);
   });
 
   it('completes non-loop attack and unsubscribes', () => {
