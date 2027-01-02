@@ -1,5 +1,5 @@
 /**
- * What the Phase 60 items ask of a fight: the Bomb's damage (D-10) and the Revive token
+ * What the Phase 60 items ask of a fight: the Bomb's damage (D-10) and the Revive Token
  * (D-11). Real CombatManager, EffectStore and BossAI under fake timers.
  */
 import { describe, it, expect, afterEach } from 'vitest';
@@ -25,7 +25,7 @@ const down = (f: BossHarness, playerId: string) => f.combat.downPlayer(f.lobbyId
 const candidate = (f: BossHarness) => f.combat.tokenReviveCandidate(f.lobbyId, 'p0');
 const token = (f: BossHarness) => f.combat.reviveByToken(f.lobbyId, 'p0');
 
-describe('Revive token: who comes back (D-11)', () => {
+describe('Revive Token: who comes back (D-11)', () => {
   it('picks the ally who went down first', () => {
     const f = fight();
     down(f, 'p3');
@@ -95,7 +95,7 @@ describe('Revive token: who comes back (D-11)', () => {
   });
 });
 
-describe('Revive token: coming back', () => {
+describe('Revive Token: coming back', () => {
   it('restores half HP, stops the down timer and names the user once', () => {
     const f = fight();
     down(f, 'p1');

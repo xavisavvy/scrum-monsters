@@ -794,7 +794,7 @@ describe('Q and spectator targeting find players where they are drawn', () => {
   });
 
   it.each([
-    [undefined, 'A healer can revive you: Bard, Paladin or Cleric. So can a Revive token.'],
+    [undefined, 'A healer can revive you: Bard, Paladin or Cleric. So can a Revive Token.'],
     ['p2', 'A healer can revive you: Bard, Paladin or Cleric'],
   ])('tells me who can revive me when I am down (revived by %s before)', (revivedBy, sentence) => {
     setup({ team: 'developers', avatar: 'wizard' });

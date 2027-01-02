@@ -26,7 +26,7 @@ created: 2026-12-31
 | 3 | The server never re-sends inventory on rejoin or reload (`ItemManager.getInventory` has no caller). With D-17 the bar then looks empty while the server still holds items. | **[Default]** Send the counts on rejoin. |
 | 4 | `ItemManager.useItem` consumes a Heal Potion at full HP today. | D-14: refused, not used up. |
 | 5 | `item:awarded` carries no giver, and there is no event that clears cooldowns. | Needs a `fromPlayerId` on the award and a new cooldowns-reset event. |
-| 6 | The Special's 5 s cooldown is client-only (`useSpecialAttack`). | **[Default]** Cold brew finishes the two **ability** cooldowns only (D-12). |
+| 6 | The Special's 5 s cooldown is client-only (`useSpecialAttack`). | **[Default]** Cold Brew finishes the two **ability** cooldowns only (D-12). |
 | 7 | Phone action buttons, items included, show only **after you have voted** (66 D-08). A silenced phone player who hasn't voted can't use a Cleanse yet. | Unchanged. Silence does not block items on the server, so Cleanse works once the button is there. |
 | 8 | The phone `WarningLine` shows one thing at a time. | Exposed and Slowed share one line, and the HP bar gets an outline (Surface 4). |
 | 9 | No combo has an icon today (`ComboNotification` is text only). | **[Default]** Field Upgrade gets none either. |
@@ -185,8 +185,8 @@ Order is fixed everywhere (bar, panel, ticket details). Define it once in `share
 | 2 | `damage_boost` | `Damage Boost` | ⚔️ | `#F87171` | 7.59 | 5.75 | `+50% damage for 10s` |
 | 3 | `shield` | `Shield Charm` | 🛡️ | `#60A5FA` | 8.26 | 6.25 | `Blocks 50 damage for 15s` |
 | 4 | `bomb` | `Bomb` | 💣 | `#FB923C` | 9.28 | 7.02 | `Hits the boss for 100` |
-| 5 | `revive_token` | `Revive token` | 🕊️ | `#FACC15` | 13.71 | 10.38 | `Revives a downed ally` |
-| 6 | `cold_brew` | `Cold brew` | 🥤 | `#E7D3B8` | 14.41 | 10.90 | `Resets ability cooldowns` |
+| 5 | `revive_token` | `Revive Token` | 🕊️ | `#FACC15` | 13.71 | 10.38 | `Revives a downed ally` |
+| 6 | `cold_brew` | `Cold Brew` | 🥤 | `#E7D3B8` | 14.41 | 10.90 | `Resets ability cooldowns` |
 | 7 | `cleanse` | `Cleanse` | 🧼 | `#F0ABFC` | 11.94 | 9.03 | `Ends silence and Drained` |
 
 Items are told apart by icon and name; colour is extra. The closest colour pair differs by 21 (CIEDE2000). Numbers in the text come from the item definitions. Use whole Tailwind class names; `ItemBar` builds `border-${...}` at run time today, which Tailwind can't see.
@@ -203,14 +203,14 @@ The server decides and sends the sentence. The client shows the same sentence ea
 | Heal Potion | HP is full | `Your HP is full. Heal Potion not used.` |
 | Bomb | the boss is phased out | `The boss is phased out. Bomb not used.` |
 | Bomb | boss is already defeated | `The boss is already down. Bomb not used.` |
-| Revive token | no ally is down | `Nobody is down. Revive token not used.` |
-| Revive token | every downed ally was already revived this fight, or is out | `No downed ally can be revived again. Revive token not used.` |
-| Cold brew | neither ability is cooling down (the Special doesn't count) | `No ability is cooling down. Cold brew not used.` |
+| Revive Token | no ally is down | `Nobody is down. Revive Token not used.` |
+| Revive Token | every downed ally was already revived this fight, or is out | `No downed ally can be revived again. Revive Token not used.` |
+| Cold Brew | neither ability is cooling down (the Special doesn't count) | `No ability is cooling down. Cold Brew not used.` |
 | Cleanse | not silenced or drained | `You aren't silenced or drained. Cleanse not used.` |
 
-Damage Boost and Shield Charm are never refused for having no effect: a second use restarts the timer. **[Default]** A Revive token also refuses someone already revived this fight, and interrupts a healer's channel on the target.
+Damage Boost and Shield Charm are never refused for having no effect: a second use restarts the timer. **[Default]** A Revive Token also refuses someone already revived this fight, and interrupts a healer's channel on the target.
 
-**Who a Revive token picks (D-11):** of the downed allies it can revive, the one with the least time left before they're out for good. The server chooses; a tie goes to lobby order. The toast names them.
+**Who a Revive Token picks (D-11):** of the downed allies it can revive, the one with the least time left before they're out for good. The server chooses; a tie goes to lobby order. The toast names them.
 
 **Delivery:** one toast, id `item`, so repeats replace it. It replaces the server's `Player not in combat`, `Combat not active`, `Item not in inventory` and `Items only usable in battle phase`. `GamePage`'s `onGameError` already toasts every `game_error`, so give item refusals their own `code` and have one place show them. Never two toasts.
 
@@ -221,8 +221,8 @@ Damage Boost and Shield Charm are never refused for having no effect: a second u
 | Heal Potion | user | Existing HP bar rise and heal popup. No toast |
 | Damage Boost, Shield Charm | user | Existing `BuffIconRow` icon. Toast `Damage Boost on` / `Shield Charm on` |
 | Bomb | user; everyone sees the hit | Existing boss hit number and flash. Toast `Bomb hit for {damage}` with the server's final number. |
-| Revive token | user and the revived | Existing revive update. User: `You revived {name}`. Revived: `{name} revived you` |
-| Cold brew | user | Both ability sweeps clear at once. Toast `Cooldowns finished` |
+| Revive Token | user and the revived | Existing revive update. User: `You revived {name}`. Revived: `{name} revived you` |
+| Cold Brew | user | Both ability sweeps clear at once. Toast `Cooldowns finished` |
 | Cleanse | user | Silence lock and debuff icons go. Toast `Silence removed`, `Drained removed` or `Silence and Drained removed` |
 | Supply Drop, caster | caster | Two allies: `Supply Drop: you got a {item}, and {name} and {name} got one each`. One ally: `Supply Drop: you got 2 items, and {name} got one`. No ally able to take one: `Supply Drop: you got 3 items`. Caster full: `Supply Drop: {name} and {name} got one each`, or `Supply Drop: {name} got one` |
 | Supply Drop, recipient | each ally | `{name} gave you a {item}` |
@@ -319,7 +319,7 @@ Three cues, so it never depends on colour or on the one phone line.
 
 ### 5. Downed banner
 
-`DownedOverlay`, desktop: `A healer can revive you: {Bard, Paladin or Cleric}. So can a Revive token.` The Artificer is not listed. Phones: `Healers and Revive tokens can revive you.`, because the longer line would pass the 96px limit at 320 wide. Someone already revived this fight sees only the existing healer line on both, since a token refuses them.
+`DownedOverlay`, desktop: `A healer can revive you: {Bard, Paladin or Cleric}. So can a Revive Token.` The Artificer is not listed. Phones: `Healers and Revive Tokens can revive you.`, because the longer line would pass the 96px limit at 320 wide. Someone already revived this fight sees only the existing healer line on both, since a token refuses them.
 
 ### 6. Simple table block move (D-20)
 
@@ -440,7 +440,7 @@ Needs a real phone: thumb reach and mis-taps on the Items button and rows, emoji
 | 9 | Exposed: HP bar outline plus chip or warning-line text |
 | 10 | Avatar grid 6+5 phone upright (44px minimum), 4+4+3 sideways and desktop |
 | 11 | Supply Drop overflow goes to the caster; downed allies can receive |
-| 12 | Cold brew leaves the Special alone |
+| 12 | Cold Brew leaves the Special alone |
 | 13 | Class stats, specialties and description; block move timing and `toss` |
 
 ---

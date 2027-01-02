@@ -86,7 +86,7 @@ export const ITEM_DEFINITIONS: Record<ItemType, ItemDefinition> = {
   },
   revive_token: {
     id: 'revive_token',
-    name: 'Revive token',
+    name: 'Revive Token',
     description: 'Revives a downed ally',
     effectType: 'revive',
     power: REVIVE_TOKEN_HP_PERCENT,
@@ -95,7 +95,7 @@ export const ITEM_DEFINITIONS: Record<ItemType, ItemDefinition> = {
   },
   cold_brew: {
     id: 'cold_brew',
-    name: 'Cold brew',
+    name: 'Cold Brew',
     description: 'Resets ability cooldowns',
     effectType: 'cooldown_reset',
     power: 0,

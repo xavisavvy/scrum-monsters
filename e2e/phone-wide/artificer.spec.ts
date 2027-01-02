@@ -239,7 +239,7 @@ test("checks 6 and 9: Exposed, Supply Drop, mastery after a reload, the banner a
     // Check 6: the downed banner at 320 wide, in both texts.
     await resizePhone(page, NARROW);
     for (const [revivedBy, text] of [
-      [undefined, "Healers and Revive tokens can revive you."],
+      [undefined, "Healers and Revive Tokens can revive you."],
       ["someone", /^A healer can revive you: /],
     ] as const) {
       await stageDown(page, revivedBy);

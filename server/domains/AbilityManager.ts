@@ -204,7 +204,7 @@ export class AbilityManager {
   }
 
   /**
-   * Finish one player's running cooldowns at once (Phase 60 D-12: Cold brew). The Special
+   * Finish one player's running cooldowns at once (Phase 60 D-12: Cold Brew). The Special
    * has no cooldown here, so it is untouched.
    * @returns the number of cooldowns ended
    */
