@@ -57,6 +57,22 @@ describe('useSpriteAnimation', () => {
     expect(seen).toEqual([0, 1, 2, 3, 0]);
   });
 
+  it.each([
+    ['artificer', 'left', true],
+    ['warrior', 'left', true],
+    // Their walk-left row is drawn facing left already.
+    ['bard', 'left', false],
+    ['rogue', 'left', false],
+    ['wizard', 'left', false],
+    ['artificer', 'right', false],
+    ['bard', 'right', false],
+  ] as const)('%s walking %s is mirrored: %s', (avatarClass, direction, mirrored) => {
+    const { result } = renderHook(() =>
+      useSpriteAnimation(props({ avatarClass, animation: 'walk', isMoving: true, direction })),
+    );
+    expect(result.current.shouldFlip).toBe(mirrored);
+  });
+
   it('completes non-loop attack and unsubscribes', () => {
     const { result } = renderHook(() => useSpriteAnimation(props({ animation: 'attack' })));
     expect(spriteClockSubscriberCount()).toBe(1);

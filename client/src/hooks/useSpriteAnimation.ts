@@ -43,6 +43,12 @@ const SPRITE_CONFIG: SpriteConfig = {
   }
 };
 
+/**
+ * Most sheets draw the walk-left row facing right, so it is mirrored. These
+ * classes really face left there, and mirroring would make them walk backwards.
+ */
+const LEFT_ROW_FACES_LEFT: ReadonlySet<AvatarClass> = new Set<AvatarClass>(['bard', 'rogue', 'wizard']);
+
 interface UseSpriteAnimationProps {
   avatarClass: AvatarClass;
   animation: SpriteAnimation;
@@ -175,13 +181,7 @@ export function useSpriteAnimation({
 
   const spriteFrame = getCurrentSpriteFrame();
   
-  // Both "left" (row 1) and "right" (row 2) sprite-sheet rows actually
-  // contain right-facing frames (artwork inconsistency — the row-1 frames
-  // were never re-drawn facing left). Flip horizontally when moving left
-  // so the sprite faces its direction of travel instead of moonwalking.
-  // Earlier code had this backwards (`direction === 'right'`), which made
-  // right-walk double-mirror and look like moonwalking-left.
-  const shouldFlip = direction === 'left';
+  const shouldFlip = direction === 'left' && !LEFT_ROW_FACES_LEFT.has(avatarClass);
 
   return {
     spriteSheetUrl,
