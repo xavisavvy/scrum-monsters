@@ -1,0 +1,6 @@
+local:
+  base_path: F:/ComfyUI Files/models
+  diffusion_models: diffusion_models
+  loras: loras
+  text_encoders: text_encoders
+  vae: vae

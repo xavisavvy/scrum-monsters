@@ -52,4 +52,4 @@ completed: 2027-01-01
 
 - The drawn claw still covers the Artificer's face while it holds the item (about half a second). For the user to judge at the walkthrough.
 - Walking up has one frame in every class sheet, so nobody's legs move. The side walk alternates a stride and a standing pose.
-- Some older sheets mix directions inside a row (the rogue's and wizard's walk-right rows, for example). Phase 68 redraws them.
+- The ten older sheets mix back views and attack poses into the walk-right row. After the user's "most of them walk backwards atm", walking right uses the mirrored walk-left row instead. Phase 68 redraws the sheets.

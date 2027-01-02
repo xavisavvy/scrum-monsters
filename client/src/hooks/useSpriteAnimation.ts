@@ -38,16 +38,19 @@ const SPRITE_CONFIG: SpriteConfig = {
   directions: {
     down: 0,  // Row 0: Idle + Walk Down (frames 0-3)
     left: 1,  // Row 1: Walk Left (frames 4-7)
-    right: 2, // Row 2: Walk Right (frames 8-11)
+    right: 1, // Row 1 too, mirrored. Row 2 mixes in back views and attack poses on the older sheets
     up: 3     // Row 3: Walk Up + Combat (frames 12-15)
   }
 };
 
 /**
- * Most sheets draw the walk-left row facing right, so it is mirrored. These
- * classes really face left there, and mirroring would make them walk backwards.
+ * Row 1 is used for walking both left and right. Most sheets draw it facing
+ * right, these classes facing left; it is mirrored when that is the wrong way.
  */
 const LEFT_ROW_FACES_LEFT: ReadonlySet<AvatarClass> = new Set<AvatarClass>(['bard', 'rogue', 'wizard']);
+
+/** Skips side frames that face the other way (oathbreaker, two) or away from us (monk, one). */
+const FIRST_SIDE_FRAME: Partial<Record<AvatarClass, number>> = { oathbreaker: 2, monk: 1 };
 
 interface UseSpriteAnimationProps {
   avatarClass: AvatarClass;
@@ -82,6 +85,10 @@ export function useSpriteAnimation({
   // Get sprite sheet URL from organized directory
   const spriteSheetUrl = `/images/sprites/${avatarClass}.png`;
 
+  const walkingSideways =
+    animation === 'walk' && isMoving && (direction === 'left' || direction === 'right');
+  const firstCol = walkingSideways ? (FIRST_SIDE_FRAME[avatarClass] ?? 0) : 0;
+
   // Determine which animation config to use (memoized so the clock effect
   // only restarts when the animation actually changes)
   const animConfig = useMemo(() => {
@@ -92,7 +99,7 @@ export function useSpriteAnimation({
       config = {
         ...config,
         row: SPRITE_CONFIG.directions[direction],
-        frames: direction === 'up' ? 1 : 4 // Row 3 only has 1 walk frame (frame 12)
+        frames: direction === 'up' ? 1 : 4 - firstCol // Row 3 only has 1 walk frame (frame 12)
       };
     } else if (animation === 'walk' && !isMoving) {
       // If not moving, show idle (first frame of walk cycle)
@@ -100,7 +107,7 @@ export function useSpriteAnimation({
     }
 
     return config;
-  }, [animation, direction, isMoving]);
+  }, [animation, direction, isMoving, firstCol]);
 
   // Reduced animations hold the decorative idle cycle on its first frame.
   const freezeIdle = reducedMotion && animConfig === SPRITE_CONFIG.animations.idle;
@@ -109,7 +116,7 @@ export function useSpriteAnimation({
   const getCurrentSpriteFrame = (): SpriteFrame => {
     const { frameWidth, frameHeight } = SPRITE_CONFIG;
     const row = animConfig.row;
-    let col = currentFrame;
+    let col = firstCol + currentFrame;
     
     // For specific combat actions, use fixed column positions
     if (animation === 'attack') {
@@ -181,7 +188,9 @@ export function useSpriteAnimation({
 
   const spriteFrame = getCurrentSpriteFrame();
   
-  const shouldFlip = direction === 'left' && !LEFT_ROW_FACES_LEFT.has(avatarClass);
+  const facesLeft = LEFT_ROW_FACES_LEFT.has(avatarClass);
+  // Standing and fighting poses face the front or differ per sheet, so only walking right is mirrored.
+  const shouldFlip = direction === 'left' ? !facesLeft : walkingSideways && facesLeft;
 
   return {
     spriteSheetUrl,
