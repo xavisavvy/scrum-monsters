@@ -272,6 +272,14 @@ export class CombatManager {
     // Subscribe to cross-domain events
     this.eventBus.on('estimation:vote_cast', this.handleVoteCast.bind(this));
     this.eventBus.on('session:player_left', this.handlePlayerLeft.bind(this));
+    this.eventBus.on('session:player_joined', ({ lobbyId, playerId, team }) => {
+      if (team !== 'spectators') this.addPlayerToFight(lobbyId, playerId);
+    });
+    this.eventBus.on('session:team_changed', ({ lobbyId, playerId, oldTeam, newTeam }) => {
+      if (oldTeam !== 'spectators' || newTeam === 'spectators') return;
+      this.handleSpectatorSwitchToVoter(lobbyId, playerId);
+      this.addPlayerToFight(lobbyId, playerId);
+    });
     this.eventBus.on('session:lobby_destroyed', this.handleLobbyDestroyed.bind(this));
     this.eventBus.on(
       'estimation:full_consensus_reached',
@@ -438,6 +446,47 @@ export class CombatManager {
     }
   }
 
+  /** A player entering the fight, at full HP. */
+  private newFighter(playerId: string): PlayerCombat {
+    return {
+      playerId,
+      hp: this.PLAYER_MAX_HP,
+      maxHp: this.PLAYER_MAX_HP,
+      isDowned: false,
+      hasBeenRevived: false,
+      combatState: 'fighting',
+    };
+  }
+
+  /**
+   * Adds someone who joined the lobby, or left the spectators, after the ticket's fight
+   * began. Boss HP stays as it was set at the start of the ticket. A player who already
+   * has a combat state keeps it, so switching teams back and forth never heals or revives.
+   * Once voting is over (loops stopped, boss alive) they wait for the next ticket, so they
+   * add nothing to a team attack on a round they took no part in.
+   */
+  private addPlayerToFight(lobbyId: string, playerId: string): void {
+    const combatState = this.combatStates.get(lobbyId);
+    if (!combatState?.boss || combatState.players.has(playerId)) return;
+    if (combatState.loopsStopped && combatState.boss.hp > 0) return;
+
+    const hadTarget = [...combatState.players.values()].some(p => p.combatState === 'fighting');
+    const fighter = this.newFighter(playerId);
+    combatState.players.set(playerId, fighter);
+    this.eventBus.emit('combat:player_joined_fight', {
+      lobbyId,
+      playerId,
+      hp: fighter.hp,
+      maxHp: fighter.maxHp,
+    });
+
+    // The boss attack loop ends itself when nobody is left to hit, so start it again.
+    if (!hadTarget && combatState.battleStartTime !== undefined) {
+      clearTimeout(combatState.boss.attackTimerHandle);
+      this.startBossAttackLoop(lobbyId);
+    }
+  }
+
   /**
    * Handle player left event - cleanup player from combat
    */
@@ -542,14 +591,7 @@ export class CombatManager {
     // Create player combat states (excluding spectators)
     const playerStates = new Map<string, PlayerCombat>();
     for (const player of activePlayers) {
-      playerStates.set(player.id, {
-        playerId: player.id,
-        hp: this.PLAYER_MAX_HP,
-        maxHp: this.PLAYER_MAX_HP,
-        isDowned: false,
-        hasBeenRevived: false,
-        combatState: 'fighting',
-      });
+      playerStates.set(player.id, this.newFighter(player.id));
     }
 
     // Initialize minions for spectators

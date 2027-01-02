@@ -413,6 +413,14 @@ export class ClientEventEmitter {
       });
     });
 
+    this.eventBus.on('combat:player_joined_fight', (payload) => {
+      this.emitToLobby(payload.lobbyId, 'combat:player_joined_fight', {
+        playerId: payload.playerId,
+        hp: payload.hp,
+        maxHp: payload.maxHp,
+      });
+    });
+
     this.eventBus.on('combat:modifier_updated', (payload) => {
       this.emitToLobby(payload.lobbyId, 'combat:modifier_updated', {
         modifier: payload.modifier,
@@ -827,6 +835,7 @@ const _BRIDGE_COVERAGE = {
   'combat:revival_cancelled': true,
   'combat:player_healed': true,
   'combat:player_entered_battle': true,
+  'combat:player_joined_fight': true,
   'combat:modifier_updated': true,
   'combat:countdown_started': true,
   'combat:countdown_tick': true,
