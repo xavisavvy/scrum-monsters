@@ -955,7 +955,7 @@ export function setupEventHandlers(socket: TypedClientSocket): void {
   // here so they aren't missed before GamePage mounts its item listeners.
   socket.on('item:inventory', (data) => {
     if (data.playerId !== useGameState.getState().currentPlayer?.id) return;
-    useItemStore.getState().handleInventory(data.counts);
+    useItemStore.getState().handleInventory(data.counts, useGameState.getState().currentLobby?.id);
   });
 
   // NON-STANDARD (Phase 60): your running cooldowns are sent again on rejoin, before

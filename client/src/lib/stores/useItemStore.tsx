@@ -75,6 +75,8 @@ interface ItemDisplayInfo {
  */
 interface ItemStoreState {
   inventory: Map<ItemType, number>; // Current player's items
+  /** The lobby the counts belong to; outlives the page, so another lobby clears them. */
+  lobbyId: string | undefined;
   pendingItem: string | null; // Optimistic UI to prevent spam
   /** For a polite live region: the latest item you got, else empty. */
   announcement: string;
@@ -84,7 +86,9 @@ interface ItemStoreState {
   handleItemUsed: (data: { playerId: string; itemType: string; remainingCount: number; seq: number; timestamp: number }) => void;
   handleItemEffectApplied: (data: { playerId: string; itemType: string; effectType: string; value: number; targetIds?: string[]; removed?: PlayerDebuffType[]; seq: number; timestamp: number }) => void;
   /** Replaces every count with the server's (sent on rejoin). */
-  handleInventory: (counts: Partial<Record<ItemType, number>>) => void;
+  handleInventory: (counts: Partial<Record<ItemType, number>>, lobbyId?: string) => void;
+  /** Clears the counts of a lobby you are no longer in. */
+  enterLobby: (lobbyId: string | undefined) => void;
   /** Ends the wait for an answer. */
   clearPending: () => void;
   /** Ends the wait and says the item was not used. Nothing when none is waiting. */
@@ -157,6 +161,7 @@ export function getItemDisplayInfo(itemType: ItemType): ItemDisplayInfo {
 export const useItemStore = create<ItemStoreState>((set, get) => ({
   // Initial state
   inventory: new Map(),
+  lobbyId: undefined,
   pendingItem: null,
   announcement: '',
 
@@ -251,14 +256,21 @@ export const useItemStore = create<ItemStoreState>((set, get) => ({
     if (sentence) toast.success(sentence, ITEM_TOAST);
   },
 
-  handleInventory: (counts) => {
+  handleInventory: (counts, lobbyId) => {
     const inventory = new Map<ItemType, number>();
     for (const [type, count] of Object.entries(counts)) {
       if (!Object.prototype.hasOwnProperty.call(ITEM_DEFINITIONS, type)) continue;
       if (!Number.isInteger(count) || count < 1 || count > MAX_ITEMS_PER_TYPE) continue;
       inventory.set(type as ItemType, count);
     }
-    set({ inventory });
+    // These can arrive before the page notices the new lobby, and must survive that.
+    set(lobbyId ? { inventory, lobbyId } : { inventory });
+  },
+
+  enterLobby: (lobbyId) => {
+    if (shouldResetInventory(get().lobbyId, lobbyId)) get().resetInventory();
+    // No lobby yet, as on a page load, is not a lobby: keep the last one to compare with.
+    if (lobbyId) set({ lobbyId });
   },
 
   clearPending: () => {

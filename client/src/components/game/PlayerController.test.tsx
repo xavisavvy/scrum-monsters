@@ -730,8 +730,38 @@ describe('UAT bug #2: Tab opens the controls', () => {
     focusArrives(button);
     expect(pressSpace().defaultPrevented).toBe(true);
     expect(jumps()).toBe(1);
+    // In the air a second Space must not press the button either.
+    expect(pressSpace().defaultPrevented).toBe(true);
+    expect(jumps()).toBe(1);
 
     button.remove();
+    unmount();
+  });
+
+  it('remembers the control reached by Tab when your player is updated', () => {
+    const { queryByText, unmount } = render(<PlayerController />);
+    const button = document.body.appendChild(document.createElement('button'));
+    pressTab(window, { shiftKey: true });
+    focusArrives(button);
+
+    act(() => useGameState.setState((s) => ({ currentPlayer: { ...s.currentPlayer! } })));
+    expect(pressTab(button).defaultPrevented).toBe(false);
+    expect(queryByText(/Debug Info & Controls/)).toBeNull();
+
+    button.remove();
+    unmount();
+  });
+
+  it('carries on from the neighbour when that control goes away', () => {
+    const { unmount } = render(<PlayerController />);
+    const [used, next] = [0, 1].map(() => document.body.appendChild(document.createElement('button')));
+    pressTab(window, { shiftKey: true });
+    focusArrives(used);
+    used.remove();
+    focusArrives(next);
+    expect(pressTab(next).defaultPrevented).toBe(false);
+
+    next.remove();
     unmount();
   });
 

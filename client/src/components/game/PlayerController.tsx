@@ -161,16 +161,24 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPlayer?.id, currentLobby?.id, viewport, characterSize]);
 
+  // The control a Tab moved focus to. Not :focus-visible, which a clicked button
+  // also matches once a key is pressed or a closing window gives it focus back.
+  // Refs, because the keyboard effect below starts again on every player update.
+  const tabbingRef = useRef(false);
+  const tabbedToRef = useRef<EventTarget | null>(null);
+
   // Handle keyboard input
   useEffect(() => {
-    // The control a Tab moved focus to. Not :focus-visible, which a clicked button
-    // also matches once a key is pressed or a closing window gives it focus back.
-    let tabbing = false;
-    let tabbedTo: EventTarget | null = null;
     const handleFocusIn = ({ target }: FocusEvent) => {
-      if (tabbing) tabbedTo = target;
-      else if (target !== tabbedTo) tabbedTo = null;
-      tabbing = false;
+      const last = tabbedToRef.current;
+      // When that control goes away, as a used-up item does, its neighbour takes over.
+      const inherited = last instanceof Node && !last.isConnected;
+      if (tabbingRef.current || inherited) tabbedToRef.current = target;
+      else if (target !== last) tabbedToRef.current = null;
+      tabbingRef.current = false;
+    };
+    const handlePointerDown = () => {
+      tabbedToRef.current = null;
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -191,11 +199,13 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       setKeys(prev => new Set(prev).add(event.code));
       
       // Space presses the button that Tab moved focus to, and jumps otherwise.
-      if (event.code === 'Space' && event.target === tabbedTo) return;
+      if (event.code === 'Space' && event.target === tabbedToRef.current) return;
+
+      // In the air too, or a second Space would press a button that was clicked earlier.
+      if (event.code === 'Space') event.preventDefault();
 
       // Handle jump
       if (event.code === 'Space' && !isJumping) {
-        event.preventDefault();
         setIsJumping(true);
         
         // Send jumping state to server
@@ -215,8 +225,8 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
       // Handle debug modal toggle with Tab key. Shift+Tab, and Tab from a control
       // reached that way, move focus as usual, so the buttons can be tabbed to.
       if (event.code === 'Tab') {
-        if (event.shiftKey || event.target === tabbedTo) {
-          tabbing = true;
+        if (event.shiftKey || event.target === tabbedToRef.current) {
+          tabbingRef.current = true;
           return;
         }
         event.preventDefault();
@@ -294,11 +304,13 @@ export const PlayerController = React.memo(function PlayerController({ onPlayerP
 
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('focusin', handleFocusIn);
+    window.addEventListener('pointerdown', handlePointerDown, true);
     window.addEventListener('keyup', handleKeyUp);
 
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('focusin', handleFocusIn);
+      window.removeEventListener('pointerdown', handlePointerDown, true);
       window.removeEventListener('keyup', handleKeyUp);
     };
     // Keyboard listeners register per jump/viewport change; ctrl/Q state, emit, and special-attack handlers read latest values via closure refs.

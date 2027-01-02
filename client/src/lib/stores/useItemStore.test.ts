@@ -207,4 +207,19 @@ describe('useItemStore', () => {
   ])('resets from lobby %s to %s: %s', (previous, next, reset) => {
     expect(shouldResetInventory(previous, next)).toBe(reset);
   });
+
+  it('clears the old lobby once the next one is known, even with no lobby in between', () => {
+    store().enterLobby('A');
+    store().enterLobby(undefined);
+    useItemStore.setState({ inventory: new Map([['bomb', 2]]) });
+    store().enterLobby('B');
+    expect(store().inventory.size).toBe(0);
+  });
+
+  it('keeps counts that arrive for the next lobby before the page moves to it', () => {
+    store().enterLobby('A');
+    store().handleInventory({ bomb: 1 }, 'B');
+    store().enterLobby('B');
+    expect([...store().inventory]).toEqual([['bomb', 1]]);
+  });
 });

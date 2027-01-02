@@ -10,6 +10,8 @@ describe('item refusal text (D-14)', () => {
       hpFull: 'Your HP is full. Heal Potion not used.',
       bossPhasedOut: 'The boss is phased out. Bomb not used.',
       bossDefeated: 'The boss is already down. Bomb not used.',
+      boostBossDefeated: 'The boss is already down. Damage Boost not used.',
+      shieldBossDefeated: 'The boss is already down. Shield Charm not used.',
       nobodyDown: 'Nobody is down. Revive Token not used.',
       noneRevivable: 'No downed ally can be revived again. Revive Token not used.',
       noCooldown: 'No ability is cooling down. Cold Brew not used.',

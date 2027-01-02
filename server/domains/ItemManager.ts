@@ -272,23 +272,28 @@ export class ItemManager {
     const combatState = this.deps.combatManager.getCombatState(lobbyId);
     const player = combatState?.players.get(playerId);
     if (player && player.combatState !== 'fighting') return ITEM_REFUSALS.downed;
-    // Spectators and players who joined mid-ticket are not in the fight.
     if (!combatState || !player) return ITEM_REFUSALS.notInBattle;
+    // Someone who moves to Spectators mid-ticket keeps their place in the combat state.
+    if (this.deps.getParty && !this.deps.getParty(lobbyId).some((p) => p.id === playerId)) {
+      return ITEM_REFUSALS.notInBattle;
+    }
     if (this.countOf(lobbyId, playerId, itemType) === 0) return ITEM_REFUSALS.noneHeld;
 
     const { combatManager, abilities, effects } = this.deps;
+    const bossDefeated = !!combatState.boss && combatState.boss.hp <= 0;
     switch (itemType) {
       case 'heal_potion':
         return player.hp >= player.maxHp ? ITEM_REFUSALS.hpFull : null;
+      // A second use restarts the timer. With the boss down there is nothing to hit or block.
       case 'damage_boost':
+        return bossDefeated ? ITEM_REFUSALS.boostBossDefeated : null;
       case 'shield':
-        // Never without effect: a second use restarts the timer.
-        return null;
+        return bossDefeated ? ITEM_REFUSALS.shieldBossDefeated : null;
       case 'bomb':
         if (!combatManager.isPhasedOut || !combatManager.applyItemDamageToBoss) {
           return ITEM_REFUSALS.notInBattle;
         }
-        if (!combatState.boss || combatState.boss.hp <= 0) return ITEM_REFUSALS.bossDefeated;
+        if (!combatState.boss || bossDefeated) return ITEM_REFUSALS.bossDefeated;
         return combatManager.isPhasedOut(lobbyId) ? ITEM_REFUSALS.bossPhasedOut : null;
       case 'revive_token': {
         if (!combatManager.tokenReviveCandidate || !combatManager.reviveByToken) {

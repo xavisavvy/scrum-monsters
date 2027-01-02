@@ -1944,7 +1944,11 @@ export class CombatManager {
     userId: string,
   ): { targetId: string } | { refusal: 'nobody_down' | 'none_revivable' } {
     const players = this.combatStates.get(lobbyId)?.players.values() ?? [];
-    const down = Array.from(players).filter(p => p.playerId !== userId && p.combatState !== 'fighting');
+    // Someone who moved to Spectators while down is still in the combat state, but not in the fight.
+    const down = Array.from(players).filter(
+      p => p.playerId !== userId && p.combatState !== 'fighting' &&
+        this.getPlayerTeam?.(lobbyId, p.playerId) !== 'spectators',
+    );
     if (down.length === 0) return { refusal: 'nobody_down' };
 
     let next: PlayerCombat | undefined;

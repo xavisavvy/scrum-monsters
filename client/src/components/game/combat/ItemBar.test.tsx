@@ -162,6 +162,29 @@ describe('ItemBar', () => {
     expect(emit.mock.calls).toEqual([['use_item', { itemType: 'bomb' }]]);
   });
 
+  it('moves keyboard focus to a neighbour when the last of an item is used', () => {
+    render(<ItemBar />);
+    hold({ damage_boost: 1, shield: 1, bomb: 1 });
+    cell('Shield Charm').focus();
+    fireEvent.click(cell('Shield Charm'), { detail: 0 });
+    hold({ damage_boost: 1, bomb: 1 });
+    expect(document.activeElement).toBe(cell('Bomb'));
+
+    // Holding Enter goes no further than the item it was pressed on.
+    expect(fireEvent.keyDown(cell('Bomb'), { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(cell('Bomb'), { key: 'Enter' })).toBe(true);
+  });
+
+  it('leaves focus alone when the last of an item was used with the mouse', () => {
+    render(<ItemBar />);
+    hold({ shield: 1, bomb: 1 });
+    settle();
+    cell('Shield Charm').focus();
+    click(cell('Shield Charm'));
+    hold({ bomb: 1 });
+    expect(document.activeElement).not.toBe(cell('Bomb'));
+  });
+
   it('sends nothing while an item is pending', () => {
     render(<ItemBar />);
     hold({ bomb: 2, shield: 1 });
