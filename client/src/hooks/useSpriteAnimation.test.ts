@@ -77,6 +77,21 @@ describe('useSpriteAnimation', () => {
     expect(result.current.spriteFrame.y / 64).toBe(1);
   });
 
+  it('never shows a column past the sheet when a shorter walk takes over', () => {
+    const columns: number[] = [];
+    const { rerender } = renderHook(
+      (over: object) => {
+        const sprite = useSpriteAnimation(props({ avatarClass: 'oathbreaker', animation: 'walk', isMoving: true, ...over }));
+        columns.push(sprite.spriteFrame.x / 64);
+      },
+      { initialProps: { direction: 'down' } },
+    );
+    for (const t of [200, 400, 600]) runFrame(t);
+    expect(columns.at(-1)).toBe(3);
+    rerender({ direction: 'left' });
+    expect(Math.max(...columns)).toBe(3);
+  });
+
   it('does not mirror a standing or attacking bard who last walked right', () => {
     for (const over of [{ animation: 'idle' as const }, { animation: 'attack' as const }]) {
       const { result } = renderHook(() =>

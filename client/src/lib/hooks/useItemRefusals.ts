@@ -43,7 +43,7 @@ export function useItemRefusals(): Record<ItemType, string | null> {
   let anyRevivable = false;
   for (const player of lobby?.players ?? []) {
     const state = player.id === playerId ? undefined : states?.[player.id];
-    if (!state?.isDowned) continue;
+    if (!state?.isDowned || player.team === 'spectators') continue;
     anyDown = true;
     // No end time means the server's down timer is still unknown here, not over.
     const out = state.reviveEndsAt !== undefined && !running(state.reviveEndsAt);
@@ -54,6 +54,10 @@ export function useItemRefusals(): Record<ItemType, string | null> {
     switch (itemType) {
       case 'heal_potion':
         return own && own.hp >= own.maxHp ? ITEM_REFUSALS.hpFull : null;
+      case 'damage_boost':
+        return lobby?.boss?.defeated ? ITEM_REFUSALS.boostBossDefeated : null;
+      case 'shield':
+        return lobby?.boss?.defeated ? ITEM_REFUSALS.shieldBossDefeated : null;
       case 'bomb':
         if (lobby?.boss?.defeated) return ITEM_REFUSALS.bossDefeated;
         return phasedOut ? ITEM_REFUSALS.bossPhasedOut : null;
@@ -65,8 +69,6 @@ export function useItemRefusals(): Record<ItemType, string | null> {
         return cooling ? null : ITEM_REFUSALS.noCooldown;
       case 'cleanse':
         return debuffed ? null : ITEM_REFUSALS.nothingToCleanse;
-      default:
-        return null;
     }
   };
 

@@ -2,7 +2,7 @@
  * What the Phase 60 items ask of a fight: the Bomb's damage (D-10) and the Revive Token
  * (D-11). Real CombatManager, EffectStore and BossAI under fake timers.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { createBossHarness, type BossHarness, type BossHarnessOptions } from '../test/bossHarness';
 
 let h: BossHarness | undefined;
@@ -49,6 +49,18 @@ describe('Revive Token: who comes back (D-11)', () => {
     f.advance(1000);
     down(f, 'p2');
     expect(candidate(f)).toEqual({ targetId: 'p2' });
+  });
+
+  it('passes over someone who moved to Spectators while down', () => {
+    const f = fight();
+    down(f, 'p3');
+    f.advance(1000);
+    down(f, 'p1');
+    const team = vi.spyOn(f.combat as unknown as { getPlayerTeam: (l: string, p: string) => string }, 'getPlayerTeam');
+    team.mockImplementation((_lobbyId, id) => (id === 'p1' ? 'developers' : 'spectators'));
+    expect(candidate(f)).toEqual({ targetId: 'p1' });
+    team.mockReturnValue('spectators');
+    expect(candidate(f)).toEqual({ refusal: 'nobody_down' });
   });
 
   it('never picks a ghost', () => {

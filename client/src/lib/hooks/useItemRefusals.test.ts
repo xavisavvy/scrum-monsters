@@ -82,6 +82,12 @@ describe('useItemRefusals', () => {
     expect(read().current.bomb).toBe(ITEM_REFUSALS.bossDefeated);
   });
 
+  it('refuses Damage Boost and Shield Charm on a defeated boss', () => {
+    seed({ defeated: true });
+    expect(read().current.damage_boost).toBe(ITEM_REFUSALS.boostBossDefeated);
+    expect(read().current.shield).toBe(ITEM_REFUSALS.shieldBossDefeated);
+  });
+
   it('refuses a Bomb while the boss is phased out, and not after', () => {
     useGameState.setState({ activeEffects: { [BOSS_EFFECT_KEY]: [effect('phased_out', 4000)] } });
     const result = read();
@@ -98,6 +104,15 @@ describe('useItemRefusals', () => {
     it('is refused when everyone down was already revived or is out', () => {
       seed({ b: { isDowned: true, revivedBy: 'c' }, c: { isDowned: true, reviveEndsAt: T0 - 1 } });
       expect(read().current.revive_token).toBe(ITEM_REFUSALS.noneRevivable);
+    });
+
+    it('does not count someone who moved to Spectators while down', () => {
+      seed({ b: { isDowned: true, reviveEndsAt: T0 + 10_000 } });
+      const lobby = useGameState.getState().currentLobby!;
+      useGameState.setState({
+        currentLobby: { ...lobby, players: lobby.players.map(p => (p.id === 'b' ? { ...p, team: 'spectators' } : p)) },
+      });
+      expect(read().current.revive_token).toBe(ITEM_REFUSALS.nobodyDown);
     });
 
     it('is ready when one ally can be revived, until they are out', () => {

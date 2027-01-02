@@ -203,6 +203,8 @@ The server decides and sends the sentence. The client shows the same sentence ea
 | Heal Potion | HP is full | `Your HP is full. Heal Potion not used.` |
 | Bomb | the boss is phased out | `The boss is phased out. Bomb not used.` |
 | Bomb | boss is already defeated | `The boss is already down. Bomb not used.` |
+| Damage Boost | boss is already defeated (added after the code review) | `The boss is already down. Damage Boost not used.` |
+| Shield Charm | boss is already defeated (added after the code review) | `The boss is already down. Shield Charm not used.` |
 | Revive Token | no ally is down | `Nobody is down. Revive Token not used.` |
 | Revive Token | every downed ally was already revived this fight, or is out | `No downed ally can be revived again. Revive Token not used.` |
 | Cold Brew | neither ability is cooling down (the Special doesn't count) | `No ability is cooling down. Cold Brew not used.` |

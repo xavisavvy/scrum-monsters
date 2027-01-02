@@ -426,6 +426,16 @@ describe('ItemManager - check, take, apply', () => {
       },
     },
     { row: 'dead boss', item: 'bomb', sentence: ITEM_REFUSALS.bossDefeated, arrange: (t) => t.f.setBossHp(0) },
+    { row: 'boost, dead boss', item: 'damage_boost', sentence: ITEM_REFUSALS.boostBossDefeated, arrange: (t) => t.f.setBossHp(0) },
+    { row: 'shield, dead boss', item: 'shield', sentence: ITEM_REFUSALS.shieldBossDefeated, arrange: (t) => t.f.setBossHp(0) },
+    {
+      row: 'moved to Spectators',
+      item: 'bomb',
+      sentence: ITEM_REFUSALS.notInBattle,
+      arrange: (t) => {
+        t.deps.getParty = () => [{ id: ALLY, isConnected: true }];
+      },
+    },
     { row: 'nobody down', item: 'revive_token', sentence: ITEM_REFUSALS.nobodyDown, arrange: () => {} },
     {
       row: 'none revivable',

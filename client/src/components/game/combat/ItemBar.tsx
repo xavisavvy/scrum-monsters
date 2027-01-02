@@ -30,6 +30,8 @@ function ItemCell({ itemType, count, refusal, pending, onUse }: {
     <button
       type="button"
       onClick={onUse}
+      // Holding Enter must not run on into the next item when this one is used up.
+      onKeyDown={event => { if (event.repeat && event.key === 'Enter') event.preventDefault(); }}
       aria-disabled={refusal ? true : undefined}
       aria-label={label}
       title={label}
@@ -61,10 +63,22 @@ export function ItemBar() {
   // Stays mounted while empty, so the first item to appear counts as a change.
   const seen = useRef(inventory);
   const changedAt = useRef(0);
+  const bar = useRef<HTMLDivElement>(null);
+  /** The item last used from the keyboard. */
+  const keyUsed = useRef<ItemType | null>(null);
   useLayoutEffect(() => {
     if (seen.current === inventory) return;
     seen.current = inventory;
     changedAt.current = Date.now();
+
+    // The last one of an item takes its cell, and the focus, with it: move on to a neighbour.
+    const used = keyUsed.current;
+    if (!used || (inventory.get(used) ?? 0) > 0) return;
+    keyUsed.current = null;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const cells = bar.current?.querySelectorAll<HTMLElement>('button');
+    const place = ITEM_ORDER.slice(0, ITEM_ORDER.indexOf(used)).filter(t => (inventory.get(t) ?? 0) > 0).length;
+    cells?.[Math.min(place, cells.length - 1)]?.focus();
   }, [inventory]);
 
   const held = ITEM_ORDER.filter(itemType => (inventory.get(itemType) ?? 0) > 0);
@@ -78,12 +92,14 @@ export function ItemBar() {
       toast.error(refusal, { id: 'item', duration: 2500 });
       return;
     }
+    keyUsed.current = event.detail === 0 ? itemType : null;
     // The store sends nothing while another item is pending.
     useItemStore.getState().useItem(itemType);
   };
 
   return (
     <div
+      ref={bar}
       // Up to 600px high, three rows of 56px would run under the bottom HUD.
       className="grid grid-cols-[repeat(3,56px)] gap-2 [@media(max-height:600px)]:grid-cols-[repeat(4,44px)] [@media(max-height:600px)]:gap-1"
       data-hint-target="item-bar"

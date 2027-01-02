@@ -35,8 +35,14 @@ export function LimitBreak() {
   useLayoutEffect(() => {
     if (!comboAlone || !comboRef.current) return;
     const root = document.documentElement;
-    root.style.setProperty('--phone-toast-clear', `${comboRef.current.offsetHeight + TOAST_GAP_PX}px`);
+    const measure = () => {
+      if (comboRef.current) root.style.setProperty('--phone-toast-clear', `${comboRef.current.offsetHeight + TOAST_GAP_PX}px`);
+    };
+    measure();
+    // Turning the phone can wrap the line differently.
+    window.addEventListener('resize', measure);
     return () => {
+      window.removeEventListener('resize', measure);
       root.style.removeProperty('--phone-toast-clear');
     };
   }, [comboAlone, comboText]);

@@ -116,7 +116,8 @@ export function useSpriteAnimation({
   const getCurrentSpriteFrame = (): SpriteFrame => {
     const { frameWidth, frameHeight } = SPRITE_CONFIG;
     const row = animConfig.row;
-    let col = firstCol + currentFrame;
+    // A shorter cycle can start one render before currentFrame goes back to 0.
+    let col = firstCol + (currentFrame % animConfig.frames);
     
     // For specific combat actions, use fixed column positions
     if (animation === 'attack') {

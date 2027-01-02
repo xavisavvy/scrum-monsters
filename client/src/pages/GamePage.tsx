@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 import { useWebSocket } from '@/lib/stores/useWebSocket';
 import { useGameState } from '@/lib/stores/useGameState';
-import { useItemSync, useItemStore, shouldResetInventory } from '@/lib/stores/useItemStore';
+import { useItemSync, useItemStore } from '@/lib/stores/useItemStore';
 import { ITEM_REFUSED_CODE } from '@shared/itemCopy';
 import { ItemAnnouncer } from '@/components/game/combat/ItemAnnouncer';
 import { useComboSync } from '@/lib/stores/useComboState';
@@ -91,9 +91,6 @@ function removedFrom(removal: { lobbyId: string } | null | undefined, lobbyId: s
  * Manages all game phases: avatar_selection, lobby, battle
  * URL stays stable during phase transitions (server state drives rendering)
  */
-/** The lobby the item counts belong to; outlives the page, so another lobby clears them. */
-let inventoryLobbyId: string | undefined;
-
 export default function GamePage() {
   const { lobbyId } = useParams<{ lobbyId: string }>();
   const navigate = useNavigate();
@@ -143,8 +140,7 @@ export default function GamePage() {
 
   // Inventories are per lobby on the server; don't carry one into another lobby.
   useEffect(() => {
-    if (shouldResetInventory(inventoryLobbyId, currentLobbyId)) useItemStore.getState().resetInventory();
-    inventoryLobbyId = currentLobbyId;
+    useItemStore.getState().enterLobby(currentLobbyId);
   }, [currentLobbyId]);
 
   // Refs that mirror state used inside the socket-listener handlers. Handlers
