@@ -223,10 +223,14 @@ export function AbilityButton({
       ? 'opacity-50 cursor-not-allowed'
       : 'hover:scale-105 active:scale-95 cursor-pointer';
 
+  // The name stays readable above every state, which then takes the line under it.
+  const showsCooldown = isCooling && !isSilenced && remainingMs > 0;
+  const hasState = isSilenced || showsCooldown || !isUnlocked;
+
   return (
     <button
       className={`
-        relative w-16 h-16 rounded-lg bg-black/80 border-2 transition-transform duration-100
+        relative w-[84px] h-16 [@media(max-height:500px)]:w-16 rounded-lg bg-black/80 border-2 transition-transform duration-100
         ${borderColor}
         ${stateClass}
       `}
@@ -235,20 +239,15 @@ export function AbilityButton({
       title={silencedName ?? `${ability.name}: ${ability.description}`}
       aria-label={silencedName}
     >
-      {/* Ability name and icon area */}
-      <div className="ability-content p-1 flex items-center justify-center h-full">
-        <span className="text-xs font-bold text-white truncate">{ability.name}</span>
-      </div>
-
       {/* Cooldown overlay - CSS conic-gradient */}
       {isCooling && !isSilenced && <CooldownSweep progress={progress} shape="rounded-lg" />}
 
       {/* Cooldown timer text */}
-      {isCooling && !isSilenced && remainingMs > 0 && (
-        <div className="absolute inset-0 flex items-center justify-center">
-          {/* text-sm for "9.6s": at text-lg the 4-glyph pixel-font label overflows the button. */}
+      {showsCooldown && (
+        <div className="absolute inset-x-0 bottom-1 flex justify-center">
+          {/* text-sm: the 4-glyph "9.6s" in the pixel font must fit under the name. */}
           <span
-            className={`${remainingMs < 10000 ? 'text-sm' : 'text-lg'} font-bold text-white drop-shadow-[0_0_4px_rgba(0,0,0,1)]`}
+            className={`text-sm leading-5 font-bold text-white drop-shadow-[0_0_4px_rgba(0,0,0,1)]`}
           >
             {formatCooldown(remainingMs)}
           </span>
@@ -256,19 +255,33 @@ export function AbilityButton({
       )}
 
       {isSilenced && (
-        <div className="absolute inset-0 rounded-lg bg-black/60 flex flex-col items-center justify-center">
-          <span className="text-lg leading-none">{EFFECT_UI.silenced.glyph}</span>
-          <span className="text-xs font-bold text-white">{silencedSeconds}</span>
+        <div className="absolute inset-0 rounded-lg bg-black/60 flex items-end justify-center gap-1 pb-1">
+          <span className="text-base leading-5">{EFFECT_UI.silenced.glyph}</span>
+          <span className="text-sm leading-5 font-bold text-white">{silencedSeconds}</span>
         </div>
       )}
 
       {/* Lock overlay for tier-locked abilities */}
       {!isUnlocked && (
-        <div className="absolute inset-0 rounded-lg bg-black/60 flex flex-col items-center justify-center">
-          <span className="text-lg">&#x1F512;</span>
-          <span className="text-[10px] text-gray-400">{requiredTier}</span>
+        <div className="absolute inset-0 rounded-lg bg-black/60 flex flex-col items-center justify-end">
+          <span className="text-xs leading-4">&#x1F512;</span>
+          <span className="text-[10px] leading-3 text-gray-400">{requiredTier}</span>
         </div>
       )}
+
+      {/* The full name, over the overlays. A plain font: the pixel font is twice as wide,
+          and "Resurrection" would not fit on a line. */}
+      <div
+        className={`ability-content absolute inset-0 flex justify-center pointer-events-none ${hasState ? 'items-start pt-0.5' : 'items-center'}`}
+      >
+        <span
+          data-testid="ability-name"
+          className="text-center text-xs leading-[14px] font-bold text-white [overflow-wrap:anywhere] [@media(max-height:500px)]:text-[10px] [@media(max-height:500px)]:tracking-tight"
+          style={{ fontFamily: 'Arial, Helvetica, sans-serif' }}
+        >
+          {ability.name}
+        </span>
+      </div>
 
       {/* Activation flash overlay */}
       {justActivated && !prefersReducedMotion && (

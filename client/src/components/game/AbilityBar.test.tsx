@@ -147,3 +147,27 @@ describe('AbilityBar silence (Phase 59 D-08)', () => {
     expect(queryByText(/Silenced/)).toBeNull();
   });
 });
+
+describe('ability names', () => {
+  it.each([
+    ['ready', 'Master', false],
+    ['cooling down', 'Master', true],
+    ['locked', 'Novice', false],
+  ] as const)('shows the full name while %s', (_label, tier, cooling) => {
+    useGameState.setState({
+      currentPlayer: { id: 'p1', avatar: 'cleric', team: 'developers', name: 'Tester' },
+      currentLobby: { id: 'l1', gamePhase: 'battle' },
+      activeEffects: {},
+    } as any);
+    useAbilities.setState({ cooldowns: new Map(), pendingAbility: null, activateAbility });
+    useClassMastery.setState({ masteryData: { cleric: { classXP: 0, currentTier: tier } } });
+    if (cooling) {
+      useAbilities.getState().startCooldown('cleric_resurrection', 15000, Date.now() + 15000);
+    }
+    const { getAllByTestId } = render(<AbilityBar />);
+
+    const names = getAllByTestId('ability-name');
+    expect(names.map(n => n.textContent)).toEqual(['Greater Heal', 'Resurrection']);
+    for (const name of names) expect(name.className).not.toContain('truncate');
+  });
+});

@@ -30,6 +30,25 @@ function missTop(sprite: DOMRect, cardBottom: number, top: number): number {
   const start = Math.max(sprite.top + sprite.height / 2, cardBottom + POPUP_RISE);
   return start + MISS_ROOM <= sprite.bottom ? start : top;
 }
+/** CRIT! starts this far above the other damage numbers. */
+const CRIT_LIFT = 40;
+
+/**
+ * Where the damage numbers start: the top of the boss, or lower when the boss card covers
+ * that, so they and CRIT! rise clear of the HP bar. In a short window there is no such
+ * spot, and they start at the top.
+ */
+function damageTop(sprite: DOMRect, cardBottom: number): number {
+  const start = Math.max(sprite.top, cardBottom + POPUP_RISE + CRIT_LIFT);
+  return start + MISS_ROOM <= sprite.bottom ? Math.max(POPUP_MIN_TOP, start) : Math.max(POPUP_MIN_TOP, sprite.top);
+}
+
+/** The middle of the part of the boss that the open voting panel leaves in view. */
+function visibleCenter(sprite: DOMRect): number {
+  const panel = document.querySelector('.battle-sidebar')?.getBoundingClientRect();
+  const right = panel && panel.width > 0 ? Math.min(sprite.right, panel.left) : sprite.right;
+  return right > sprite.left ? (sprite.left + right) / 2 : sprite.left + sprite.width / 2;
+}
 const noop = () => {};
 
 /** How each timed boss effect looks and is named (Phase 60 UI-SPEC, Surface 4). */
@@ -159,7 +178,7 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
           amount={activeCrit.amount}
           type="crit"
           centered
-          startPosition={{ x: 0, y: -40 }}
+          startPosition={{ x: 0, y: -CRIT_LIFT }}
           duration={CRIT_POPUP_MS}
           onComplete={clearCrit}
         />
@@ -175,7 +194,9 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
             fontSize: '1.25rem',
             fontFamily: '"Press Start 2P", monospace',
             whiteSpace: 'nowrap',
-            textShadow: '2px 2px 4px #000',
+            // White with a black outline: orange is lost on an orange or flashing boss.
+            color: '#FFFFFF',
+            textShadow: '2px 0 #000, -2px 0 #000, 0 2px #000, 0 -2px #000, 2px 2px #000, -2px -2px #000, 2px -2px #000, -2px 2px #000',
           }}
         >
           -{hit.damage}
@@ -206,9 +227,9 @@ export function BossDisplay({ boss, onAttack, fullscreen = false }: BossDisplayP
     if (!fullscreen || !latestPopupId) return;
     const rect = spriteAnchorRef.current?.getBoundingClientRect();
     if (!rect) return;
-    const y = Math.max(POPUP_MIN_TOP, rect.top);
     const cardBottom = cardRef.current?.getBoundingClientRect().bottom ?? 0;
-    setAnchor({ x: rect.left + rect.width / 2, y, missOffset: missTop(rect, cardBottom, y) - y });
+    const y = damageTop(rect, cardBottom);
+    setAnchor({ x: visibleCenter(rect), y, missOffset: missTop(rect, cardBottom, y) - y });
   }, [fullscreen, latestPopupId]);
   const fullscreenPopups =
     fullscreen && hasPopups && anchor
