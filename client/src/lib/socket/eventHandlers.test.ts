@@ -951,6 +951,15 @@ describe('downed state carries the revive window (UAT gap 2026-12-10)', () => {
     expect(state().reviveEndsAt).toBe(T + 10000);
   });
 
+  it('combat:player_joined_fight gives the joiner full HP and leaves the others alone', () => {
+    const { socket, handlers } = makeMockSocket();
+    setupEventHandlers(socket);
+    handlers.get('combat:player_downed')!({ playerId: 'p2', countdownSeconds: 10, seq: 1, timestamp: 0 });
+    handlers.get('combat:player_joined_fight')!({ playerId: 'late', hp: 100, maxHp: 100, seq: 2, timestamp: 0 });
+    expect(useGameState.getState().currentLobby!.playerCombatStates.late).toEqual({ hp: 100, maxHp: 100, isDowned: false });
+    expect(state().isDowned).toBe(true);
+  });
+
   it('combat:player_revived clears reviveEndsAt', () => {
     const { socket, handlers } = makeMockSocket();
     setupEventHandlers(socket);

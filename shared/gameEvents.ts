@@ -593,6 +593,8 @@ export interface ServerToClientEvents {
   // D-14: an effect ended (timer expiry or last shield layer drained).
   'combat:effect_expired': (data: Sequenced<{ targetKind: 'player' | 'boss'; playerId?: string; effectType: ActiveEffectType }>) => void;
   'combat:player_entered_battle': (data: Sequenced<{ playerId: string }>) => void;
+  // playerId joined (or left the spectators) while the fight was already running.
+  'combat:player_joined_fight': (data: Sequenced<{ playerId: string; hp: number; maxHp: number }>) => void;
   'combat:modifier_updated': (data: Sequenced<{ modifier: number }>) => void;
   'combat:countdown_started': (data: Sequenced<{ durationSeconds: number; startedAt: number }>) => void;
   'combat:countdown_tick': (data: Sequenced<{ remainingSeconds: number; multiplier: number }>) => void;

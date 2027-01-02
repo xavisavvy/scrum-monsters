@@ -274,6 +274,14 @@ export interface CombatPlayerEnteredBattlePayload {
   transitionDurationMs: number;
 }
 
+/** Emitted when a player is added to a fight that is already running */
+export interface CombatPlayerJoinedFightPayload {
+  lobbyId: string;
+  playerId: string;
+  hp: number;
+  maxHp: number;
+}
+
 /** Emitted when boss becomes enraged (50% HP) */
 export interface CombatBossEnragedPayload {
   lobbyId: string;
@@ -543,6 +551,7 @@ export interface DomainEventMap {
   'combat:modifier_updated': CombatModifierUpdatedPayload;
   'combat:battle_initialized': CombatBattleInitializedPayload;
   'combat:player_entered_battle': CombatPlayerEnteredBattlePayload;
+  'combat:player_joined_fight': CombatPlayerJoinedFightPayload;
   'combat:boss_enraged': CombatBossEnragedPayload;
   'combat:boss_telegraph': CombatBossTelegraphPayload;
   'combat:revival_started': CombatRevivalStartedPayload;
