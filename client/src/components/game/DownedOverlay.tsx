@@ -6,7 +6,7 @@ interface DownedOverlayProps {
   reviveEndsAt?: number;
   /** The phone's smaller banner: at most 96px tall, at the top of its box. */
   compact?: boolean;
-  /** Revived once already this fight, so a Revive token would refuse you. */
+  /** Revived once already this fight, so a Revive Token would refuse you. */
   alreadyRevived?: boolean;
 }
 
@@ -51,8 +51,8 @@ export function DownedOverlay({ reviveEndsAt, compact, alreadyRevived }: DownedO
   const cue = alreadyRevived
     ? healers
     : compact
-      ? 'Healers and Revive tokens can revive you.'
-      : `${healers}. So can a Revive token.`;
+      ? 'Healers and Revive Tokens can revive you.'
+      : `${healers}. So can a Revive Token.`;
 
   return (
     <div

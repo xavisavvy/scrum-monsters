@@ -252,11 +252,11 @@ describe('PhoneBossArea while you are down (Phase 60)', () => {
       })),
     );
 
-  it('says a healer or a Revive token can revive you', () => {
+  it('says a healer or a Revive Token can revive you', () => {
     seed();
     show();
     down();
-    expect(screen.getByTestId('downed-cue').textContent).toBe('Healers and Revive tokens can revive you.');
+    expect(screen.getByTestId('downed-cue').textContent).toBe('Healers and Revive Tokens can revive you.');
   });
 
   it('names only the healers once you have been revived', () => {

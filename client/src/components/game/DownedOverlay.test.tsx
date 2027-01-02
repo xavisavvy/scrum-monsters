@@ -47,12 +47,12 @@ describe('DownedOverlay', () => {
 
   it('tells a desktop player which healers and that a token works, in registry order', () => {
     const { container } = render(<DownedOverlay reviveEndsAt={T + 10000} />);
-    expect(cue(container)).toBe('A healer can revive you: Bard, Paladin or Cleric. So can a Revive token.');
+    expect(cue(container)).toBe('A healer can revive you: Bard, Paladin or Cleric. So can a Revive Token.');
   });
 
   it('uses the shorter sentence on a phone', () => {
     const { container } = render(<DownedOverlay reviveEndsAt={T + 10000} compact />);
-    expect(cue(container)).toBe('Healers and Revive tokens can revive you.');
+    expect(cue(container)).toBe('Healers and Revive Tokens can revive you.');
   });
 
   it.each([false, true])('names only the healers once already revived (compact: %s)', compact => {
@@ -72,7 +72,7 @@ describe('DownedOverlay', () => {
     expect(banner.getAttribute('data-over-boss')).toBe('');
     expect(banner.className).toContain('top-1');
     expect(banner.className).toContain('pointer-events-none');
-    expect(banner.textContent).toContain('Healers and Revive tokens can revive you.');
+    expect(banner.textContent).toContain('Healers and Revive Tokens can revive you.');
     expect(banner.innerHTML).not.toMatch(/text-(lg|xl|\[)/);
   });
 

@@ -1902,7 +1902,7 @@ export class CombatManager {
     this.revivePlayer(session.lobbyId, combatState, targetState, session.reviverId, this.REVIVAL_HP_SHARE);
   }
 
-  /** Puts a downed player back in the fight. The channel and the Revive token both end here. */
+  /** Puts a downed player back in the fight. The channel and the Revive Token both end here. */
   private revivePlayer(
     lobbyId: string,
     combatState: LobbyCombatState,
@@ -1936,7 +1936,7 @@ export class CombatManager {
   }
 
   /**
-   * Who a Revive token would bring back (Phase 60 D-11): the downed ally with the least time
+   * Who a Revive Token would bring back (Phase 60 D-11): the downed ally with the least time
    * left, ties by lobby order. Like the channel, it refuses anyone already revived this fight.
    */
   tokenReviveCandidate(

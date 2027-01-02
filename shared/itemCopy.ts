@@ -13,9 +13,9 @@ export const ITEM_REFUSALS = {
   hpFull: 'Your HP is full. Heal Potion not used.',
   bossPhasedOut: 'The boss is phased out. Bomb not used.',
   bossDefeated: 'The boss is already down. Bomb not used.',
-  nobodyDown: 'Nobody is down. Revive token not used.',
-  noneRevivable: 'No downed ally can be revived again. Revive token not used.',
-  noCooldown: 'No ability is cooling down. Cold brew not used.',
+  nobodyDown: 'Nobody is down. Revive Token not used.',
+  noneRevivable: 'No downed ally can be revived again. Revive Token not used.',
+  noCooldown: 'No ability is cooling down. Cold Brew not used.',
   nothingToCleanse: "You aren't silenced or drained. Cleanse not used.",
   /** Supply Drop, when nobody in the party can take an item. */
   bagsFull: "Everyone's bags are full. Supply Drop not used.",

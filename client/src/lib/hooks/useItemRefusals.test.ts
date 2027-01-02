@@ -90,7 +90,7 @@ describe('useItemRefusals', () => {
     expect(result.current.bomb).toBeNull();
   });
 
-  describe('Revive token', () => {
+  describe('Revive Token', () => {
     it('is refused when nobody is down', () => {
       expect(read().current.revive_token).toBe(ITEM_REFUSALS.nobodyDown);
     });
@@ -109,7 +109,7 @@ describe('useItemRefusals', () => {
     });
   });
 
-  it('allows Cold brew while either ability cools down, until the last one ends', () => {
+  it('allows Cold Brew while either ability cools down, until the last one ends', () => {
     expect(read().current.cold_brew).toBe(ITEM_REFUSALS.noCooldown);
     useAbilities.getState().startCooldown('one', 3000, T0 + 3000);
     useAbilities.getState().startCooldown('two', 8000, T0 + 8000);

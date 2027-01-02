@@ -31,7 +31,7 @@ describe('item registry', () => {
 
   it('has the UI-SPEC names', () => {
     expect(ITEM_ORDER.map((t) => ITEM_DEFINITIONS[t].name)).toEqual([
-      'Heal Potion', 'Damage Boost', 'Shield Charm', 'Bomb', 'Revive token', 'Cold brew', 'Cleanse',
+      'Heal Potion', 'Damage Boost', 'Shield Charm', 'Bomb', 'Revive Token', 'Cold Brew', 'Cleanse',
     ]);
   });
 
@@ -81,7 +81,7 @@ describe('selectRandomItemType (D-15)', () => {
     }
   });
 
-  it('makes Revive token and Cleanse half as likely as the other five', () => {
+  it('makes Revive Token and Cleanse half as likely as the other five', () => {
     const rolls = steppedRolls();
     expect(TOTAL_WEIGHT).toBe(12);
     expect(ITEM_ORDER.map((t) => rolls.filter((r) => r === t).length)).toEqual([2, 2, 2, 2, 1, 2, 1]);

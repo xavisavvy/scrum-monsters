@@ -161,7 +161,7 @@ test("check 5: Tab reaches each cell and shows the gold outline", async ({ page 
   // A cell that was only clicked leaves Tab to the controls window, as before.
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.waitForTimeout(400);
-  await page.locator('[data-hint-target="item-bar"] button[aria-label^="Cold brew"]').click({ force: true });
+  await page.locator('[data-hint-target="item-bar"] button[aria-label^="Cold Brew"]').click({ force: true });
   await page.keyboard.press("Tab");
   await expect(page.getByRole("dialog")).toContainText("Controls");
   await page.keyboard.press("Tab");
@@ -174,11 +174,11 @@ test("check 5: Tab reaches each cell and shows the gold outline", async ({ page 
 
 test("check 4: a greyed cell says why and sends nothing", async ({ page }) => {
   await battle(page);
-  const cold = page.locator('[data-hint-target="item-bar"] button[aria-label^="Cold brew"]');
+  const cold = page.locator('[data-hint-target="item-bar"] button[aria-label^="Cold Brew"]');
   await expect(cold).toHaveAttribute("aria-disabled", "true");
   await page.waitForTimeout(400);
   await cold.click({ force: true });
-  await expect(page.locator("[data-sonner-toast]")).toHaveText(["No ability is cooling down. Cold brew not used."]);
+  await expect(page.locator("[data-sonner-toast]")).toHaveText(["No ability is cooling down. Cold Brew not used."]);
   await expect(cold).toContainText("x2");
   await page.locator('[data-hint-target="item-bar"] button[aria-label^="Shield Charm"]').click();
   await expect(page.locator("[data-sonner-toast]"), "check 4: the next item").toHaveText(["Shield Charm on"]);

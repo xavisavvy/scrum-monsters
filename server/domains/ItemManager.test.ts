@@ -571,7 +571,7 @@ describe('ItemManager - check, take, apply', () => {
     expect(t.count('bomb')).toBe(0);
   });
 
-  it('Revive token brings back one ally and names only them', () => {
+  it('Revive Token brings back one ally and names only them', () => {
     const t = fight();
     t.give('revive_token');
     t.down(OTHER_ALLY);
@@ -588,7 +588,7 @@ describe('ItemManager - check, take, apply', () => {
     expect(t.count('revive_token')).toBe(0);
   });
 
-  it('Cold brew ends both cooldowns', () => {
+  it('Cold Brew ends both cooldowns', () => {
     const t = fight();
     t.give('cold_brew');
     t.abilities.useAbility(t.f.lobbyId, USER, 'artificer_weak_point');
