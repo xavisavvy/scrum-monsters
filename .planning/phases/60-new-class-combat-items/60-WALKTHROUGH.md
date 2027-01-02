@@ -13,7 +13,7 @@ In-memory server only. Nothing to undo: stopping the server drops the lobby.
 | # | Screen | How to reach | Feedback | Outcome |
 |---|--------|--------------|----------|---------|
 | 1 | Stop 1 of 9: Avatar screen, desktop and phone (AVAT-02) | Create a lobby, pick the Artificer | "most of them walk backwards atm": not this screen; the older classes walked backwards in battle and the lobby. Fixed for all 11 (`2a88326c`, `81cb301e`). The screen itself: "Accept" | accepted |
-| 2 | Stop 2 of 9: Battle on desktop, Weak Point (AVAT-03) | Begin a battle as the Artificer, cast Weak Point | "Fix names and numbers": ability names were cut off; damage and XP numbers overlapped on the HP bar. Full names now show on one or two lines in every state; damage is white with an outline over the visible boss; boss XP starts left of it. |  |
+| 2 | Stop 2 of 9: Battle on desktop, Weak Point (AVAT-03) | Begin a battle as the Artificer, cast Weak Point | "Fix names and numbers": ability names were cut off; damage and XP numbers overlapped on the HP bar. Full names now show on one or two lines in every state; damage is white with an outline over the visible boss; boss XP starts left of it. Both balance choices accepted (25% for 8s every 20s; boss +10% HP per Weak Point Artificer, up to 25%). | fixed and accepted |
 | 3 | Stop 3 of 9: Battle on a phone, Weak Point (AVAT-03) | The same at 375x667, with a slow |  |  |
 | 4 | Stop 4 of 9: Supply Drop (AVAT-03) | Cast Supply Drop with two allies |  |  |
 | 5 | Stop 5 of 9: Phone Items button and panel (ITEM-05) | Vote, then tap Items at 375x667 |  |  |
