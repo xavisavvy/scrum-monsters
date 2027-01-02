@@ -255,8 +255,9 @@ export const PlayerCharacter = memo(function PlayerCharacter({
             : isShieldGlowing
               ? `brightness(1.3) drop-shadow(0 0 6px ${SHIELD_GLOW_COLOR}) drop-shadow(0 0 12px ${SHIELD_GLOW_COLOR})`
               : `drop-shadow(2px 2px 4px ${character.color})`,
-          transform: isDamaged ? 'scale(1.1)' : 'scale(1)',
-          transition: 'transform 0.1s ease, filter 0.1s ease'
+          // Not `transform`: that would replace the renderer's mirroring.
+          scale: isDamaged ? 1.1 : 1,
+          transition: 'scale 0.1s ease, filter 0.1s ease'
         }}
       />
       
