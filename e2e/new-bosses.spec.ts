@@ -648,7 +648,10 @@ test.describe("Heisenbug phase-out", () => {
         const missBox = await box(miss);
         expectInViewport(missBox, size, "MISS popup");
         const sprite = await box(phase(page));
-        expect(Math.abs(missBox.x + missBox.width / 2 - (sprite.x + sprite.width / 2)), "MISS is over the boss").toBeLessThan(80);
+        // Battle numbers sit over the middle of what the open voting panel leaves in view.
+        const panel = game.phone ? null : await page.locator(".battle-sidebar").boundingBox();
+        const right = panel ? Math.min(sprite.x + sprite.width, panel.x) : sprite.x + sprite.width;
+        expect(Math.abs(missBox.x + missBox.width / 2 - (sprite.x + right) / 2), "MISS is over the boss").toBeLessThan(80);
         expect(overlap(missBox, await box(bossHp(page))), "MISS is clear of the HP bar").toBe(false);
         expect(missBox.y, "MISS is on the boss").toBeGreaterThan(sprite.y);
         expect(missBox.y + missBox.height, "MISS is on the boss").toBeLessThan(sprite.y + sprite.height);

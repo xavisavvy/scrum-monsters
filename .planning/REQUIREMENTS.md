@@ -63,14 +63,14 @@ Research: `.planning/research/SUMMARY-simple-mode-content.md`. REQ-ID numbering 
 
 ### New Class
 
-- [ ] **AVAT-02**: Players can pick the Artificer class, with its own sprite art (drafted by Claude, approved by the user)
-- [ ] **AVAT-03**: The Artificer has two support/control abilities, one of which makes the boss vulnerable (takes more damage) for a short time
-- [ ] **AVAT-04**: The Artificer has combos with the classes it pairs with and three mastery tiers. Mastery is saved for signed-in players through the existing database schema (no migration needed), proven by a test against real Postgres
+- [x] **AVAT-02**: Players can pick the Artificer class, with its own sprite art (drafted by Claude, approved by the user)
+- [x] **AVAT-03**: The Artificer has two support/control abilities, one of which makes the boss vulnerable (takes more damage) for a short time
+- [x] **AVAT-04**: The Artificer has combos with the classes it pairs with and three mastery tiers. Mastery is saved for signed-in players through the existing database schema (no migration needed), proven by a test against real Postgres
 
 ### Combat Items
 
-- [ ] **ITEM-05**: Players can receive 4 new combat consumables: Bomb, Revive token, Cold brew and Cleanse
-- [ ] **ITEM-06**: Every registered combat item can drop (the award pool comes from the item registry, not a hardcoded list)
+- [x] **ITEM-05**: Players can receive 4 new combat consumables: Bomb, Revive token, Cold brew and Cleanse
+- [x] **ITEM-06**: Every registered combat item can drop (the award pool comes from the item registry, not a hardcoded list)
 
 ### Boss Reanimation
 
@@ -177,11 +177,11 @@ Which phases cover which requirements. Filled in during roadmap creation.
 | BOSS-08 | Phase 59 | Complete |
 | BOSS-09 | Phase 59 | Complete |
 | BOSS-10 | Phase 59 | Complete |
-| AVAT-02 | Phase 60 | Pending |
-| AVAT-03 | Phase 60 | Pending |
-| AVAT-04 | Phase 60 | Pending |
-| ITEM-05 | Phase 60 | Pending |
-| ITEM-06 | Phase 60 | Pending |
+| AVAT-02 | Phase 60 | Complete |
+| AVAT-03 | Phase 60 | Complete |
+| AVAT-04 | Phase 60 | Complete |
+| ITEM-05 | Phase 60 | Complete |
+| ITEM-06 | Phase 60 | Complete |
 | REAN-01 | Phase 61 | Pending |
 | REAN-02 | Phase 61 | Pending |
 | REAN-03 | Phase 61 | Pending |
